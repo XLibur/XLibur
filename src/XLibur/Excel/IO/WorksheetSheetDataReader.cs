@@ -552,10 +552,17 @@ internal static class WorksheetSheetDataReader
         Dictionary<uint, SharedFormula> sharedFormulas, uint? cellMetaIndex, HashSet<uint>? dynamicArrayCmIndexes)
     {
         var attrs = ReadFormulaAttributes(reader, buffer);
+        var formulaSlice = ws.Internals.CellsCollection.FormulaSlice;
+
+        if (attrs.Type == CellFormulaValues.Normal && FormulaRuns.Enabled)
+        {
+            var detected = FormulaRuns.LoadNormal(ws, ReadElementContentSpan(reader, buffer), cellAddress);
+            formulaSlice.SetDuringLoad(cellAddress, detected);
+            return detected;
+        }
 
         var formulaText = reader.ReadElementContentAsString(); // Reads <f> text and moves past </f>.
 
-        var formulaSlice = ws.Internals.CellsCollection.FormulaSlice;
         XLCellFormula? formula = null;
         if (attrs.Type == CellFormulaValues.Normal)
         {

@@ -21,6 +21,70 @@ public static class FormulaAccountingProfile
 
     public static void Run(string[] args)
     {
+        if (args.Length > 2 && args[2] == "ab")
+        {
+            AB(args.Length > 3 ? int.Parse(args[3]) : 5);
+            return;
+        }
+
+        if (args.Length > 2 && args[2] == "worst")
+        {
+            // Runs of two: the pattern changes every second row, so every run start costs a conversion.
+            var runs = args.Length > 3 ? int.Parse(args[3]) : 5;
+            using var wbw = new XLWorkbook();
+            var wsw = wbw.AddWorksheet("Data");
+            for (var r = 1; r <= Rows; r++)
+            {
+                wsw.Cell(r, 1).Value = r;
+                wsw.Cell(r, 2).Value = r * 2;
+                wsw.Cell(r, 3).FormulaA1 = ((r - 1) / 2) % 2 == 0 ? $"SUM(A{r}:B{r})" : $"A{r}*B{r}+1";
+            }
+
+            using var msw = new MemoryStream();
+            wbw.SaveAs(msw);
+            var worst = msw.ToArray();
+            var samples = new Dictionary<bool, List<(double Ms, long Alloc, long Ret, long Sum)>> { [false] = new(), [true] = new() };
+            for (var i = 0; i <= runs; i++)
+                foreach (var on in new[] { false, true })
+                {
+                    XLibur.Excel.IO.FormulaRuns.Enabled = on;
+                    XLibur.Excel.IO.FormulaRuns.Conversions = 0;
+                    XLibur.Excel.IO.FormulaRuns.Detected = 0;
+                    var s = MeasureTimed(worst, read: false);
+                    if (i > 0) samples[on].Add(s);
+                }
+
+            foreach (var on in new[] { false, true })
+            {
+                var ms = samples[on].Select(x => x.Ms).Order().ToArray();
+                Console.WriteLine($"  worst case LoadOnly detect={(on ? "on " : "off")} {ms[ms.Length / 2],7:F1} ms [{ms[0]:F1}-{ms[^1]:F1}]  alloc {samples[on].Max(x => x.Alloc) / 1048576.0:F2} MB  retained {samples[on].Select(x => x.Ret).Order().ElementAt(runs / 2) / 1048576.0:F2} MB");
+            }
+
+            Console.WriteLine($"  last run: {XLibur.Excel.IO.FormulaRuns.Conversions:N0} conversions, {XLibur.Excel.IO.FormulaRuns.Detected:N0} detected");
+            return;
+        }
+
+        if (args.Length > 2 && args[2] == "col")
+        {
+            var runs = args.Length > 3 ? int.Parse(args[3]) : 7;
+            var set = new[] { ("formula", Build(ColumnO.Formula)), ("number", Build(ColumnO.Number)), ("absent", Build(ColumnO.Absent)) };
+            var samples = set.ToDictionary(x => x.Item1, _ => new List<double>());
+            for (var i = 0; i <= runs; i++)
+                foreach (var (n, fixtureBytes) in set)
+                {
+                    var s = MeasureTimed(fixtureBytes, read: false);
+                    if (i > 0) samples[n].Add(s.Ms);
+                }
+
+            foreach (var (n, _) in set)
+            {
+                var ms = samples[n].Order().ToArray();
+                Console.WriteLine($"  LoadOnly col O {n,-8} {ms[ms.Length / 2],7:F1} ms [{ms[0]:F1}-{ms[^1]:F1}] ({runs} runs)");
+            }
+
+            return;
+        }
+
         if (args.Length > 3 && args[2] == "hold")
         {
             Hold(args[3]);
@@ -74,6 +138,59 @@ public static class FormulaAccountingProfile
 
         Console.WriteLine();
         Console.WriteLine($"XLCellFormula instance size (measured by allocation): {InstanceSize():F1} B");
+    }
+
+    /// <summary>H1 spike: detection off (A) against on (B), interleaved, on the uncached and cached fixture.</summary>
+    private static void AB(int runs)
+    {
+        foreach (var (name, bytes) in new[] { ("Uncached", Build(ColumnO.Formula)), ("Cached", Build(ColumnO.FormulaCached)) })
+        {
+            foreach (var read in new[] { false, true })
+            {
+                var samples = new Dictionary<bool, List<(double Ms, long Alloc, long Ret, long Sum)>> { [false] = new(), [true] = new() };
+                for (var i = 0; i <= runs; i++)
+                {
+                    foreach (var on in new[] { false, true })
+                    {
+                        XLibur.Excel.IO.FormulaRuns.Enabled = on;
+                        XLibur.Excel.IO.FormulaRuns.Detected = 0;
+                        var s = MeasureTimed(bytes, read);
+                        if (i > 0)
+                            samples[on].Add(s);
+                    }
+                }
+
+                foreach (var on in new[] { false, true })
+                {
+                    var s = samples[on];
+                    var ms = s.Select(x => x.Ms).Order().ToArray();
+                    Console.WriteLine($"  {name,-8} {(read ? "OpenAndReadAll" : "LoadOnly"),-15} detect={(on ? "on " : "off")} {ms[ms.Length / 2],7:F1} ms [{ms[0]:F1}-{ms[^1]:F1}]  alloc {s.Select(x => x.Alloc).Max() / 1048576.0:F2} MB  retained {s.Select(x => x.Ret).Order().ElementAt(s.Count / 2) / 1048576.0:F2} MB  checksum {string.Join(",", s.Select(x => x.Sum).Distinct())}");
+                }
+            }
+        }
+
+        XLibur.Excel.IO.FormulaRuns.Enabled = true;
+        XLibur.Excel.IO.FormulaRuns.Detected = 0;
+        XLibur.Excel.IO.FormulaRuns.Conversions = 0;
+        using (new XLWorkbook(new MemoryStream(Build(ColumnO.Formula)))) { }
+        Console.WriteLine($"  detected {XLibur.Excel.IO.FormulaRuns.Detected:N0} formulas with {XLibur.Excel.IO.FormulaRuns.Conversions:N0} conversions");
+    }
+
+    private static (double Ms, long Alloc, long Ret, long Sum) MeasureTimed(byte[] bytes, bool read)
+    {
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+        var heap0 = GC.GetTotalMemory(forceFullCollection: true);
+        var alloc0 = GC.GetAllocatedBytesForCurrentThread();
+        var sw = Stopwatch.StartNew();
+        using var wb = new XLWorkbook(new MemoryStream(bytes));
+        var sum = ReadAllBenchmarks.Read(wb, read ? ReadAllBenchmarks.Rung.OpenAndReadAll : ReadAllBenchmarks.Rung.LoadOnly);
+        var ms = sw.Elapsed.TotalMilliseconds;
+        var alloc = GC.GetAllocatedBytesForCurrentThread() - alloc0;
+        var ret = GC.GetTotalMemory(forceFullCollection: true) - heap0;
+        GC.KeepAlive(wb);
+        return (ms, alloc, ret, sum);
     }
 
     private static double InstanceSize()
