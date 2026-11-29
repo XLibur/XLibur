@@ -29,13 +29,16 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     private readonly FunctionRegistry _functions;
     private readonly ArrayPool<AnyValue> _argsPool;
-    private readonly FunctionDefinition? _if;
+    /// <summary>
+    /// The registry's <c>IF</c>, looked up at the first call: building an engine, as every load does,
+    /// should not run the registrations of the built-in table.
+    /// </summary>
+    private FunctionDefinition? If => field ??= _functions.TryGetFunc("IF", out var definition) ? definition : null;
 
     public CalculationVisitor(FunctionRegistry functions)
     {
         _functions = functions;
         _argsPool = ArrayPool<AnyValue>.Create(XLConstants.MaxFunctionArguments, 100);
-        functions.TryGetFunc("IF", out _if);
     }
 
     public AnyValue Visit(CalcContext context, ScalarNode node)
@@ -304,7 +307,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     private AnyValue? EvaluateArguments(CalcContext context, FunctionDefinition function,
         IReadOnlyList<ValueNode> parameters, Span<AnyValue> args)
     {
-        var isIf = ReferenceEquals(function, _if);
+        var isIf = ReferenceEquals(function, If);
         var unused = 0;
         for (var i = 0; i < parameters.Count; ++i)
         {

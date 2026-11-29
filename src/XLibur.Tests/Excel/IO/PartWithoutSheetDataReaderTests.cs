@@ -63,7 +63,7 @@ public class PartWithoutSheetDataReaderTests
                 foreach (var readLength in new[] { 1, 5, int.MaxValue })
                 {
                     using var stream = new TrickleStream(xml, readLength);
-                    var copy = PartWithoutSheetDataReader.TryCopy(stream, windowLength: 16, out var copyPrefix);
+                    var copy = TryCopy(stream, windowLength: 16, out var copyPrefix);
 
                     if (expected is null)
                     {
@@ -79,13 +79,78 @@ public class PartWithoutSheetDataReaderTests
         }
     }
 
+    /// <summary>
+    /// The cells are read from the reader itself: it hands out the part unchanged, however it is read,
+    /// and still makes the copy when the rest is read for it partway through.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(Contents))]
+    public async Task Hands_out_the_part_unchanged_while_it_makes_the_copy(string content)
+    {
+        foreach (var prefix in new[] { string.Empty, "x" })
+        {
+            for (var shift = 0; shift < 64; shift += 7)
+            {
+                var xml = Part(prefix, content, shift);
+                var expected = Expected(xml, out _);
+
+                foreach (var (readLength, takeLength) in new[] { (1, 3), (5, 64), (int.MaxValue, 4096) })
+                {
+                    using var stream = new TrickleStream(xml, readLength);
+                    using var reader = PartWithoutSheetDataReader.TryOpen(stream, windowLength: 16, out _);
+                    if (reader is null)
+                    {
+                        await Assert.That(expected).IsNull();
+                        continue;
+                    }
+
+                    var handedOut = ReadSome(reader, xml.Length / 2, takeLength);
+                    var copy = reader.ReadToEndAndTakeCopy();
+
+                    await Assert.That(handedOut.AsSpan().SequenceEqual(xml.AsSpan(0, handedOut.Length))).IsTrue();
+                    await Assert.That(copy is null ? null : Encoding.UTF8.GetString(copy))
+                        .IsEqualTo(expected is null ? null : Encoding.UTF8.GetString(expected));
+                }
+
+                using (var whole = PartWithoutSheetDataReader.TryOpen(new MemoryStream(xml), windowLength: 16, out _))
+                {
+                    if (whole is not null)
+                        await Assert.That(ReadSome(whole, int.MaxValue, 7).AsSpan().SequenceEqual(xml)).IsTrue();
+                }
+            }
+        }
+    }
+
+    /// <summary>
+    /// The markup ahead of the cells is a whole document: what the part has up to
+    /// <c>&lt;sheetData&gt;</c>, that element emptied, and the root closed.
+    /// </summary>
+    [Test]
+    [Arguments("")]
+    [Arguments("x")]
+    public async Task Opens_the_markup_before_the_cells_as_a_whole_document(string prefix)
+    {
+        var qualify = prefix.Length == 0 ? string.Empty : prefix + ":";
+        var xml = Part(prefix, $"<sheetData>{Rows}</sheetData><mergeCells/>", 3);
+
+        using var reader = PartWithoutSheetDataReader.TryOpen(new MemoryStream(xml), windowLength: 16, out _);
+        using var markup = reader!.OpenMarkupBeforeCells();
+        var text = Encoding.UTF8.GetString(markup.ToArray());
+
+        var cellsStart = Encoding.UTF8.GetString(xml).IndexOf($"<{qualify}sheetData>", StringComparison.Ordinal);
+        await Assert.That(text).IsEqualTo(Encoding.UTF8.GetString(xml, 0, cellsStart)
+                                          + $"<{qualify}sheetData/></{qualify}worksheet>");
+        await Assert.That(System.Xml.Linq.XDocument.Parse(text).Root!.Elements().Last().Name.LocalName)
+            .IsEqualTo("sheetData");
+    }
+
     [Test]
     public async Task Reads_the_part_to_its_end()
     {
         var xml = Part(string.Empty, $"<sheetData>{Rows}</sheetData>", 0);
         using var stream = new MemoryStream(xml);
 
-        var copy = PartWithoutSheetDataReader.TryCopy(stream, out _);
+        var copy = TryCopy(stream, out _);
 
         await Assert.That(copy).IsNotNull();
         await Assert.That(stream.Position).IsEqualTo(xml.Length);
@@ -97,7 +162,7 @@ public class PartWithoutSheetDataReaderTests
         var padding = new string(' ', PartWithoutSheetDataReader.MaxCopyLength);
         var xml = Part(string.Empty, $"<sheetData>{Rows}</sheetData>{padding}", 0);
 
-        var copy = PartWithoutSheetDataReader.TryCopy(new MemoryStream(xml), out _);
+        var copy = TryCopy(new MemoryStream(xml), out _);
 
         await Assert.That(copy).IsNull();
     }
@@ -107,8 +172,8 @@ public class PartWithoutSheetDataReaderTests
     {
         var body = Encoding.Unicode.GetBytes($"<worksheet xmlns=\"{Main}\"><sheetData/></worksheet>");
 
-        var copy = PartWithoutSheetDataReader.TryCopy(new MemoryStream(body), out _);
-        var withMark = PartWithoutSheetDataReader.TryCopy(
+        var copy = TryCopy(new MemoryStream(body), out _);
+        var withMark = TryCopy(
             new MemoryStream([.. Encoding.Unicode.GetPreamble(), .. body]), out _);
 
         await Assert.That(copy).IsNull();
@@ -121,7 +186,7 @@ public class PartWithoutSheetDataReaderTests
         var sheetData = $"<sheetData>{Rows}</sheetData>";
         byte[] xml = [.. Encoding.UTF8.GetPreamble(), .. Part(string.Empty, sheetData, 0)];
 
-        var copy = PartWithoutSheetDataReader.TryCopy(new MemoryStream(xml), windowLength: 16, out _);
+        var copy = TryCopy(new MemoryStream(xml), windowLength: 16, out _);
 
         await Assert.That(copy).IsNotNull();
         await Assert.That(copy!.AsSpan(0, 3).SequenceEqual(Encoding.UTF8.GetPreamble())).IsTrue();
@@ -162,6 +227,40 @@ public class PartWithoutSheetDataReaderTests
 
         return Encoding.UTF8.GetBytes(Declaration + $"<{root} {declaration}>{new string(' ', shift)}"
             + $"<{qualify}dimension ref=\"A1\"/>{qualified}<!-- end --></{root}>");
+    }
+
+    /// <summary>
+    /// Reads the part through the reader and returns the copy, or null, with its prefix, when the
+    /// reader is not opened or the copy is refused.
+    /// </summary>
+    private static byte[]? TryCopy(Stream part, out string prefix) => TryCopy(part, windowLength: 64 * 1024, out prefix);
+
+    /// <inheritdoc cref="TryCopy(Stream, out string)"/>
+    private static byte[]? TryCopy(Stream part, int windowLength, out string prefix)
+    {
+        using var reader = PartWithoutSheetDataReader.TryOpen(part, windowLength, out prefix);
+        var copy = reader?.ReadToEndAndTakeCopy();
+        if (copy is null)
+            prefix = string.Empty;
+
+        return copy;
+    }
+
+    /// <summary>Reads at most <paramref name="most"/> bytes, <paramref name="readLength"/> a read.</summary>
+    private static byte[] ReadSome(Stream stream, int most, int readLength)
+    {
+        using var read = new MemoryStream();
+        var buffer = new byte[readLength];
+        while (read.Length < most)
+        {
+            var count = stream.Read(buffer, 0, (int)Math.Min(readLength, most - read.Length));
+            if (count == 0)
+                break;
+
+            read.Write(buffer, 0, count);
+        }
+
+        return read.ToArray();
     }
 
     /// <summary>A stream that hands out at most a given number of bytes a read.</summary>

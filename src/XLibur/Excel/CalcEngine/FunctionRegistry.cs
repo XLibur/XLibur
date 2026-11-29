@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 
 namespace XLibur.Excel.CalcEngine;
 
@@ -23,11 +24,59 @@ internal sealed class FunctionRegistry
 {
     private readonly Dictionary<string, FunctionDefinition> _func = new(StringComparer.InvariantCultureIgnoreCase);
 
+#pragma warning disable S9422 // System.Threading.Lock needs .NET 9; this library also targets net8.0
+    private readonly object _gate = new();
+#pragma warning restore S9422
+
+    /// <summary>
+    /// The registrations still to run, or <c>null</c> once they have run. Only the built-in table has
+    /// any: opening a workbook builds a calc engine, and a read that calculates nothing should not pay
+    /// for registering every function in the first workbook a process opens.
+    /// </summary>
+    private Action<FunctionRegistry>? _pendingRegistrations;
+
+    public FunctionRegistry()
+    {
+    }
+
+    /// <summary>
+    /// A registry that runs <paramref name="register"/> at its first lookup, not now.
+    /// </summary>
+    internal FunctionRegistry(Action<FunctionRegistry> register)
+    {
+        _pendingRegistrations = register;
+    }
+
+    private Dictionary<string, FunctionDefinition> Functions
+    {
+        get
+        {
+            if (Volatile.Read(ref _pendingRegistrations) is not null)
+                RunPendingRegistrations();
+
+            return _func;
+        }
+    }
+
+    private void RunPendingRegistrations()
+    {
+        lock (_gate)
+        {
+            var register = _pendingRegistrations;
+            if (register is null)
+                return;
+
+            // The registrations write to _func directly, so they never come back here.
+            register(this);
+            Volatile.Write(ref _pendingRegistrations, null);
+        }
+    }
+
     /// <summary>
     /// Names of every registered function. Used by XLibur.Report to surface the function library
     /// inside template expressions without maintaining its own list of what exists.
     /// </summary>
-    public IEnumerable<string> Names => _func.Keys;
+    public IEnumerable<string> Names => Functions.Keys;
 
     /// <summary>
     /// The name of a function as its node keeps it. For a registered function that is the
@@ -41,7 +90,7 @@ internal sealed class FunctionRegistry
     public string GetName(ReadOnlySpan<char> name)
     {
 #if NET9_0_OR_GREATER
-        if (_func.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out var registeredName, out _))
+        if (Functions.GetAlternateLookup<ReadOnlySpan<char>>().TryGetValue(name, out var registeredName, out _))
             return registeredName;
 #endif
         return name.ToString();
@@ -49,12 +98,12 @@ internal sealed class FunctionRegistry
 
     public bool TryGetFunc(string name, out FunctionDefinition? func)
     {
-        return _func.TryGetValue(name, out func);
+        return Functions.TryGetValue(name, out func);
     }
 
     public bool TryGetFunc(string name, out int paramMin, out int paramMax)
     {
-        if (_func.TryGetValue(name, out var func))
+        if (Functions.TryGetValue(name, out var func))
         {
             paramMin = func.MinParams;
             paramMax = func.MaxParams;

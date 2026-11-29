@@ -64,6 +64,8 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         private protected set => _cellsCollection.StyleSlice.Set(_point, value);
     }
 
+    private protected override XLStyle GetStyleFacade() => _cellsCollection.GetCellStyle(this);
+
     internal int MemorySstId => _cellsCollection.ValueSlice.GetShareStringId(SheetPoint);
 
     internal XLImmutableRichText? RichText => SliceRichText;

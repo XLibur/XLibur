@@ -147,6 +147,59 @@ public class SharedStringTableTests
     }
 
     [Test]
+    public async Task Cells_that_repeat_a_file_item_share_its_text_and_count_a_reference_each()
+    {
+        var sst = new SharedStringTable();
+        sst.BeginLoad(3);
+        var first = sst.IncreaseRefForFileText("a", 0);
+        var repeat = sst.IncreaseRefForFileText("a", 0);
+        var listedTwice = sst.IncreaseRefForFileText(new StringBuilder("a").ToString(), 2);
+        var other = sst.IncreaseRefForFileText("b", 1);
+        sst.TrimExcess();
+
+        await Assert.That(repeat).IsEqualTo(first);
+        await Assert.That(listedTwice).IsEqualTo(first);
+        await Assert.That(sst.Count).IsEqualTo(2);
+        await Assert.That(sst.GetConsecutiveMap()[first]).IsEqualTo(0);
+        await Assert.That(sst.GetConsecutiveMap()[other]).IsEqualTo(1);
+
+        sst.DecreaseRef(first);
+        sst.DecreaseRef(first);
+        await Assert.That(sst[first]).IsEqualTo("a");
+        sst.DecreaseRef(first);
+        await Assert.That(sst.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_shared_string_table_larger_than_its_first_buffer_loads_every_text()
+    {
+        // XLibur writes no uniqueCount, so the reader grows its buffer as it reads.
+        const int texts = 5000;
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            for (var i = 0; i < texts; i++)
+            {
+                ws.Cell(i + 1, 1).Value = $"text {i}";
+                ws.Cell(i + 1, 2).Value = $"text {i}";
+            }
+
+            wb.SaveAs(saved);
+        }
+
+        using var loaded = new XLWorkbook(new MemoryStream(saved.ToArray()));
+        var sheet = loaded.Worksheet(1);
+        for (var i = 0; i < texts; i++)
+        {
+            await Assert.That(sheet.Cell(i + 1, 1).GetText()).IsEqualTo($"text {i}");
+            await Assert.That(sheet.Cell(i + 1, 2).GetText()).IsEqualTo($"text {i}");
+        }
+
+        await Assert.That(loaded.SharedStringTable.Count).IsEqualTo(texts);
+    }
+
+    [Test]
     public async Task Inline_and_unused_texts_are_not_mapped_whatever_their_file_index()
     {
         var sst = new SharedStringTable();

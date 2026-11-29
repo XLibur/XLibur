@@ -136,6 +136,38 @@ public class KeepLargePartTests
         await Assert.That(reloaded.Worksheet("Data").Cell("B2").GetDouble()).IsEqualTo(2);
     }
 
+    /// <summary>
+    /// The cells are read between the elements ahead of them and those after, from one pass over the
+    /// part: both sides load, and state carried across, the fit-to-page flag in &lt;sheetPr&gt; that
+    /// &lt;pageSetup&gt; reads, still reaches it. So it does when the copy is refused only once the cells
+    /// are read, and the elements after them come from the part.
+    /// </summary>
+    [Test]
+    [Arguments("")]
+    [Arguments("<!-- </x:sheetData> -->")]
+    public async Task A_large_part_loads_the_elements_on_both_sides_of_its_cells(string beforePadding)
+    {
+        var padding = WorksheetPartBuffer.MaxBufferedLength + 1024 * 1024;
+        using var source = new MemoryStream(BuildPaddedSource(padding, beforePadding, ws =>
+        {
+            ws.Column("C").Width = 30;
+            ws.Range("D1:E1").Merge();
+            ws.Cell("F1").SetHyperlink(new XLHyperlink(new Uri("https://example.com/")));
+            ws.PageSetup.FitToPages(1, 2);
+        }));
+
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet("Data");
+
+        await Assert.That(ws.Cell("A1").GetDouble()).IsEqualTo(1);
+        await Assert.That(ws.Cell("B2").GetDouble()).IsEqualTo(2);
+        await Assert.That(ws.Column("C").Width).IsEqualTo(30);
+        await Assert.That(ws.Cell("D1").IsMerged()).IsTrue();
+        await Assert.That(ws.Cell("F1").GetHyperlink().ExternalAddress).IsEqualTo(new Uri("https://example.com/"));
+        await Assert.That(ws.PageSetup.PagesWide).IsEqualTo(1);
+        await Assert.That(ws.PageSetup.PagesTall).IsEqualTo(2);
+    }
+
     private static double Number(int row, int column) => row * 10 + column + 0.25;
 
     /// <summary>
@@ -184,7 +216,8 @@ public class KeepLargePartTests
     /// A part padded with whitespace instead is covered by <c>SheetDataWhitespaceLoadingTests</c>
     /// (#738).
     /// </remarks>
-    private static byte[] BuildPaddedSource(int padding, string beforePadding = "")
+    private static byte[] BuildPaddedSource(int padding, string beforePadding = "",
+        Action<IXLWorksheet>? configure = null)
     {
         using var stream = new MemoryStream();
         using (var wb = new XLWorkbook())
@@ -192,6 +225,7 @@ public class KeepLargePartTests
             var ws = wb.AddWorksheet("Data");
             ws.Cell("A1").Value = 1;
             ws.Cell("B2").Value = 2;
+            configure?.Invoke(ws);
             wb.AddWorksheet("Other").Cell("A1").Value = "Text";
             wb.SaveAs(stream);
         }

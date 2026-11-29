@@ -378,7 +378,7 @@ internal sealed partial class Slice<TElement> : ISlice
         if (EqualityComparer<TElement>.Default.Equals(value, _defaultValue))
             return;
 
-        var rowData = RowData.CreateForSet(column - 1, value);
+        var rowData = RowData.CreateForSet(column - 1, value, NarrowLengthFromRowAbove(row, column));
         _data.Set(row - 1, rowData);
         ClaimColumn(column);
         _version++;
@@ -421,7 +421,7 @@ internal sealed partial class Slice<TElement> : ISlice
         ref readonly var existing = ref _data.Get(row - 1);
         if (existing.IsEmpty)
         {
-            var rowData = RowData.CreateForSet(column - 1, value);
+            var rowData = RowData.CreateForSet(column - 1, value, NarrowLengthFromRowAbove(row, column));
             _data.SetNonDefault(row - 1, rowData);
             IncrementColumnUsage(column);
             if (column > MaxColumn)
@@ -447,6 +447,20 @@ internal sealed partial class Slice<TElement> : ISlice
 
         _version++;
     }
+
+    /// <summary>
+    /// The length to start a new row's array with: that of the row above, when the row above is dense
+    /// and the new row starts at or before it.
+    /// </summary>
+    /// <remarks>
+    /// Rows are written top to bottom, a load always and most edits too, and a dense row is usually
+    /// followed by one of the same width. Without the hint, a 15-column row grows its array from 4 to
+    /// 8 to 16 slots and throws the first two away. A sparse row above gives no hint, and neither does
+    /// a dense row above a row that starts to its right, so a sparse row is sized by its own first
+    /// column, as before.
+    /// </remarks>
+    private int NarrowLengthFromRowAbove(int row, int column)
+        => row > 1 ? _data.Get(row - 2).NarrowLengthForRowBelow(column - 1) : 0;
 
     private int CalculateMaxColumn()
     {

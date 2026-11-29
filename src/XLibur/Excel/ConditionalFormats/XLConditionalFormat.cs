@@ -8,7 +8,7 @@ using XLibur.Extensions;
 
 namespace XLibur.Excel.ConditionalFormats;
 
-internal sealed class XLConditionalFormat : XLStylizedBase, IXLConditionalFormat, IXLStylized
+internal sealed class XLConditionalFormat : XLStyleHolderBase, IXLConditionalFormat, IXLStylized
 {
     private sealed class FullEqualityComparer : IEqualityComparer<IXLConditionalFormat>
     {

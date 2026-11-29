@@ -5,7 +5,7 @@ using XLibur.Extensions;
 
 namespace XLibur.Excel;
 
-internal sealed class XLTableRows : XLStylizedBase, IXLTableRows, IXLStylized
+internal sealed class XLTableRows : XLStyleHolderBase, IXLTableRows, IXLStylized
 {
     private readonly List<XLTableRow> _ranges = new List<XLTableRow>();
 
