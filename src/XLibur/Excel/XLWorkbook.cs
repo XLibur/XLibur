@@ -1177,7 +1177,6 @@ public partial class XLWorkbook : IXLWorkbook
         PivotCachesInternal = new XLPivotCaches(this);
         CustomPropertiesInternal = new XLCustomProperties(this);
         ShapeIdManager = new XLIdManager();
-        Author = Environment.UserName;
     }
 
     #endregion Constructor
@@ -1394,7 +1393,20 @@ public partial class XLWorkbook : IXLWorkbook
         return new XLCalcEngine(CultureInfo.CurrentCulture).EvaluateFormula(expression).ToCellValue();
     }
 
-    public string Author { get; set; }
+    private string? _author;
+
+    public string Author
+    {
+        get => _author ??= Environment.UserName;
+        set
+        {
+            var current = Author;
+            foreach (var worksheet in WorksheetsInternal)
+                worksheet.PinInheritedAuthor(current);
+
+            _author = value;
+        }
+    }
 
     public bool LockStructure
     {
