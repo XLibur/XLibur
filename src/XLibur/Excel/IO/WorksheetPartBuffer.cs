@@ -31,7 +31,7 @@ internal sealed class WorksheetPartBuffer : IDisposable
     /// the loaded cells take anyway.
     /// </summary>
     internal static int MaxBufferedLength =>
-        AppContext.GetData("XLibur.H4.MaxBufferedMB") is string mb ? int.Parse(mb, System.Globalization.CultureInfo.InvariantCulture) * 1024 * 1024 : 16 * 1024 * 1024;
+        (AppContext.GetData("XLibur.H4.MaxBufferedMB") as string ?? Environment.GetEnvironmentVariable("XLIBUR_H4_MAXMB")) is string mb ? int.Parse(mb, System.Globalization.CultureInfo.InvariantCulture) * 1024 * 1024 : 16 * 1024 * 1024;
 
     private byte[]? _buffer;
     private readonly int _length;
@@ -87,6 +87,14 @@ internal sealed class WorksheetPartBuffer : IDisposable
         }
 
         return new WorksheetPartBuffer(buffer, length, sheetData);
+    }
+
+    /// <summary>THROWAWAY H5: hands the rented buffer to the caller, who returns it to the pool.</summary>
+    internal byte[] DetachBuffer()
+    {
+        var b = Buffer;
+        _buffer = null;
+        return b;
     }
 
     /// <summary>A read-only stream over the whole part.</summary>

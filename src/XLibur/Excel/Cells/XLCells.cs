@@ -15,6 +15,7 @@ internal sealed class XLCells : XLStylizedBase, IXLCells, IXLStylized, IEnumerab
     private readonly bool _usedCellsOnly;
     private readonly Func<IXLCell, bool> _predicate;
     private readonly XLCellsUsedOptions _options;
+    private readonly bool _hasPredicate;
     private bool _styleInitialized;
 
     #endregion Fields
@@ -26,6 +27,7 @@ internal sealed class XLCells : XLStylizedBase, IXLCells, IXLStylized, IEnumerab
     {
         _usedCellsOnly = usedCellsOnly;
         _options = options;
+        _hasPredicate = predicate is not null;
         _predicate = predicate ?? (_ => true);
     }
 
@@ -247,7 +249,51 @@ internal sealed class XLCells : XLStylizedBase, IXLCells, IXLStylized, IEnumerab
 
     IEnumerator<IXLCell> IEnumerable<IXLCell>.GetEnumerator()
     {
+        // THROWAWAY H5: CellsUsed() of a whole sheet whose cells are still bytes streams them.
+        if (_usedCellsOnly && _options == XLCellsUsedOptions.AllContents && !_hasPredicate && _rangeAddresses.Count == 1
+            && _rangeAddresses[0].Sheet is { } ws && ws.Internals.PendingCells is { } lazy
+            && _rangeAddresses[0].FirstAddress.RowNumber == 1 && _rangeAddresses[0].FirstAddress.ColumnNumber == 1
+            && _rangeAddresses[0].LastAddress.RowNumber == XLHelper.MaxRowNumber && _rangeAddresses[0].LastAddress.ColumnNumber == XLHelper.MaxColumnNumber)
+            return GetLazyThenModel(ws, lazy).GetEnumerator();
+
         return GetCells().GetEnumerator();
+    }
+
+    private IEnumerable<IXLCell> GetLazyThenModel(XLWorksheet ws, XLibur.Excel.IO.WorksheetSheetDataReader.LazySheet lazy)
+    {
+        var scanner = lazy.Scan();
+        int lastRow = 0, lastCol = 0;
+        try
+        {
+            while (ws.Internals.HasPendingCells && scanner.Next())
+            {
+                var recs = scanner.Recs;
+                for (var i = 0; i < scanner.Count; i++)
+                {
+                    if (!ws.Internals.HasPendingCells)
+                        goto model;
+                    lastRow = recs[i].Row;
+                    lastCol = recs[i].Col;
+                    yield return new XLibur.Excel.IO.H5.XLLazyCell(ws, in recs[i]);
+                }
+            }
+
+            if (ws.Internals.HasPendingCells)
+                yield break;
+        }
+        finally
+        {
+            scanner.Close();
+        }
+
+        model:
+        // The sheet materialised under the walk: the rest comes from the model.
+        if (lastCol < XLHelper.MaxColumnNumber)
+            foreach (var c in GetUsedCellsInRange(new XLRangeAddress(new XLAddress(ws, lastRow, lastCol + 1, false, false), new XLAddress(ws, lastRow, XLHelper.MaxColumnNumber, false, false)), ws, Enumerable.Empty<Point>()))
+                yield return c;
+        if (lastRow < XLHelper.MaxRowNumber)
+            foreach (var c in GetUsedCellsInRange(new XLRangeAddress(new XLAddress(ws, lastRow + 1, 1, false, false), new XLAddress(ws, XLHelper.MaxRowNumber, XLHelper.MaxColumnNumber, false, false)), ws, Enumerable.Empty<Point>()))
+                yield return c;
     }
 
     IEnumerator IEnumerable.GetEnumerator()

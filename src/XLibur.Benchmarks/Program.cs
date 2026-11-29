@@ -40,6 +40,7 @@ if (args.Length > 0 && args[0].Equals("profile", StringComparison.OrdinalIgnoreC
     // case-insensitive match the eleven separate OrdinalIgnoreCase comparisons gave.
     switch (args.Length > 1 ? args[1].ToLowerInvariant() : string.Empty)
     {
+        case "h5": H5Profile.Run(args); break;
         case "alloc": SaveAllocationProfile.Run(); break;
         case "create": CreatePhaseProbe.Run(); break;
         case "streaming": StreamingMemoryProfile.Run(args); break;

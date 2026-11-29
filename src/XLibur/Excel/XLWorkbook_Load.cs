@@ -47,8 +47,20 @@ public partial class XLWorkbook
         LoadPackage(() => SpreadsheetDocument.Open(fileName, false));
     }
 
+    /// <summary>THROWAWAY H5: the package bytes a "zip" lazy sheet inflates its cells from again.</summary>
+    internal byte[]? H5PackageBytes;
+
     private void LoadSheets(Stream stream)
     {
+        if (WorksheetSheetDataReader.H5Mode == "zip" && stream.CanSeek)
+        {
+            var at = stream.Position;
+            var copy = new byte[stream.Length - at];
+            stream.ReadExactly(copy);
+            stream.Position = at;
+            H5PackageBytes = copy;
+        }
+
         if (TryLoadFromReadOnlyPackage(stream))
             return;
 
@@ -567,7 +579,8 @@ public partial class XLWorkbook
 
             // Before anything else writes a cell: loading a table, for one, names empty header cells
             // after their fields, and the file's cells do not hold those names.
-            ws.RecordLoadedCells();
+            if (!ws.Internals.HasPendingCells)
+                ws.RecordLoadedCells();
 
             // Hydrate in-cell images from rich data metadata
             LoadRichValueImages(context, ws);
@@ -681,6 +694,40 @@ public partial class XLWorkbook
                            worksheetPart.Features, new OpenXmlPartReaderOptions { CloseStream = true }))
                 {
                     LoadStructuralElements(reader, in elementContext);
+                }
+
+                var h5 = WorksheetSheetDataReader.H5Mode;
+                if (h5 == "zip" && elementContext.Workbook.H5PackageBytes is { } pkg && !sheetDataContext.Use1904DateSystem)
+                {
+                    elementContext.Worksheet.Internals.PendingCells = new WorksheetSheetDataReader.LazySheet(
+                        pkg, elementContext.Part.Uri.OriginalString.TrimStart('/'), prefix, x14ac, in sheetDataContext, in sheetDataState);
+                    elementContext.Worksheet.KeepPartWithoutSheetData(withoutSheetData);
+                    return true;
+                }
+
+                if (h5 is "copy" or "pooled" && !sheetDataContext.Use1904DateSystem)
+                {
+                    // THROWAWAY H5: keep the cells as bytes; the first touch of the cells or rows loads them.
+                    byte[] held;
+                    int start, end;
+                    if (h5 == "pooled")
+                    {
+                        held = partBuffer.DetachBuffer();
+                        start = sd.StartTagEnd;
+                        end = sd.End;
+                    }
+                    else
+                    {
+                        held = xml[sd.StartTagEnd..sd.End].ToArray();
+                        start = 0;
+                        end = held.Length;
+                    }
+
+                    WorksheetSheetDataReader.LazySheet.Log("lazy");
+                    elementContext.Worksheet.Internals.PendingCells = new WorksheetSheetDataReader.LazySheet(
+                        held, start, end, h5 == "pooled", prefix, x14ac, in sheetDataContext, in sheetDataState);
+                    elementContext.Worksheet.KeepPartWithoutSheetData(withoutSheetData);
+                    return true;
                 }
 
                 WorksheetSheetDataReader.LoadSheetDataBytes(xml[sd.StartTagEnd..sd.End], prefix, x14ac, in sheetDataContext, ref sheetDataState);

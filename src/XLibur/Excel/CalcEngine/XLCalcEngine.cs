@@ -205,6 +205,10 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     {
         foreach (var sheet in workbook.WorksheetsInternal)
         {
+            // THROWAWAY H5: a sheet whose cells are still bytes may hold a clean formula.
+            if (sheet.Internals.HasPendingCells)
+                return true;
+
             using var enumerator = sheet.Internals.CellsCollection.FormulaSlice.GetForwardEnumerator(Area.Full);
             while (enumerator.MoveNext())
             {

@@ -108,7 +108,8 @@ internal static partial class WorksheetSheetDataReader
                 var formulaSlice = cellsCollection.FormulaSlice;
                 if (c.FType == 0)
                 {
-                    formula = XLCellFormula.NormalA1(text);
+                    // H1 spike wired into the H4 sink, so "eager + H1" is measurable on the scanner path.
+                    formula = FormulaRuns.Enabled ? FormulaRuns.LoadNormal(ws, text, cellAddress) : XLCellFormula.NormalA1(text);
                     formulaSlice.SetDuringLoad(cellAddress, formula);
                 }
                 else if (c.FType == 2 && c.FRef is not null)
