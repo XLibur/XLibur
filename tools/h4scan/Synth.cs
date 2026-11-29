@@ -52,6 +52,9 @@ static class Synth
         ("]]> in text", "<row r=\"1\"><c r=\"A1\" t=\"str\"><v>a]]>b</v></c></row>"),
         ("unknown entity", "<row r=\"1\"><c r=\"A1\" t=\"str\"><v>&nbsp;</v></c></row>"),
         ("text between cells", "<row r=\"1\">junk<c r=\"A1\"><v>1</v></c></row>"),
+        ("leading-zero ref", "<row r=\"1\"><c r=\"A01\"><v>1</v></c></row>"),
+        ("ref over sheet limit", "<row r=\"1\"><c r=\"XFE1\"><v>1</v></c></row>"),
+        ("closing tag with whitespace", "<row r=\"1\"><c r=\"A1\"><v>1</v></c></row ><row r=\"2\"><c r=\"A2\"><v>2</v></c></row\r\n>"),
         ("lowercase ref", "<row r=\"1\"><c r=\"a1\"><v>1</v></c></row>"),
         ("bad t", "<row r=\"1\"><c r=\"A1\" t=\"zz\"><v>1</v></c></row>"),
         ("mismatched end tag", "<row r=\"1\"><c r=\"A1\"><v>1</v></cc></row>"),
@@ -64,12 +67,34 @@ static class Synth
         ("Strict namespace", "<worksheet xmlns=\"http://purl.oclc.org/ooxml/spreadsheetml/main\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"),
         ("unprefixed c inside x:sheetData", "<x:worksheet xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><x:sheetData><x:row r=\"1\"><c r=\"A1\"><v>1</v></c></x:row></x:sheetData></x:worksheet>"),
         ("BOM", "﻿<?xml version=\"1.0\" encoding=\"UTF-8\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"),
+        ("single-quoted x14ac decl", "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:q='http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac'><sheetData><row r=\"1\" q:dyDescent=\"0.25\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"),
         ("other x14ac prefix", "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:q=\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\"><sheetData><row r=\"1\" q:dyDescent=\"0.3\" x14ac:dyDescent=\"9\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"),
         ("comment before sheetData", "<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><!-- c --><sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row></sheetData></worksheet>"),
     };
 
+    sealed class FirstRowSink(Func<long> pos) : ISink
+    {
+        public long AtFirstRow = -1;
+        public void Row(int rowIndex, int explicitR, double dyDescent, double ht, int style) { if (AtFirstRow < 0) AtFirstRow = pos(); }
+        public void Cell(in CellTok cell) { }
+    }
+
+    /// <summary>Rows that close as "</row >" must still stream: the first row is emitted long before EOF.</summary>
+    static void StreamsWithSpacedClose()
+    {
+        var sb = new StringBuilder(Root);
+        for (var r = 1; r <= 4000; r++) sb.Append($"<row r=\"{r}\"><c r=\"A{r}\"><v>{r}</v></c></row >");
+        var bytes = Encoding.UTF8.GetBytes(sb.Append(End).ToString());
+        var ms = new System.IO.MemoryStream(bytes);
+        var sink = new FirstRowSink(() => ms.Position);
+        var st = Part.ScanStream(ms, 256, new ScanContext(), ref sink);
+        var ok = st == ScanStatus.Done && sink.AtFirstRow > 0 && sink.AtFirstRow < bytes.Length / 10;
+        Console.WriteLine($"{"streams '</row >' rows",-34} {(ok ? "OK" : "FAIL")}: {st}, first row after {sink.AtFirstRow} of {bytes.Length} bytes");
+    }
+
     public static void Run()
     {
+        StreamsWithSpacedClose();
         var all = Cases.Select(c => (c.Name, Doc: Root + c.Body + End)).Concat(Whole).ToList();
         all.Add(("invalid UTF-8", null!));
         foreach (var (name, doc) in all)

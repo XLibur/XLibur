@@ -67,11 +67,12 @@ public static class Num
     public static bool TryParseRef(ReadOnlySpan<char> s, out int row, out int col)
     {
         row = col = 0; var i = 0;
-        while (i < s.Length && (uint)((s[i] | 0x20) - 'a') <= 25) { col = col * 26 + ((s[i] | 0x20) - 'a' + 1); i++; }
-        if (i == 0 || i > 3 || i == s.Length) return false;
+        // Mirrors Point.TryParse (internal to XLibur): upper-case letters only, no leading zero, sheet limits.
+        while (i < s.Length && (uint)(s[i] - 'A') <= 25) { col = col * 26 + (s[i] - 'A' + 1); i++; }
+        if (i == 0 || i > 3 || i == s.Length || s[i] == '0') return false;
         var ds = i;
         while (i < s.Length && (uint)(s[i] - '0') <= 9) { row = row * 10 + (s[i] - '0'); i++; }
-        return i == s.Length && i - ds <= 7 && row > 0;
+        return i == s.Length && i - ds <= 7 && row is > 0 and <= 1_048_576 && col <= 16_384;
     }
 }
 

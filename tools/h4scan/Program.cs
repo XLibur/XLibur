@@ -92,7 +92,22 @@ static class Part
         return buf;
     }
 
-    static readonly byte[] X14ac = Encoding.ASCII.GetBytes("\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\"");
+    static readonly byte[] X14ac = Encoding.ASCII.GetBytes("http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac");
+
+    /// <summary>Index of the x14ac namespace URI used as a whole attribute value in either quote style, or -1.</summary>
+    static int FindX14acValue(ReadOnlySpan<byte> pre)
+    {
+        var from = 0;
+        while (true)
+        {
+            var at = pre[from..].IndexOf(X14ac);
+            if (at < 0) return -1;
+            at += from;
+            var end = at + X14ac.Length;
+            if (at > 0 && pre[at - 1] is (byte)'"' or (byte)'\'' && end < pre.Length && pre[end] == pre[at - 1]) return at - 1;
+            from = at + 1;
+        }
+    }
 
     /// <summary>Finds the sheetData start tag in the preamble; content starts after it. -1 not found, -2 need more, -3 refused.</summary>
     public static int LocateContent(ReadOnlySpan<byte> xml, ScanContext ctx, out bool emptySheetData)
@@ -119,7 +134,7 @@ static class Part
             gt += at;
             emptySheetData = xml[gt - 1] == (byte)'/';
             // x14ac prefix from the declarations ahead of the cells
-            var x = pre.IndexOf(X14ac);
+            var x = FindX14acValue(pre);
             if (x > 0)
             {
                 var eq = x - 1; var k = eq - 1;

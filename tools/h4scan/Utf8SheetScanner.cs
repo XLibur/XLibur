@@ -35,8 +35,8 @@ public static class Utf8SheetScanner
         var p = ctx.Prefix;
         consumed = 0;
         var pos = 0;
-        Span<byte> rowEnd = stackalloc byte[p.Length + 6];
-        "</"u8.CopyTo(rowEnd); p.CopyTo(rowEnd[2..]); "row>"u8.CopyTo(rowEnd[(2 + p.Length)..]);
+        Span<byte> rowEnd = stackalloc byte[p.Length + 5];
+        "</"u8.CopyTo(rowEnd); p.CopyTo(rowEnd[2..]); "row"u8.CopyTo(rowEnd[(2 + p.Length)..]);
 
         while (true)
         {
@@ -67,9 +67,14 @@ public static class Utf8SheetScanner
             if (!selfClosed && !isFinal)
             {
                 // Streaming: emit nothing until the whole row is in the buffer.
+                // rowEnd is the name only ("</p:row"); the closing tag may be "</p:row >" as ScanCells accepts.
                 var e = buf[(startTagEnd + 1)..].IndexOf(rowEnd);
                 if (e < 0) return NeedMore(out consumed, pos);
-                rowLimit = startTagEnd + 1 + e + rowEnd.Length;
+                var afterName = startTagEnd + 1 + e + rowEnd.Length;
+                var gtAt = SkipWs(buf, afterName);
+                if (gtAt >= buf.Length) return NeedMore(out consumed, pos);
+                // Anything but '>' here (e.g. "</p:rowx") is for ScanCells to refuse; do not look further and buffer on.
+                rowLimit = buf[gtAt] == (byte)'>' ? gtAt + 1 : afterName;
             }
 
             // Row attributes.
@@ -278,6 +283,7 @@ public static class Utf8SheetScanner
                     if ((seen & 1) != 0) return false; seen |= 1;
                     int col = 0, row = 0, letters = 0, digits = 0;
                     while ((uint)i < (uint)s.Length && (uint)(s[i] - 'A') <= 25) { col = col * 26 + (s[i] - 'A' + 1); i++; letters++; }
+                    if ((uint)i >= (uint)s.Length || s[i] == (byte)'0') return false;   // Point.Parse: no leading zero in the row
                     while ((uint)i < (uint)s.Length && (uint)(s[i] - '0') <= 9) { row = row * 10 + (s[i] - '0'); i++; digits++; }
                     if (letters is 0 or > 3 || digits is 0 or > 7 || row is 0 or > 1_048_576 || col > 16_384) return false;
                     c.Row = row; c.Col = col;
@@ -483,8 +489,8 @@ public static class Utf8SheetScanner
     static bool TryRef(ReadOnlySpan<byte> s, out int row, out int col)
     {
         row = col = 0; var i = 0;
-        while (i < s.Length && (uint)((s[i] | 0x20) - 'a') <= 25) { col = col * 26 + ((s[i] | 0x20) - 'a' + 1); i++; }
-        if (i == 0 || i > 3 || i == s.Length) return false;
+        while (i < s.Length && (uint)(s[i] - 'A') <= 25) { col = col * 26 + (s[i] - 'A' + 1); i++; }
+        if (i == 0 || i > 3 || i == s.Length || s[i] == (byte)'0') return false;   // Point.Parse: upper case, no leading zero
         var ds = i;
         while (i < s.Length && (uint)(s[i] - '0') <= 9) { row = row * 10 + (s[i] - '0'); i++; }
         return i == s.Length && i - ds <= 7 && row is > 0 and <= 1_048_576 && col <= 16_384;
