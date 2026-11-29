@@ -156,6 +156,10 @@ public static class RecalcOnReadProfile
         var formulas = ws.Internals.CellsCollection.FormulaSlice;
         var points = Enumerable.Range(1, Rows).Select(row => new Point(row, FormulaColumn)).ToArray();
         var cells = points.Select(p => formulas.Get(p)!).ToArray();
+
+        // Read the column once, outside the timed rounds, so parsing and first-use allocations are not in round 0.
+        foreach (var point in points)
+            ws.EvaluateIfDirty(point);
         for (var round = 0; round < rounds; round++)
         {
             foreach (var formula in cells)
