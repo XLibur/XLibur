@@ -2,7 +2,7 @@ using System.Collections.Generic;
 
 namespace XLibur.Excel;
 
-internal sealed class XLStylizedEmpty : XLStylizedBase, IXLStylized
+internal sealed class XLStylizedEmpty : XLStyleHolderBase, IXLStylized
 {
     public XLStylizedEmpty(IXLStyle? defaultStyle)
         : base((defaultStyle as XLStyle)?.Value)

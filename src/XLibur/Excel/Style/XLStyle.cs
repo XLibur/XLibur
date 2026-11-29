@@ -325,6 +325,9 @@ internal sealed class XLStyle : IXLStyle
     /// </summary>
     internal bool IsCellContainer => _container is XLCell;
 
+    /// <summary>The cell this style is the facade of, or <c>null</c> for any other container.</summary>
+    internal XLCell? CellContainer => _container as XLCell;
+
     /// <summary>
     /// Whether a component setter may skip a value equal to the one this style already holds.
     /// </summary>

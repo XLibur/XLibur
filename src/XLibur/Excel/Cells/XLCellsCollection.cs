@@ -167,8 +167,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// <summary>
     /// Direct-mapped cache of recently vended cell wrappers. An <see cref="XLCell"/> is a stateless
     /// handle over (collection, point) — all cell data lives in the slices — so returning the same
-    /// instance twice for the same point is equivalent to returning two, and lets the caller reuse
-    /// the <c>XLStyle</c> that <see cref="XLStylizedBase.InnerStyle"/> caches on it.
+    /// instance twice for the same point is equivalent to returning two.
     /// </summary>
     /// <remarks>
     /// Thread-safety: entries are single reference reads/writes, and the point is read back off the
@@ -181,6 +180,15 @@ internal sealed class XLCellsCollection : IWorkbookListener
 
     private readonly XLCell?[] _cellCache = new XLCell?[CellCacheSize];
 
+    /// <summary>
+    /// Direct-mapped cache of the <see cref="XLStyle"/> facades of recently styled cells, keyed by
+    /// point like <see cref="_cellCache"/>. The cell wrapper has no field for its facade, which keeps
+    /// every wrapper that <c>CellsUsed()</c> yields 8 bytes smaller; this cache keeps the common
+    /// <c>cell.Style.X = ...; cell.Style.Y = ...</c> pattern on one facade. Any wrapper of the same
+    /// point may share the facade, because the wrappers are equivalent.
+    /// </summary>
+    private readonly XLStyle?[] _styleCache = new XLStyle?[CellCacheSize];
+
     internal XLCell GetCell(Point address)
     {
         var slot = (int)address.PackedValue & CellCacheMask;
@@ -191,6 +199,22 @@ internal sealed class XLCellsCollection : IWorkbookListener
         var cell = new XLCell(_ws, address);
         _cellCache[slot] = cell;
         return cell;
+    }
+
+    internal XLStyle GetCellStyle(XLCell cell)
+    {
+        var point = cell.SheetPoint;
+        var slot = (int)point.PackedValue & CellCacheMask;
+        var cached = _styleCache[slot];
+        if (cached?.CellContainer is { } owner && owner.SheetPoint.Equals(point))
+        {
+            cached.SyncValue(cell.StyleValue);
+            return cached;
+        }
+
+        var style = new XLStyle(cell, cell.StyleValue);
+        _styleCache[slot] = style;
+        return style;
     }
 
     /// <summary>
