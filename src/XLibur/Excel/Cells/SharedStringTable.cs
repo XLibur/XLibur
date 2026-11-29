@@ -34,6 +34,13 @@ internal sealed class SharedStringTable
     private bool _fileIndicesIncomplete;
 
     /// <summary>
+    /// While a workbook loads, slot i holds one more than the id of the text loaded from item i of
+    /// the file's shared string table, or 0 before a cell has used item i. See
+    /// <see cref="IncreaseRefForFileText"/>. Null once the load ends.
+    /// </summary>
+    private int[]? _idsByFileIndex;
+
+    /// <summary>
     /// Number of texts the table holds reference to.
     /// </summary>
     internal int Count => _table.Count - _freeIds.Count;
@@ -50,13 +57,15 @@ internal sealed class SharedStringTable
     }
 
     /// <summary>
-    /// Pre-size internal data structures to avoid repeated resizing during bulk inserts.
+    /// Prepares the table for a load whose file lists <paramref name="fileTextCount"/> shared
+    /// texts: pre-sizes it for them, and starts the map <see cref="IncreaseRefForFileText"/> keeps.
+    /// <see cref="TrimExcess"/> ends the load.
     /// </summary>
-    /// <param name="capacity">Expected number of unique strings.</param>
-    internal void EnsureCapacity(int capacity)
+    internal void BeginLoad(int fileTextCount)
     {
-        _table.EnsureCapacity(capacity);
-        _reverseDict.EnsureCapacity(capacity);
+        _table.EnsureCapacity(fileTextCount);
+        _reverseDict.EnsureCapacity(fileTextCount);
+        _idsByFileIndex = new int[fileTextCount];
     }
 
     /// <summary>
@@ -64,6 +73,7 @@ internal sealed class SharedStringTable
     /// </summary>
     internal void TrimExcess()
     {
+        _idsByFileIndex = null;
         _table.TrimExcess();
         _reverseDict.TrimExcess();
         _freeIds.TrimExcess();
@@ -128,6 +138,39 @@ internal sealed class SharedStringTable
         _table[id] = new Entry(Text.Empty, 0);
         _freeIds.Add(id);
         _reverseDict.Remove(entry.Text);
+    }
+
+    /// <summary>
+    /// <see cref="IncreaseRef(string, bool)"/> then <see cref="RecordFileIndex"/> for a shared text
+    /// a cell loaded from item <paramref name="fileIndex"/> of the file's shared string table.
+    /// </summary>
+    /// <remarks>
+    /// Cells repeat file items: in a typical export most text cells name an item an earlier cell
+    /// named. Such a cell takes the id that earlier cell got, without hashing the text again, when
+    /// the entry still holds that text loaded from that item. Then both calls would only have added
+    /// one reference. Any other cell takes the general path.
+    /// </remarks>
+    internal int IncreaseRefForFileText(string text, int fileIndex)
+    {
+        var ids = _idsByFileIndex;
+        if (ids is not null && (uint)fileIndex < (uint)ids.Length && ids[fileIndex] > 0)
+        {
+            var known = ids[fileIndex] - 1;
+            var entry = _table[known];
+            if (entry.FileIndex == fileIndex && !entry.Text.Inline && entry.Text.Value is string loaded
+                && string.Equals(loaded, text))
+            {
+                _table[known] = new Entry(entry.Text, entry.RefCount + 1, entry.FileIndex);
+                return known;
+            }
+        }
+
+        var id = IncreaseRef(text, inline: false);
+        RecordFileIndex(id, fileIndex);
+        if (ids is not null && (uint)fileIndex < (uint)ids.Length)
+            ids[fileIndex] = id + 1;
+
+        return id;
     }
 
     /// <summary>

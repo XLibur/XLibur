@@ -252,8 +252,7 @@ internal sealed class ValueSlice : ISlice
     /// </summary>
     internal void SetSharedTextDuringLoad(Point point, string text, int fileIndex)
     {
-        var id = _sst.IncreaseRef(text, inline: false);
-        _sst.RecordFileIndex(id, fileIndex);
+        var id = _sst.IncreaseRefForFileText(text, fileIndex);
 
         var content = new XLValueSliceContent(id, XLDataType.Text, inline: false);
         _values.SetNonDefault(point, in content);

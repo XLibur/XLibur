@@ -232,10 +232,8 @@ public partial class XLWorkbook
         {
             sharedStrings = SharedStringReader.Read(shareStringPart);
 
-            // Pre-size the workbook's internal SST to avoid repeated resizing
-            // as cell values reference these strings during sheet loading.
             if (sharedStrings.Length > 0)
-                SharedStringTable.EnsureCapacity(sharedStrings.Length);
+                SharedStringTable.BeginLoad(sharedStrings.Length);
         }
 
         LoadWorkbookTheme(workbookPart.ThemePart, this);
