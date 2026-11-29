@@ -112,7 +112,7 @@ the declared prefixes checked for every prefixed attribute.
 - `h4scan synth`: 51 hand-written constructs. All accepted cases are identical, except `<is>`, which differs
   only in how the span is serialised. The two lenient cases are listed above.
 - The full `XLibur.Tests` suite on `scratch/h4-proto` with the scanner on (`XLIBUR_H4_SCAN=validated`):
-  7,134 sheet loads took the scanner and 139 fell back. The suite caught one real defect: the canonical parser
-  accepted `A1048577`. With that fixed, 18,786 tests pass.
+  the suite caught one real defect, a canonical parser that accepted `A1048577`. With that fixed, 18,786 tests
+  pass, 0 fail; 7,133 sheet loads took the scanner and 140 fell back to the `XmlReader` path.
 - The fixture's cell-by-cell content hash (address, type, value or formula, number format, bold) is identical
   across base, buffered and scanner loads, and the checksum is 8,737,707.
