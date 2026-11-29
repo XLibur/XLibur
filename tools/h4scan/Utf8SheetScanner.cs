@@ -279,7 +279,7 @@ public static class Utf8SheetScanner
                     int col = 0, row = 0, letters = 0, digits = 0;
                     while ((uint)i < (uint)s.Length && (uint)(s[i] - 'A') <= 25) { col = col * 26 + (s[i] - 'A' + 1); i++; letters++; }
                     while ((uint)i < (uint)s.Length && (uint)(s[i] - '0') <= 9) { row = row * 10 + (s[i] - '0'); i++; digits++; }
-                    if (letters is 0 or > 3 || digits is 0 or > 7 || row == 0) return false;
+                    if (letters is 0 or > 3 || digits is 0 or > 7 || row is 0 or > 1_048_576 || col > 16_384) return false;
                     c.Row = row; c.Col = col;
                     break;
                 }
@@ -487,7 +487,7 @@ public static class Utf8SheetScanner
         if (i == 0 || i > 3 || i == s.Length) return false;
         var ds = i;
         while (i < s.Length && (uint)(s[i] - '0') <= 9) { row = row * 10 + (s[i] - '0'); i++; }
-        return i == s.Length && i - ds <= 7 && row > 0;
+        return i == s.Length && i - ds <= 7 && row is > 0 and <= 1_048_576 && col <= 16_384;
     }
 
     [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
