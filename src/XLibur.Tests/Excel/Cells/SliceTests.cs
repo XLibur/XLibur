@@ -16,6 +16,38 @@ public class SliceTests
     }
 
     [Test]
+    public async Task Rows_Below_A_Dense_Row_Hold_Only_Their_Own_Cells()
+    {
+        // Row 1 is dense. The rows below it are narrower, start to its right, grow past it, or
+        // turn wide, and each must read back exactly the cells written to it.
+        var slice = new Slice<int>();
+        for (var column = 1; column <= 15; column++)
+            slice.Set(1, column, column);
+
+        slice.Set(2, 1, 100);
+        slice.Set(3, 5, 300);
+        for (var column = 1; column <= 20; column++)
+            slice.Set(4, column, 400 + column);
+        slice.Set(5, 1, 500);
+        slice.Set(5, 40, 540);
+
+        for (var column = 1; column <= 15; column++)
+            await Assert.That(slice[1, column]).IsEqualTo(column);
+        await Assert.That(slice[2, 1]).IsEqualTo(100);
+        await Assert.That(slice[2, 2]).IsEqualTo(0);
+        await Assert.That(slice[2, 15]).IsEqualTo(0);
+        await Assert.That(slice[3, 5]).IsEqualTo(300);
+        await Assert.That(slice[3, 1]).IsEqualTo(0);
+        for (var column = 1; column <= 20; column++)
+            await Assert.That(slice[4, column]).IsEqualTo(400 + column);
+        await Assert.That(slice[5, 1]).IsEqualTo(500);
+        await Assert.That(slice[5, 40]).IsEqualTo(540);
+        await Assert.That(slice[5, 2]).IsEqualTo(0);
+        await Assert.That(slice.UsedRows).IsEquivalentTo([1, 2, 3, 4, 5]);
+        await Assert.That(slice.MaxColumn).IsEqualTo(40);
+    }
+
+    [Test]
     public async Task Setting_Value_To_Default_Clears_Element()
     {
         var slice = new Slice<int>();
