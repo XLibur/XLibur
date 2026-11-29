@@ -1,3 +1,4 @@
+using System;
 using XLibur.Excel;
 using XLibur.Excel.Coordinates;
 using System.Threading.Tasks;
@@ -45,6 +46,73 @@ public class SliceTests
         await Assert.That(slice[5, 2]).IsEqualTo(0);
         await Assert.That(slice.UsedRows).IsEquivalentTo([1, 2, 3, 4, 5]);
         await Assert.That(slice.MaxColumn).IsEqualTo(40);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_Row_Below_A_Dense_Row_Allocates_Its_Array_Once(bool loadPath)
+    {
+        // Only the row above differs between the two measurements.
+        var underDenseRow = AllocatedWritingRow(loadPath, rowAbove: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], firstColumn: 1, lastColumn: 15);
+        var underEmptyRow = AllocatedWritingRow(loadPath, rowAbove: [], firstColumn: 1, lastColumn: 15);
+
+        // A 15-column row grows its array 4, 8, 16 without a hint and starts at 16 with one.
+        await Assert.That(underDenseRow).IsLessThan(underEmptyRow);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_Row_Below_A_Sparse_Row_Sizes_Itself(bool loadPath)
+    {
+        // Row 1 spans 16 slots but holds 2 values, so it gives no hint.
+        var underSparseRow = AllocatedWritingRow(loadPath, rowAbove: [1, 15], firstColumn: 1, lastColumn: 15);
+        var underEmptyRow = AllocatedWritingRow(loadPath, rowAbove: [], firstColumn: 1, lastColumn: 15);
+
+        await Assert.That(underSparseRow).IsEqualTo(underEmptyRow);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_Row_Starting_Right_Of_A_Dense_Row_Sizes_Itself(bool loadPath)
+    {
+        // Row 2 holds columns 5 to 7, so it needs 8 slots, not the 16 of the row above.
+        var underDenseRow = AllocatedWritingRow(loadPath, rowAbove: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], firstColumn: 5, lastColumn: 7);
+        var underEmptyRow = AllocatedWritingRow(loadPath, rowAbove: [], firstColumn: 5, lastColumn: 7);
+
+        await Assert.That(underDenseRow).IsEqualTo(underEmptyRow);
+    }
+
+    /// <summary>
+    /// Bytes this thread allocates writing columns <paramref name="firstColumn"/> to <paramref name="lastColumn"/> of row 2, below a
+    /// row 1 holding <paramref name="rowAbove"/>. Row 40 fills columns 1 to 15, so no column is new, and
+    /// row 30 is written first to pay one-time costs outside the measurement.
+    /// </summary>
+    private static long AllocatedWritingRow(bool loadPath, int[] rowAbove, int firstColumn, int lastColumn)
+    {
+        var slice = new Slice<int>();
+        foreach (var column in rowAbove)
+            slice.Set(1, column, column);
+        for (var column = 1; column <= 15; column++)
+            slice.Set(40, column, column);
+        WriteRow(slice, loadPath, 30, firstColumn, lastColumn);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        WriteRow(slice, loadPath, 2, firstColumn, lastColumn);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    private static void WriteRow(Slice<int> slice, bool loadPath, int row, int firstColumn, int lastColumn)
+    {
+        for (var column = firstColumn; column <= lastColumn; column++)
+        {
+            if (loadPath)
+                slice.SetNonDefault(row, column, column);
+            else
+                slice.Set(row, column, column);
+        }
     }
 
     [Test]
