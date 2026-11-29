@@ -5,7 +5,7 @@ using XLibur.Extensions;
 
 namespace XLibur.Excel.Rows;
 
-internal sealed class XLRows : XLStylizedBase, IXLRows, IXLStylized
+internal sealed class XLRows : XLStyleHolderBase, IXLRows, IXLStylized
 {
     private readonly List<XLRow> _rowsCollection = [];
     private readonly XLWorksheet? _worksheet;

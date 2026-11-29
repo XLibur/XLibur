@@ -37,8 +37,11 @@ internal sealed class XLAlignment : IXLAlignment
     {
         get
         {
+            // A cell's facade reads the cell's current value: see XLStyle.Value.
             var pending = _style.Pending;
-            return pending is null ? _value.Key : pending.Alignment;
+            if (pending is not null)
+                return pending.Alignment;
+            return _style.IsCellContainer ? _style.Value.Alignment.Key : _value.Key;
         }
         set => _value = XLAlignmentValue.FromKey(ref value);
     }
@@ -314,14 +317,13 @@ internal sealed class XLAlignment : IXLAlignment
     /// <c>Key</c> first would run a repository lookup -- hashing the key and probing a dictionary --
     /// whose result is then thrown away: on a transition-cache hit <c>ModifyAlignment</c> never needs the
     /// component value at all, and on a miss it interns the component anyway inside
-    /// <c>XLStyleValue.FromKey</c>. Taking the interned value back off the resulting style instead
-    /// leaves the facade just as correct for later reads, at no lookup. Measured over 20,000 cells
+    /// <c>XLStyleValue.FromKey</c>. The facade keeps no copy of
+    /// the result: on a cell it reads the cell's current value. Measured over 20,000 cells
     /// setting one property each, this was the single largest cost on the per-cell styling path.
     /// </remarks>
     private void SetKey(XLAlignmentKey newKey)
     {
         _style.ModifyAlignment(newKey);
-        _value = _style.Value.Alignment;
     }
 
     /// <remarks>

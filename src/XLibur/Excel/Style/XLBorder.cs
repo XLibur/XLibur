@@ -125,7 +125,15 @@ internal sealed class XLBorder : IXLBorder
         get
         {
             var pending = _style.Pending;
-            return pending is null ? _value.Key : pending.Border;
+            if (pending is not null)
+                return pending.Border;
+
+            // A cell's facade reads the cell's current value (see XLStyle.Value). It still keeps
+            // its own copy, which tells a move this facade did not make - another facade's write -
+            // from one it did, so that SyncValue drops the colours pending against the old value.
+            if (_style.IsCellContainer && _style.Value.Border is var current && !ReferenceEquals(current, _value))
+                SyncValue(current);
+            return _value.Key;
         }
     }
 

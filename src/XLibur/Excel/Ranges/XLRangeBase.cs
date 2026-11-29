@@ -11,7 +11,7 @@ using XLibur.Extensions;
 
 namespace XLibur.Excel;
 
-internal abstract class XLRangeBase : XLStylizedBase, IXLRangeBase, IXLStylized
+internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStylized
 {
     #region Fields
 

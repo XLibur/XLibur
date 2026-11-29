@@ -88,6 +88,10 @@ public interface IXLRangeBase : IXLAddressable
     /// <summary>
     ///   Returns the collection of cells that have a value. Formats are ignored.
     /// </summary>
+    /// <remarks>
+    ///   Each cell is a new <see cref="IXLCell"/> object. To read every value of a worksheet without
+    ///   allocating one per cell, use <see cref="IXLWorksheet.EnumerateUsedCells"/>.
+    /// </remarks>
     IXLCells CellsUsed();
 
     /// <summary>

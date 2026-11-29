@@ -65,8 +65,11 @@ internal sealed class XLFont : IXLFont
     {
         get
         {
+            // A cell's facade reads the cell's current value: see XLStyle.Value.
             var pending = _style.Pending;
-            return pending is null ? _value.Key : pending.Font;
+            if (pending is not null)
+                return pending.Font;
+            return _style.IsCellContainer ? _style.Value.Font.Key : _value.Key;
         }
         private set => _value = XLFontValue.FromKey(ref value);
     }
@@ -130,15 +133,14 @@ internal sealed class XLFont : IXLFont
     /// <c>Key</c> first would run a repository lookup -- hashing the key and probing a dictionary --
     /// whose result is then thrown away: on a transition-cache hit <c>ModifyFont</c> never needs the
     /// component value at all, and on a miss it interns the component anyway inside
-    /// <c>XLStyleValue.FromKey</c>. Taking the interned value back off the resulting style instead
-    /// leaves the facade just as correct for later reads, at no lookup. Measured over 20,000 cells
+    /// <c>XLStyleValue.FromKey</c>. The facade keeps no copy of
+    /// the result: on a cell it reads the cell's current value. Measured over 20,000 cells
     /// setting one property each, this was the single largest cost on the per-cell styling path.
     /// </para>
     /// </remarks>
     private void SetKey(XLFontKey newKey)
     {
         _style.ModifyFont(newKey);
-        _value = _style.Value.Font;
     }
 
     /// <summary>
