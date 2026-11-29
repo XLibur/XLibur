@@ -185,7 +185,9 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// point like <see cref="_cellCache"/>. The cell wrapper has no field for its facade, which keeps
     /// every wrapper that <c>CellsUsed()</c> yields 8 bytes smaller; this cache keeps the common
     /// <c>cell.Style.X = ...; cell.Style.Y = ...</c> pattern on one facade. Any wrapper of the same
-    /// point may share the facade, because the wrappers are equivalent.
+    /// point may share the facade, because the wrappers are equivalent. A facade reads its cell's
+    /// value live rather than holding a copy, so one evicted while the caller still holds it stays
+    /// correct beside the facade that replaced it.
     /// </summary>
     private readonly XLStyle?[] _styleCache = new XLStyle?[CellCacheSize];
 
@@ -207,10 +209,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
         var slot = (int)point.PackedValue & CellCacheMask;
         var cached = _styleCache[slot];
         if (cached?.CellContainer is { } owner && owner.SheetPoint.Equals(point))
-        {
-            cached.SyncValue(cell.StyleValue);
             return cached;
-        }
 
         var style = new XLStyle(cell, cell.StyleValue);
         _styleCache[slot] = style;
