@@ -103,6 +103,28 @@ internal sealed class A1Template
         return text;
     }
 
+    /// <summary>H1 spike: whether the A1 text at <paramref name="origin"/> is <paramref name="text"/>, without a string.</summary>
+    internal bool Matches(ReadOnlySpan<char> text, Point origin)
+    {
+        if (_maxLength > StackLimit || _slots.Length == 0)
+            return false;
+
+        Span<char> buffer = stackalloc char[StackLimit];
+        var literal = _literals[0];
+        literal.CopyTo(buffer);
+        var written = literal.Length;
+        for (var i = 0; i < _slots.Length; ++i)
+        {
+            written += _slots[i].Write(buffer[written..], origin.Row, origin.Column);
+            literal = _literals[i + 1];
+            literal.CopyTo(buffer[written..]);
+            written += literal.Length;
+        }
+
+        var rendered = buffer[..written];
+        return rendered.SequenceEqual(text) && !rendered.Contains("#REF!".AsSpan(), StringComparison.Ordinal);
+    }
+
     /// <summary>
     /// One reference of the formula. It writes what the conversion to A1 writes for the reference at a
     /// cell: the prefix and the area moved to the cell, or an error when the move puts an end of the

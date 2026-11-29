@@ -27,6 +27,12 @@ internal sealed class SharedFormulaGroup(string r1c1)
     /// <summary>The R1C1 text of the formula.</summary>
     internal string R1C1 { get; } = r1c1;
 
+    /// <summary>H1 spike: found by the loader among normal formulas, not read from a shared formula.</summary>
+    internal bool Detected { get; init; }
+
+    /// <summary>H1 spike: writes the A1 text of a detected cell on demand.</summary>
+    internal A1Template? Template { get; init; }
+
     /// <summary>
     /// Get the tree of <see cref="R1C1"/>. The first call parses it, and later calls give the same tree.
     /// </summary>

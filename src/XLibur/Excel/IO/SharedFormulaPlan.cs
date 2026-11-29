@@ -143,6 +143,7 @@ internal sealed class SharedFormulaPlan
         return formula.Type == FormulaType.Normal
                && !formula.IsDynamicArray
                && formula.TryGetShared(point, out sharedGroup!)
+               && !sharedGroup.Detected
                && !formula.A1.Contains("#REF!", StringComparison.OrdinalIgnoreCase);
     }
 

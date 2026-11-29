@@ -58,6 +58,7 @@ if (args.Length > 0 && args[0].Equals("profile", StringComparison.OrdinalIgnoreC
         case "properties": PropertiesRoundTripProfile.Run(args); break;
         case "keepsurvey": KeepPartSurvey.Run(args); break;
         case "readall": ReadAllBenchmarks.Profile(args); break;
+        case "formulaacct": FormulaAccountingProfile.Run(args); break;
         default: MemoryProfile.Run(args); break;
     }
 

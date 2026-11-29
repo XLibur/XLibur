@@ -212,6 +212,7 @@ public partial class XLWorkbook
         }
         finally
         {
+            XLibur.Excel.IO.FormulaRuns.Reset();
             CalcEngine.EndLoad(this);
         }
 

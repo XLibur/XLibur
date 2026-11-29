@@ -162,7 +162,22 @@ internal sealed class XLCellFormula
     /// <summary>
     /// Formula in A1 notation. Doesn't start with <c>=</c> sign.
     /// </summary>
-    internal string A1 { get; private set; }
+    internal string A1
+    {
+        get => _a1 ??= _shared!.Template!.ToA1(_sharedAnchor);
+        private set => _a1 = value;
+    }
+
+    private string? _a1;
+
+    /// <summary>H1 spike: a normal formula whose text a detected group writes on demand.</summary>
+    internal static XLCellFormula NormalDetected(SharedFormulaGroup group, Point anchor)
+    {
+        var formula = new XLCellFormula(null!) { Type = FormulaType.Normal };
+        formula._shared = group;
+        formula._sharedAnchor = anchor;
+        return formula;
+    }
 
     internal FormulaType Type { get; private init; }
 
