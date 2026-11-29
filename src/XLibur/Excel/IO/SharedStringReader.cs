@@ -85,12 +85,19 @@ internal static class SharedStringReader
             return [];
 
         var items = new EntryBuffer(uniqueCount);
+        try
+        {
+            reader.Read(); // Move into <sst> (first child or </sst>).
 
-        reader.Read(); // Move into <sst> (first child or </sst>).
+            ReadItems(reader, ref items);
 
-        ReadItems(reader, ref items);
-
-        return items.ToArray();
+            return items.ToArray();
+        }
+        finally
+        {
+            // A malformed part throws mid-read; hand the rented buffer back to the pool anyway.
+            items.Return();
+        }
     }
 
     /// <summary>
@@ -162,10 +169,15 @@ internal static class SharedStringReader
             return result;
         }
 
-        private void Return()
+        /// <summary>Returns the rented buffer to the pool, once; later calls do nothing.</summary>
+        internal void Return()
         {
-            if (_rented)
-                ArrayPool<SharedStringEntry>.Shared.Return(_entries, clearArray: true);
+            if (!_rented)
+                return;
+
+            ArrayPool<SharedStringEntry>.Shared.Return(_entries, clearArray: true);
+            _entries = [];
+            _rented = false;
         }
     }
 
