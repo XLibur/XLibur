@@ -333,7 +333,7 @@ internal static class WorksheetSheetDataReader
 
         var ws = context.Worksheet;
         var sheetStyle = ws.StyleValue;
-        var hasRow = ws.Internals.RowsCollection.TryGetValue(rowIndex, out var r);
+        var hasRow = ws.Internals.RawRows.TryGetValue(rowIndex, out var r);
         state.CachedRowInheritedStyle = hasRow ? r!.StyleValue : sheetStyle;
         state.CachedRowIsFormatted = hasRow && r!.IsFormatted;
         state.LastColumnNumber = 0;
@@ -374,11 +374,11 @@ internal static class WorksheetSheetDataReader
         var cellStyleValue = context.StyleCache.Resolve(cellProps.StyleIndex);
 
         var ws = context.Worksheet;
-        var cellsCollection = ws.Internals.CellsCollection;
+        ref readonly var slices = ref ws.Internals.CellsCollection.RawSlices;
         var inherited = GetInheritedStyleFast(ws, state.CachedRowInheritedStyle!, state.CachedRowIsFormatted, cellAddress.Column, context.HasColumnStyles);
         var styleMatchesInherited = ReferenceEquals(cellStyleValue, inherited);
         if (!styleMatchesInherited)
-            cellsCollection.StyleSlice.SetNonDefault(cellAddress.Row, cellAddress.Column, cellStyleValue);
+            slices.StyleSlice.SetNonDefault(cellAddress.Row, cellAddress.Column, cellStyleValue);
 
         if (cellProps.HasMisc)
         {
@@ -388,27 +388,27 @@ internal static class WorksheetSheetDataReader
                 CellMetaIndex = cellMetaIndex,
                 ValueMetaIndex = cellProps.ValueMetaIndex
             };
-            cellsCollection.MiscSlice.Set(cellAddress, in misc);
+            slices.MiscSlice.Set(cellAddress, in misc);
         }
 
         if (isEmptyCell)
         {
             // <c/> with no content. Only string-typed cells materialize an empty value.
             if (dataType == CellValues.SharedString || dataType == CellValues.String)
-                cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, false);
+                slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, false);
 
             if (styleMatchesInherited)
-                EnsureStyleForBlankCell(cellsCollection, cellAddress, cellStyleValue);
+                EnsureStyleForBlankCell(slices, cellAddress, cellStyleValue);
 
             reader.Read(); // Move past <c/>.
             return;
         }
 
         reader.Read(); // Move into the cell's children (first <f>/<v>/<is> or </c>).
-        LoadCellContentXml(reader, in context, dataType, cellAddress, cellStyleValue, ws, cellsCollection, cellMetaIndex);
+        LoadCellContentXml(reader, in context, dataType, cellAddress, cellStyleValue, ws, slices, cellMetaIndex);
 
         if (styleMatchesInherited)
-            EnsureStyleForBlankCell(cellsCollection, cellAddress, cellStyleValue);
+            EnsureStyleForBlankCell(slices, cellAddress, cellStyleValue);
 
         reader.Read(); // Move past </c>.
     }
@@ -479,7 +479,7 @@ internal static class WorksheetSheetDataReader
 #pragma warning disable S107 // One parameter per cell attribute read from sheetData
     private static void LoadCellContentXml(XmlReader reader, in SheetDataReadContext context,
         CellValues dataType, Point cellAddress, XLStyleValue cellStyleValue,
-        XLWorksheet ws, XLCellsCollection cellsCollection, uint? cellMetaIndex)
+        XLWorksheet ws, in CellSlices slices, uint? cellMetaIndex)
 #pragma warning restore S107
     {
         // Positioned on the first child of <c> or on </c>. Each child is looked for in schema order,
@@ -501,17 +501,17 @@ internal static class WorksheetSheetDataReader
         var formulaInline = formula is not null || dataType == CellValues.String;
 
         var cellValueWasSet = LoadCellValueXml(reader, in context, dataType, cellAddress, cellStyleValue,
-            cellsCollection, formulaInline);
+            slices, formulaInline);
 
         // The calc engine learns that the load left formulas clean when the load ends (#504).
         if (formula is not null && cellValueWasSet)
             formula.MarkClean();
 
         if (IsMainElement(reader, "is"))
-            LoadInlineStringXml(reader, dataType, cellsCollection, cellAddress, ws);
+            LoadInlineStringXml(reader, dataType, slices, cellAddress, ws);
 
         if (context.Use1904DateSystem && dataType == CellValues.Number)
-            Adjust1904DateSystem(cellsCollection, cellAddress);
+            Adjust1904DateSystem(slices, cellAddress);
 
         // Ensure we land on </c>: skip any unrecognized trailing child elements.
         while (MoveToChildElement(reader))
@@ -525,7 +525,7 @@ internal static class WorksheetSheetDataReader
     /// <returns>Whether the cell's value was set.</returns>
     private static bool LoadCellValueXml(XmlReader reader, in SheetDataReadContext context,
         CellValues dataType, Point cellAddress, XLStyleValue cellStyleValue,
-        XLCellsCollection cellsCollection, bool formulaInline)
+        in CellSlices slices, bool formulaInline)
     {
         if (IsMainElement(reader, "v"))
         {
@@ -533,7 +533,7 @@ internal static class WorksheetSheetDataReader
             // shared-string cases that dominate a sheet.
             var text = ReadElementContentSpan(reader, context.ValueBuffer);
 
-            SetCellValue(dataType, text, cellsCollection, cellAddress, cellStyleValue, context.Worksheet,
+            SetCellValue(dataType, text, slices, cellAddress, cellStyleValue, context.Worksheet,
                 context.SharedStrings, formulaInline, context.NumberDataTypeCache);
             SkipToTag(reader);
             return true;
@@ -541,7 +541,7 @@ internal static class WorksheetSheetDataReader
 
         if (dataType == CellValues.SharedString || dataType == CellValues.String)
         {
-            cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, formulaInline);
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, formulaInline);
             return true;
         }
 
@@ -555,7 +555,7 @@ internal static class WorksheetSheetDataReader
 
         var formulaText = reader.ReadElementContentAsString(); // Reads <f> text and moves past </f>.
 
-        var formulaSlice = ws.Internals.CellsCollection.FormulaSlice;
+        var formulaSlice = ws.Internals.CellsCollection.RawSlices.FormulaSlice;
         XLCellFormula? formula = null;
         if (attrs.Type == CellFormulaValues.Normal)
         {
@@ -705,7 +705,7 @@ internal static class WorksheetSheetDataReader
     }
 
     private static void LoadInlineStringXml(XmlReader reader, CellValues dataType,
-        XLCellsCollection cellsCollection, Point cellAddress, XLWorksheet ws)
+        in CellSlices slices, Point cellAddress, XLWorksheet ws)
     {
         if (dataType != CellValues.InlineString)
         {
@@ -713,7 +713,7 @@ internal static class WorksheetSheetDataReader
             return;
         }
 
-        cellsCollection.ValueSlice.SetShareString(cellAddress, false);
+        slices.ValueSlice.SetShareString(cellAddress, false);
 
         // Rich text / phonetics are rare; reuse the SDK DOM parsing by materializing the <is>
         // subtree. ReadOuterXml emits the in-scope default namespace, so the fragment parses in
@@ -721,7 +721,7 @@ internal static class WorksheetSheetDataReader
         var inlineString = new InlineString(reader.ReadOuterXml());
         if (inlineString.Text is not null)
         {
-            cellsCollection.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(inlineString.Text.Text));
+            slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(inlineString.Text.Text));
         }
         else if (inlineString.HasChildren)
         {
@@ -730,7 +730,7 @@ internal static class WorksheetSheetDataReader
         }
         else
         {
-            cellsCollection.ValueSlice.SetCellValue(cellAddress, string.Empty);
+            slices.ValueSlice.SetCellValue(cellAddress, string.Empty);
         }
     }
 
@@ -917,7 +917,7 @@ internal static class WorksheetSheetDataReader
     /// </summary>
 #pragma warning disable S107 // One parameter per cell attribute needed to set the value
     internal static void SetCellValue(CellValues dataType, ReadOnlySpan<char> cellValue,
-        XLCellsCollection cellsCollection, Point cellAddress, XLStyleValue cellStyleValue,
+        in CellSlices slices, Point cellAddress, XLStyleValue cellStyleValue,
         XLWorksheet ws, SharedStringEntry[]? sharedStrings, bool inline,
         Dictionary<XLNumberFormatValue, XLDataType>? numberDataTypeCache = null)
 #pragma warning restore S107
@@ -926,17 +926,17 @@ internal static class WorksheetSheetDataReader
         // String keeps the text, so it materializes one either way. Error and Date are rare enough
         // that materializing a string for them is not worth a span-based parser.
         if (dataType == CellValues.Number)
-            SetNumberCellValue(cellValue, cellsCollection, cellAddress, cellStyleValue, inline, numberDataTypeCache);
+            SetNumberCellValue(cellValue, slices, cellAddress, cellStyleValue, inline, numberDataTypeCache);
         else if (dataType == CellValues.SharedString)
-            SetSharedStringCellValue(cellValue, cellsCollection, cellAddress, cellStyleValue, ws, sharedStrings, inline);
+            SetSharedStringCellValue(cellValue, slices, cellAddress, cellStyleValue, ws, sharedStrings, inline);
         else if (dataType == CellValues.String)
-            cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, XmlEncoder.DecodeString(cellValue.ToString()), inline);
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, XmlEncoder.DecodeString(cellValue.ToString()), inline);
         else if (dataType == CellValues.Boolean)
-            SetBooleanCellValue(cellValue, cellsCollection, cellAddress, inline);
+            SetBooleanCellValue(cellValue, slices, cellAddress, inline);
         else if (dataType == CellValues.Error)
-            SetErrorCellValue(cellValue.ToString(), cellsCollection, cellAddress, inline);
+            SetErrorCellValue(cellValue.ToString(), slices, cellAddress, inline);
         else if (dataType == CellValues.Date)
-            SetDateCellValue(cellValue.ToString(), cellsCollection, cellAddress, inline);
+            SetDateCellValue(cellValue.ToString(), slices, cellAddress, inline);
     }
 
     /// <summary>
@@ -1169,11 +1169,11 @@ internal static class WorksheetSheetDataReader
     /// Must only be called for numeric serial date cells (t="n" or absent type attribute).
     /// ISO 8601 date cells (t="d") are absolute and must not be adjusted.
     /// </summary>
-    private static void Adjust1904DateSystem(XLCellsCollection cellsCollection, Point cellAddress)
+    private static void Adjust1904DateSystem(in CellSlices slices, Point cellAddress)
     {
         // The model counts dates in the 1900 date system. The serial is moved by arithmetic, not by
         // way of a DateTime, which would round it to the millisecond (#741).
-        var cellValue = cellsCollection.ValueSlice.GetCellValue(cellAddress);
+        var cellValue = slices.ValueSlice.GetCellValue(cellAddress);
         if (cellValue.Type == XLDataType.DateTime)
         {
             var fileSerial = cellValue.GetUnifiedNumber();
@@ -1182,19 +1182,19 @@ internal static class WorksheetSheetDataReader
             // A file serial near the end of the date range is past it once moved. Like any number
             // no date can be made from, it stays a number (D39), and is written back as it was.
             var value = serial.IsValidOADateNumber() ? XLCellValue.FromSerialDateTime(serial) : fileSerial;
-            cellsCollection.ValueSlice.SetCellValue(cellAddress, value);
+            slices.ValueSlice.SetCellValue(cellAddress, value);
         }
     }
 
-    private static void EnsureStyleForBlankCell(XLCellsCollection cellsCollection, Point cellAddress,
+    private static void EnsureStyleForBlankCell(in CellSlices slices, Point cellAddress,
         XLStyleValue cellStyleValue)
     {
-        var hasOtherData = cellsCollection.ValueSlice.IsUsed(cellAddress)
-                           || cellsCollection.FormulaSlice.IsUsed(cellAddress)
-                           || cellsCollection.MiscSlice.IsUsed(cellAddress);
+        var hasOtherData = slices.ValueSlice.IsUsed(cellAddress)
+                           || slices.FormulaSlice.IsUsed(cellAddress)
+                           || slices.MiscSlice.IsUsed(cellAddress);
 
         if (!hasOtherData)
-            cellsCollection.StyleSlice.SetNonDefault(cellAddress.Row, cellAddress.Column, cellStyleValue);
+            slices.StyleSlice.SetNonDefault(cellAddress.Row, cellAddress.Column, cellStyleValue);
     }
 
     private static XLCellFormula LoadSharedFormula(string formulaText, Point cellAddress,
@@ -1276,7 +1276,7 @@ internal static class WorksheetSheetDataReader
         }
     }
 
-    private static void SetNumberCellValue(ReadOnlySpan<char> cellValue, XLCellsCollection cellsCollection,
+    private static void SetNumberCellValue(ReadOnlySpan<char> cellValue, in CellSlices slices,
         Point cellAddress, XLStyleValue cellStyleValue, bool inline,
         Dictionary<XLNumberFormatValue, XLDataType>? numberDataTypeCache = null)
     {
@@ -1308,11 +1308,11 @@ internal static class WorksheetSheetDataReader
             XLDataType.TimeSpan => XLCellValue.FromSerialTimeSpan(number),
             _ => number
         };
-        cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, cellNumber, inline);
+        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, cellNumber, inline);
     }
 
 #pragma warning disable S107 // One parameter per cell attribute needed to set the value
-    private static void SetSharedStringCellValue(ReadOnlySpan<char> cellValue, XLCellsCollection cellsCollection,
+    private static void SetSharedStringCellValue(ReadOnlySpan<char> cellValue, in CellSlices slices,
         Point cellAddress, XLStyleValue cellStyleValue, XLWorksheet ws, SharedStringEntry[]? sharedStrings, bool inline)
 #pragma warning restore S107
     {
@@ -1323,54 +1323,54 @@ internal static class WorksheetSheetDataReader
             var entry = sharedStrings[sharedStringId];
             if (entry.IsRichText)
             {
-                SetRichSharedText(entry.RichText, cellsCollection, cellAddress, cellStyleValue, ws, inline);
+                SetRichSharedText(entry.RichText, slices, cellAddress, cellStyleValue, ws, inline);
 
                 // Recorded after the fact: building the runs replaces the cell's text entry once
                 // per property, and only the last one is the text the cell keeps.
                 if (!inline)
-                    cellsCollection.ValueSlice.RecordSharedTextFileIndex(cellAddress, sharedStringId);
+                    slices.ValueSlice.RecordSharedTextFileIndex(cellAddress, sharedStringId);
                 else
                     ws.Workbook.SharedStringTable.MarkFileIndicesIncomplete();
             }
             else if (!inline)
             {
-                cellsCollection.ValueSlice.SetSharedTextDuringLoad(cellAddress, entry.PlainText, sharedStringId);
+                slices.ValueSlice.SetSharedTextDuringLoad(cellAddress, entry.PlainText, sharedStringId);
             }
             else
             {
-                cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, entry.PlainText, inline);
+                slices.ValueSlice.SetCellValueDuringLoad(cellAddress, entry.PlainText, inline);
                 ws.Workbook.SharedStringTable.MarkFileIndicesIncomplete();
             }
         }
         else
         {
-            cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, inline);
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, inline);
             ws.Workbook.SharedStringTable.MarkFileIndicesIncomplete();
         }
     }
 
-    private static void SetBooleanCellValue(ReadOnlySpan<char> cellValue, XLCellsCollection cellsCollection,
+    private static void SetBooleanCellValue(ReadOnlySpan<char> cellValue, in CellSlices slices,
         Point cellAddress, bool inline)
     {
         var isTrue = cellValue.SequenceEqual("1") ||
                      cellValue.Equals("TRUE", StringComparison.OrdinalIgnoreCase);
-        cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, isTrue, inline);
+        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, isTrue, inline);
     }
 
-    private static void SetErrorCellValue(string cellValue, XLCellsCollection cellsCollection,
+    private static void SetErrorCellValue(string cellValue, in CellSlices slices,
         Point cellAddress, bool inline)
     {
         if (XLErrorParser.TryParseError(cellValue, out var error))
-            cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, error, inline);
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, error, inline);
     }
 
-    private static void SetDateCellValue(string cellValue, XLCellsCollection cellsCollection,
+    private static void SetDateCellValue(string cellValue, in CellSlices slices,
         Point cellAddress, bool inline)
     {
         var date = DateTime.ParseExact(cellValue, DateCellFormats,
             XLHelper.ParseCulture,
             DateTimeStyles.AllowLeadingWhite | DateTimeStyles.AllowTrailingWhite);
-        cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, date, inline);
+        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, date, inline);
     }
 
     /// <summary>
@@ -1381,18 +1381,18 @@ internal static class WorksheetSheetDataReader
     /// A cell kept inline does not take the built text: its text is not the table's to share, and
     /// it is rare.
     /// </remarks>
-    private static void SetRichSharedText(RichSharedString richString, XLCellsCollection cellsCollection,
+    private static void SetRichSharedText(RichSharedString richString, in CellSlices slices,
         Point cellAddress, XLStyleValue cellStyleValue, XLWorksheet ws, bool inline)
     {
         var font = cellStyleValue.Font.Key;
         if (!inline && richString.TryGetBuilt(font, out var built))
         {
-            cellsCollection.ValueSlice.SetRichText(cellAddress, built);
+            slices.ValueSlice.SetRichText(cellAddress, built);
             return;
         }
 
         SetCellText(new XLCell(ws, cellAddress), richString.Element);
-        if (!inline && cellsCollection.ValueSlice.GetRichText(cellAddress) is { } richText)
+        if (!inline && slices.ValueSlice.GetRichText(cellAddress) is { } richText)
             richString.AddBuilt(font, richText);
     }
 

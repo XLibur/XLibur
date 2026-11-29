@@ -1308,11 +1308,21 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
 
     public int GetMaxColumnOutline() => _outlineTracker.GetMaxColumnOutline();
 
-    public void IncrementRowOutline(int level) => _outlineTracker.IncrementRowOutline(level);
+    /// <summary>The row half of the outline levels. Rows load with the cells, so it is behind their gate.</summary>
+    private XLOutlineTracker RowOutline
+    {
+        get
+        {
+            Internals.CellsCollection.EnsureCells();
+            return _outlineTracker;
+        }
+    }
 
-    public void DecrementRowOutline(int level) => _outlineTracker.DecrementRowOutline(level);
+    public void IncrementRowOutline(int level) => RowOutline.IncrementRowOutline(level);
 
-    public int GetMaxRowOutline() => _outlineTracker.GetMaxRowOutline();
+    public void DecrementRowOutline(int level) => RowOutline.DecrementRowOutline(level);
+
+    public int GetMaxRowOutline() => RowOutline.GetMaxRowOutline();
 
     #endregion Outlines
 

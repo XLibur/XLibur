@@ -5,6 +5,8 @@ namespace XLibur.Excel;
 
 internal sealed class XLWorksheetInternals : IDisposable
 {
+    private readonly XLRowsCollection _rawRows;
+
     public XLWorksheetInternals(
         XLCellsCollection cellsCollection,
         XLColumnsCollection columnsCollection,
@@ -14,7 +16,7 @@ internal sealed class XLWorksheetInternals : IDisposable
     {
         CellsCollection = cellsCollection;
         ColumnsCollection = columnsCollection;
-        RowsCollection = rowsCollection;
+        _rawRows = rowsCollection;
         MergedRanges = mergedRanges;
     }
 
@@ -22,14 +24,27 @@ internal sealed class XLWorksheetInternals : IDisposable
 
     public XLColumnsCollection ColumnsCollection { get; }
 
-    public XLRowsCollection RowsCollection { get; }
+    /// <summary>
+    /// The rows that state something of their own. A file states them in <c>&lt;sheetData&gt;</c>,
+    /// among the cells, so they are behind the cells' gate.
+    /// </summary>
+    public XLRowsCollection RowsCollection
+    {
+        get
+        {
+            CellsCollection.EnsureCells();
+            return _rawRows;
+        }
+    }
+
+    /// <summary>The rows without the gate, on the terms of <see cref="XLCellsCollection.RawSlices"/>.</summary>
+    internal XLRowsCollection RawRows => _rawRows;
 
     public XLRanges MergedRanges { get; internal set; }
 
     public void Dispose()
     {
-        CellsCollection.ValueSlice.DereferenceSlice();
-        CellsCollection.Clear();
+        CellsCollection.Release();
         ReleaseRest();
     }
 
@@ -47,7 +62,7 @@ internal sealed class XLWorksheetInternals : IDisposable
     private void ReleaseRest()
     {
         ColumnsCollection.Clear();
-        RowsCollection.Clear();
+        _rawRows.Clear();
         MergedRanges.RemoveAll();
     }
 }

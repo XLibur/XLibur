@@ -1,6 +1,7 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using XLibur.Excel.CalcEngine.Visitors;
 using XLibur.Excel.Coordinates;
@@ -10,7 +11,8 @@ namespace XLibur.Excel;
 internal sealed class XLCellsCollection : IWorkbookListener
 {
     private readonly XLWorksheet _ws;
-    private readonly List<ISlice> _slices;
+    private readonly CellSlices _rawSlices;
+    private CellsState _state;
 
     // Caches for ColumnsUsedKeys / RowsUsedKeys. Each cache is invalidated when the sum of
     // slice versions changes (any slice mutation bumps its own version, which changes the sum).
@@ -23,10 +25,52 @@ internal sealed class XLCellsCollection : IWorkbookListener
     public XLCellsCollection(XLWorksheet ws)
     {
         _ws = ws;
-        ValueSlice = new ValueSlice(ws.Workbook.SharedStringTable);
-        FormulaSlice = new FormulaSlice(ws);
-        _slices = [ValueSlice, FormulaSlice, StyleSlice, MiscSlice];
+        _rawSlices = new CellSlices(ws);
     }
+
+    /// <summary>Whether the sheet's rows and cells are in the model.</summary>
+    private enum CellsState : byte
+    {
+        Loaded,
+
+        /// <summary>
+        /// The sheet's <c>&lt;sheetData&gt;</c> is not parsed. Nothing sets this yet: a load parses
+        /// every sheet.
+        /// </summary>
+        Pending,
+    }
+
+    /// <summary>
+    /// The gate every read and write of the sheet's cells and rows passes: the slices through
+    /// <see cref="Loaded"/>, the rows through <see cref="XLWorksheetInternals.RowsCollection"/>,
+    /// the row outline levels through <see cref="XLWorksheet"/>. Handing out a cell handle
+    /// (<see cref="GetCell"/>) does not pass it, because the handle's own reads do.
+    /// </summary>
+    internal void EnsureCells()
+    {
+        if (_state != CellsState.Loaded)
+            LoadPendingCells();
+    }
+
+    private static void LoadPendingCells() =>
+        throw new UnreachableException("A load parses every sheet, so no sheet's cells are pending.");
+
+    private ref readonly CellSlices Loaded
+    {
+        get
+        {
+            EnsureCells();
+            return ref _rawSlices;
+        }
+    }
+
+    /// <summary>
+    /// The slices without the gate, for the code that fills them while the sheet loads. Anything
+    /// else that reads them sees a sheet without cells where the file has some.
+    /// </summary>
+    internal ref readonly CellSlices RawSlices => ref _rawSlices;
+
+    private List<ISlice> Slices => Loaded.All;
 
     internal HashSet<int> ColumnsUsedKeys
     {
@@ -42,7 +86,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
             else
                 set.Clear();
 
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
                 set.UnionWith(slice.UsedColumns);
 
             _cachedColumnsUsedKeys = set;
@@ -55,7 +99,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
     {
         get
         {
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
             {
                 if (!slice.IsEmpty)
                     return false;
@@ -70,7 +114,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
         get
         {
             var max = int.MinValue;
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
                 max = Math.Max(max, slice.MaxColumn);
 
             return Math.Max(1, max);
@@ -82,7 +126,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
         get
         {
             var max = int.MinValue;
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
                 max = Math.Max(max, slice.MaxRow);
 
             return Math.Max(1, max);
@@ -103,7 +147,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
             else
                 set.Clear();
 
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
                 set.UnionWith(slice.UsedRows);
 
             _cachedRowsUsedKeys = set;
@@ -112,13 +156,13 @@ internal sealed class XLCellsCollection : IWorkbookListener
         }
     }
 
-    internal ValueSlice ValueSlice { get; }
+    internal ValueSlice ValueSlice => Loaded.ValueSlice;
 
-    internal FormulaSlice FormulaSlice { get; }
+    internal FormulaSlice FormulaSlice => Loaded.FormulaSlice;
 
-    internal Slice<XLStyleValue?> StyleSlice { get; } = new();
+    internal Slice<XLStyleValue?> StyleSlice => Loaded.StyleSlice;
 
-    internal Slice<XLMiscSliceContent> MiscSlice { get; } = new();
+    internal Slice<XLMiscSliceContent> MiscSlice => Loaded.MiscSlice;
 
     internal XLWorksheet Worksheet => _ws;
 
@@ -129,7 +173,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
 
     internal void Clear(Area clearRange)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.Clear(clearRange);
     }
 
@@ -139,19 +183,32 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal void Reset()
     {
-        foreach (var slice in _slices)
+        _state = CellsState.Loaded;
+        foreach (var slice in _rawSlices.All)
             slice.Reset();
+    }
+
+    /// <summary>
+    /// Drop every cell of a deleted sheet, giving back each shared string the cells hold. Cells
+    /// that were never parsed hold none, so, like <see cref="Reset"/>, it does not parse them.
+    /// </summary>
+    internal void Release()
+    {
+        _state = CellsState.Loaded;
+        _rawSlices.ValueSlice.DereferenceSlice();
+        foreach (var slice in _rawSlices.All)
+            slice.Clear(Area.Full);
     }
 
     internal void DeleteAreaAndShiftLeft(Area rangeToDelete)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.DeleteAreaAndShiftLeft(rangeToDelete);
     }
 
     internal void DeleteAreaAndShiftUp(Area rangeToDelete)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.DeleteAreaAndShiftUp(rangeToDelete);
     }
 
@@ -160,7 +217,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal void DeleteRowsAndCompact(XLRowDeletionMap map)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.DeleteRowsAndCompact(map);
     }
 
@@ -433,13 +490,13 @@ internal sealed class XLCellsCollection : IWorkbookListener
 
     internal void InsertAreaAndShiftDown(Area insertedRange)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.InsertAreaAndShiftDown(insertedRange);
     }
 
     internal void InsertAreaAndShiftRight(Area insertedRange)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.InsertAreaAndShiftRight(insertedRange);
     }
 
@@ -634,7 +691,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
         // This is different from XLCellUsedOptions, which uses a business logic (e.g. empty string is considered not-used).
         // Here, we ask whether any slice contains a used elements which might differ from cell used logic.
 #pragma warning disable S3267 // Four slices, asked per cell: Where would allocate an iterator and a closure per call
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
         {
             if (slice.IsUsed(address))
                 return true;
