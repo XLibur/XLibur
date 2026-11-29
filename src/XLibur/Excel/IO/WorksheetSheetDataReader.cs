@@ -29,25 +29,26 @@ namespace XLibur.Excel.IO;
 internal static class WorksheetSheetDataReader
 {
     /// <summary>
-    /// Loop-invariant parameters for sheet data reading.
+    /// Loop-invariant parameters for sheet data reading. The read writes the sheet's rows and cells
+    /// from these and the bytes of <c>&lt;sheetData&gt;</c>, and takes the styles a cell inherits
+    /// from <see cref="Inherited"/>, not from the worksheet.
     /// </summary>
-#pragma warning disable S107 // One field per piece of sheet-read context
+    /// <remarks>
+    /// Two rare paths still read the worksheet as it is at the time: a rich text is built through
+    /// an <see cref="XLCell"/>, whose font is the cell's style then, and a row that states
+    /// <c>customFormat</c> without a style passes the sheet's style on to its cells through
+    /// <see cref="XLStylizedBase.Style"/>, which looks at the columns then.
+    /// </remarks>
     internal readonly struct SheetDataReadContext(
-        StylesheetData styles,
+        LoadedCellContext cells,
         XLWorksheet worksheet,
-        SharedStringEntry[]? sharedStrings,
-        Dictionary<uint, SharedFormula> sharedFormulas,
-        StyleValueCache styleCache,
-        Dictionary<XLNumberFormatValue, XLDataType> numberDataTypeCache,
-        bool use1904DateSystem,
-        HashSet<uint>? dynamicArrayCmIndexes = null)
-#pragma warning restore S107
+        InheritedStyles inherited)
     {
-        public readonly StylesheetData Styles = styles;
         public readonly XLWorksheet Worksheet = worksheet;
-        public readonly SharedStringEntry[]? SharedStrings = sharedStrings;
-        public readonly Dictionary<uint, SharedFormula> SharedFormulas = sharedFormulas;
-        public readonly StyleValueCache StyleCache = styleCache;
+        public readonly InheritedStyles Inherited = inherited;
+        public readonly SharedStringEntry[]? SharedStrings = cells.SharedStrings;
+        public readonly Dictionary<uint, SharedFormula> SharedFormulas = new();
+        public readonly StyleValueCache StyleCache = cells.StyleCache;
 
         /// <summary>
         /// Memoizes the <see cref="XLDataType"/> derived from a cell's number format
@@ -55,24 +56,15 @@ internal static class WorksheetSheetDataReader
         /// <see cref="XLNumberFormatValue"/>, so it holds one entry per distinct format
         /// rather than recomputing the format-string scan for every numeric cell.
         /// </summary>
-        public readonly Dictionary<XLNumberFormatValue, XLDataType> NumberDataTypeCache = numberDataTypeCache;
+        public readonly Dictionary<XLNumberFormatValue, XLDataType> NumberDataTypeCache = new();
 
-        public readonly bool Use1904DateSystem = use1904DateSystem;
+        public readonly bool Use1904DateSystem = cells.Use1904DateSystem;
 
         /// <summary>
         /// 1-based cell-metadata (<c>cm</c>) indexes that mark a formula as a dynamic array.
         /// <c>null</c> when the workbook has no dynamic-array metadata.
         /// </summary>
-        public readonly HashSet<uint>? DynamicArrayCmIndexes = dynamicArrayCmIndexes;
-
-        /// <summary>
-        /// Whether the worksheet has any custom column styles. When <c>false</c>,
-        /// the inherited style for any cell equals the row-level style, avoiding
-        /// per-cell column dictionary lookups during loading.
-        /// Evaluated live (not snapshot) because <c>&lt;cols&gt;</c> is parsed
-        /// between context construction and the first <c>&lt;row&gt;</c>.
-        /// </summary>
-        public bool HasColumnStyles => Worksheet.Internals.ColumnsCollection.Count > 0;
+        public readonly HashSet<uint>? DynamicArrayCmIndexes = cells.DynamicArrayCmIndexes;
 
         /// <summary>
         /// Scratch buffer for reading cell attribute values and <c>&lt;v&gt;</c> content as characters
@@ -183,9 +175,17 @@ internal static class WorksheetSheetDataReader
     /// <remarks>
     /// A child that is not a row is skipped, subtree and all, and the rows after it are read.
     /// </remarks>
-    internal static void LoadSheetDataRows(XmlReader reader, in SheetDataReadContext context,
-        ref SheetDataReadState state)
+    /// <param name="reader">A reader inside <c>&lt;sheetData&gt;</c>.</param>
+    /// <param name="cells">What the workbook's cells are read with.</param>
+    /// <param name="worksheet">The sheet the rows and cells are written to.</param>
+    /// <param name="inherited">
+    /// The styles the sheet's cells inherit, taken once its <c>&lt;cols&gt;</c> were loaded.
+    /// </param>
+    internal static void LoadSheetDataRows(XmlReader reader, LoadedCellContext cells, XLWorksheet worksheet,
+        InheritedStyles inherited)
     {
+        var context = new SheetDataReadContext(cells, worksheet, inherited);
+        var state = new SheetDataReadState();
         while (MoveToChildElement(reader))
         {
             if (IsMainElement(reader, "row"))
@@ -329,13 +329,11 @@ internal static class WorksheetSheetDataReader
         state.LastRow = rowIndex;
 
         if (rowProps.HasCustomProps)
-            ApplyRowCustomProps(in rowProps, context.Worksheet, rowIndex, context.Styles);
+            ApplyRowCustomProps(in rowProps, in context, rowIndex);
 
-        var ws = context.Worksheet;
-        var sheetStyle = ws.StyleValue;
-        var hasRow = ws.Internals.RawRows.TryGetValue(rowIndex, out var r);
-        state.CachedRowInheritedStyle = hasRow ? r!.StyleValue : sheetStyle;
-        state.CachedRowIsFormatted = hasRow && r!.IsFormatted;
+        var hasRow = context.Worksheet.Internals.RawRows.TryGetValue(rowIndex, out var r);
+        state.CachedRowInheritedStyle = hasRow ? r!.StyleValue : context.Inherited.SheetStyle;
+        state.CachedRowIsFormatted = hasRow && r!.IsFormattedIn(context.Inherited.SheetStyle);
         state.LastColumnNumber = 0;
 
         if (isEmptyRow)
@@ -375,7 +373,7 @@ internal static class WorksheetSheetDataReader
 
         var ws = context.Worksheet;
         ref readonly var slices = ref ws.Internals.CellsCollection.RawSlices;
-        var inherited = GetInheritedStyleFast(ws, state.CachedRowInheritedStyle!, state.CachedRowIsFormatted, cellAddress.Column, context.HasColumnStyles);
+        var inherited = GetInheritedStyleFast(context.Inherited, state.CachedRowInheritedStyle!, state.CachedRowIsFormatted, cellAddress.Column);
         var styleMatchesInherited = ReferenceEquals(cellStyleValue, inherited);
         if (!styleMatchesInherited)
             slices.StyleSlice.SetNonDefault(cellAddress.Row, cellAddress.Column, cellStyleValue);
@@ -843,17 +841,15 @@ internal static class WorksheetSheetDataReader
     /// <summary>
     /// Fast inherited style lookup using pre-cached row style. When the worksheet has no
     /// custom column styles (the common case for data sheets), returns the row style directly,
-    /// avoiding a per-cell dictionary lookup into <c>ColumnsCollection</c>.
+    /// avoiding a per-cell lookup of the column.
     /// </summary>
-    private static XLStyleValue GetInheritedStyleFast(XLWorksheet ws, XLStyleValue rowStyle, bool rowIsFormatted,
-        int column, bool hasColumnStyles)
+    private static XLStyleValue GetInheritedStyleFast(InheritedStyles inherited, XLStyleValue rowStyle,
+        bool rowIsFormatted, int column)
     {
-        if (rowIsFormatted || !hasColumnStyles)
+        if (rowIsFormatted || !inherited.HasColumnStyles)
             return rowStyle;
 
-        return ws.Internals.ColumnsCollection.TryGetValue(column, out var c)
-            ? c.StyleValue
-            : ws.StyleValue;
+        return inherited.OfColumn(column);
     }
 
     /// <summary>
@@ -1114,10 +1110,9 @@ internal static class WorksheetSheetDataReader
         throw new InvalidOperationException($"XML doesn't contain required attribute '{attributeName}'.");
     }
 
-    private static void ApplyRowCustomProps(in RowProperties props, XLWorksheet ws,
-        int rowIndex, StylesheetData styles)
+    private static void ApplyRowCustomProps(in RowProperties props, in SheetDataReadContext context, int rowIndex)
     {
-        var xlRow = ws.Row(rowIndex, false);
+        var xlRow = GetOrAddRow(in context, rowIndex);
 
         if (props.Height is not null)
         {
@@ -1128,7 +1123,7 @@ internal static class WorksheetSheetDataReader
         }
         else
         {
-            xlRow.SetHeightNoFlag(ws.RowHeight);
+            xlRow.SetHeightNoFlag(context.Inherited.RowHeight);
         }
 
         if (props.DyDescent is not null)
@@ -1147,18 +1142,35 @@ internal static class WorksheetSheetDataReader
             xlRow.ShowPhonetic = true;
 
         if (props.CustomFormat)
-            ApplyRowCustomFormat(xlRow, props.StyleIndex, ws, styles);
+            ApplyRowCustomFormat(xlRow, props.StyleIndex, in context);
     }
 
-    private static void ApplyRowCustomFormat(XLRow xlRow, int? styleIndex, XLWorksheet ws, StylesheetData styles)
+    /// <summary>
+    /// The row a <c>&lt;row&gt;</c> states something of, made when the sheet has none there yet. A
+    /// new row starts from <see cref="SheetDataReadContext.Inherited"/>, where
+    /// <see cref="XLWorksheet.Row(int, bool)"/> would start it from the sheet as it is now.
+    /// </summary>
+    private static XLRow GetOrAddRow(in SheetDataReadContext context, int rowIndex)
+    {
+        var rows = context.Worksheet.Internals.RawRows;
+        if (rows.TryGetValue(rowIndex, out var row))
+            return row;
+
+        XLWorksheet.ThrowIfNotRowNumber(rowIndex);
+        row = new XLRow(context.Worksheet, rowIndex, context.Inherited.SheetStyle, context.Inherited.RowHeight);
+        rows.Add(rowIndex, row);
+        return row;
+    }
+
+    private static void ApplyRowCustomFormat(XLRow xlRow, int? styleIndex, in SheetDataReadContext context)
     {
         if (styleIndex is not null)
         {
-            StyleDecoder.ApplyStyle(xlRow, styleIndex.Value, styles);
+            xlRow.InnerStyle = new XLStyle(xlRow, context.StyleCache.Resolve(styleIndex.Value));
         }
         else
         {
-            xlRow.Style = ws.Style;
+            xlRow.Style = new XLStyle(xlRow, context.Inherited.SheetStyle);
         }
 
         xlRow.MarkFormatted();

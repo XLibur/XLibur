@@ -262,14 +262,7 @@ public partial class XLWorkbook
         LoadExtendedFileProperties(dSpreadsheet);
 
         var s = workbookPart.WorkbookStylesPart?.Stylesheet;
-        var numberingFormats = s?.NumberingFormats;
-        var differentialFormats = s?.DifferentialFormats
-            ?.Elements<DifferentialFormat>()
-            .Select((df, i) => (df, i))
-            .ToDictionary(x => x.i, x => x.df)
-            ?? new Dictionary<int, DifferentialFormat>();
-
-        context.Styles = new StylesheetData(s, numberingFormats, s?.Fills, s?.Borders, s?.Fonts, differentialFormats);
+        context.Styles = StylesheetData.From(s);
 
         var normalStyle = s?.CellStyles?.Elements<CellStyle>()
             .FirstOrDefault(x => x.BuiltinId is not null && x.BuiltinId.Value == 0);
@@ -526,6 +519,8 @@ public partial class XLWorkbook
         LoadContext context)
     {
         var styles = context.Styles;
+        var cells = new LoadedCellContext(sharedStrings, context.StyleCache, Use1904DateSystem,
+            context.DynamicArrayCmIndexes);
 
         foreach (var dSheet in sheets.OfType<Sheet>())
         {
@@ -560,7 +555,7 @@ public partial class XLWorkbook
             StyleDecoder.ApplyStyle(ws, 0, styles);
 
             context.SheetColumnWidths = new StatedColumnWidths();
-            LoadWorksheetElements(worksheetPart, ws, sharedStrings, context);
+            LoadWorksheetElements(worksheetPart, ws, cells, context);
 
             // Before the cells are recorded as the file had them: the error is what the file holds.
             LoadRichValueErrors(ws);
@@ -589,38 +584,25 @@ public partial class XLWorkbook
     private void LoadWorksheetElements(
         WorksheetPart worksheetPart,
         XLWorksheet ws,
-        SharedStringEntry[]? sharedStrings,
+        LoadedCellContext cells,
         LoadContext context)
     {
-        var styles = context.Styles;
-        var sharedFormulas = new Dictionary<uint, WorksheetSheetDataReader.SharedFormula>();
-        var numberDataTypeCache = new Dictionary<XLNumberFormatValue, XLDataType>();
-        var sheetDataContext = new WorksheetSheetDataReader.SheetDataReadContext(
-            styles, ws, sharedStrings, sharedFormulas, context.StyleCache, numberDataTypeCache,
-            Use1904DateSystem, context.DynamicArrayCmIndexes);
-        var sheetDataState = new WorksheetSheetDataReader.SheetDataReadState();
         var elementContext = new WorksheetElementContext
         {
             Part = worksheetPart,
             Worksheet = ws,
-            Styles = styles,
+            Styles = context.Styles,
             Load = context,
             Workbook = this,
         };
 
         using (var partBuffer = WorksheetPartBuffer.TryRead(worksheetPart))
         {
-            if (partBuffer is not null
-                && TryLoadWorksheetFromBuffer(partBuffer, in elementContext, in sheetDataContext, ref sheetDataState))
-            {
+            if (partBuffer is not null && TryLoadWorksheetFromBuffer(partBuffer, in elementContext, cells))
                 return;
-            }
 
-            if (partBuffer is null
-                && TryLoadLargeWorksheet(in elementContext, in sheetDataContext, ref sheetDataState))
-            {
+            if (partBuffer is null && TryLoadLargeWorksheet(in elementContext, cells))
                 return;
-            }
         }
 
         // Pass 1: structural elements via the OpenXML SDK reader (the proven DOM path). The
@@ -635,7 +617,7 @@ public partial class XLWorkbook
         }
 
         // Pass 2: read <sheetData> rows/cells directly from a raw XmlReader.
-        LoadSheetDataRaw(worksheetPart, in sheetDataContext, ref sheetDataState);
+        LoadSheetDataRaw(worksheetPart, cells, ws);
     }
 
     /// <summary>
@@ -650,8 +632,7 @@ public partial class XLWorkbook
     private static bool TryLoadWorksheetFromBuffer(
         WorksheetPartBuffer partBuffer,
         in WorksheetElementContext elementContext,
-        in WorksheetSheetDataReader.SheetDataReadContext sheetDataContext,
-        ref WorksheetSheetDataReader.SheetDataReadState sheetDataState)
+        LoadedCellContext cells)
     {
         using var cellStream = partBuffer.OpenRead();
         using var cellReader = PartXmlReader.Create(cellStream);
@@ -661,7 +642,7 @@ public partial class XLWorkbook
 
         var withoutSheetData = partBuffer.CopyWithoutSheetData();
         LoadWorksheetFromSplitPart(cellReader, new MemoryStream(withoutSheetData, writable: false),
-            () => withoutSheetData, in elementContext, in sheetDataContext, ref sheetDataState);
+            () => withoutSheetData, in elementContext, cells);
         return true;
     }
 
@@ -681,8 +662,7 @@ public partial class XLWorkbook
     /// </remarks>
     private static bool TryLoadLargeWorksheet(
         in WorksheetElementContext elementContext,
-        in WorksheetSheetDataReader.SheetDataReadContext sheetDataContext,
-        ref WorksheetSheetDataReader.SheetDataReadState sheetDataState)
+        LoadedCellContext cells)
     {
         using var stream = elementContext.Part.GetStream(FileMode.Open, FileAccess.Read);
         if (!IsTooLargeToBuffer(stream))
@@ -697,7 +677,7 @@ public partial class XLWorkbook
             return false;
 
         LoadWorksheetFromSplitPart(cellReader, part.OpenMarkupBeforeCells(), part.ReadToEndAndTakeCopy,
-            in elementContext, in sheetDataContext, ref sheetDataState);
+            in elementContext, cells);
         return true;
     }
 
@@ -736,15 +716,13 @@ public partial class XLWorkbook
     /// Returns the whole of that copy once the cells are read, or null when it was refused.
     /// </param>
     /// <param name="elementContext">The worksheet being loaded.</param>
-    /// <param name="sheetDataContext">What the cells are read with.</param>
-    /// <param name="sheetDataState">The state of the cell read.</param>
+    /// <param name="cells">What the workbook's cells are read with.</param>
     private static void LoadWorksheetFromSplitPart(
         XmlReader cellReader,
         MemoryStream markupBeforeCells,
         Func<byte[]?> readWithoutSheetData,
         in WorksheetElementContext elementContext,
-        in WorksheetSheetDataReader.SheetDataReadContext sheetDataContext,
-        ref WorksheetSheetDataReader.SheetDataReadState sheetDataState)
+        LoadedCellContext cells)
     {
         var worksheetPart = elementContext.Part;
         var elementState = default(WorksheetElementState);
@@ -754,7 +732,8 @@ public partial class XLWorkbook
         if (!cellReader.IsEmptyElement)
         {
             cellReader.Read(); // Move into <sheetData> (first <row> or </sheetData>).
-            WorksheetSheetDataReader.LoadSheetDataRows(cellReader, in sheetDataContext, ref sheetDataState);
+            var ws = elementContext.Worksheet;
+            WorksheetSheetDataReader.LoadSheetDataRows(cellReader, cells, ws, InheritedStyles.Capture(ws));
         }
 
         var withoutSheetData = readWithoutSheetData();
@@ -843,9 +822,7 @@ public partial class XLWorkbook
     /// <c>&lt;sheetData&gt;</c> is small. Collapsing the two passes into one is therefore not worth
     /// the loader rewrite it would take.
     /// </remarks>
-    private static void LoadSheetDataRaw(WorksheetPart worksheetPart,
-        in WorksheetSheetDataReader.SheetDataReadContext context,
-        ref WorksheetSheetDataReader.SheetDataReadState state)
+    private static void LoadSheetDataRaw(WorksheetPart worksheetPart, LoadedCellContext cells, XLWorksheet ws)
     {
         using var stream = worksheetPart.GetStream(FileMode.Open, FileAccess.Read);
         using var reader = PartXmlReader.Create(stream);
@@ -860,7 +837,7 @@ public partial class XLWorkbook
                 return;
 
             reader.Read(); // Move into <sheetData> (first <row> or </sheetData>).
-            WorksheetSheetDataReader.LoadSheetDataRows(reader, in context, ref state);
+            WorksheetSheetDataReader.LoadSheetDataRows(reader, cells, ws, InheritedStyles.Capture(ws));
             return;
         }
     }

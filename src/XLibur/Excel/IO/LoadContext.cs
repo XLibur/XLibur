@@ -18,6 +18,19 @@ internal sealed record StylesheetData(
     Fonts? Fonts,
     Dictionary<int, DifferentialFormat> DifferentialFormats)
 {
+    /// <summary>The stylesheet of a workbook's styles part, or of a workbook that has none.</summary>
+    internal static StylesheetData From(Stylesheet? stylesheet)
+    {
+        var differentialFormats = stylesheet?.DifferentialFormats
+            ?.Elements<DifferentialFormat>()
+            .Select((df, i) => (df, i))
+            .ToDictionary(x => x.i, x => x.df)
+            ?? new Dictionary<int, DifferentialFormat>();
+
+        return new StylesheetData(stylesheet, stylesheet?.NumberingFormats, stylesheet?.Fills, stylesheet?.Borders,
+            stylesheet?.Fonts, differentialFormats);
+    }
+
     /// <summary>
     /// <c>numFmtId</c> → format code for every custom format the workbook declares. Built once, so
     /// resolving a style's number format is a dictionary hit rather than a scan of

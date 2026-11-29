@@ -1395,11 +1395,16 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         return Row(row, true);
     }
 
-    public XLRow Row(int rowNumber, bool pingCells)
+    internal static void ThrowIfNotRowNumber(int rowNumber)
     {
         if (rowNumber is <= 0 or > XLHelper.MaxRowNumber)
             throw new ArgumentOutOfRangeException(nameof(rowNumber),
                 $"Row number must be between 1 and {XLHelper.MaxRowNumber}");
+    }
+
+    public XLRow Row(int rowNumber, bool pingCells)
+    {
+        ThrowIfNotRowNumber(rowNumber);
 
         if (Internals.RowsCollection.TryGetValue(rowNumber, out var row))
             return row;
