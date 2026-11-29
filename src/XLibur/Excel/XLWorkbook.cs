@@ -116,9 +116,46 @@ public partial class XLWorkbook : IXLWorkbook
 
     internal readonly List<UnsupportedSheet> UnsupportedSheets = [];
 
-    internal IXLGraphicEngine GraphicEngine { get; }
+    private IXLGraphicEngine? _graphicEngine;
+    private IXLFontEngine? _fontEngine;
 
-    internal IXLFontEngine FontEngine { get; }
+    internal IXLGraphicEngine GraphicEngine
+    {
+        get
+        {
+            if (_fontEngine is null)
+                CompleteEngines(DefaultFontEngineProbe.TryResolveDefault());
+
+            return _graphicEngine!;
+        }
+    }
+
+    internal IXLFontEngine FontEngine
+    {
+        get
+        {
+            if (_fontEngine is null)
+                CompleteEngines(DefaultFontEngineProbe.TryResolveDefault());
+
+            return _fontEngine!;
+        }
+    }
+
+    /// <summary>
+    /// Settles both engines from the font engine, once it is known. The default font package is probed
+    /// at the first measurement or picture, not when the workbook is built: probing it loads SkiaSharp
+    /// and four embedded fonts, and a workbook opened only to be read never measures text.
+    /// </summary>
+    private void CompleteEngines(IXLFontEngine? fontEngine)
+    {
+        _graphicEngine ??= fontEngine is not null
+            ? new DefaultGraphicEngine(fontEngine)
+            : throw new InvalidOperationException(
+                "No font engine is available. Install the XLibur.Fonts.SkiaSharp package (or XLibur.Bundle) " +
+                "for the default engine, or register one explicitly by setting LoadOptions.FontEngine / " +
+                "LoadOptions.DefaultFontEngine (e.g. SkiaSharpFontBootstrap.Register() or PinataLabsFontBootstrap.Register()).");
+        _fontEngine = fontEngine ?? (_graphicEngine as IXLFontEngine ?? new GraphicEngineFontAdapter(_graphicEngine));
+    }
 
     internal double DpiX { get; }
 
@@ -1142,18 +1179,10 @@ public partial class XLWorkbook : IXLWorkbook
         var explicitGraphic = loadOptions.GraphicEngine;
         var fontEngine = loadOptions.FontEngine
                          ?? (explicitGraphic as IXLFontEngine)
-                         ?? LoadOptions.DefaultFontEngine
-                         ?? DefaultFontEngineProbe.TryResolveDefault();
-        GraphicEngine = explicitGraphic
-                        ?? LoadOptions.DefaultGraphicEngine
-                        ?? (fontEngine is not null
-                            ? new DefaultGraphicEngine(fontEngine)
-                            : throw new InvalidOperationException(
-                                "No font engine is available. Install the XLibur.Fonts.SkiaSharp package (or XLibur.Bundle) " +
-                                "for the default engine, or register one explicitly by setting LoadOptions.FontEngine / " +
-                                "LoadOptions.DefaultFontEngine (e.g. SkiaSharpFontBootstrap.Register() or PinataLabsFontBootstrap.Register())."));
-        FontEngine = fontEngine
-                     ?? (GraphicEngine as IXLFontEngine ?? new GraphicEngineFontAdapter(GraphicEngine));
+                         ?? LoadOptions.DefaultFontEngine;
+        _graphicEngine = explicitGraphic ?? LoadOptions.DefaultGraphicEngine;
+        if (fontEngine is not null)
+            CompleteEngines(fontEngine);
         Protection = new XLWorkbookProtection(DefaultProtectionAlgorithm);
         DefaultRowHeight = 15;
         Style = new XLStyle(null!, DefaultStyle);
