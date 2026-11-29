@@ -10,6 +10,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 144.11 ms | 25.51 MB | +0.0% | +103.2% | time +103.2% (indicative) |
 | 0.900.0 | 66.22 ms | 25.51 MB | +0.0% | -12.5% |  |
 | 0.800.0 | 75.64 ms | 25.51 MB | - | - | new |
 
@@ -17,6 +18,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 2 ms | 65.54 KB | +0.0% | +24.3% |  |
 | 0.900.0 | 1.49 ms | 65.54 KB | +0.0% | -13.6% |  |
 | 0.800.0 | 1.72 ms | 65.54 KB | - | - | new |
 
@@ -24,6 +26,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 122.16 ms | 5.46 MB | - | - | re-baselined |
 | 0.900.0 | 23.99 ms | 5.44 MB | +0.0% | +0.2% |  |
 | 0.800.0 | 23.93 ms | 5.44 MB | - | - | new |
 
@@ -31,6 +34,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 144.04 ms | 17.9 MB | - | - | re-baselined |
 | 0.900.0 | 103.04 ms | 20.18 MB | +0.0% | -13.1% |  |
 | 0.800.0 | 118.54 ms | 20.17 MB | - | - | new |
 
@@ -38,6 +42,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 3.34 ms | 961.88 KB | - | - | re-baselined |
 | 0.900.0 | 2.35 ms | 951.17 KB | +0.7% | -16.4% |  |
 | 0.800.0 | 2.8 ms | 944.21 KB | - | - | new |
 
@@ -45,6 +50,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 82.33 ms | 14.57 MB | - | - | re-baselined |
 | 0.900.0 | 64.01 ms | 14.56 MB | +0.1% | -7.3% |  |
 | 0.800.0 | 69.09 ms | 14.55 MB | - | - | new |
 
@@ -52,6 +58,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 226.68 ms | 50.86 MB | - | - | re-baselined |
 | 0.900.0 | 181.04 ms | 53.14 MB | +0.0% | -11.5% |  |
 | 0.800.0 | 204.61 ms | 53.12 MB | - | - | new |
 
@@ -59,6 +66,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 8.15 ms | 1.89 MB | - | - | re-baselined |
 | 0.900.0 | 6.38 ms | 1.88 MB | +0.4% | -16.7% |  |
 | 0.800.0 | 7.66 ms | 1.87 MB | - | - | new |
 
@@ -66,6 +74,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 172.34 ms | 38.12 MB | - | - | re-baselined |
 | 0.900.0 | 141.17 ms | 38.41 MB | +0.1% | -8.3% |  |
 | 0.800.0 | 154 ms | 38.39 MB | - | - | new |
 
@@ -73,6 +82,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 615.75 ms | 138.71 MB | - | - | re-baselined |
 | 0.900.0 | 476.64 ms | 142.21 MB | +0.0% | -4.1% |  |
 | 0.800.0 | 497.14 ms | 142.18 MB | - | - | new |
 
@@ -80,6 +90,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 17 ms | 4.76 MB | - | - | re-baselined |
 | 0.900.0 | 13.3 ms | 4.78 MB | +0.3% | -14.5% |  |
 | 0.800.0 | 15.56 ms | 4.77 MB | - | - | new |
 
@@ -87,6 +98,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 23.22 ms | 770 B | +1.3% | +10.7% |  |
 | 0.900.0 | 21.12 ms | 760 B | +0.0% | +1.4% |  |
 | 0.800.0 | 20.83 ms | 760 B | - | - | new |
 
@@ -94,6 +106,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 21.77 ms | 674 B | +0.3% | +8.4% |  |
 | 0.900.0 | 20.29 ms | 672 B | +0.0% | +2.0% |  |
 | 0.800.0 | 19.9 ms | 672 B | - | - | new |
 
@@ -101,6 +114,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 21.73 ms | 682 B | +1.5% | +8.4% |  |
 | 0.900.0 | 20.36 ms | 672 B | +0.0% | +3.2% |  |
 | 0.800.0 | 19.73 ms | 672 B | - | - | new |
 
@@ -108,6 +122,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 4.7 ms | 633.32 KB | -10.6% | +30.7% | time +30.7% (indicative) |
 | 0.900.0 | 3.29 ms | 708.66 KB | +1.0% | -15.7% |  |
 | 0.800.0 | 3.9 ms | 701.82 KB | - | - | new |
 
@@ -115,6 +130,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 5.96 ms | 1.29 MB | -5.4% | +23.4% |  |
 | 0.900.0 | 4.32 ms | 1.36 MB | +0.9% | -19.1% |  |
 | 0.800.0 | 5.34 ms | 1.35 MB | - | - | new |
 
@@ -122,13 +138,63 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 7.19 ms | 1.79 MB | -4.0% | +19.8% |  |
 | 0.900.0 | 5.24 ms | 1.86 MB | +1.0% | -22.5% |  |
 | 0.800.0 | 6.76 ms | 1.84 MB | - | - | new |
+
+### ReadAllBenchmarks.LoadAndEnumerate(Formulas=Cached)
+
+| Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
+|---|---:|---:|---:|---:|---|
+| 0.901.0 | 632.79 ms | 78.61 MB | - | - | new |
+
+### ReadAllBenchmarks.LoadAndEnumerate(Formulas=Uncached)
+
+| Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
+|---|---:|---:|---:|---:|---|
+| 0.901.0 | 616.26 ms | 78.6 MB | - | - | new |
+
+### ReadAllBenchmarks.LoadEnumerateGetString(Formulas=Cached)
+
+| Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
+|---|---:|---:|---:|---:|---|
+| 0.901.0 | 698.86 ms | 94.79 MB | - | - | new |
+
+### ReadAllBenchmarks.LoadEnumerateGetString(Formulas=Uncached)
+
+| Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
+|---|---:|---:|---:|---:|---|
+| 0.901.0 | 673.36 ms | 94.79 MB | - | - | new |
+
+### ReadAllBenchmarks.LoadOnly(Formulas=Cached)
+
+| Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
+|---|---:|---:|---:|---:|---|
+| 0.901.0 | 539.38 ms | 55.71 MB | - | - | new |
+
+### ReadAllBenchmarks.LoadOnly(Formulas=Uncached)
+
+| Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
+|---|---:|---:|---:|---:|---|
+| 0.901.0 | 524.15 ms | 55.71 MB | - | - | new |
+
+### ReadAllBenchmarks.OpenAndReadAll(Formulas=Cached)
+
+| Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
+|---|---:|---:|---:|---:|---|
+| 0.901.0 | 692.85 ms | 97.1 MB | - | - | new |
+
+### ReadAllBenchmarks.OpenAndReadAll(Formulas=Uncached)
+
+| Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
+|---|---:|---:|---:|---:|---|
+| 0.901.0 | 818.4 ms | 109.69 MB | - | - | new |
 
 ### SharedFormulaWriteBenchmarks.LoadOutput(Fixture=FillDown20k&Shared=False)
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 65.49 ms | 9.03 MB | -15.6% | +27.3% |  |
 | 0.900.0 | 49.16 ms | 10.7 MB | +0.1% | -8.5% |  |
 | 0.800.0 | 53.71 ms | 10.69 MB | - | - | new |
 
@@ -136,6 +202,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 72.89 ms | 9.5 MB | -14.9% | +31.4% | time +31.4% (indicative) |
 | 0.900.0 | 54.01 ms | 11.17 MB | +0.1% | -5.2% |  |
 | 0.800.0 | 56.98 ms | 11.16 MB | - | - | new |
 
@@ -143,6 +210,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 90.61 ms | 19.19 MB | -10.6% | +26.6% |  |
 | 0.900.0 | 71.52 ms | 21.46 MB | +0.1% | -0.1% |  |
 | 0.800.0 | 71.57 ms | 21.45 MB | - | - | new |
 
@@ -150,6 +218,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 104.63 ms | 20.44 MB | -10.0% | +32.5% | time +32.5% (indicative) |
 | 0.900.0 | 77.5 ms | 22.71 MB | +0.0% | -3.6% |  |
 | 0.800.0 | 80.42 ms | 22.7 MB | - | - | new |
 
@@ -157,6 +226,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 144.19 ms | 24.62 MB | -6.3% | +9.7% |  |
 | 0.900.0 | 126.87 ms | 26.28 MB | +0.0% | -6.8% |  |
 | 0.800.0 | 136.12 ms | 26.27 MB | - | - | new |
 
@@ -164,6 +234,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 111.56 ms | 20.11 MB | -7.7% | +15.2% |  |
 | 0.900.0 | 95.2 ms | 21.78 MB | +0.1% | -3.3% |  |
 | 0.800.0 | 98.41 ms | 21.77 MB | - | - | new |
 
@@ -171,6 +242,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 5.46 s | 93.25 MB | -2.4% | +13.9% |  |
 | 0.900.0 | 3.91 s | 95.51 MB | +0.0% | -31.2% |  |
 | 0.800.0 | 5.68 s | 95.5 MB | - | - | new |
 
@@ -178,6 +250,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 5.36 s | 76.12 MB | -2.9% | +10.9% |  |
 | 0.900.0 | 3.99 s | 78.4 MB | +0.0% | -29.8% |  |
 | 0.800.0 | 5.68 s | 78.38 MB | - | - | new |
 
@@ -185,6 +258,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 228.46 ms | 41.45 MB | -4.5% | +25.0% |  |
 | 0.900.0 | 178.35 ms | 43.42 MB | +0.0% | -4.7% |  |
 | 0.800.0 | 187.13 ms | 43.4 MB | - | - | new |
 
@@ -192,6 +266,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 230.12 ms | 41.39 MB | -4.5% | +25.9% |  |
 | 0.900.0 | 177.07 ms | 43.36 MB | +0.0% | -6.1% |  |
 | 0.800.0 | 188.54 ms | 43.35 MB | - | - | new |
 
@@ -199,6 +274,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 431.67 ms | 104.43 MB | -3.1% | +30.2% | time +30.2% (indicative) |
 | 0.900.0 | 338.61 ms | 107.76 MB | +0.0% | +4.3% |  |
 | 0.800.0 | 324.52 ms | 107.75 MB | - | - | new |
 
@@ -206,6 +282,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 425.27 ms | 102.5 MB | -3.1% | +28.5% |  |
 | 0.900.0 | 340.6 ms | 105.83 MB | +0.0% | +6.0% |  |
 | 0.800.0 | 321.25 ms | 105.81 MB | - | - | new |
 
@@ -213,6 +290,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 194.46 ms | 13.59 MB | +0.0% | +18.6% |  |
 | 0.900.0 | 158.23 ms | 13.59 MB | +0.0% | -6.8% |  |
 | 0.800.0 | 169.8 ms | 13.59 MB | - | - | new |
 
@@ -220,6 +298,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 98.17 ms | 17.75 MB | +0.0% | +22.6% |  |
 | 0.900.0 | 76.38 ms | 17.75 MB | +0.0% | -8.8% |  |
 | 0.800.0 | 83.73 ms | 17.75 MB | - | - | new |
 
@@ -227,6 +306,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 165.58 ms | 8.7 MB | +0.0% | +18.7% |  |
 | 0.900.0 | 131.57 ms | 8.7 MB | +0.0% | -10.8% |  |
 | 0.800.0 | 147.51 ms | 8.69 MB | - | - | new |
 
@@ -234,6 +314,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 327.5 ms | 42.75 MB | -21.1% | +25.5% |  |
 | 0.900.0 | 249.34 ms | 54.2 MB | +0.0% | -8.5% |  |
 | 0.800.0 | 272.64 ms | 54.19 MB | - | - | new |
 
@@ -241,6 +322,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 2.61 ms | 1.46 MB | +6.6% | +37.7% | alloc +6.6%, time +37.7% (indicative) |
 | 0.900.0 | 1.72 ms | 1.37 MB | +1.6% | -16.9% |  |
 | 0.800.0 | 2.07 ms | 1.35 MB | - | - | new |
 
@@ -248,6 +330,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 449.34 ms | 72.45 MB | -13.6% | +30.1% | time +30.1% (indicative) |
 | 0.900.0 | 339.7 ms | 83.89 MB | +0.0% | -3.2% |  |
 | 0.800.0 | 350.99 ms | 83.87 MB | - | - | new |
 
@@ -255,6 +338,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 5.26 ms | 2.76 MB | +3.4% | +30.9% | time +30.9% (indicative) |
 | 0.900.0 | 3.62 ms | 2.67 MB | +1.1% | -18.0% |  |
 | 0.800.0 | 4.42 ms | 2.64 MB | - | - | new |
 
@@ -262,6 +346,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 8 ms | 3.49 MB | +2.2% | +28.2% |  |
 | 0.900.0 | 5.77 ms | 3.41 MB | +1.1% | -14.1% |  |
 | 0.800.0 | 6.72 ms | 3.38 MB | - | - | new |
 
@@ -269,6 +354,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 274.83 ns | 912 B | -6.6% | +2.3% |  |
 | 0.900.0 | 233.16 ns | 976 B | +0.0% | -23.3% |  |
 | 0.800.0 | 303.94 ns | 976 B | - | - | new |
 
@@ -276,6 +362,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 45.42 ns | 88 B | +0.0% | +58.9% | time +58.9% (indicative) |
 | 0.900.0 | 30.01 ns | 88 B | +0.0% | +10.5% |  |
 | 0.800.0 | 27.17 ns | 88 B | - | - | new |
 
@@ -283,6 +370,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 2.5 ms | 128 B | +1.6% | +12.9% |  |
 | 0.900.0 | 2.14 ms | 126 B | +0.0% | -6.4% |  |
 | 0.800.0 | 2.29 ms | 126 B | - | - | new |
 
@@ -290,6 +378,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 4.73 ms | 6.1 MB | -33.3% | +17.7% |  |
 | 0.900.0 | 3.7 ms | 9.16 MB | +0.0% | -14.7% |  |
 | 0.800.0 | 4.34 ms | 9.16 MB | - | - | new |
 
@@ -297,6 +386,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 8.33 ms | 6.1 MB | -33.3% | +34.3% | time +34.3% (indicative) |
 | 0.900.0 | 6.17 ms | 9.16 MB | +0.0% | -1.1% |  |
 | 0.800.0 | 6.24 ms | 9.16 MB | - | - | new |
 
@@ -304,6 +394,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 31.71 ms | 9.93 MB | -23.5% | +10.8% |  |
 | 0.900.0 | 28.72 ms | 12.98 MB | +0.0% | +0.6% |  |
 | 0.800.0 | 28.54 ms | 12.98 MB | - | - | new |
 
@@ -311,6 +402,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 41.69 ms | 26.65 MB | -10.3% | +8.1% |  |
 | 0.900.0 | 39.09 ms | 29.7 MB | +0.0% | +2.6% |  |
 | 0.800.0 | 38.08 ms | 29.7 MB | - | - | new |
 
@@ -318,6 +410,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 7.67 ms | 6.1 MB | -33.3% | +9.3% |  |
 | 0.900.0 | 6.84 ms | 9.16 MB | +0.0% | -4.7% |  |
 | 0.800.0 | 7.19 ms | 9.16 MB | - | - | new |
 
@@ -325,6 +418,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 53.59 ms | 9.93 MB | -23.5% | +5.4% |  |
 | 0.900.0 | 48.24 ms | 12.99 MB | +0.0% | -9.7% |  |
 | 0.800.0 | 53.41 ms | 12.99 MB | - | - | new |
 
@@ -332,6 +426,7 @@ Comparisons with other libraries, on the published NuGet package, live in [XLBen
 
 | Release | Mean | Allocated | Allocated vs previous | Time vs median of last 5 (indicative) | Flag |
 |---|---:|---:|---:|---:|---|
+| 0.901.0 | 61.36 ms | 9.93 MB | -23.5% | +8.0% |  |
 | 0.900.0 | 54.02 ms | 12.99 MB | +0.0% | -9.4% |  |
 | 0.800.0 | 59.65 ms | 12.99 MB | - | - | new |
 
