@@ -1074,6 +1074,12 @@ public partial class XLWorkbook : IXLWorkbook
     internal IO.Encryption.IWorkbookEncryptor Encryptor { get; set; } =
         IO.Encryption.WorkbookEncryptor.Default;
 
+    /// <summary>
+    /// <see cref="LoadOptions.RecalculateAllFormulas"/>: the constructor calculates every formula as
+    /// soon as the load ends, so the load leaves no sheet's cells unread.
+    /// </summary>
+    private readonly bool _recalculatesAtLoad;
+
     #endregion Fields
 
     #region Constructor
@@ -1188,6 +1194,7 @@ public partial class XLWorkbook : IXLWorkbook
     {
         ArgumentNullException.ThrowIfNull(loadOptions);
 
+        _recalculatesAtLoad = loadOptions.RecalculateAllFormulas;
         DpiX = loadOptions.Dpi.X;
         DpiY = loadOptions.Dpi.Y;
         var explicitGraphic = loadOptions.GraphicEngine;

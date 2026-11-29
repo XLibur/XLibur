@@ -259,6 +259,18 @@ internal sealed class LoadContext
     internal StyleValueCache StyleCache => _styleCache ??= new StyleValueCache(Styles);
 
     /// <summary>
+    /// Whether the workbook has a rich value part: a cell with a <c>vm</c> index can then hold an
+    /// image or an error newer than Excel 2007. Set by <see cref="RichDataReader"/>.
+    /// </summary>
+    internal bool HasRichData { get; set; }
+
+    /// <summary>
+    /// Which sheets leave their cells unread, set once the workbook's shared strings and styles
+    /// are loaded.
+    /// </summary>
+    internal CellDeferral? CellDeferral { get; set; }
+
+    /// <summary>
     /// Maps 1-based vm (value metadata) index to cell image info loaded from rich data parts.
     /// Populated by <see cref="RichDataReader"/>.
     /// </summary>

@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 
 namespace XLibur.Excel.IO;
 
@@ -36,6 +37,19 @@ internal sealed class InheritedStyles
 
     internal XLStyleValue OfColumn(int column) =>
         (uint)column < (uint)_columnStyles.Length && _columnStyles[column] is { } style ? style : SheetStyle;
+
+    /// <summary>The number of each column whose style is not the sheet's, in order.</summary>
+    internal IEnumerable<int> StyledColumns
+    {
+        get
+        {
+            for (var column = 1; column < _columnStyles.Length; column++)
+            {
+                if (_columnStyles[column] is not null)
+                    yield return column;
+            }
+        }
+    }
 
     /// <summary>Takes the copy. The sheet's <c>&lt;cols&gt;</c> must be loaded already.</summary>
     internal static InheritedStyles Capture(XLWorksheet ws)

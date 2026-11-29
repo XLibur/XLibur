@@ -1,10 +1,11 @@
 using System;
 using System.Buffers;
 using System.Collections.Generic;
-using System.Diagnostics;
 using System.Linq;
+using System.Threading;
 using XLibur.Excel.CalcEngine.Visitors;
 using XLibur.Excel.Coordinates;
+using XLibur.Excel.IO;
 
 namespace XLibur.Excel;
 
@@ -12,7 +13,9 @@ internal sealed class XLCellsCollection : IWorkbookListener
 {
     private readonly XLWorksheet _ws;
     private readonly CellSlices _rawSlices;
-    private CellsState _state;
+
+    /// <summary>Null when the sheet's rows and cells are in the model, as for a sheet not loaded from a file.</summary>
+    private PendingSheetData? _pending;
 
     // Caches for ColumnsUsedKeys / RowsUsedKeys. Each cache is invalidated when the sum of
     // slice versions changes (any slice mutation bumps its own version, which changes the sum).
@@ -28,32 +31,55 @@ internal sealed class XLCellsCollection : IWorkbookListener
         _rawSlices = new CellSlices(ws);
     }
 
-    /// <summary>Whether the sheet's rows and cells are in the model.</summary>
-    private enum CellsState : byte
-    {
-        Loaded,
-
-        /// <summary>
-        /// The sheet's <c>&lt;sheetData&gt;</c> is not parsed. Nothing sets this yet: a load parses
-        /// every sheet.
-        /// </summary>
-        Pending,
-    }
-
     /// <summary>
     /// The gate every read and write of the sheet's cells and rows passes: the slices through
     /// <see cref="Loaded"/>, the rows through <see cref="XLWorksheetInternals.RowsCollection"/>,
     /// the row outline levels through <see cref="XLWorksheet"/>. Handing out a cell handle
     /// (<see cref="GetCell"/>) does not pass it, because the handle's own reads do.
     /// </summary>
+    /// <remarks>
+    /// The first pass reads the cells of a sheet whose load left them in the file's bytes
+    /// (<see cref="PendingSheetData"/>). A read that fails leaves the sheet without cells for good,
+    /// and every pass after it throws what the read threw.
+    /// </remarks>
     internal void EnsureCells()
     {
-        if (_state != CellsState.Loaded)
-            LoadPendingCells();
+        if (_pending is { } pending)
+            pending.Read(this);
     }
 
-    private static void LoadPendingCells() =>
-        throw new UnreachableException("A load parses every sheet, so no sheet's cells are pending.");
+    /// <summary>
+    /// Are the sheet's cells still only the file's bytes, or lost to a read that failed? Asking
+    /// does not read them. Such a sheet holds no formula (<see cref="CellDeferral.TryDefer"/>).
+    /// </summary>
+    internal bool IsPending => _pending is not null;
+
+    /// <summary>
+    /// Leaves the sheet's cells in the file's bytes until the gate is first passed. For the load,
+    /// at the point where it would read them.
+    /// </summary>
+    internal void Defer(PendingSheetData pending) => Volatile.Write(ref _pending, pending);
+
+    /// <summary>
+    /// The slices and the rows hold all the file has. Written after them, so a thread that finds
+    /// no pending cells finds the cells.
+    /// </summary>
+    internal void CompleteDeferredRead() => Volatile.Write(ref _pending, null);
+
+    /// <summary>
+    /// Takes back what a read that failed part way wrote: the cells with the shared strings they
+    /// hold, and the rows. The sheet stays pending, so nothing reads what is left.
+    /// </summary>
+    internal void DropPartlyReadCells()
+    {
+        _rawSlices.ValueSlice.DereferenceSlice();
+        foreach (var slice in _rawSlices.All)
+            slice.Clear(Area.Full);
+
+        _ws.Internals.RawRows.Clear();
+    }
+
+    private void DropPendingCells() => Interlocked.Exchange(ref _pending, null)?.Drop();
 
     private ref readonly CellSlices Loaded
     {
@@ -183,7 +209,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal void Reset()
     {
-        _state = CellsState.Loaded;
+        DropPendingCells();
         foreach (var slice in _rawSlices.All)
             slice.Reset();
     }
@@ -194,7 +220,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal void Release()
     {
-        _state = CellsState.Loaded;
+        DropPendingCells();
         _rawSlices.ValueSlice.DereferenceSlice();
         foreach (var slice in _rawSlices.All)
             slice.Clear(Area.Full);
@@ -836,6 +862,9 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal void CollectReferencesToNames(string sheetName, IReadOnlySet<string> names, ISet<string> found)
     {
+        if (IsPending)
+            return;
+
         using var enumerator = FormulaSlice.GetForwardEnumerator(Area.Full);
         while (enumerator.MoveNext())
         {
@@ -852,6 +881,10 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// <param name="formulaSheetName">The sheet the parser reads each formula as being on.</param>
     private void RewriteSheetInFormulas(SheetRewrite rewrite, string formulaSheetName)
     {
+        // No formula to rewrite, and a rename or a delete of another sheet is no reason to read the cells.
+        if (IsPending)
+            return;
+
         using var enumerator = FormulaSlice.GetForwardEnumerator(Area.Full);
         while (enumerator.MoveNext())
         {

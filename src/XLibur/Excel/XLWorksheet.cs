@@ -285,7 +285,26 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     /// Takes the comments and images the load added after the cells into the record of
     /// <see cref="RecordLoadedCells"/>. Called when the load ends.
     /// </summary>
-    internal void RecordLoadedAnnotations() => _loadedCells?.RecordAnnotations(this);
+    /// <remarks>
+    /// Not for a sheet whose cells the load left in the file's bytes: it has no comment or image
+    /// (<see cref="IO.CellDeferral.TryDefer"/>), and <see cref="RecordDeferredCells"/> takes every
+    /// version once the cells are read.
+    /// </remarks>
+    internal void RecordLoadedAnnotations()
+    {
+        if (!Internals.CellsCollection.IsPending)
+            _loadedCells?.RecordAnnotations(this);
+    }
+
+    /// <summary>
+    /// Completes the record of <see cref="RecordLoadedCells"/> for a sheet whose cells were read
+    /// after the load took it. Called straight after that read.
+    /// </summary>
+    /// <remarks>
+    /// When the read came first, inside the load, there is no record yet and
+    /// <see cref="RecordLoadedCells"/> takes all of it.
+    /// </remarks>
+    internal void RecordDeferredCells() => _loadedCells?.RecordCells(this);
 
     /// <summary>
     /// Forgets the cells recorded by <see cref="RecordLoadedCells"/>.
@@ -301,7 +320,12 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     /// loaded from a template, or had a part too large to keep. See <see cref="SheetDataBaseline"/>
     /// for what counts as a change.
     /// </remarks>
-    internal bool CellsChangedSinceLoad() => _loadedCells is null || !_loadedCells.Matches(this);
+    internal bool CellsChangedSinceLoad()
+    {
+        // The record of a sheet whose cells are not read yet lacks them until they are.
+        Internals.CellsCollection.EnsureCells();
+        return _loadedCells is null || !_loadedCells.Matches(this);
+    }
 
     public XLDataValidations DataValidations { get; private set; }
 

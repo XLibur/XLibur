@@ -34,10 +34,9 @@ internal static class WorksheetSheetDataReader
     /// from <see cref="Inherited"/>, not from the worksheet.
     /// </summary>
     /// <remarks>
-    /// Two rare paths still read the worksheet as it is at the time: a rich text is built through
-    /// an <see cref="XLCell"/>, whose font is the cell's style then, and a row that states
-    /// <c>customFormat</c> without a style passes the sheet's style on to its cells through
-    /// <see cref="XLStylizedBase.Style"/>, which looks at the columns then.
+    /// One path still reads the worksheet as it is at the time: a rich text, shared or inline, is
+    /// built through an <see cref="XLCell"/>, whose font is the cell's style then. So a sheet that
+    /// could hold one has its cells read at load (<see cref="CellDeferral.TryDefer"/>).
     /// </remarks>
     internal readonly struct SheetDataReadContext(
         LoadedCellContext cells,
@@ -165,6 +164,24 @@ internal static class WorksheetSheetDataReader
     // returns positioned on the node immediately after that element's end tag. That node need not
     // be a tag: callers move past anything else with SkipToTag before they look at it (#738).
     // ---------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// Moves to the first element named <c>sheetData</c> and confirms it is the one
+    /// <see cref="SheetDataLocator"/> found: in the main namespace, a child of the root, and written
+    /// with the same prefix.
+    /// </summary>
+    internal static bool MoveToLocatedSheetData(XmlReader reader, string prefix)
+    {
+        while (reader.Read())
+        {
+            if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "sheetData")
+                continue;
+
+            return OpenXmlConst.IsMainSsNs(reader.NamespaceURI) && reader.Depth == 1 && reader.Prefix == prefix;
+        }
+
+        return false;
+    }
 
     /// <summary>
     /// Reads all <c>&lt;row&gt;</c> children of <c>&lt;sheetData&gt;</c> from a raw
@@ -1170,10 +1187,41 @@ internal static class WorksheetSheetDataReader
         }
         else
         {
-            xlRow.Style = new XLStyle(xlRow, context.Inherited.SheetStyle);
+            PassSheetStyleToRow(xlRow, in context);
         }
 
         xlRow.MarkFormatted();
+    }
+
+    /// <summary>
+    /// Gives a row that states <c>customFormat</c> without a style the sheet's style, and passes it
+    /// on as <see cref="XLStylizedBase.Style"/> passes a row's style on: to each cell the row has,
+    /// and to each cell where the row meets a column with a style of its own (#1030).
+    /// </summary>
+    /// <remarks>
+    /// The columns are those of <see cref="SheetDataReadContext.Inherited"/>. Through
+    /// <see cref="XLStylizedBase.Style"/> they would be the columns the sheet has now, which the
+    /// caller may have restyled before the cells are read.
+    /// </remarks>
+    private static void PassSheetStyleToRow(XLRow xlRow, in SheetDataReadContext context)
+    {
+        var sheetStyle = context.Inherited.SheetStyle;
+        xlRow.InnerStyle = new XLStyle(xlRow, sheetStyle);
+
+        var row = xlRow.RowNumber();
+        var rowArea = new Area(row, 1, row, XLHelper.MaxColumnNumber);
+        ref readonly var slices = ref context.Worksheet.Internals.CellsCollection.RawSlices;
+        var points = new List<Point>();
+        var used = new XLCellsCollection.SlicesEnumerator(false, slices.ValueSlice.GetEnumerator(rowArea),
+            slices.FormulaSlice.GetEnumerator(rowArea), slices.StyleSlice.GetEnumerator(rowArea),
+            slices.MiscSlice.GetEnumerator(rowArea));
+        while (used.MoveNext())
+            points.Add(used.Current);
+
+        points.AddRange(context.Inherited.StyledColumns.Select(column => new Point(row, column)));
+
+        foreach (var point in points)
+            slices.StyleSlice.Set(point, sheetStyle);
     }
 
     /// <summary>

@@ -32,6 +32,11 @@ public static class TestDefaults
         SetCulture(DefaultCulture);
 
         XLibur.Excel.XLWorkbook.KeepsUntouchedPackages = false;
+
+        // A load leaves the cells of most sheets unread until a test reads one. A run with
+        // XLIBUR_DEFER_CELLS=0 reads every sheet at load, which is the path the rest still take.
+        if (Environment.GetEnvironmentVariable("XLIBUR_DEFER_CELLS") == "0")
+            XLibur.Excel.IO.CellDeferral.Enabled = false;
     }
 
     /// <summary>The culture the suite runs under unless a test opts out via [SetCulture].</summary>

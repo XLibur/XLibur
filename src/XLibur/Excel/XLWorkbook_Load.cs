@@ -521,6 +521,7 @@ public partial class XLWorkbook
         var styles = context.Styles;
         var cells = new LoadedCellContext(sharedStrings, context.StyleCache, Use1904DateSystem,
             context.DynamicArrayCmIndexes);
+        context.CellDeferral = new CellDeferral(cells, _recalculatesAtLoad, context.HasRichData);
 
         foreach (var dSheet in sheets.OfType<Sheet>())
         {
@@ -637,12 +638,12 @@ public partial class XLWorkbook
         using var cellStream = partBuffer.OpenRead();
         using var cellReader = PartXmlReader.Create(cellStream);
 
-        if (!MoveToLocatedSheetData(cellReader, partBuffer.SheetData.Prefix))
+        if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, partBuffer.SheetData.Prefix))
             return false;
 
         var withoutSheetData = partBuffer.CopyWithoutSheetData();
         LoadWorksheetFromSplitPart(cellReader, new MemoryStream(withoutSheetData, writable: false),
-            () => withoutSheetData, in elementContext, cells);
+            () => withoutSheetData, in elementContext, cells, partBuffer);
         return true;
     }
 
@@ -673,11 +674,11 @@ public partial class XLWorkbook
             return false;
 
         using var cellReader = PartXmlReader.Create(part);
-        if (!MoveToLocatedSheetData(cellReader, prefix))
+        if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, prefix))
             return false;
 
         LoadWorksheetFromSplitPart(cellReader, part.OpenMarkupBeforeCells(), part.ReadToEndAndTakeCopy,
-            in elementContext, cells);
+            in elementContext, cells, buffered: null);
         return true;
     }
 
@@ -717,12 +718,17 @@ public partial class XLWorkbook
     /// </param>
     /// <param name="elementContext">The worksheet being loaded.</param>
     /// <param name="cells">What the workbook's cells are read with.</param>
+    /// <param name="buffered">
+    /// The whole part, when it is buffered. The cells of such a sheet can be left in a copy of its
+    /// bytes until they are first read (<see cref="CellDeferral.TryDefer"/>).
+    /// </param>
     private static void LoadWorksheetFromSplitPart(
         XmlReader cellReader,
         MemoryStream markupBeforeCells,
         Func<byte[]?> readWithoutSheetData,
         in WorksheetElementContext elementContext,
-        LoadedCellContext cells)
+        LoadedCellContext cells,
+        WorksheetPartBuffer? buffered)
     {
         var worksheetPart = elementContext.Part;
         var elementState = default(WorksheetElementState);
@@ -731,9 +737,22 @@ public partial class XLWorkbook
 
         if (!cellReader.IsEmptyElement)
         {
-            cellReader.Read(); // Move into <sheetData> (first <row> or </sheetData>).
+            // Here, where the cells are read, and not sooner: making the columns of <cols> reads
+            // the sheet's rows, and a sheet that already waited would read its cells for it.
             var ws = elementContext.Worksheet;
-            WorksheetSheetDataReader.LoadSheetDataRows(cellReader, cells, ws, InheritedStyles.Capture(ws));
+            var inherited = InheritedStyles.Capture(ws);
+            var pending = buffered is null
+                ? null
+                : elementContext.Load.CellDeferral?.TryDefer(buffered, worksheetPart, inherited);
+            if (pending is not null)
+            {
+                ws.Internals.CellsCollection.Defer(pending);
+            }
+            else
+            {
+                cellReader.Read(); // Move into <sheetData> (first <row> or </sheetData>).
+                WorksheetSheetDataReader.LoadSheetDataRows(cellReader, cells, ws, inherited);
+            }
         }
 
         var withoutSheetData = readWithoutSheetData();
@@ -750,24 +769,6 @@ public partial class XLWorkbook
 
     private static OpenXmlPartReader OpenMarkupReader(MemoryStream markup, WorksheetPart worksheetPart) =>
         new(markup, worksheetPart.Features, new OpenXmlPartReaderOptions { CloseStream = true });
-
-    /// <summary>
-    /// Moves to the first element named <c>sheetData</c> and confirms it is the one
-    /// <see cref="SheetDataLocator"/> found: in the main namespace, a child of the root, and written
-    /// with the same prefix.
-    /// </summary>
-    private static bool MoveToLocatedSheetData(XmlReader reader, string prefix)
-    {
-        while (reader.Read())
-        {
-            if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "sheetData")
-                continue;
-
-            return OpenXmlConst.IsMainSsNs(reader.NamespaceURI) && reader.Depth == 1 && reader.Prefix == prefix;
-        }
-
-        return false;
-    }
 
     /// <summary>Which of a worksheet's structural elements <see cref="LoadStructuralElements"/> loads.</summary>
     private enum StructuralElements
