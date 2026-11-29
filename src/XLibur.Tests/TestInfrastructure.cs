@@ -31,10 +31,6 @@ public static class TestDefaults
         Fonts.PinataLabs.PinataLabsFontBootstrap.Register();
         SetCulture(DefaultCulture);
 
-        // A test that loads a workbook and saves it without reaching into it asks what the save
-        // writes from the model. With the package kept, that save would write nothing but the
-        // document properties and the test would pass whatever the writer did. The tests of the
-        // kept package turn it on for themselves (UntouchedSaveTests, XLWorkbookTouchTests).
         XLibur.Excel.XLWorkbook.KeepsUntouchedPackages = false;
     }
 

@@ -13,10 +13,6 @@ using SaveOptions = XLibur.Excel.SaveOptions;
 
 namespace XLibur.Tests.Excel.Saving;
 
-/// <summary>
-/// A workbook loaded from a file or a stream and saved before any caller reached its model keeps the
-/// package it was loaded from: the save writes the core properties, when they changed, and nothing else.
-/// </summary>
 public class UntouchedSaveTests
 {
     // The suite is serial, so the switch cannot reach a test running beside these.
@@ -211,13 +207,16 @@ public class UntouchedSaveTests
         await Assert.That(reloaded.Properties.Manager).IsEqualTo("A manager");
     }
 
-    /// <summary>A value of each option that asks the save to write, or null for an option that does not.</summary>
-    private static readonly Dictionary<string, Action<SaveOptions>?> OptionsThatWriteTheModel = new()
+    private static readonly Dictionary<string, Action<SaveOptions>> OptionsThatKeepThePackage = new()
+    {
+        [nameof(SaveOptions.DiscardVbaProject)] = o => o.DiscardVbaProject = true,
+    };
+
+    private static readonly Dictionary<string, Action<SaveOptions>> OptionsThatWriteTheModel = new()
     {
         [nameof(SaveOptions.CompressionLevel)] = o => o.CompressionLevel = CompressionLevel.Fastest,
         [nameof(SaveOptions.ConsolidateConditionalFormatRanges)] = o => o.ConsolidateConditionalFormatRanges = false,
         [nameof(SaveOptions.ConsolidateDataValidationRanges)] = o => o.ConsolidateDataValidationRanges = false,
-        [nameof(SaveOptions.DiscardVbaProject)] = null,
         [nameof(SaveOptions.EvaluateFormulasBeforeSaving)] = o => o.EvaluateFormulasBeforeSaving = true,
         [nameof(SaveOptions.FilterPrivacy)] = o => o.FilterPrivacy = false,
         [nameof(SaveOptions.GenerateCalculationChain)] = o => o.GenerateCalculationChain = false,
@@ -232,27 +231,34 @@ public class UntouchedSaveTests
     {
         var options = typeof(SaveOptions).GetProperties(BindingFlags.Public | BindingFlags.Instance).Select(p => p.Name);
 
-        await Assert.That(options.Order()).IsEquivalentTo(OptionsThatWriteTheModel.Keys.Order());
+        var decided = OptionsThatWriteTheModel.Keys.Concat(OptionsThatKeepThePackage.Keys);
+        await Assert.That(options.Order()).IsEquivalentTo(decided.Order());
     }
 
     [Test]
     public async Task An_option_that_asks_for_more_than_the_parts_as_they_are_writes_the_model()
     {
         foreach (var (name, set) in OptionsThatWriteTheModel)
-        {
-            using var source = NewWorkbook();
-            using var wb = new XLWorkbook(source);
-            var options = new SaveOptions();
-            if (set is null)
-                options.DiscardVbaProject = true;
-            else
-                set(options);
+            await Assert.That(UntouchedSavesWith(set)).IsEqualTo(0).Because(name);
+    }
 
-            using var saved = new MemoryStream();
-            wb.SaveAs(saved, options);
+    [Test]
+    public async Task An_option_only_a_change_of_document_type_reads_keeps_the_package()
+    {
+        foreach (var (name, set) in OptionsThatKeepThePackage)
+            await Assert.That(UntouchedSavesWith(set)).IsEqualTo(1).Because(name);
+    }
 
-            await Assert.That(wb.UntouchedSaves).IsEqualTo(set is null ? 1 : 0).Because(name);
-        }
+    private static int UntouchedSavesWith(Action<SaveOptions> set)
+    {
+        using var source = NewWorkbook();
+        using var wb = new XLWorkbook(source);
+        var options = new SaveOptions();
+        set(options);
+
+        using var saved = new MemoryStream();
+        wb.SaveAs(saved, options);
+        return wb.UntouchedSaves;
     }
 
     [Test]

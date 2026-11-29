@@ -129,8 +129,7 @@ public partial class XLWorkbook
                     if (type is SpreadsheetDocumentType.Workbook or SpreadsheetDocumentType.Template)
                         RemoveVbaProjectOrRefuse(package.WorkbookPart!, options);
 
-                    // The package no longer has the type it was loaded with.
-                    TouchModel();
+                    ForgetLoadedPackage();
                     package.ChangeDocumentType(type);
                 }
 

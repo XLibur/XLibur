@@ -64,10 +64,8 @@ public partial class XLWorkbook
     /// </summary>
     internal static bool KeepsUntouchedPackages { get; set; } = true;
 
-    /// <summary>False once a caller has reached the model, and for a workbook whose package a save cannot keep.</summary>
     internal bool KeepsLoadedPackage => _untouchedPackage is not null;
 
-    /// <summary>How many saves kept the loaded package and wrote at most its core properties.</summary>
     internal int UntouchedSaves { get; private set; }
 
     /// <summary>
@@ -75,6 +73,8 @@ public partial class XLWorkbook
     /// does. <c>XLWorkbookTouchTests</c> fails for a public member that does not.
     /// </summary>
     internal void TouchModel() => _untouchedPackage = null;
+
+    private void ForgetLoadedPackage() => _untouchedPackage = null;
 
     private T Touched<T>(T value)
     {

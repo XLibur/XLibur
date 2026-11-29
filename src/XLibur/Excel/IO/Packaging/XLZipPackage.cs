@@ -204,10 +204,6 @@ internal sealed class XLZipPackage : Package
         }
     }
 
-    /// <summary>
-    /// The content of <paramref name="entry"/>, read without the archive being updated opening it, or
-    /// null when the package stores again each part it reads.
-    /// </summary>
     internal MemoryStream? ReadAsLoaded(ZipArchiveEntry entry)
     {
         if (_asLoaded?.GetEntry(entry.FullName) is not { } asLoaded)
