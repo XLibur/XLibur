@@ -51,8 +51,9 @@ public readonly struct XLCellValue : IEquatable<XLCellValue>, IEquatable<Blank>,
         // Excel counts each line break as one character regardless of platform
         // representation. On Windows, FixNewLines() converts \n to \r\n during
         // loading, but the extra \r should not count toward the 32767 limit.
-        var excelLength = text.Length - text.AsSpan().Count('\r');
-        if (excelLength > 32767)
+        // Every read of a text cell builds its value here, so skip the scan when the length alone
+        // proves the text fits: the count of \r can only shrink it.
+        if (text.Length > XLHelper.CellTextLimit && text.Length - text.AsSpan().Count('\r') > XLHelper.CellTextLimit)
             throw new ArgumentOutOfRangeException(nameof(text), "Cells can hold a maximum of 32,767 characters.");
 
         Type = XLDataType.Text;
@@ -390,13 +391,29 @@ public readonly struct XLCellValue : IEquatable<XLCellValue>, IEquatable<Blank>,
         {
             XLDataType.Blank => string.Empty,
             XLDataType.Boolean => GetBoolean() ? "TRUE" : "FALSE",
-            XLDataType.Number => _value.ToString(culture),
+            XLDataType.Number => FormatNumber(_value, culture),
             XLDataType.Text => _text!,
             XLDataType.Error => GetError().ToDisplayString(),
             XLDataType.DateTime => GetDateTime().ToString(culture),
             XLDataType.TimeSpan => GetTimeSpan().ToExcelString(culture),
             _ => throw new InvalidOperationException()
         };
+
+    /// <summary>
+    /// The text of <see cref="double.ToString(IFormatProvider)"/>, with whole numbers formatted as a
+    /// <see cref="long"/>, which gives the same digits faster and reuses .NET's cached strings for small values.
+    /// </summary>
+    /// <remarks>
+    /// A double prints in exponent form from 1E+15, and negative zero prints as "-0", so both keep the
+    /// double formatting.
+    /// </remarks>
+    private static string FormatNumber(double value, CultureInfo culture)
+    {
+        if (Math.Abs(value) < 1e15 && value == Math.Truncate(value) && !(value == 0 && double.IsNegative(value)))
+            return ((long)value).ToString(culture);
+
+        return value.ToString(culture);
+    }
 
     public bool Equals(XLCellValue other)
     {
