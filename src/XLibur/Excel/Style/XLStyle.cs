@@ -36,7 +36,20 @@ internal sealed class XLStyle : IXLStyle
 
     private readonly IXLStylized? _container;
 
-    internal XLStyleValue Value { get; private set; }
+    /// <summary>
+    /// The value of a container that is not a cell. A cell's value lives in the worksheet's style
+    /// slice and is read from there - see <see cref="Value"/>.
+    /// </summary>
+    private XLStyleValue _value;
+
+    /// <remarks>
+    /// A cell's style is read from the cell on every access, never from a copy the facade took
+    /// earlier. One cell can have several facades alive at once - the collection caches one per
+    /// point in a small direct-mapped cache, so a facade the caller holds is replaced by a new one
+    /// once another cell takes its slot - and a facade that kept a copy would write it back over
+    /// edits made through another one, dropping them.
+    /// </remarks>
+    internal XLStyleValue Value => _container is XLCell cell ? cell.StyleValue : _value;
 
     /// <remarks>
     /// Reads through <see cref="_pending"/> while a <see cref="Batch"/> is accumulating, so every
@@ -49,7 +62,7 @@ internal sealed class XLStyle : IXLStyle
     internal XLStyleKey Key
     {
         get => _pending is null ? Value.Key : _pending.ToKey();
-        private set => Value = XLStyleValue.FromKey(ref value);
+        private set => _value = XLStyleValue.FromKey(ref value);
     }
 
     /// <summary>
@@ -88,7 +101,7 @@ internal sealed class XLStyle : IXLStyle
     internal XLStyle(IXLStylized container, XLStyleValue value)
     {
         _container = container ?? new XLStylizedEmpty(Default);
-        Value = value;
+        _value = value;
     }
 
     /// <summary>
@@ -96,7 +109,7 @@ internal sealed class XLStyle : IXLStyle
     /// </summary>
     private XLStyle(XLStyleValue value)
     {
-        Value = value;
+        _value = value;
     }
 
     #endregion constructors
@@ -106,6 +119,12 @@ internal sealed class XLStyle : IXLStyle
         if (_pending is not null)
         {
             _pending.SetFrom(modification(_pending.ToKey()));
+            return;
+        }
+
+        if (_container is XLCell cell)
+        {
+            ((IXLStylized)cell).ModifyStyle(modification);
             return;
         }
 
@@ -220,14 +239,16 @@ internal sealed class XLStyle : IXLStyle
         where TKey : struct, IEquatable<TKey>
     {
         var transitionHash = (newKey.GetHashCode() * 397) ^ componentTag;
-        Value = Value.GetTransition(transitionHash, in newKey)
-                ?? Value.StoreTransition(transitionHash, in newKey, Resolve(in newKey, with));
-        ((XLCell)_container!).SetStyleValue(Value);
+        var current = Value;
+        var next = current.GetTransition(transitionHash, in newKey)
+                   ?? current.StoreTransition(transitionHash, in newKey, Resolve(current, in newKey, with));
+        ((XLCell)_container!).SetStyleValue(next);
     }
 
-    private XLStyleValue Resolve<TKey>(in TKey newKey, Func<XLStyleKey, TKey, XLStyleKey> with)
+    private static XLStyleValue Resolve<TKey>(XLStyleValue current, in TKey newKey,
+        Func<XLStyleKey, TKey, XLStyleKey> with)
     {
-        var styleKey = with(Key, newKey);
+        var styleKey = with(current.Key, newKey);
         return XLStyleValue.FromKey(ref styleKey);
     }
 
@@ -242,11 +263,15 @@ internal sealed class XLStyle : IXLStyle
         if (currentKey.Equals(newKey))
             return;
 
-        Value = XLStyleValue.FromKey(ref newKey);
+        var next = XLStyleValue.FromKey(ref newKey);
         if (_container is XLCell cell)
-            cell.SetStyleValue(Value);
-        else
-            _container?.ModifyStyle(_ => newKey);
+        {
+            cell.SetStyleValue(next);
+            return;
+        }
+
+        _value = next;
+        _container?.ModifyStyle(_ => newKey);
     }
 
     /// <inheritdoc/>
@@ -280,50 +305,31 @@ internal sealed class XLStyle : IXLStyle
 
         if (!Value.Key.Equals(newKey))
         {
-            Value = XLStyleValue.FromKey(ref newKey);
-            ((XLCell)_container!).SetStyleValue(Value);
-            RefreshCachedFacades();
+            var next = XLStyleValue.FromKey(ref newKey);
+            ((XLCell)_container!).SetStyleValue(next);
+            // The other component facades read a cell's value live. The border holds its own copy
+            // beside the colours pending on it, and takes the value this batch's writes produced
+            // without dropping them; XLBorder.SyncValue drops them, which is right when the style
+            // moved underneath the facade but wrong here, where the facade's own writes moved it.
+            _cachedBorder?.RefreshValue(next.Border);
         }
 
         return this;
     }
 
-    /// <summary>
-    /// Hand every cached component facade the value the batch has just resolved.
-    /// </summary>
-    /// <remarks>
-    /// A facade the caller obtained before or during the batch is still reachable afterwards, and
-    /// outside a batch a facade reads its key from its own cached value. Without this it would
-    /// report pre-batch values, and - worse - a later write through it would rebuild the component
-    /// key from them and drop everything the batch had set. This style's own component getters
-    /// resync on every access, so only a facade the caller kept hold of is affected.
-    /// <para>
-    /// The border is refreshed rather than synced. <see cref="XLBorder.SyncValue"/> drops the
-    /// pending edge colours when the incoming key differs, which is right when the style moved
-    /// underneath the facade but wrong here, where the facade's own writes are what moved it - the
-    /// direct path keeps them across exactly the same transition, through
-    /// <c>XLBorder.SetKey</c>.
-    /// </para>
-    /// </remarks>
-    private void RefreshCachedFacades()
-    {
-        _cachedFont?.SyncValue(Value.Font);
-        _cachedFill?.SyncValue(Value.Fill);
-        _cachedAlignment?.SyncValue(Value.Alignment);
-        _cachedNumberFormat?.SyncValue(Value.NumberFormat);
-        _cachedProtection?.SyncValue(Value.Protection);
-        _cachedBorder?.RefreshValue(Value.Border);
-    }
-
+    /// <summary>Take the container's new value. Not used for a cell, whose value is read live.</summary>
     internal void SyncValue(XLStyleValue value)
     {
-        Value = value;
+        _value = value;
     }
 
     /// <summary>
     /// True when the container is an XLCell, allowing fast-path style modifications without closures.
     /// </summary>
     internal bool IsCellContainer => _container is XLCell;
+
+    /// <summary>The cell this style is the facade of, or <c>null</c> for any other container.</summary>
+    internal XLCell? CellContainer => _container as XLCell;
 
     /// <summary>
     /// Whether a component setter may skip a value equal to the one this style already holds.
@@ -391,7 +397,7 @@ internal sealed class XLStyle : IXLStyle
         {
             if (_cachedFont == null)
                 _cachedFont = new XLFont(this, Value.Font);
-            else
+            else if (_container is not XLCell)
                 _cachedFont.SyncValue(Value.Font);
             return _cachedFont;
         }
@@ -404,7 +410,7 @@ internal sealed class XLStyle : IXLStyle
         {
             if (_cachedAlignment == null)
                 _cachedAlignment = new XLAlignment(this, Value.Alignment);
-            else
+            else if (_container is not XLCell)
                 _cachedAlignment.SyncValue(Value.Alignment);
             return _cachedAlignment;
         }
@@ -417,7 +423,7 @@ internal sealed class XLStyle : IXLStyle
         {
             if (_cachedBorder == null)
                 _cachedBorder = new XLBorder(_container!, this, Value.Border);
-            else
+            else if (_container is not XLCell)
                 _cachedBorder.SyncValue(Value.Border);
             return _cachedBorder;
         }
@@ -430,7 +436,7 @@ internal sealed class XLStyle : IXLStyle
         {
             if (_cachedFill == null)
                 _cachedFill = new XLFill(this, Value.Fill);
-            else
+            else if (_container is not XLCell)
                 _cachedFill.SyncValue(Value.Fill);
             return _cachedFill;
         }
@@ -455,7 +461,7 @@ internal sealed class XLStyle : IXLStyle
         {
             if (_cachedNumberFormat == null)
                 _cachedNumberFormat = new XLNumberFormat(this, Value.NumberFormat);
-            else
+            else if (_container is not XLCell)
                 _cachedNumberFormat.SyncValue(Value.NumberFormat);
             return _cachedNumberFormat;
         }
@@ -468,7 +474,7 @@ internal sealed class XLStyle : IXLStyle
         {
             if (_cachedProtection == null)
                 _cachedProtection = new XLProtection(this, Value.Protection);
-            else
+            else if (_container is not XLCell)
                 _cachedProtection.SyncValue(Value.Protection);
             return _cachedProtection;
         }

@@ -5,7 +5,7 @@ using XLibur.Extensions;
 
 namespace XLibur.Excel;
 
-internal sealed class XLColumns : XLStylizedBase, IXLColumns, IXLStylized
+internal sealed class XLColumns : XLStyleHolderBase, IXLColumns, IXLStylized
 {
     private readonly List<XLColumn> _columnsCollection = [];
     private readonly XLWorksheet? _worksheet;

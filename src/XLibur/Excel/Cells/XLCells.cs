@@ -7,7 +7,7 @@ using XLibur.Extensions;
 
 namespace XLibur.Excel;
 
-internal sealed class XLCells : XLStylizedBase, IXLCells, IXLStylized, IEnumerable<XLCell>
+internal sealed class XLCells : XLStyleHolderBase, IXLCells, IXLStylized, IEnumerable<XLCell>
 {
     #region Fields
 
@@ -178,16 +178,13 @@ internal sealed class XLCells : XLStylizedBase, IXLCells, IXLStylized, IEnumerab
         if (!rangeAddress.IsValid)
             yield break;
         var area = Area.FromRangeAddress(rangeAddress);
-        var minRow = area.TopRow;
-        var maxRow = area.BottomRow;
-        var minColumn = area.LeftColumn;
-        var maxColumn = area.RightColumn;
 
-        var cellRange = worksheet.Internals.CellsCollection
-            .GetCells(minRow, minColumn, maxRow, maxColumn, _predicate);
-
-        foreach (var cell in cellRange)
+        // Drives the slice enumerator itself rather than through CellsCollection.GetCells: that
+        // would add an iterator layer per cell and apply the predicate a second time.
+        var enumerator = new XLCellsCollection.SlicesEnumerator(area, worksheet.Internals.CellsCollection);
+        while (enumerator.MoveNext())
         {
+            var cell = new XLCell(worksheet, enumerator.Current);
             if (!cell.IsEmpty(_options) && _predicate(cell))
                 yield return cell;
         }

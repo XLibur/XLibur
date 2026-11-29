@@ -504,7 +504,26 @@ internal sealed partial class Slice<TElement>
             _bitmap = 0;
         }
 
-        internal static RowData CreateForSet(int columnIndex, TElement value)
+        /// <summary>
+        /// The array length to give a new row below this one whose first value is at
+        /// <paramref name="columnIndex"/>: this row's length, when this row is narrow and more than
+        /// half full and the new row starts at or before it. Otherwise 0.
+        /// </summary>
+        internal readonly int NarrowLengthForRowBelow(int columnIndex)
+        {
+            if (_storage is not TElement[] || columnIndex > BitOperations.TrailingZeroCount(_bitmap))
+                return 0;
+
+            var needed = DoubleToFit(4, _bitmap.GetHighestSetBit());
+            return BitOperations.PopCount(_bitmap) * 2 > needed ? needed : 0;
+        }
+
+        /// <param name="columnIndex">Zero-based column of the first value.</param>
+        /// <param name="value">The first value.</param>
+        /// <param name="narrowLength">
+        /// The array length to start a narrow row with, or 0 to fit <paramref name="columnIndex"/> only.
+        /// </param>
+        internal static RowData CreateForSet(int columnIndex, TElement value, int narrowLength)
         {
             if (columnIndex >= 32)
             {
@@ -513,11 +532,7 @@ internal sealed partial class Slice<TElement>
                 return new RowData { _storage = lut };
             }
 
-            var size = 4;
-            while (columnIndex >= size)
-                size *= 2;
-
-            var nodes = new TElement[size];
+            var nodes = new TElement[Math.Max(DoubleToFit(4, columnIndex), narrowLength)];
             nodes[columnIndex] = value;
             return new RowData { _storage = nodes, _bitmap = 1u << columnIndex };
         }
