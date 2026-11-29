@@ -115,6 +115,9 @@ public partial class XLWorkbook
     /// </remarks>
     private void EditPackage(Stream stream, SpreadsheetDocumentType? spreadsheetDocumentType, SaveOptions options)
     {
+        if (TrySaveUntouchedPackage(stream, spreadsheetDocumentType, options))
+            return;
+
         var level = options.CompressionLevel;
         var (zip, package) = OpenForEdit(stream, level);
         try
@@ -126,6 +129,8 @@ public partial class XLWorkbook
                     if (type is SpreadsheetDocumentType.Workbook or SpreadsheetDocumentType.Template)
                         RemoveVbaProjectOrRefuse(package.WorkbookPart!, options);
 
+                    // The package no longer has the type it was loaded with.
+                    TouchModel();
                     package.ChangeDocumentType(type);
                 }
 
@@ -342,6 +347,9 @@ public partial class XLWorkbook
     /// </summary>
     private void KeepWhatTheSaveWrote()
     {
+        if (_untouchedPackage is { } untouched)
+            untouched.Properties = DocumentProperties.Of(Properties);
+
         if (_unkeptSave is not { } save)
             return;
 
@@ -1237,6 +1245,37 @@ public partial class XLWorkbook
         document.PackageProperties.Keywords = Properties.Keywords;
         document.PackageProperties.Description = Properties.Comments;
         document.PackageProperties.ContentStatus = Properties.Status;
+    }
+
+    /// <summary>
+    /// The same assignments as <see cref="SetPackageProperties(OpenXmlPackage)"/>, in the same order,
+    /// on the package itself. The order decides the order of the elements in the part, and the SDK's
+    /// properties share no type with the package's.
+    /// </summary>
+    private void SetPackageProperties(PackageProperties properties)
+    {
+        var created = Properties.Created == DateTime.MinValue ? DateTime.Now : Properties.Created;
+        var modified = Properties.Modified == DateTime.MinValue ? DateTime.Now : Properties.Modified;
+        properties.Created = created;
+        properties.Modified = modified;
+
+        if (Properties.LastModifiedBy == null) properties.LastModifiedBy = "";
+        if (Properties.Author == null) properties.Creator = "";
+        if (Properties.Title == null) properties.Title = "";
+        if (Properties.Subject == null) properties.Subject = "";
+        if (Properties.Category == null) properties.Category = "";
+        if (Properties.Keywords == null) properties.Keywords = "";
+        if (Properties.Comments == null) properties.Description = "";
+        if (Properties.Status == null) properties.ContentStatus = "";
+
+        properties.LastModifiedBy = Properties.LastModifiedBy;
+        properties.Creator = Properties.Author;
+        properties.Title = Properties.Title;
+        properties.Subject = Properties.Subject;
+        properties.Category = Properties.Category;
+        properties.Keywords = Properties.Keywords;
+        properties.Description = Properties.Comments;
+        properties.ContentStatus = Properties.Status;
     }
 
     private static void SynchronizePivotTableParts(WorkbookPart workbookPart,

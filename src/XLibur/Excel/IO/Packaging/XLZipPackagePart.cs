@@ -61,6 +61,9 @@ internal sealed class XLZipPackagePart : PackagePart
         }
         else if (!_isAtLevel)
         {
+            if (_package.ReadAsLoaded(_entry) is { } asLoaded)
+                return asLoaded;
+
             // Read where it is. A part that is later written is replaced then, without its content
             // read twice; one that is only read is stored at the level when the package closes.
             _wasRead = true;

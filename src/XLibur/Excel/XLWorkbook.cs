@@ -248,36 +248,36 @@ public partial class XLWorkbook : IXLWorkbook
     /// <summary>
     ///   Gets an object to manipulate the worksheets.
     /// </summary>
-    public IXLWorksheets Worksheets => WorksheetsInternal;
+    public IXLWorksheets Worksheets => Touched(WorksheetsInternal);
 
     internal XLDefinedNames DefinedNamesInternal { get; }
 
     /// <summary>
     ///   Gets an object to manipulate this workbook's named ranges.
     /// </summary>
-    public IXLDefinedNames DefinedNames => DefinedNamesInternal;
+    public IXLDefinedNames DefinedNames => Touched(DefinedNamesInternal);
 
     /// <summary>
     ///   Gets an object to manipulate this workbook's theme.
     /// </summary>
-    public IXLTheme Theme { get; private set; } = null!;
+    public IXLTheme Theme { get => Touched(field); private set; } = null!;
 
     /// <summary>
     /// All pivot caches in the workbook, whether they have a pivot table or not.
     /// </summary>
-    public IXLPivotCaches PivotCaches => PivotCachesInternal;
+    public IXLPivotCaches PivotCaches => Touched(PivotCachesInternal);
 
     /// <summary>
     ///   Gets or sets the default style for the workbook.
     ///   <para>All new worksheets will use this style.</para>
     /// </summary>
-    public IXLStyle Style { get; set; }
+    public IXLStyle Style { get => Touched(field); set => field = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the default row height for the workbook.
     ///   <para>All new worksheets will use this row height.</para>
     /// </summary>
-    public double RowHeight { get; set; }
+    public double RowHeight { get => Touched(field); set => field = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the default column width for the workbook.
@@ -290,8 +290,8 @@ public partial class XLWorkbook : IXLWorkbook
     /// </remarks>
     public double ColumnWidth
     {
-        get => _columnWidth ?? StandardColumnWidth;
-        set => _columnWidth = value;
+        get => Touched(_columnWidth ?? StandardColumnWidth);
+        set => _columnWidth = Touched(value);
     }
 
     private double? _columnWidth;
@@ -313,13 +313,13 @@ public partial class XLWorkbook : IXLWorkbook
     ///   Gets or sets the default page options for the workbook.
     ///   <para>All new worksheets will use these page options.</para>
     /// </summary>
-    public IXLPageSetup PageOptions { get; set; }
+    public IXLPageSetup PageOptions { get => Touched(field); set => field = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the default outline options for the workbook.
     ///   <para>All new worksheets will use these outline options.</para>
     /// </summary>
-    public IXLOutline Outline { get; set; }
+    public IXLOutline Outline { get => Touched(field); set => field = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the workbook's properties.
@@ -329,40 +329,40 @@ public partial class XLWorkbook : IXLWorkbook
     /// <summary>
     ///   Gets or sets the workbook's calculation mode.
     /// </summary>
-    public XLCalculateMode CalculateMode { get; set; }
+    public XLCalculateMode CalculateMode { get => Touched(field); set => field = Touched(value); }
 
-    public bool CalculationOnSave { get; set; }
+    public bool CalculationOnSave { get => Touched(field); set => field = Touched(value); }
 
-    public bool ForceFullCalculation { get; set; }
+    public bool ForceFullCalculation { get => Touched(field); set => field = Touched(value); }
 
-    public bool FullCalculationOnLoad { get; set; }
+    public bool FullCalculationOnLoad { get => Touched(field); set => field = Touched(value); }
 
-    public bool FullPrecision { get; set; }
+    public bool FullPrecision { get => Touched(field); set => field = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the workbook's reference style.
     /// </summary>
-    public XLReferenceStyle ReferenceStyle { get; set; }
+    public XLReferenceStyle ReferenceStyle { get => Touched(field); set => field = Touched(value); }
 
-    public IXLCustomProperties CustomProperties => CustomPropertiesInternal;
+    public IXLCustomProperties CustomProperties => Touched(CustomPropertiesInternal);
 
     internal XLCustomProperties CustomPropertiesInternal { get; private set; }
 
-    public bool ShowFormulas { get; set; }
+    public bool ShowFormulas { get => Touched(field); set => field = Touched(value); }
 
-    public bool ShowGridLines { get; set; }
+    public bool ShowGridLines { get => Touched(field); set => field = Touched(value); }
 
-    public bool ShowOutlineSymbols { get; set; }
+    public bool ShowOutlineSymbols { get => Touched(field); set => field = Touched(value); }
 
-    public bool ShowRowColHeaders { get; set; }
+    public bool ShowRowColHeaders { get => Touched(field); set => field = Touched(value); }
 
-    public bool ShowRuler { get; set; }
+    public bool ShowRuler { get => Touched(field); set => field = Touched(value); }
 
-    public bool ShowWhiteSpace { get; set; }
+    public bool ShowWhiteSpace { get => Touched(field); set => field = Touched(value); }
 
-    public bool ShowZeros { get; set; }
+    public bool ShowZeros { get => Touched(field); set => field = Touched(value); }
 
-    public bool RightToLeft { get; set; }
+    public bool RightToLeft { get => Touched(field); set => field = Touched(value); }
 
     public bool DefaultShowFormulas => false;
 
@@ -378,9 +378,9 @@ public partial class XLWorkbook : IXLWorkbook
 
     public bool DefaultShowZeros => true;
 
-    public IXLFileSharing FileSharing { get; } = new XLFileSharing();
+    public IXLFileSharing FileSharing { get => Touched(field); } = new XLFileSharing();
 
-    public IXLPersons Persons => PersonsInternal;
+    public IXLPersons Persons => Touched(PersonsInternal);
 
     internal XLPersons PersonsInternal { get; } = new();
 
@@ -409,6 +409,7 @@ public partial class XLWorkbook : IXLWorkbook
     public IXLDefinedName? DefinedName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+        TouchModel();
         if (name.Contains('!'))
         {
             var split = name.Split('!');
@@ -426,6 +427,7 @@ public partial class XLWorkbook : IXLWorkbook
 
     public bool TryGetWorksheet(string name, [NotNullWhen(true)] out IXLWorksheet? worksheet)
     {
+        TouchModel();
         if (TryGetWorksheet(name, out XLWorksheet? foundSheet))
         {
             worksheet = foundSheet;
@@ -444,6 +446,7 @@ public partial class XLWorkbook : IXLWorkbook
     public IXLRange? RangeFromFullAddress(string rangeAddress, out IXLWorksheet? ws)
     {
         ArgumentNullException.ThrowIfNull(rangeAddress);
+        TouchModel();
         if (!rangeAddress.Contains('!'))
         {
             ws = null;
@@ -465,6 +468,7 @@ public partial class XLWorkbook : IXLWorkbook
     public IXLCell? CellFromFullAddress(string cellAddress, out IXLWorksheet? ws)
     {
         ArgumentNullException.ThrowIfNull(cellAddress);
+        TouchModel();
         if (!cellAddress.Contains('!'))
         {
             ws = null;
@@ -887,7 +891,7 @@ public partial class XLWorkbook : IXLWorkbook
         // of an existing relationship", because the write path re-creates a relationship for a
         // sheet element it is also copying through. One guard hides the other. Fixing this needs
         // the relationship-writing path examined, not a wider condition here.
-        if (Worksheets.Count == 0)
+        if (WorksheetsInternal.Count == 0)
             throw new InvalidOperationException("Workbooks need at least one worksheet.");
     }
 
@@ -902,6 +906,7 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLTable Table(string tableName, StringComparison comparisonType = StringComparison.OrdinalIgnoreCase)
     {
+        TouchModel();
         return !TryGetTable(tableName, out var table, comparisonType)
             ? throw new ArgumentOutOfRangeException($"Table {tableName} was not found.")
             : table;
@@ -942,12 +947,12 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLWorksheet Worksheet(string name)
     {
-        return WorksheetsInternal.Worksheet(name);
+        return Touched(WorksheetsInternal).Worksheet(name);
     }
 
     public IXLWorksheet Worksheet(int position)
     {
-        return WorksheetsInternal.Worksheet(position);
+        return Touched(WorksheetsInternal).Worksheet(position);
     }
 
     public IXLCustomProperty CustomProperty(string name)
@@ -957,6 +962,7 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLCells FindCells(Func<IXLCell, bool> predicate)
     {
+        TouchModel();
         var cells = new XLCells(false, XLCellsUsedOptions.AllContents);
         foreach (var ws in WorksheetsInternal)
         {
@@ -973,6 +979,7 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLRows FindRows(Func<IXLRow, bool> predicate)
     {
+        TouchModel();
         var rows = new XLRows(worksheet: null);
         foreach (var ws in WorksheetsInternal)
         {
@@ -985,6 +992,7 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLColumns FindColumns(Func<IXLColumn, bool> predicate)
     {
+        TouchModel();
         var columns = new XLColumns(worksheet: null);
         foreach (var ws in WorksheetsInternal)
         {
@@ -1004,10 +1012,16 @@ public partial class XLWorkbook : IXLWorkbook
     public IEnumerable<IXLCell> Search(string searchText, CompareOptions compareOptions = CompareOptions.Ordinal,
         bool searchFormulae = false)
     {
-        foreach (var ws in WorksheetsInternal)
+        TouchModel();
+        return SearchSheets();
+
+        IEnumerable<IXLCell> SearchSheets()
         {
-            foreach (var cell in ws.Search(searchText, compareOptions, searchFormulae))
-                yield return cell;
+            foreach (var ws in WorksheetsInternal)
+            {
+                foreach (var cell in ws.Search(searchText, compareOptions, searchFormulae))
+                    yield return cell;
+            }
         }
     }
 
@@ -1274,7 +1288,8 @@ public partial class XLWorkbook : IXLWorkbook
         if (!disposing)
             return;
 
-        Worksheets.ForEach(w => ((XLWorksheet)w).Cleanup(workbookDisposing: true));
+        foreach (var worksheet in WorksheetsInternal)
+            worksheet.Cleanup(workbookDisposing: true);
 
         // Release calc engine and its heavy structures (DependencyTree,
         // CalculationChain, ExpressionCache, ArrayPool buffers).
@@ -1288,7 +1303,7 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
 
-    public bool Use1904DateSystem { get; set; }
+    public bool Use1904DateSystem { get => Touched(field); set => field = Touched(value); }
 
     public XLWorkbook SetUse1904DateSystem()
     {
@@ -1366,7 +1381,7 @@ public partial class XLWorkbook : IXLWorkbook
     {
         // Recursive, as IXLWorksheet.Evaluate and a cell read are: a dirty cell the expression reads
         // is calculated first. Without it the engine's internal pending signal escaped (D57).
-        return CalcEngine.EvaluateFormula(expression, this, recursive: true).ToCellValue();
+        return Touched(CalcEngine).EvaluateFormula(expression, this, recursive: true).ToCellValue();
     }
 
     public XLEvaluationResult TryEvaluate(string expression)
@@ -1385,6 +1400,7 @@ public partial class XLWorkbook : IXLWorkbook
     /// </remarks>
     public void RecalculateAllFormulas()
     {
+        TouchModel();
         foreach (var sheet in WorksheetsInternal)
             sheet.Internals.CellsCollection.FormulaSlice.MarkDirty(Area.Full);
 
@@ -1423,14 +1439,14 @@ public partial class XLWorkbook : IXLWorkbook
         return new XLCalcEngine(CultureInfo.CurrentCulture).EvaluateFormula(expression).ToCellValue();
     }
 
-    public string Author { get; set; }
+    public string Author { get => Touched(field); set => field = Touched(value); }
 
     public bool LockStructure
     {
-        get => Protection.IsProtected && !Protection.AllowedElements.HasFlag(XLWorkbookProtectionElements.Structure);
+        get => Touched(Protection).IsProtected && !Protection.AllowedElements.HasFlag(XLWorkbookProtectionElements.Structure);
         set
         {
-            if (!Protection.IsProtected)
+            if (!Touched(Protection).IsProtected)
                 throw new InvalidOperationException(
                     $"Enable workbook protection before setting the {nameof(LockStructure)} property");
 
@@ -1446,10 +1462,10 @@ public partial class XLWorkbook : IXLWorkbook
 
     public bool LockWindows
     {
-        get => Protection.IsProtected && !Protection.AllowedElements.HasFlag(XLWorkbookProtectionElements.Windows);
+        get => Touched(Protection).IsProtected && !Protection.AllowedElements.HasFlag(XLWorkbookProtectionElements.Windows);
         set
         {
-            if (!Protection.IsProtected)
+            if (!Touched(Protection).IsProtected)
                 throw new InvalidOperationException(
                     $"Enable workbook protection before setting the {nameof(LockWindows)} property");
 
@@ -1463,14 +1479,14 @@ public partial class XLWorkbook : IXLWorkbook
         return this;
     }
 
-    public bool IsPasswordProtected => Protection.IsPasswordProtected;
+    public bool IsPasswordProtected => Touched(Protection).IsPasswordProtected;
 
-    public bool IsProtected => Protection.IsProtected;
+    public bool IsProtected => Touched(Protection).IsProtected;
 
     IXLWorkbookProtection IXLProtectable<IXLWorkbookProtection, XLWorkbookProtectionElements>.Protection
     {
-        get => Protection;
-        set => Protection = (XLWorkbookProtection)value;
+        get => Touched(Protection);
+        set => Protection = Touched((XLWorkbookProtection)value);
     }
 
     internal XLWorkbookProtection Protection
@@ -1481,14 +1497,14 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLWorkbookProtection Protect(Algorithm algorithm = DefaultProtectionAlgorithm)
     {
-        return Protection.Protect(algorithm);
+        return Touched(Protection).Protect(algorithm);
     }
 
     public IXLWorkbookProtection Protect(XLWorkbookProtectionElements allowedElements)
-        => Protection.Protect(allowedElements);
+        => Touched(Protection).Protect(allowedElements);
 
     public IXLWorkbookProtection Protect(Algorithm algorithm, XLWorkbookProtectionElements allowedElements)
-        => Protection.Protect(algorithm, allowedElements);
+        => Touched(Protection).Protect(algorithm, allowedElements);
 
     public IXLWorkbookProtection Protect(string password, Algorithm algorithm = DefaultProtectionAlgorithm)
 
@@ -1499,7 +1515,7 @@ public partial class XLWorkbook : IXLWorkbook
     public IXLWorkbookProtection Protect(string password, Algorithm algorithm,
         XLWorkbookProtectionElements allowedElements)
     {
-        return Protection.Protect(password, algorithm, allowedElements);
+        return Touched(Protection).Protect(password, algorithm, allowedElements);
     }
 
     IXLElementProtection IXLProtectable.Protect(Algorithm algorithm)
@@ -1526,12 +1542,12 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLWorkbookProtection Unprotect()
     {
-        return Protection.Unprotect();
+        return Touched(Protection).Unprotect();
     }
 
     public IXLWorkbookProtection Unprotect(string password)
     {
-        return Protection.Unprotect(password);
+        return Touched(Protection).Unprotect(password);
     }
 
     IXLElementProtection IXLProtectable.Unprotect()

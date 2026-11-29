@@ -28,6 +28,14 @@
 
 ## Unreleased
 
+### ⚡ Performance
+
+- **Saving a loaded workbook whose model nothing reached copies the package and writes only the core properties.** Loading a workbook of 8,000 numbers, setting `Properties.Title` and `Properties.Category` and saving it went from 4.09 to 3.28–3.47 ms and from 1,318 to 925 KB allocated (i7-7820X, net10.0); the load is 3.10 ms of that. A workbook stays on this path while the caller uses only `Properties`, `Save` and `SaveAs`. Any other member of `XLWorkbook` that reaches the model, a read included, makes every later save write the model, as before.
+
+### Changed
+
+- **A workbook that is loaded and saved with nothing but `Properties` used keeps every part of its file except the core properties, byte for byte.** Such a save used to write every part from the model, so the first save of a file from Excel respelled its styles, shared strings, `docProps/app.xml`, calculation chain and `xl/workbook.xml`, and repaired what the load had repaired, such as a sheet declared with an empty `r:id`. To have the file written from the model, set `SaveOptions.RewriteUnchangedSheets`. A save also writes the model, as before, when it changes the document type, when a save option other than `DiscardVbaProject` is not at its default, when `Properties.Company` or `Properties.Manager` changed, and after a load of a Strict or encrypted workbook or one with `LoadOptions.RecalculateAllFormulas`.
+
 ## v0.901.0 - 2026-11-29
 
 ### ⚡ Performance

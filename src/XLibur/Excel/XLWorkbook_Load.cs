@@ -69,7 +69,8 @@ public partial class XLWorkbook
         if (BinaryWorkbook.IsBinaryWorkbook(package))
             throw BinaryWorkbook.NotSupported();
 
-        LoadPackage(() => SpreadsheetDocument.Open(package));
+        LoadPackage(() => SpreadsheetDocument.Open(package),
+            document => KeepLoadedPackage(document.DocumentType, document.StrictRelationshipFound));
         return true;
     }
 
