@@ -26,7 +26,7 @@ namespace XLibur.Excel.IO;
 /// <see cref="WorksheetColumnReader"/>; neither is sheet data. What remains here uses a resolved
 /// style rather than decoding one.
 /// </remarks>
-internal static class WorksheetSheetDataReader
+internal static partial class WorksheetSheetDataReader
 {
     /// <summary>
     /// Loop-invariant parameters for sheet data reading.

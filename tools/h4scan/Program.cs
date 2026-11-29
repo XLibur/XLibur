@@ -37,6 +37,9 @@ switch (mode)
             Console.WriteLine(Encoding.UTF8.GetString(b, 0, n));
         }
         break;
+    case "e2e":
+        E2E.Run(int.Parse(args[1]), args[2]);
+        break;
     case "synth":
         Synth.Run();
         break;

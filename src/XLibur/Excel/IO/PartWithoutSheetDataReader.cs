@@ -26,7 +26,7 @@ internal static class PartWithoutSheetDataReader
     /// The longest copy kept. A part whose markup outside the cells is longer is refused, so what a
     /// sheet keeps stays below what <see cref="WorksheetPartBuffer"/> would hold for a smaller part.
     /// </summary>
-    internal const int MaxCopyLength = WorksheetPartBuffer.MaxBufferedLength;
+    internal const int MaxCopyLength = 16 * 1024 * 1024;
 
     private const int DefaultWindowLength = 64 * 1024;
 

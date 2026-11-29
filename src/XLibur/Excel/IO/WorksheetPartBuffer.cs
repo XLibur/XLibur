@@ -30,7 +30,8 @@ internal sealed class WorksheetPartBuffer : IDisposable
     /// the extra passes shows, small enough that the transient buffer stays well below the memory
     /// the loaded cells take anyway.
     /// </summary>
-    internal const int MaxBufferedLength = 16 * 1024 * 1024;
+    internal static int MaxBufferedLength =>
+        AppContext.GetData("XLibur.H4.MaxBufferedMB") is string mb ? int.Parse(mb, System.Globalization.CultureInfo.InvariantCulture) * 1024 * 1024 : 16 * 1024 * 1024;
 
     private byte[]? _buffer;
     private readonly int _length;

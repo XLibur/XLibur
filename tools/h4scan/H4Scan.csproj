@@ -10,6 +10,9 @@
     <NoWarn>$(NoWarn);CS1591;S1144;S107;S3776;S1481;S125;CA1822;S2325;S1172;S108</NoWarn>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="System.IO.Hashing" Version="9.0.0" />
+  </ItemGroup>
+  <ItemGroup>
     <ProjectReference Include="..\..\src\XLibur\XLibur.csproj" />
     <ProjectReference Include="..\..\src\XLibur.Fonts.PinataLabs\XLibur.Fonts.PinataLabs.csproj" />
   </ItemGroup>

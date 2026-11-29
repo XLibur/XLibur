@@ -660,9 +660,53 @@ public partial class XLWorkbook
         if (!MoveToLocatedSheetData(cellReader, partBuffer.SheetData.Prefix))
             return false;
 
+        // THROWAWAY H4 prototype: "XLibur.H4.Scan" = "direct" (apply, throw on refusal) or "validated"
+        // (scan once with a null sink, apply only when it accepts, else the XmlReader path below).
+        var mode = AppContext.GetData("XLibur.H4.Scan") as string ?? Environment.GetEnvironmentVariable("XLIBUR_H4_SCAN");
+        if (mode is "direct" or "validated" && !partBuffer.SheetData.IsEmptyElement)
+        {
+            var xml = partBuffer.Xml;
+            var sd = partBuffer.SheetData;
+            var prefix = System.Text.Encoding.UTF8.GetBytes(sd.Prefix.Length == 0 ? string.Empty : sd.Prefix + ":");
+            var content = xml[sd.StartTagEnd..sd.End];
+            var x14ac = FindPrefixFor(xml[..sd.Start], "\"http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac\""u8);
+            string? reason = null;
+            var accepted = mode == "direct" || WorksheetSheetDataReader.ValidateSheetDataBytes(content, prefix, x14ac, out reason);
+            if (Environment.GetEnvironmentVariable("XLIBUR_H4_LOG") is { } log)
+                File.AppendAllText(log, (accepted ? "accepted" : "refused: " + reason) + "\n");
+            if (accepted)
+            {
+                var withoutSheetData = partBuffer.CopyWithoutSheetData();
+                var worksheetPart = elementContext.Part;
+                using (var reader = new OpenXmlPartReader(new MemoryStream(withoutSheetData, writable: false),
+                           worksheetPart.Features, new OpenXmlPartReaderOptions { CloseStream = true }))
+                {
+                    LoadStructuralElements(reader, in elementContext);
+                }
+
+                WorksheetSheetDataReader.LoadSheetDataBytes(xml[sd.StartTagEnd..sd.End], prefix, x14ac, in sheetDataContext, ref sheetDataState);
+                elementContext.Worksheet.KeepPartWithoutSheetData(withoutSheetData);
+                return true;
+            }
+        }
+
         LoadWorksheetFromSplitPart(cellReader, partBuffer.CopyWithoutSheetData(), in elementContext,
             in sheetDataContext, ref sheetDataState);
         return true;
+    }
+
+    private static byte[]? FindPrefixFor(ReadOnlySpan<byte> preamble, ReadOnlySpan<byte> quotedUri)
+    {
+        var x = preamble.IndexOf(quotedUri);
+        if (x <= 0 || preamble[x - 1] != (byte)'=')
+            return null;
+        var eq = x - 1;
+        var k = eq - 1;
+        while (k >= 0 && preamble[k] != (byte)':' && preamble[k] != (byte)' ')
+            k--;
+        if (k < 0 || preamble[k] != (byte)':')
+            return null;
+        return [.. preamble[(k + 1)..eq], (byte)':'];
     }
 
     /// <summary>
