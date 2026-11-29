@@ -40,7 +40,13 @@ public class GroupedPictureSaveBenchmarks
     }
 
     [IterationSetup]
-    public void Load() => _workbook = new XLWorkbook(new MemoryStream(_source, writable: false));
+    public void Load()
+    {
+        _workbook = new XLWorkbook(new MemoryStream(_source, writable: false));
+
+        // Read here: a save of a workbook nothing has read copies the package and writes no picture.
+        _ = _workbook.Worksheets.Count;
+    }
 
     [IterationCleanup]
     public void Close() => _workbook.Dispose();

@@ -27,17 +27,25 @@ internal static class WorkbookLoader
     internal static XLWorkbook Load(byte[] bytes, string displayPath, Limits limits, bool recalculate)
     {
         ZipGuard.Check(bytes, displayPath, limits);
+        XLWorkbook? workbook = null;
         try
         {
-            return new XLWorkbook(new MemoryStream(bytes, writable: false), Options(recalculate));
+            workbook = new XLWorkbook(new MemoryStream(bytes, writable: false), Options(recalculate));
+
+            // The constructor leaves the workbook unread until something asks for it. Asked for
+            // here, a workbook that cannot be read is refused as input, not by a later operation.
+            _ = workbook.Worksheets.Count;
+            return workbook;
         }
         catch (Exception e) when (e is NotImplementedException or NotSupportedException)
         {
+            workbook?.Dispose();
             throw OperationException.Unsupported("unsupported_workbook", $"'{displayPath}' uses a feature XLibur does not load: {e.Message}", e);
         }
         catch (Exception e) when (e is XLiburException or PartStructureException or XmlException or InvalidDataException
                                       or FileFormatException or OpenXmlPackageException or FormatException)
         {
+            workbook?.Dispose();
             throw OperationException.BadInput("unreadable_workbook", $"'{displayPath}' cannot be loaded: {e.Message}", e);
         }
     }
