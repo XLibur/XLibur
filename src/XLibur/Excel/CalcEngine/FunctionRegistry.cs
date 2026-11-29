@@ -21,7 +21,7 @@ internal enum AllowRange
 
 internal sealed class FunctionRegistry
 {
-    private readonly Dictionary<string, FunctionDefinition> _func = new(StringComparer.InvariantCultureIgnoreCase);
+    private readonly Dictionary<string, FunctionDefinition> _func = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Names of every registered function. Used by XLibur.Report to surface the function library
