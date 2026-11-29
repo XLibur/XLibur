@@ -114,7 +114,7 @@ public partial class XLWorkbook : IXLWorkbook
 
     #endregion Static
 
-    internal readonly List<UnsupportedSheet> UnsupportedSheets = [];
+    internal List<UnsupportedSheet> UnsupportedSheets => Graph.UnsupportedSheets;
 
     private IXLGraphicEngine? _graphicEngine;
     private IXLFontEngine? _fontEngine;
@@ -161,10 +161,6 @@ public partial class XLWorkbook : IXLWorkbook
 
     internal double DpiY { get; }
 
-    private XLFont? _firstFont;
-
-    private int? _maxDigitWidth;
-
     /// <summary>
     /// The first font of the stylesheet (<c>&lt;fonts&gt;</c>, index 0), which Excel measures column
     /// widths in, whatever font the Normal style or the default cell format has. Excel even reports
@@ -176,7 +172,7 @@ public partial class XLWorkbook : IXLWorkbook
     /// its fonts in order when it is saved, so its first font stays first. Only the load sets it, once
     /// (<see cref="SetFirstFont"/>).
     /// </remarks>
-    internal XLFont FirstFont => _firstFont ??= new XLFont(XLFontValue.Default.Key);
+    internal XLFont FirstFont => Graph.FirstFont ??= new XLFont(XLFontValue.Default.Key);
 
     /// <summary>
     /// Sets <see cref="FirstFont"/> to the first font of the stylesheet being loaded. It is set once,
@@ -184,23 +180,23 @@ public partial class XLWorkbook : IXLWorkbook
     /// </summary>
     internal void SetFirstFont(XLFont firstFont)
     {
-        if (_firstFont is not null || _maxDigitWidth is not null)
+        if (Graph.FirstFont is not null || Graph.MaxDigitWidth is not null)
             throw new InvalidOperationException("The first font is set once, by the load, before any column is measured.");
 
-        _firstFont = firstFont;
+        Graph.FirstFont = firstFont;
     }
 
     /// <summary>
     /// The maximum digit width of <see cref="FirstFont"/>, in whole pixels at <see cref="DpiX"/>: the
     /// unit of the column widths Excel shows and the file states.
     /// </summary>
-    internal int MaxDigitWidth => _maxDigitWidth ??= XLHelper.GetMdw(FirstFont, this);
+    internal int MaxDigitWidth => Graph.MaxDigitWidth ??= XLHelper.GetMdw(FirstFont, this);
 
-    internal XLPivotCaches PivotCachesInternal { get; }
+    internal XLPivotCaches PivotCachesInternal => Graph.PivotCaches;
 
-    internal SharedStringTable SharedStringTable { get; } = new();
+    internal SharedStringTable SharedStringTable => Graph.SharedStringTable;
 
-    internal XLInCellImageStore InCellImages { get; } = new();
+    internal XLInCellImageStore InCellImages => Graph.InCellImages;
 
     /// <summary>
     /// The loaded workbook has rich values that the load did not take over as in-cell images,
@@ -208,14 +204,14 @@ public partial class XLWorkbook : IXLWorkbook
     /// as the file had them. The save can only write the rich data of in-cell images, so an image
     /// cannot be added to such a workbook without losing the other rich values.
     /// </summary>
-    internal bool KeepsLoadedRichData { get; set; }
+    internal bool KeepsLoadedRichData { get => Graph.KeepsLoadedRichData; set => Graph.KeepsLoadedRichData = value; }
 
     /// <summary>
     /// The rich value of each error, by the 1-based vm index that names it, as the file or the last
     /// save wrote them. A cell holds an error newer than Excel 2007, such as <c>#CALC!</c>, as
     /// <c>#VALUE!</c> with such an index, and any error may have one that says more about it (#954).
     /// </summary>
-    internal IReadOnlyDictionary<uint, ErrorRichValue> ErrorRichValues { get; set; } = new Dictionary<uint, ErrorRichValue>();
+    internal IReadOnlyDictionary<uint, ErrorRichValue> ErrorRichValues { get => Graph.ErrorRichValues; set => Graph.ErrorRichValues = value; }
 
     /// <summary>
     /// Throws if an in-cell image cannot be written to this workbook. See
@@ -243,14 +239,14 @@ public partial class XLWorkbook : IXLWorkbook
 
     #endregion Nested Type : XLLoadSource
 
-    internal XLWorksheets WorksheetsInternal { get; private set; }
+    internal XLWorksheets WorksheetsInternal => Graph.Worksheets;
 
     /// <summary>
     ///   Gets an object to manipulate the worksheets.
     /// </summary>
     public IXLWorksheets Worksheets => Touched(WorksheetsInternal);
 
-    internal XLDefinedNames DefinedNamesInternal { get; }
+    internal XLDefinedNames DefinedNamesInternal => Graph.DefinedNames;
 
     /// <summary>
     ///   Gets an object to manipulate this workbook's named ranges.
@@ -260,7 +256,7 @@ public partial class XLWorkbook : IXLWorkbook
     /// <summary>
     ///   Gets an object to manipulate this workbook's theme.
     /// </summary>
-    public IXLTheme Theme { get => Touched(field); private set; } = null!;
+    public IXLTheme Theme => Touched(Graph.Theme);
 
     /// <summary>
     /// All pivot caches in the workbook, whether they have a pivot table or not.
@@ -271,13 +267,13 @@ public partial class XLWorkbook : IXLWorkbook
     ///   Gets or sets the default style for the workbook.
     ///   <para>All new worksheets will use this style.</para>
     /// </summary>
-    public IXLStyle Style { get => Touched(field); set => field = Touched(value); }
+    public IXLStyle Style { get => Touched(Graph.Style); set => Graph.Style = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the default row height for the workbook.
     ///   <para>All new worksheets will use this row height.</para>
     /// </summary>
-    public double RowHeight { get => Touched(field); set => field = Touched(value); }
+    public double RowHeight { get => Touched(Graph.RowHeight); set => Graph.RowHeight = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the default column width for the workbook.
@@ -290,17 +286,15 @@ public partial class XLWorkbook : IXLWorkbook
     /// </remarks>
     public double ColumnWidth
     {
-        get => Touched(_columnWidth ?? StandardColumnWidth);
-        set => _columnWidth = Touched(value);
+        get => Touched(Graph.ColumnWidth ?? StandardColumnWidth);
+        set => Graph.ColumnWidth = Touched(value);
     }
-
-    private double? _columnWidth;
 
     /// <summary>
     ///   The <see cref="ColumnWidth"/> set on the workbook, or <c>null</c> while it is the
     ///   <see cref="StandardColumnWidth"/>.
     /// </summary>
-    internal double? ExplicitColumnWidth => _columnWidth;
+    internal double? ExplicitColumnWidth => Graph.ColumnWidth;
 
     /// <summary>
     ///   The width Excel gives a column whose file states no width, in digits of
@@ -313,13 +307,13 @@ public partial class XLWorkbook : IXLWorkbook
     ///   Gets or sets the default page options for the workbook.
     ///   <para>All new worksheets will use these page options.</para>
     /// </summary>
-    public IXLPageSetup PageOptions { get => Touched(field); set => field = Touched(value); }
+    public IXLPageSetup PageOptions { get => Touched(Graph.PageOptions); set => Graph.PageOptions = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the default outline options for the workbook.
     ///   <para>All new worksheets will use these outline options.</para>
     /// </summary>
-    public IXLOutline Outline { get => Touched(field); set => field = Touched(value); }
+    public IXLOutline Outline { get => Touched(Graph.Outline); set => Graph.Outline = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the workbook's properties.
@@ -329,40 +323,40 @@ public partial class XLWorkbook : IXLWorkbook
     /// <summary>
     ///   Gets or sets the workbook's calculation mode.
     /// </summary>
-    public XLCalculateMode CalculateMode { get => Touched(field); set => field = Touched(value); }
+    public XLCalculateMode CalculateMode { get => Touched(Graph.CalculateMode); set => Graph.CalculateMode = Touched(value); }
 
-    public bool CalculationOnSave { get => Touched(field); set => field = Touched(value); }
+    public bool CalculationOnSave { get => Touched(Graph.CalculationOnSave); set => Graph.CalculationOnSave = Touched(value); }
 
-    public bool ForceFullCalculation { get => Touched(field); set => field = Touched(value); }
+    public bool ForceFullCalculation { get => Touched(Graph.ForceFullCalculation); set => Graph.ForceFullCalculation = Touched(value); }
 
-    public bool FullCalculationOnLoad { get => Touched(field); set => field = Touched(value); }
+    public bool FullCalculationOnLoad { get => Touched(Graph.FullCalculationOnLoad); set => Graph.FullCalculationOnLoad = Touched(value); }
 
-    public bool FullPrecision { get => Touched(field); set => field = Touched(value); }
+    public bool FullPrecision { get => Touched(Graph.FullPrecision); set => Graph.FullPrecision = Touched(value); }
 
     /// <summary>
     ///   Gets or sets the workbook's reference style.
     /// </summary>
-    public XLReferenceStyle ReferenceStyle { get => Touched(field); set => field = Touched(value); }
+    public XLReferenceStyle ReferenceStyle { get => Touched(Graph.ReferenceStyle); set => Graph.ReferenceStyle = Touched(value); }
 
     public IXLCustomProperties CustomProperties => Touched(CustomPropertiesInternal);
 
-    internal XLCustomProperties CustomPropertiesInternal { get; private set; }
+    internal XLCustomProperties CustomPropertiesInternal => Graph.CustomProperties;
 
-    public bool ShowFormulas { get => Touched(field); set => field = Touched(value); }
+    public bool ShowFormulas { get => Touched(Graph.ShowFormulas); set => Graph.ShowFormulas = Touched(value); }
 
-    public bool ShowGridLines { get => Touched(field); set => field = Touched(value); }
+    public bool ShowGridLines { get => Touched(Graph.ShowGridLines); set => Graph.ShowGridLines = Touched(value); }
 
-    public bool ShowOutlineSymbols { get => Touched(field); set => field = Touched(value); }
+    public bool ShowOutlineSymbols { get => Touched(Graph.ShowOutlineSymbols); set => Graph.ShowOutlineSymbols = Touched(value); }
 
-    public bool ShowRowColHeaders { get => Touched(field); set => field = Touched(value); }
+    public bool ShowRowColHeaders { get => Touched(Graph.ShowRowColHeaders); set => Graph.ShowRowColHeaders = Touched(value); }
 
-    public bool ShowRuler { get => Touched(field); set => field = Touched(value); }
+    public bool ShowRuler { get => Touched(Graph.ShowRuler); set => Graph.ShowRuler = Touched(value); }
 
-    public bool ShowWhiteSpace { get => Touched(field); set => field = Touched(value); }
+    public bool ShowWhiteSpace { get => Touched(Graph.ShowWhiteSpace); set => Graph.ShowWhiteSpace = Touched(value); }
 
-    public bool ShowZeros { get => Touched(field); set => field = Touched(value); }
+    public bool ShowZeros { get => Touched(Graph.ShowZeros); set => Graph.ShowZeros = Touched(value); }
 
-    public bool RightToLeft { get => Touched(field); set => field = Touched(value); }
+    public bool RightToLeft { get => Touched(Graph.RightToLeft); set => Graph.RightToLeft = Touched(value); }
 
     public bool DefaultShowFormulas => false;
 
@@ -378,32 +372,13 @@ public partial class XLWorkbook : IXLWorkbook
 
     public bool DefaultShowZeros => true;
 
-    public IXLFileSharing FileSharing { get => Touched(field); } = new XLFileSharing();
+    public IXLFileSharing FileSharing => Touched(Graph.FileSharing);
 
     public IXLPersons Persons => Touched(PersonsInternal);
 
-    internal XLPersons PersonsInternal { get; } = new();
+    internal XLPersons PersonsInternal => Graph.Persons;
 
     public bool DefaultRightToLeft => false;
-
-    private void InitializeTheme()
-    {
-        Theme = new XLTheme
-        {
-            Text1 = XLColor.FromHtml("#FF000000"),
-            Background1 = XLColor.FromHtml("#FFFFFFFF"),
-            Text2 = XLColor.FromHtml("#FF1F497D"),
-            Background2 = XLColor.FromHtml("#FFEEECE1"),
-            Accent1 = XLColor.FromHtml("#FF4F81BD"),
-            Accent2 = XLColor.FromHtml("#FFC0504D"),
-            Accent3 = XLColor.FromHtml("#FF9BBB59"),
-            Accent4 = XLColor.FromHtml("#FF8064A2"),
-            Accent5 = XLColor.FromHtml("#FF4BACC6"),
-            Accent6 = XLColor.FromHtml("#FFF79646"),
-            Hyperlink = XLColor.FromHtml("#FF0000FF"),
-            FollowedHyperlink = XLColor.FromHtml("#FF800080")
-        };
-    }
 
     /// <inheritdoc/>
     public IXLDefinedName? DefinedName(string name)
@@ -1204,30 +1179,9 @@ public partial class XLWorkbook : IXLWorkbook
         _graphicEngine = explicitGraphic ?? LoadOptions.DefaultGraphicEngine;
         if (fontEngine is not null)
             CompleteEngines(fontEngine);
-        Protection = new XLWorkbookProtection(DefaultProtectionAlgorithm);
         DefaultRowHeight = 15;
-        Style = new XLStyle(null!, DefaultStyle);
-        RowHeight = DefaultRowHeight;
-        PageOptions = DefaultPageOptions;
-        Outline = DefaultOutline;
         Properties = new XLWorkbookProperties();
-        CalculateMode = XLCalculateMode.Default;
-        ReferenceStyle = XLReferenceStyle.Default;
-        InitializeTheme();
-        ShowFormulas = DefaultShowFormulas;
-        ShowGridLines = DefaultShowGridLines;
-        ShowOutlineSymbols = DefaultShowOutlineSymbols;
-        ShowRowColHeaders = DefaultShowRowColHeaders;
-        ShowRuler = DefaultShowRuler;
-        ShowWhiteSpace = DefaultShowWhiteSpace;
-        ShowZeros = DefaultShowZeros;
-        RightToLeft = DefaultRightToLeft;
-        WorksheetsInternal = new XLWorksheets(this);
-        DefinedNamesInternal = new XLDefinedNames(this);
-        PivotCachesInternal = new XLPivotCaches(this);
-        CustomPropertiesInternal = new XLCustomProperties(this);
-        ShapeIdManager = new XLIdManager();
-        Author = Environment.UserName;
+        _graph = new SheetGraph(this);
     }
 
     #endregion Constructor
@@ -1282,7 +1236,7 @@ public partial class XLWorkbook : IXLWorkbook
         return retVal;
     }
 
-    internal XLIdManager ShapeIdManager { get; private set; }
+    internal XLIdManager ShapeIdManager { get => Graph.ShapeIdManager; private set => Graph.ShapeIdManager = value; }
 
     public void Dispose()
     {
@@ -1310,7 +1264,7 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
 
-    public bool Use1904DateSystem { get => Touched(field); set => field = Touched(value); }
+    public bool Use1904DateSystem { get => Touched(Graph.Use1904DateSystem); set => Graph.Use1904DateSystem = Touched(value); }
 
     public XLWorkbook SetUse1904DateSystem()
     {
@@ -1446,7 +1400,7 @@ public partial class XLWorkbook : IXLWorkbook
         return new XLCalcEngine(CultureInfo.CurrentCulture).EvaluateFormula(expression).ToCellValue();
     }
 
-    public string Author { get => Touched(field); set => field = Touched(value); }
+    public string Author { get => Touched(Graph.Author); set => Graph.Author = Touched(value); }
 
     public bool LockStructure
     {
@@ -1498,8 +1452,8 @@ public partial class XLWorkbook : IXLWorkbook
 
     internal XLWorkbookProtection Protection
     {
-        get;
-        set => field = value.Clone().CastTo<XLWorkbookProtection>();
+        get => Graph.Protection;
+        set => Graph.Protection = value.Clone().CastTo<XLWorkbookProtection>();
     }
 
     public IXLWorkbookProtection Protect(Algorithm algorithm = DefaultProtectionAlgorithm)
