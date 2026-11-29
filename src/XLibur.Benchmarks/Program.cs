@@ -32,6 +32,8 @@ if (args.Length > 0 && args[0].Equals("profile", StringComparison.OrdinalIgnoreC
     //               were written again, and the cell values that changed; --sheets lists each sheet
     //   readall     the XLBench open + read all cells ladder (ReadAllBenchmarks): time, exact allocation,
     //               retained bytes and checksum per rung; optionally takes iterations and an .xlsx path
+    //   formulaacct where a loaded formula cell's bytes go (spec 58): ablation of column O and the
+    //               formula slice's components; hold A|B|C|D[-read] keeps a workbook open for gcdump
     //   keptanchors load and save of 1,000 pictures with a kept oneCell or absolute anchor against
     //               the number of sized rows on the sheet (#785); [pictures] [rows] measures one
     //               sheet of that size instead, to compare against the number of pictures (#797)
@@ -58,6 +60,7 @@ if (args.Length > 0 && args[0].Equals("profile", StringComparison.OrdinalIgnoreC
         case "properties": PropertiesRoundTripProfile.Run(args); break;
         case "keepsurvey": KeepPartSurvey.Run(args); break;
         case "readall": ReadAllBenchmarks.Profile(args); break;
+        case "formulaacct": FormulaAccountingProfile.Run(args); break;
         default: MemoryProfile.Run(args); break;
     }
 
