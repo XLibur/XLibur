@@ -22,7 +22,7 @@ internal enum AllowRange
 
 internal sealed class FunctionRegistry
 {
-    private readonly Dictionary<string, FunctionDefinition> _func = new(StringComparer.InvariantCultureIgnoreCase);
+    private readonly Dictionary<string, FunctionDefinition> _func = new(StringComparer.OrdinalIgnoreCase);
 
 #pragma warning disable S9422 // System.Threading.Lock needs .NET 9; this library also targets net8.0
     private readonly object _gate = new();
