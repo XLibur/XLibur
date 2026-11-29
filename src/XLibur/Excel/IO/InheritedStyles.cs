@@ -51,7 +51,7 @@ internal sealed class InheritedStyles
         }
     }
 
-    /// <summary>Takes the copy. The sheet's <c>&lt;cols&gt;</c> must be loaded already.</summary>
+    /// <summary>The sheet's <c>&lt;cols&gt;</c> must be loaded already.</summary>
     internal static InheritedStyles Capture(XLWorksheet ws)
     {
         var sheetStyle = ws.StyleValue;

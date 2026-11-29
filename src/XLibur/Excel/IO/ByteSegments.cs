@@ -38,7 +38,6 @@ internal sealed class ByteSegments
         return new ByteSegments(segments, bytes.Length);
     }
 
-    /// <summary>A stream that reads the bytes once, from the first to the last.</summary>
     internal Stream OpenRead() => new Reader(_segments);
 
     private sealed class Reader(byte[][] segments) : Stream

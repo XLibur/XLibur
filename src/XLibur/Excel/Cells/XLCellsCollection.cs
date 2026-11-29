@@ -44,7 +44,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </remarks>
     internal void EnsureCells()
     {
-        if (_pending is { } pending)
+        if (Volatile.Read(ref _pending) is { } pending)
             pending.Read(this);
     }
 
@@ -54,10 +54,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal bool IsPending => _pending is not null;
 
-    /// <summary>
-    /// Leaves the sheet's cells in the file's bytes until the gate is first passed. For the load,
-    /// at the point where it would read them.
-    /// </summary>
+    /// <summary>Leaves the sheet's cells in the file's bytes until the gate is first passed.</summary>
     internal void Defer(PendingSheetData pending) => Volatile.Write(ref _pending, pending);
 
     /// <summary>

@@ -39,8 +39,7 @@ internal sealed class CellDeferral
     }
 
     /// <summary>
-    /// Whether a load leaves any sheet's cells unread. Off, every load reads every sheet, as it did
-    /// before sheets could wait.
+    /// Whether a load leaves any sheet's cells unread. Off, every load reads every sheet.
     /// </summary>
     internal static bool Enabled { get; set; } = true;
 

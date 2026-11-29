@@ -60,8 +60,6 @@ internal sealed class PendingSheetData
             try
             {
                 var worksheet = cells.Worksheet;
-
-                // As in the load, a cell the read writes is not an edit.
                 using (worksheet.Workbook.CalcEngine.BeginCellRead())
                     ReadRows(part, worksheet);
 
@@ -104,8 +102,6 @@ internal sealed class PendingSheetData
     {
         using var stream = part.OpenRead();
         using var reader = PartXmlReader.Create(stream);
-
-        // The load found it there in these bytes before it kept them.
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(reader, _prefix))
             throw new UnreachableException("The kept part has no <sheetData> where the load found one.");
 

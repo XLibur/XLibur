@@ -192,12 +192,6 @@ internal static class WorksheetSheetDataReader
     /// <remarks>
     /// A child that is not a row is skipped, subtree and all, and the rows after it are read.
     /// </remarks>
-    /// <param name="reader">A reader inside <c>&lt;sheetData&gt;</c>.</param>
-    /// <param name="cells">What the workbook's cells are read with.</param>
-    /// <param name="worksheet">The sheet the rows and cells are written to.</param>
-    /// <param name="inherited">
-    /// The styles the sheet's cells inherit, taken once its <c>&lt;cols&gt;</c> were loaded.
-    /// </param>
     internal static void LoadSheetDataRows(XmlReader reader, LoadedCellContext cells, XLWorksheet worksheet,
         InheritedStyles inherited)
     {

@@ -10,7 +10,10 @@ namespace XLibur.Excel;
 /// <c>&lt;sheetData&gt;</c> would come out as the file had it (#702).
 /// </summary>
 /// <remarks>
-/// It is captured as soon as the load has read the cells. Later steps of the load can write to a
+/// It is captured as soon as the load has read the cells. For a sheet whose cells wait, the sheet
+/// style, the column styles and the date system are captured where the load would have read them,
+/// and the rows and slice versions once the cells are read (<see cref="RecordCells"/>), so an edit
+/// made before the first read still counts as a change. Later steps of the load can write to a
 /// cell: loading a table names its empty header cells after the fields. Those count as changes, since
 /// the file's cells do not hold them. The misc slice is the exception. Comments, threaded comments
 /// and in-cell images are loaded into it after the cells. The first two are not written into the
