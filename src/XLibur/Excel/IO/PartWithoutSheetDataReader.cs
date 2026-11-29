@@ -5,9 +5,10 @@ using System.IO;
 namespace XLibur.Excel.IO;
 
 /// <summary>
-/// Copies a worksheet part with its <c>&lt;sheetData&gt;</c> reduced to an empty element, reading the
-/// part as a stream, for a part too large for <see cref="WorksheetPartBuffer"/> (#723). Only the
-/// markup around the cells is held, never the cells.
+/// Reads a worksheet part through, unchanged, and as its bytes pass makes a copy of it with its
+/// <c>&lt;sheetData&gt;</c> reduced to an empty element, for a part too large for
+/// <see cref="WorksheetPartBuffer"/> (#723). The cells are read from this stream, so the part is
+/// inflated once, and only the markup around the cells is held, never the cells.
 /// </summary>
 /// <remarks>
 /// The copy is the one <see cref="WorksheetPartBuffer.CopyWithoutSheetData"/> makes of a part it
@@ -20,7 +21,7 @@ namespace XLibur.Excel.IO;
 /// pattern split between two reads, such as the end tag, is found whole.
 /// </para>
 /// </remarks>
-internal static class PartWithoutSheetDataReader
+internal sealed class PartWithoutSheetDataReader : Stream
 {
     /// <summary>
     /// The longest copy kept. A part whose markup outside the cells is longer is refused, so what a
@@ -30,65 +31,241 @@ internal static class PartWithoutSheetDataReader
 
     private const int DefaultWindowLength = 64 * 1024;
 
+    private readonly Stream _part;
+    private readonly int _windowLength;
+    private readonly byte[] _endTag;
+    private readonly byte[] _markupBeforeCells;
+    private byte[]? _head;
+    private byte[]? _window;
+    private MemoryStream? _copy;
+    private bool _inCells;
+    private bool _atEnd;
+
+    // Bytes read from the part but not yet served: a stretch of the head or of the window.
+    private byte[]? _pending;
+    private int _pendingStart;
+    private int _pendingEnd;
+
+    // What the last search asked to see again, at the start of the next window.
+    private byte[]? _carrySource;
+    private int _carryStart;
+    private int _carried;
+
+    private PartWithoutSheetDataReader(Stream part, int windowLength, byte[] head, int headLength, bool atEnd,
+        in SheetDataLocator.StartTag tag)
+    {
+        _part = part;
+        _windowLength = windowLength;
+        _head = head;
+        _atEnd = atEnd;
+        _pending = head;
+        _pendingEnd = headLength;
+        _copy = new MemoryStream();
+
+        var xml = head.AsSpan(0, headLength);
+        if (tag.IsEmptyElement(xml))
+        {
+            // Already empty: the copy is the whole part.
+            _endTag = [];
+            _markupBeforeCells = CloseRoot(xml, xml[..tag.End]);
+            _copy.Write(xml);
+            CheckCopyLength();
+            return;
+        }
+
+        // Everything before the start tag's '>', then '/>' in its place.
+        _copy.Write(xml[..(tag.End - 1)]);
+        _copy.Write("/>"u8);
+        _markupBeforeCells = CloseRoot(xml, _copy.GetBuffer().AsSpan(0, (int)_copy.Length));
+
+        _endTag = new byte[tag.NameLength + 2];
+        SheetDataLocator.WriteEndTag(xml.Slice(tag.NameStart, tag.NameLength), _endTag);
+        _inCells = true;
+        Scan(head, tag.End, headLength - tag.End);
+    }
+
     /// <summary>
-    /// Reads <paramref name="part"/> to its end and returns the copy, or null when
-    /// <see cref="SheetDataLocator"/> would not place <c>&lt;sheetData&gt;</c> exactly, or when the
-    /// copy would be longer than <see cref="MaxCopyLength"/>. Stops reading as soon as it refuses.
+    /// The copy up to and including the emptied <c>&lt;sheetData/&gt;</c>, known as soon as the
+    /// reader is open: the elements a cell can depend on, such as <c>&lt;cols&gt;</c>. The root is
+    /// closed after it: a reader on an element parses on past it, and would fail where the markup ends.
+    /// Still there when the copy is refused later.
+    /// </summary>
+    internal MemoryStream OpenMarkupBeforeCells() => new(_markupBeforeCells, writable: false);
+
+    /// <summary>
+    /// Returns <paramref name="markup"/> followed by the end tag of the root element that opens
+    /// <paramref name="part"/>.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="SheetDataLocator.LocateStartTag"/> refuses a comment or processing instruction
+    /// ahead of <c>&lt;sheetData&gt;</c>, so the first tag that does not start with <c>&lt;?</c> is
+    /// the root's.
+    /// </remarks>
+    private static byte[] CloseRoot(ReadOnlySpan<byte> part, ReadOnlySpan<byte> markup)
+    {
+        var at = 0;
+        while (true)
+        {
+            at += part[at..].IndexOf((byte)'<') + 1;
+            if (part[at] != (byte)'?')
+                break;
+        }
+
+        var name = part[at..];
+        name = name[..name.IndexOfAny(" \t\r\n/>"u8)];
+
+        var closed = new byte[markup.Length + name.Length + 3];
+        markup.CopyTo(closed);
+        var endTag = closed.AsSpan(markup.Length);
+        SheetDataLocator.WriteEndTag(name, endTag);
+        endTag[^1] = (byte)'>';
+        return closed;
+    }
+
+    /// <summary>
+    /// Reads <paramref name="part"/> to the start tag of <c>&lt;sheetData&gt;</c> and returns a reader
+    /// over the whole part, or null when <see cref="SheetDataLocator"/> would not place the start tag
+    /// exactly, or when the markup ahead of it is longer than <see cref="MaxCopyLength"/>.
     /// </summary>
     /// <param name="part">The inflated part, read from its start.</param>
     /// <param name="prefix">The prefix <c>&lt;sheetData&gt;</c> is written with, empty for none.</param>
-    internal static byte[]? TryCopy(Stream part, out string prefix) => TryCopy(part, DefaultWindowLength, out prefix);
+    internal static PartWithoutSheetDataReader? TryOpen(Stream part, out string prefix) =>
+        TryOpen(part, DefaultWindowLength, out prefix);
 
-    /// <inheritdoc cref="TryCopy(Stream, out string)"/>
+    /// <inheritdoc cref="TryOpen(Stream, out string)"/>
     /// <param name="part">The inflated part, read from its start.</param>
     /// <param name="windowLength">How many bytes to read at a time; small in tests, to split patterns.</param>
     /// <param name="prefix">The prefix <c>&lt;sheetData&gt;</c> is written with, empty for none.</param>
-    internal static byte[]? TryCopy(Stream part, int windowLength, out string prefix)
+    internal static PartWithoutSheetDataReader? TryOpen(Stream part, int windowLength, out string prefix)
     {
         prefix = string.Empty;
         var head = ArrayPool<byte>.Shared.Rent(windowLength);
-        byte[]? window = null;
+        if (!TryReadStartTag(part, ref head, out var headLength, out var atEnd, out var tag))
+        {
+            ArrayPool<byte>.Shared.Return(head);
+            return null;
+        }
+
+        prefix = tag.Prefix;
+        return new PartWithoutSheetDataReader(part, windowLength, head, headLength, atEnd, in tag);
+    }
+
+    /// <summary>
+    /// Reads the rest of the part, whatever the cell reader left, and returns the copy, or null when it
+    /// was refused on the way: <see cref="SheetDataLocator"/> would not place the end tag exactly, or
+    /// the copy grew longer than <see cref="MaxCopyLength"/>.
+    /// </summary>
+    internal byte[]? ReadToEndAndTakeCopy()
+    {
+        var scratch = ArrayPool<byte>.Shared.Rent(_windowLength);
         try
         {
-            if (!TryReadStartTag(part, ref head, out var headLength, out var atEnd, out var tag))
-                return null;
-
-            var xml = head.AsSpan(0, headLength);
-            using var copy = new MemoryStream();
-
-            // Already empty: the copy is the whole part.
-            if (tag.IsEmptyElement(xml))
+            while (Read(scratch, 0, scratch.Length) > 0)
             {
-                copy.Write(xml);
             }
-            else
-            {
-                // Everything before the start tag's '>', then '/>' in its place.
-                copy.Write(xml[..(tag.End - 1)]);
-                copy.Write("/>"u8);
-
-                Span<byte> endTag = stackalloc byte[tag.NameLength + 2];
-                SheetDataLocator.WriteEndTag(xml.Slice(tag.NameStart, tag.NameLength), endTag);
-
-                // Room for a window and the bytes carried into it, never longer than the end tag.
-                window = ArrayPool<byte>.Shared.Rent(windowLength + endTag.Length);
-                if (!TrySkipContent(part, xml[tag.End..], atEnd, endTag, window, copy))
-                    return null;
-            }
-
-            if (!TryCopyRest(part, head, copy))
-                return null;
-
-            prefix = tag.Prefix;
-            return copy.ToArray();
         }
         finally
         {
-            ArrayPool<byte>.Shared.Return(head);
-            if (window is not null)
-                ArrayPool<byte>.Shared.Return(window);
+            ArrayPool<byte>.Shared.Return(scratch);
+        }
+
+        var copy = _copy?.ToArray();
+        _copy = null;
+        return copy;
+    }
+
+    public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+    public override int Read(Span<byte> buffer)
+    {
+        if (buffer.IsEmpty)
+            return 0;
+
+        if (_pendingStart == _pendingEnd && _inCells)
+            ReadWindow();
+
+        if (_pendingStart < _pendingEnd)
+        {
+            var served = Math.Min(buffer.Length, _pendingEnd - _pendingStart);
+            _pending.AsSpan(_pendingStart, served).CopyTo(buffer);
+            _pendingStart += served;
+            return served;
+        }
+
+        if (_atEnd)
+            return 0;
+
+        // Past the cells: everything that follows is copied as it passes.
+        var read = _part.Read(buffer);
+        if (read == 0)
+        {
+            _atEnd = true;
+            return 0;
+        }
+
+        if (_copy is not null)
+        {
+            _copy.Write(buffer[..read]);
+            CheckCopyLength();
+        }
+
+        return read;
+    }
+
+    /// <summary>
+    /// Reads the next window of the cells, after what the last search asked to see again, serves the
+    /// bytes it read and searches them for the end tag.
+    /// </summary>
+    private void ReadWindow()
+    {
+        var window = Window;
+        _carrySource.AsSpan(_carryStart, _carried).CopyTo(window);
+        var wanted = window.Length - _carried;
+        var read = _part.ReadAtLeast(window.AsSpan(_carried), wanted, throwOnEndOfStream: false);
+        _atEnd = read < wanted;
+
+        _pending = window;
+        _pendingStart = _carried;
+        _pendingEnd = _carried + read;
+        Scan(window, 0, _carried + read);
+    }
+
+    /// <summary>
+    /// Searches <paramref name="source"/> from <paramref name="start"/> for the end tag of
+    /// <c>&lt;sheetData&gt;</c>, and copies what follows it once found.
+    /// </summary>
+    private void Scan(byte[] source, int start, int length)
+    {
+        var span = source.AsSpan(start, length);
+        switch (SheetDataLocator.FindEndTag(span, _endTag, _atEnd, out var at, out var carried))
+        {
+            case SheetDataLocator.ScanResult.Found:
+                _inCells = false;
+                _copy?.Write(span[at..]);
+                CheckCopyLength();
+                break;
+            case SheetDataLocator.ScanResult.Refused:
+                // The cells still pass to the reader; only the copy is given up.
+                _inCells = false;
+                _copy = null;
+                break;
+            default:
+                // Kept where it is until the window is read again: the reader is served those bytes first.
+                _carrySource = source;
+                _carryStart = start + at;
+                _carried = carried;
+                break;
         }
     }
+
+    private void CheckCopyLength()
+    {
+        if (_copy is not null && _copy.Length > MaxCopyLength)
+            _copy = null;
+    }
+
+    /// <summary>Room for a window and the bytes carried into it, never longer than the end tag.</summary>
+    private byte[] Window => _window ??= ArrayPool<byte>.Shared.Rent(_windowLength + _endTag.Length);
 
     /// <summary>
     /// Reads the part into <paramref name="head"/> until it holds the start tag of
@@ -130,54 +307,37 @@ internal static class PartWithoutSheetDataReader
         }
     }
 
-    /// <summary>
-    /// Reads past the content and the end tag of <c>&lt;sheetData&gt;</c>, and copies what follows
-    /// the end tag in the last window read.
-    /// </summary>
-    /// <param name="part">The part, read up to the end of <paramref name="first"/>.</param>
-    /// <param name="first">The content the head already holds, past the start tag.</param>
-    /// <param name="atEnd">Has the part been read to its end?</param>
-    /// <param name="endTag"><c>&lt;/</c> and the qualified name of the element.</param>
-    /// <param name="window">The buffer to read into, a window plus <paramref name="endTag"/> long.</param>
-    /// <param name="copy">The copy so far.</param>
-    private static bool TrySkipContent(Stream part, ReadOnlySpan<byte> first, bool atEnd, ReadOnlySpan<byte> endTag,
-        byte[] window, MemoryStream copy)
-    {
-        var span = first;
-        while (true)
-        {
-            switch (SheetDataLocator.FindEndTag(span, endTag, atEnd, out var at, out var carried))
-            {
-                case SheetDataLocator.ScanResult.Found:
-                    copy.Write(span[at..]);
-                    return copy.Length <= MaxCopyLength;
-                case SheetDataLocator.ScanResult.Refused:
-                    return false;
-            }
+    public override bool CanRead => true;
+    public override bool CanSeek => false;
+    public override bool CanWrite => false;
+    public override long Length => throw new NotSupportedException();
 
-            // Carry what the search asks to see again into the next window. The span can be the
-            // window itself, which a span copy allows.
-            span.Slice(at, carried).CopyTo(window);
-            var wanted = window.Length - carried;
-            var read = part.ReadAtLeast(window.AsSpan(carried), wanted, throwOnEndOfStream: false);
-            atEnd = read < wanted;
-            span = window.AsSpan(0, carried + read);
-        }
+    public override long Position
+    {
+        get => throw new NotSupportedException();
+        set => throw new NotSupportedException();
     }
 
-    /// <summary>Copies the rest of the part, refusing a copy longer than <see cref="MaxCopyLength"/>.</summary>
-    private static bool TryCopyRest(Stream part, byte[] buffer, MemoryStream copy)
+    public override void Flush()
     {
-        while (true)
+        // Read-only: nothing to flush.
+    }
+
+    public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+    public override void SetLength(long value) => throw new NotSupportedException();
+    public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
         {
-            if (copy.Length > MaxCopyLength)
-                return false;
-
-            var read = part.Read(buffer, 0, buffer.Length);
-            if (read == 0)
-                return true;
-
-            copy.Write(buffer, 0, read);
+            if (_head is not null)
+                ArrayPool<byte>.Shared.Return(_head);
+            if (_window is not null)
+                ArrayPool<byte>.Shared.Return(_window);
+            _head = _window = _pending = _carrySource = null;
         }
+
+        base.Dispose(disposing);
     }
 }
