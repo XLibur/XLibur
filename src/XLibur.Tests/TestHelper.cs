@@ -294,7 +294,18 @@ internal static class TestHelper
     public static async Task LoadFile(string filePartName)
     {
         using var stream = GetStreamFromResource(GetResourcePath(filePartName));
-        await Assert.That(() => _ = new XLWorkbook(stream)).ThrowsNothing();
+        await Assert.That(() => LoadAndReadEverySheet(stream)).ThrowsNothing();
+    }
+
+    /// <summary>
+    /// Loads the package and reads the cells of every sheet. The constructor leaves the workbook
+    /// unread until something asks for it, and a plain sheet's cells until one is asked for.
+    /// </summary>
+    private static void LoadAndReadEverySheet(Stream package)
+    {
+        using var wb = new XLWorkbook(package);
+        foreach (var ws in wb.Worksheets)
+            _ = ws.LastCellUsed();
     }
 
     public static IEnumerable<string> ListResourceFiles(Func<string, bool> predicate = null!)

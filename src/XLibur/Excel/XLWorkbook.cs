@@ -244,36 +244,36 @@ public partial class XLWorkbook : IXLWorkbook
     /// <summary>
     ///   Gets an object to manipulate the worksheets.
     /// </summary>
-    public IXLWorksheets Worksheets => Touched(WorksheetsInternal);
+    public IXLWorksheets Worksheets => WorksheetsInternal;
 
     internal XLDefinedNames DefinedNamesInternal => Graph.DefinedNames;
 
     /// <summary>
     ///   Gets an object to manipulate this workbook's named ranges.
     /// </summary>
-    public IXLDefinedNames DefinedNames => Touched(DefinedNamesInternal);
+    public IXLDefinedNames DefinedNames => DefinedNamesInternal;
 
     /// <summary>
     ///   Gets an object to manipulate this workbook's theme.
     /// </summary>
-    public IXLTheme Theme => Touched(Graph.Theme);
+    public IXLTheme Theme => Graph.Theme;
 
     /// <summary>
     /// All pivot caches in the workbook, whether they have a pivot table or not.
     /// </summary>
-    public IXLPivotCaches PivotCaches => Touched(PivotCachesInternal);
+    public IXLPivotCaches PivotCaches => PivotCachesInternal;
 
     /// <summary>
     ///   Gets or sets the default style for the workbook.
     ///   <para>All new worksheets will use this style.</para>
     /// </summary>
-    public IXLStyle Style { get => Touched(Graph.Style); set => Graph.Style = Touched(value); }
+    public IXLStyle Style { get => Graph.Style; set => Graph.Style = value; }
 
     /// <summary>
     ///   Gets or sets the default row height for the workbook.
     ///   <para>All new worksheets will use this row height.</para>
     /// </summary>
-    public double RowHeight { get => Touched(Graph.RowHeight); set => Graph.RowHeight = Touched(value); }
+    public double RowHeight { get => Graph.RowHeight; set => Graph.RowHeight = value; }
 
     /// <summary>
     ///   Gets or sets the default column width for the workbook.
@@ -286,8 +286,8 @@ public partial class XLWorkbook : IXLWorkbook
     /// </remarks>
     public double ColumnWidth
     {
-        get => Touched(Graph.ColumnWidth ?? StandardColumnWidth);
-        set => Graph.ColumnWidth = Touched(value);
+        get => Graph.ColumnWidth ?? StandardColumnWidth;
+        set => Graph.ColumnWidth = value;
     }
 
     /// <summary>
@@ -307,13 +307,13 @@ public partial class XLWorkbook : IXLWorkbook
     ///   Gets or sets the default page options for the workbook.
     ///   <para>All new worksheets will use these page options.</para>
     /// </summary>
-    public IXLPageSetup PageOptions { get => Touched(Graph.PageOptions); set => Graph.PageOptions = Touched(value); }
+    public IXLPageSetup PageOptions { get => Graph.PageOptions; set => Graph.PageOptions = value; }
 
     /// <summary>
     ///   Gets or sets the default outline options for the workbook.
     ///   <para>All new worksheets will use these outline options.</para>
     /// </summary>
-    public IXLOutline Outline { get => Touched(Graph.Outline); set => Graph.Outline = Touched(value); }
+    public IXLOutline Outline { get => Graph.Outline; set => Graph.Outline = value; }
 
     /// <summary>
     ///   Gets or sets the workbook's properties.
@@ -323,40 +323,40 @@ public partial class XLWorkbook : IXLWorkbook
     /// <summary>
     ///   Gets or sets the workbook's calculation mode.
     /// </summary>
-    public XLCalculateMode CalculateMode { get => Touched(Graph.CalculateMode); set => Graph.CalculateMode = Touched(value); }
+    public XLCalculateMode CalculateMode { get => Graph.CalculateMode; set => Graph.CalculateMode = value; }
 
-    public bool CalculationOnSave { get => Touched(Graph.CalculationOnSave); set => Graph.CalculationOnSave = Touched(value); }
+    public bool CalculationOnSave { get => Graph.CalculationOnSave; set => Graph.CalculationOnSave = value; }
 
-    public bool ForceFullCalculation { get => Touched(Graph.ForceFullCalculation); set => Graph.ForceFullCalculation = Touched(value); }
+    public bool ForceFullCalculation { get => Graph.ForceFullCalculation; set => Graph.ForceFullCalculation = value; }
 
-    public bool FullCalculationOnLoad { get => Touched(Graph.FullCalculationOnLoad); set => Graph.FullCalculationOnLoad = Touched(value); }
+    public bool FullCalculationOnLoad { get => Graph.FullCalculationOnLoad; set => Graph.FullCalculationOnLoad = value; }
 
-    public bool FullPrecision { get => Touched(Graph.FullPrecision); set => Graph.FullPrecision = Touched(value); }
+    public bool FullPrecision { get => Graph.FullPrecision; set => Graph.FullPrecision = value; }
 
     /// <summary>
     ///   Gets or sets the workbook's reference style.
     /// </summary>
-    public XLReferenceStyle ReferenceStyle { get => Touched(Graph.ReferenceStyle); set => Graph.ReferenceStyle = Touched(value); }
+    public XLReferenceStyle ReferenceStyle { get => Graph.ReferenceStyle; set => Graph.ReferenceStyle = value; }
 
-    public IXLCustomProperties CustomProperties => Touched(CustomPropertiesInternal);
+    public IXLCustomProperties CustomProperties => CustomPropertiesInternal;
 
     internal XLCustomProperties CustomPropertiesInternal => Graph.CustomProperties;
 
-    public bool ShowFormulas { get => Touched(Graph.ShowFormulas); set => Graph.ShowFormulas = Touched(value); }
+    public bool ShowFormulas { get => Graph.ShowFormulas; set => Graph.ShowFormulas = value; }
 
-    public bool ShowGridLines { get => Touched(Graph.ShowGridLines); set => Graph.ShowGridLines = Touched(value); }
+    public bool ShowGridLines { get => Graph.ShowGridLines; set => Graph.ShowGridLines = value; }
 
-    public bool ShowOutlineSymbols { get => Touched(Graph.ShowOutlineSymbols); set => Graph.ShowOutlineSymbols = Touched(value); }
+    public bool ShowOutlineSymbols { get => Graph.ShowOutlineSymbols; set => Graph.ShowOutlineSymbols = value; }
 
-    public bool ShowRowColHeaders { get => Touched(Graph.ShowRowColHeaders); set => Graph.ShowRowColHeaders = Touched(value); }
+    public bool ShowRowColHeaders { get => Graph.ShowRowColHeaders; set => Graph.ShowRowColHeaders = value; }
 
-    public bool ShowRuler { get => Touched(Graph.ShowRuler); set => Graph.ShowRuler = Touched(value); }
+    public bool ShowRuler { get => Graph.ShowRuler; set => Graph.ShowRuler = value; }
 
-    public bool ShowWhiteSpace { get => Touched(Graph.ShowWhiteSpace); set => Graph.ShowWhiteSpace = Touched(value); }
+    public bool ShowWhiteSpace { get => Graph.ShowWhiteSpace; set => Graph.ShowWhiteSpace = value; }
 
-    public bool ShowZeros { get => Touched(Graph.ShowZeros); set => Graph.ShowZeros = Touched(value); }
+    public bool ShowZeros { get => Graph.ShowZeros; set => Graph.ShowZeros = value; }
 
-    public bool RightToLeft { get => Touched(Graph.RightToLeft); set => Graph.RightToLeft = Touched(value); }
+    public bool RightToLeft { get => Graph.RightToLeft; set => Graph.RightToLeft = value; }
 
     public bool DefaultShowFormulas => false;
 
@@ -372,9 +372,9 @@ public partial class XLWorkbook : IXLWorkbook
 
     public bool DefaultShowZeros => true;
 
-    public IXLFileSharing FileSharing => Touched(Graph.FileSharing);
+    public IXLFileSharing FileSharing => Graph.FileSharing;
 
-    public IXLPersons Persons => Touched(PersonsInternal);
+    public IXLPersons Persons => PersonsInternal;
 
     internal XLPersons PersonsInternal => Graph.Persons;
 
@@ -384,7 +384,6 @@ public partial class XLWorkbook : IXLWorkbook
     public IXLDefinedName? DefinedName(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
-        TouchModel();
         if (name.Contains('!'))
         {
             var split = name.Split('!');
@@ -402,7 +401,6 @@ public partial class XLWorkbook : IXLWorkbook
 
     public bool TryGetWorksheet(string name, [NotNullWhen(true)] out IXLWorksheet? worksheet)
     {
-        TouchModel();
         if (TryGetWorksheet(name, out XLWorksheet? foundSheet))
         {
             worksheet = foundSheet;
@@ -421,7 +419,6 @@ public partial class XLWorkbook : IXLWorkbook
     public IXLRange? RangeFromFullAddress(string rangeAddress, out IXLWorksheet? ws)
     {
         ArgumentNullException.ThrowIfNull(rangeAddress);
-        TouchModel();
         if (!rangeAddress.Contains('!'))
         {
             ws = null;
@@ -443,7 +440,6 @@ public partial class XLWorkbook : IXLWorkbook
     public IXLCell? CellFromFullAddress(string cellAddress, out IXLWorksheet? ws)
     {
         ArgumentNullException.ThrowIfNull(cellAddress);
-        TouchModel();
         if (!cellAddress.Contains('!'))
         {
             ws = null;
@@ -490,6 +486,18 @@ public partial class XLWorkbook : IXLWorkbook
 
     public void Save(SaveOptions options)
     {
+        // Decided before anything reads the workbook: a save that keeps the package reads none of it.
+        var originType = _loadSource == XLLoadSource.File ? GetSpreadsheetDocumentType(_originalFile!) : (SpreadsheetDocumentType?)null;
+        if (PackageToKeep(originType, options) is { } loaded)
+        {
+            if (_loadSource == XLLoadSource.File)
+                ReplaceWithKeptPackage(loaded, _originalFile!, options);
+            else
+                OverwriteWithKeptPackage(loaded, _originalStream!, options);
+
+            return;
+        }
+
         CheckForWorksheetsPresent();
         if (_loadSource == XLLoadSource.New)
             throw new InvalidOperationException("This is a new file. Please use one of the 'SaveAs' methods.");
@@ -637,10 +645,21 @@ public partial class XLWorkbook : IXLWorkbook
     public void SaveAs(string file, SaveOptions options)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
-        CheckForWorksheetsPresent();
+
+        // As in Save: decided before anything reads the workbook.
+        var loaded = IsGraphLoaded ? null : PackageToKeep(GetSpreadsheetDocumentType(file), options);
+        if (loaded is null)
+            CheckForWorksheetsPresent();
 
         var directoryName = Path.GetDirectoryName(file);
         if (!string.IsNullOrWhiteSpace(directoryName)) Directory.CreateDirectory(directoryName);
+
+        if (loaded is not null)
+        {
+            ReplaceWithKeptPackage(loaded, file, options);
+            AdoptOrigin(file);
+            return;
+        }
 
         // SaveAs states the encryption of the file it writes: a password means encrypt with it,
         // no password means write plaintext, whichever the workbook was loaded as. That asymmetry
@@ -673,9 +692,26 @@ public partial class XLWorkbook : IXLWorkbook
             SaveCopyThenReplace(file, options);
         }
 
+        AdoptOrigin(file);
+    }
+
+    /// <summary>The file a save wrote is where the next save copies the package from.</summary>
+    private void AdoptOrigin(string file)
+    {
         _loadSource = XLLoadSource.File;
         _originalFile = file;
         _originalStream = null;
+        _templateSheetSource = null;
+        ClearEncryptedOrigin();
+        KeepWhatTheSaveWrote();
+    }
+
+    /// <summary>The stream a save wrote is where the next save copies the package from.</summary>
+    private void AdoptOrigin(Stream stream)
+    {
+        _loadSource = XLLoadSource.Stream;
+        _originalStream = stream;
+        _originalFile = null;
         _templateSheetSource = null;
         ClearEncryptedOrigin();
         KeepWhatTheSaveWrote();
@@ -737,6 +773,18 @@ public partial class XLWorkbook : IXLWorkbook
 
     public void SaveAs(Stream stream, SaveOptions options)
     {
+        // As in Save: decided before anything reads the workbook.
+        if (PackageToKeep(documentType: null, options) is { } loaded)
+        {
+            if (_loadSource == XLLoadSource.Stream && _originalStream == stream)
+                OverwriteWithKeptPackage(loaded, stream, options);
+            else
+                WriteKeptPackage(loaded, stream, options);
+
+            AdoptOrigin(stream);
+            return;
+        }
+
         CheckForWorksheetsPresent();
 
         if (!string.IsNullOrEmpty(options.Password))
@@ -788,12 +836,7 @@ public partial class XLWorkbook : IXLWorkbook
             CreatePackage(stream, false, _spreadsheetDocumentType, options);
         }
 
-        _loadSource = XLLoadSource.Stream;
-        _originalStream = stream;
-        _originalFile = null;
-        _templateSheetSource = null;
-        ClearEncryptedOrigin();
-        KeepWhatTheSaveWrote();
+        AdoptOrigin(stream);
     }
 
     /// <summary>
@@ -881,7 +924,6 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLTable Table(string tableName, StringComparison comparisonType = StringComparison.OrdinalIgnoreCase)
     {
-        TouchModel();
         return !TryGetTable(tableName, out var table, comparisonType)
             ? throw new ArgumentOutOfRangeException($"Table {tableName} was not found.")
             : table;
@@ -922,12 +964,12 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLWorksheet Worksheet(string name)
     {
-        return Touched(WorksheetsInternal).Worksheet(name);
+        return WorksheetsInternal.Worksheet(name);
     }
 
     public IXLWorksheet Worksheet(int position)
     {
-        return Touched(WorksheetsInternal).Worksheet(position);
+        return WorksheetsInternal.Worksheet(position);
     }
 
     public IXLCustomProperty CustomProperty(string name)
@@ -937,7 +979,6 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLCells FindCells(Func<IXLCell, bool> predicate)
     {
-        TouchModel();
         var cells = new XLCells(false, XLCellsUsedOptions.AllContents);
         foreach (var ws in WorksheetsInternal)
         {
@@ -954,7 +995,6 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLRows FindRows(Func<IXLRow, bool> predicate)
     {
-        TouchModel();
         var rows = new XLRows(worksheet: null);
         foreach (var ws in WorksheetsInternal)
         {
@@ -967,7 +1007,6 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLColumns FindColumns(Func<IXLColumn, bool> predicate)
     {
-        TouchModel();
         var columns = new XLColumns(worksheet: null);
         foreach (var ws in WorksheetsInternal)
         {
@@ -987,12 +1026,13 @@ public partial class XLWorkbook : IXLWorkbook
     public IEnumerable<IXLCell> Search(string searchText, CompareOptions compareOptions = CompareOptions.Ordinal,
         bool searchFormulae = false)
     {
-        TouchModel();
+        // Taken here, not when the result is first enumerated: a workbook that cannot be read says so now.
+        var worksheets = WorksheetsInternal;
         return SearchSheets();
 
         IEnumerable<IXLCell> SearchSheets()
         {
-            foreach (var ws in WorksheetsInternal)
+            foreach (var ws in worksheets)
             {
                 foreach (var cell in ws.Search(searchText, compareOptions, searchFormulae))
                     yield return cell;
@@ -1007,7 +1047,7 @@ public partial class XLWorkbook : IXLWorkbook
     /// this is always <see cref="XLLoadSource.Stream"/> over a package held in memory, because the
     /// container the workbook actually came from is a compound file rather than a package.
     /// </summary>
-    private XLLoadSource _loadSource = XLLoadSource.New;
+    private XLLoadSource _loadSource;
 
     private string? _originalFile;
     private Stream? _originalStream;
@@ -1068,9 +1108,10 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     internal XLWorkbook(string file, bool asTemplate)
-        : this(new LoadOptions())
+        : this(new LoadOptions(), XLLoadSource.New)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        StartEmptyGraph();
         LoadSheetsFromTemplate(file);
         SharedStringTable.TrimExcess();
     }
@@ -1085,7 +1126,7 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     public XLWorkbook(string file, LoadOptions loadOptions)
-        : this(loadOptions)
+        : this(loadOptions, XLLoadSource.File)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         _spreadsheetDocumentType = GetSpreadsheetDocumentType(file);
@@ -1101,12 +1142,16 @@ public partial class XLWorkbook : IXLWorkbook
             _originalStream = decrypted;
             _encryptionPassword = loadOptions.Password;
             _encryptedFile = file;
+            StartEmptyGraph();
             Load(decrypted);
         }
         else
         {
-            _loadSource = XLLoadSource.File;
             _originalFile = file;
+            if (TryDeferGraph(loadOptions, stream: null, file))
+                return;
+
+            StartEmptyGraph();
             Load(file);
         }
 
@@ -1138,10 +1183,9 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     public XLWorkbook(Stream stream, LoadOptions loadOptions)
-        : this(loadOptions)
+        : this(loadOptions, XLLoadSource.Stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        _loadSource = XLLoadSource.Stream;
 
         // A seekable stream can be sniffed for the compound file signature that marks an encrypted
         // workbook. One that isn't can only be an ordinary package, and is passed straight through
@@ -1158,6 +1202,10 @@ public partial class XLWorkbook : IXLWorkbook
         else
             _originalStream = stream;
 
+        if (TryDeferGraph(loadOptions, _originalStream, file: null))
+            return;
+
+        StartEmptyGraph();
         Load(_originalStream);
         SharedStringTable.TrimExcess();
 
@@ -1166,9 +1214,20 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     public XLWorkbook(LoadOptions loadOptions)
+        : this(loadOptions, XLLoadSource.New)
+    {
+        StartEmptyGraph();
+    }
+
+    /// <summary>
+    /// What every workbook has before it has a model: a new workbook starts an empty one, and a
+    /// load reads one, in the constructor or when something first asks for it.
+    /// </summary>
+    private XLWorkbook(LoadOptions loadOptions, XLLoadSource loadSource)
     {
         ArgumentNullException.ThrowIfNull(loadOptions);
 
+        _loadSource = loadSource;
         _recalculatesAtLoad = loadOptions.RecalculateAllFormulas;
         DpiX = loadOptions.Dpi.X;
         DpiY = loadOptions.Dpi.Y;
@@ -1181,7 +1240,6 @@ public partial class XLWorkbook : IXLWorkbook
             CompleteEngines(fontEngine);
         DefaultRowHeight = 15;
         Properties = new XLWorkbookProperties();
-        _graph = new SheetGraph(this);
     }
 
     #endregion Constructor
@@ -1249,6 +1307,13 @@ public partial class XLWorkbook : IXLWorkbook
         if (!disposing)
             return;
 
+        // A workbook nothing read has only its package to let go of.
+        if (CloseGraph() is null)
+        {
+            _calcEngine = null;
+            return;
+        }
+
         foreach (var worksheet in WorksheetsInternal)
             worksheet.Cleanup(workbookDisposing: true);
 
@@ -1264,7 +1329,7 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
 
-    public bool Use1904DateSystem { get => Touched(Graph.Use1904DateSystem); set => Graph.Use1904DateSystem = Touched(value); }
+    public bool Use1904DateSystem { get => Graph.Use1904DateSystem; set => Graph.Use1904DateSystem = value; }
 
     public XLWorkbook SetUse1904DateSystem()
     {
@@ -1342,7 +1407,8 @@ public partial class XLWorkbook : IXLWorkbook
     {
         // Recursive, as IXLWorksheet.Evaluate and a cell read are: a dirty cell the expression reads
         // is calculated first. Without it the engine's internal pending signal escaped (D57).
-        return Touched(CalcEngine).EvaluateFormula(expression, this, recursive: true).ToCellValue();
+        ReadWorkbook();
+        return CalcEngine.EvaluateFormula(expression, this, recursive: true).ToCellValue();
     }
 
     public XLEvaluationResult TryEvaluate(string expression)
@@ -1361,7 +1427,6 @@ public partial class XLWorkbook : IXLWorkbook
     /// </remarks>
     public void RecalculateAllFormulas()
     {
-        TouchModel();
         foreach (var sheet in WorksheetsInternal)
             sheet.Internals.CellsCollection.FormulaSlice.MarkDirty(Area.Full);
 
@@ -1400,14 +1465,14 @@ public partial class XLWorkbook : IXLWorkbook
         return new XLCalcEngine(CultureInfo.CurrentCulture).EvaluateFormula(expression).ToCellValue();
     }
 
-    public string Author { get => Touched(Graph.Author); set => Graph.Author = Touched(value); }
+    public string Author { get => Graph.Author; set => Graph.Author = value; }
 
     public bool LockStructure
     {
-        get => Touched(Protection).IsProtected && !Protection.AllowedElements.HasFlag(XLWorkbookProtectionElements.Structure);
+        get => Protection.IsProtected && !Protection.AllowedElements.HasFlag(XLWorkbookProtectionElements.Structure);
         set
         {
-            if (!Touched(Protection).IsProtected)
+            if (!Protection.IsProtected)
                 throw new InvalidOperationException(
                     $"Enable workbook protection before setting the {nameof(LockStructure)} property");
 
@@ -1423,10 +1488,10 @@ public partial class XLWorkbook : IXLWorkbook
 
     public bool LockWindows
     {
-        get => Touched(Protection).IsProtected && !Protection.AllowedElements.HasFlag(XLWorkbookProtectionElements.Windows);
+        get => Protection.IsProtected && !Protection.AllowedElements.HasFlag(XLWorkbookProtectionElements.Windows);
         set
         {
-            if (!Touched(Protection).IsProtected)
+            if (!Protection.IsProtected)
                 throw new InvalidOperationException(
                     $"Enable workbook protection before setting the {nameof(LockWindows)} property");
 
@@ -1440,14 +1505,14 @@ public partial class XLWorkbook : IXLWorkbook
         return this;
     }
 
-    public bool IsPasswordProtected => Touched(Protection).IsPasswordProtected;
+    public bool IsPasswordProtected => Protection.IsPasswordProtected;
 
-    public bool IsProtected => Touched(Protection).IsProtected;
+    public bool IsProtected => Protection.IsProtected;
 
     IXLWorkbookProtection IXLProtectable<IXLWorkbookProtection, XLWorkbookProtectionElements>.Protection
     {
-        get => Touched(Protection);
-        set => Protection = Touched((XLWorkbookProtection)value);
+        get => Protection;
+        set => Protection = (XLWorkbookProtection)value;
     }
 
     internal XLWorkbookProtection Protection
@@ -1458,14 +1523,14 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLWorkbookProtection Protect(Algorithm algorithm = DefaultProtectionAlgorithm)
     {
-        return Touched(Protection).Protect(algorithm);
+        return Protection.Protect(algorithm);
     }
 
     public IXLWorkbookProtection Protect(XLWorkbookProtectionElements allowedElements)
-        => Touched(Protection).Protect(allowedElements);
+        => Protection.Protect(allowedElements);
 
     public IXLWorkbookProtection Protect(Algorithm algorithm, XLWorkbookProtectionElements allowedElements)
-        => Touched(Protection).Protect(algorithm, allowedElements);
+        => Protection.Protect(algorithm, allowedElements);
 
     public IXLWorkbookProtection Protect(string password, Algorithm algorithm = DefaultProtectionAlgorithm)
 
@@ -1476,7 +1541,7 @@ public partial class XLWorkbook : IXLWorkbook
     public IXLWorkbookProtection Protect(string password, Algorithm algorithm,
         XLWorkbookProtectionElements allowedElements)
     {
-        return Touched(Protection).Protect(password, algorithm, allowedElements);
+        return Protection.Protect(password, algorithm, allowedElements);
     }
 
     IXLElementProtection IXLProtectable.Protect(Algorithm algorithm)
@@ -1503,12 +1568,12 @@ public partial class XLWorkbook : IXLWorkbook
 
     public IXLWorkbookProtection Unprotect()
     {
-        return Touched(Protection).Unprotect();
+        return Protection.Unprotect();
     }
 
     public IXLWorkbookProtection Unprotect(string password)
     {
-        return Touched(Protection).Unprotect(password);
+        return Protection.Unprotect(password);
     }
 
     IXLElementProtection IXLProtectable.Unprotect()

@@ -829,7 +829,6 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         if (IsDeleted)
             throw new InvalidOperationException($"`{Name}` has been deleted and cannot be copied.");
 
-        workbook.TouchModel();
         var targetSheet = (XLWorksheet)workbook.WorksheetsInternal.Add(newSheetName, position);
         // A row or column gives the copy its height or width, style and visibility, not its cells: the
         // cells, merges, validations and rules are each copied once below for the whole sheet. A row's or

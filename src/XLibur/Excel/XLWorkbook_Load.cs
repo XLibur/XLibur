@@ -69,8 +69,7 @@ public partial class XLWorkbook
         if (BinaryWorkbook.IsBinaryWorkbook(package))
             throw BinaryWorkbook.NotSupported();
 
-        LoadPackage(() => SpreadsheetDocument.Open(package),
-            document => KeepLoadedPackage(document.DocumentType, document.StrictRelationshipFound));
+        LoadPackage(() => SpreadsheetDocument.Open(package));
         return true;
     }
 
@@ -82,12 +81,19 @@ public partial class XLWorkbook
     /// part is first read (#970), and so is <paramref name="afterLoad"/>, which a template open
     /// needs (#1006).
     /// </summary>
-    private void LoadPackage(Func<SpreadsheetDocument> open, Action<SpreadsheetDocument>? afterLoad = null)
+    /// <param name="open">Opens the package.</param>
+    /// <param name="afterLoad">Run on the package once it is loaded.</param>
+    /// <param name="readsDocumentProperties">
+    /// False for the read a load left for later: that load read the document properties, and the
+    /// caller may have set them since.
+    /// </param>
+    private void LoadPackage(Func<SpreadsheetDocument> open, Action<SpreadsheetDocument>? afterLoad = null,
+        bool readsDocumentProperties = true)
     {
         try
         {
             using var dSpreadsheet = open();
-            LoadSpreadsheetDocument(dSpreadsheet);
+            LoadSpreadsheetDocument(dSpreadsheet, readsDocumentProperties);
             afterLoad?.Invoke(dSpreadsheet);
         }
         catch (OpenXmlPackageException e)
@@ -204,12 +210,12 @@ public partial class XLWorkbook
     /// hold what the file had (#702). The comments and images loaded after them are taken in here,
     /// at the end.
     /// </remarks>
-    private void LoadSpreadsheetDocument(SpreadsheetDocument dSpreadsheet)
+    private void LoadSpreadsheetDocument(SpreadsheetDocument dSpreadsheet, bool readsDocumentProperties)
     {
         CalcEngine.BeginLoad();
         try
         {
-            LoadSpreadsheetDocumentContent(dSpreadsheet);
+            LoadSpreadsheetDocumentContent(dSpreadsheet, readsDocumentProperties);
         }
         finally
         {
@@ -220,11 +226,12 @@ public partial class XLWorkbook
             ws.RecordLoadedAnnotations();
     }
 
-    private void LoadSpreadsheetDocumentContent(SpreadsheetDocument dSpreadsheet)
+    private void LoadSpreadsheetDocumentContent(SpreadsheetDocument dSpreadsheet, bool readsDocumentProperties)
     {
         var context = new LoadContext();
         ShapeIdManager = new XLIdManager();
-        SetProperties(dSpreadsheet);
+        if (readsDocumentProperties)
+            SetProperties(dSpreadsheet);
 
         SharedStringEntry[]? sharedStrings = null;
         var workbookPart = GetWorkbookPart(dSpreadsheet);
@@ -259,7 +266,8 @@ public partial class XLWorkbook
 
         LoadCalculationProperties(workbookPart.Workbook.CalculationProperties);
 
-        LoadExtendedFileProperties(dSpreadsheet);
+        if (readsDocumentProperties)
+            LoadExtendedFileProperties(dSpreadsheet);
 
         var s = workbookPart.WorkbookStylesPart?.Stylesheet;
         context.Styles = StylesheetData.From(s);

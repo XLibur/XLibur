@@ -21,12 +21,14 @@ namespace XLibur.Tests.Excel.IO;
 public class DeferredCellsTests
 {
     private bool _suiteDefersCells;
+    private bool _suiteDefersGraphLoad;
 
     // The suite is serial, so a switch set here cannot reach a test running beside these.
     [Before(HookType.Test)]
     public void DeferCells()
     {
         _suiteDefersCells = CellDeferral.Enabled;
+        _suiteDefersGraphLoad = XLWorkbook.DefersGraphLoad;
         CellDeferral.Enabled = true;
     }
 
@@ -34,6 +36,7 @@ public class DeferredCellsTests
     public void RestoreSwitches()
     {
         CellDeferral.Enabled = _suiteDefersCells;
+        XLWorkbook.DefersGraphLoad = _suiteDefersGraphLoad;
         XLWorkbook.KeepsUntouchedPackages = false;
     }
 
@@ -140,6 +143,8 @@ public class DeferredCellsTests
     [Test]
     public async Task A_save_that_keeps_the_loaded_package_leaves_the_cells_unread()
     {
+        // A save keeps the package of a workbook nothing has read, which only a load that waits leaves.
+        XLWorkbook.DefersGraphLoad = true;
         XLWorkbook.KeepsUntouchedPackages = true;
         using var wb = Load(PlainWorkbook());
 
@@ -148,6 +153,7 @@ public class DeferredCellsTests
         wb.SaveAs(saved);
 
         await Assert.That(wb.UntouchedSaves).IsEqualTo(1);
+        await Assert.That(wb.IsGraphLoaded).IsFalse();
         await Assert.That(Sheets(wb).TrueForAll(ws => ws.Internals.CellsCollection.IsPending)).IsTrue();
 
         await Assert.That(wb.Worksheet("Data").Cell("A2").GetText()).IsEqualTo("two");
@@ -298,7 +304,7 @@ public class DeferredCellsTests
         var package = WithSheetXml(PlainWorkbook(), xml => xml.Replace("</x:row>", badCell + "</x:row>", StringComparison.Ordinal));
 
         CellDeferral.Enabled = false;
-        var atLoad = Catch(() => new XLWorkbook(new MemoryStream(package)).Dispose());
+        var atLoad = Catch(() => _ = new XLWorkbook(new MemoryStream(package)).Worksheets.Count);
         await Assert.That(atLoad?.GetType()).IsEqualTo(exceptionType);
 
         CellDeferral.Enabled = true;
@@ -510,31 +516,9 @@ public class DeferredCellsTests
         CellDeferral.Enabled = defer;
         try
         {
-            byte[] saved;
-            using (var wb = Load(package))
-            {
-                edit?.Invoke(wb);
-                saved = Save(wb);
-            }
-
-            var parts = new Dictionary<string, string>();
-            using var zip = new ZipArchive(new MemoryStream(saved), ZipArchiveMode.Read);
-            foreach (var entry in zip.Entries)
-            {
-                if (entry.FullName == "docProps/core.xml" || entry.FullName.EndsWith(".psmdcp", StringComparison.Ordinal))
-                    continue;
-
-                using var content = new MemoryStream();
-                using (var stream = entry.Open())
-                    stream.CopyTo(content);
-
-                parts[entry.FullName] = entry.FullName.EndsWith(".xml", StringComparison.Ordinal)
-                                        || entry.FullName.EndsWith(".rels", StringComparison.Ordinal)
-                    ? Encoding.UTF8.GetString(content.ToArray())
-                    : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content.ToArray()));
-            }
-
-            return parts;
+            using var wb = Load(package);
+            edit?.Invoke(wb);
+            return PartsOf(Save(wb));
         }
         catch (Exception e)
         {
@@ -544,6 +528,32 @@ public class DeferredCellsTests
         {
             CellDeferral.Enabled = enabled;
         }
+    }
+
+    /// <summary>
+    /// Every part of a saved package but the core properties, which state the time of the save: the
+    /// text of an XML part, and a hash of any other.
+    /// </summary>
+    internal static Dictionary<string, string> PartsOf(byte[] saved)
+    {
+        var parts = new Dictionary<string, string>();
+        using var zip = new ZipArchive(new MemoryStream(saved), ZipArchiveMode.Read);
+        foreach (var entry in zip.Entries)
+        {
+            if (entry.FullName == "docProps/core.xml" || entry.FullName.EndsWith(".psmdcp", StringComparison.Ordinal))
+                continue;
+
+            using var content = new MemoryStream();
+            using (var stream = entry.Open())
+                stream.CopyTo(content);
+
+            parts[entry.FullName] = entry.FullName.EndsWith(".xml", StringComparison.Ordinal)
+                                    || entry.FullName.EndsWith(".rels", StringComparison.Ordinal)
+                ? Encoding.UTF8.GetString(content.ToArray())
+                : Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(content.ToArray()));
+        }
+
+        return parts;
     }
 
     private static readonly Dictionary<XLStyleKey, int> StyleNumbers = new();
@@ -557,7 +567,7 @@ public class DeferredCellsTests
         return "s" + number;
     }
 
-    private static string Describe(XLWorkbook wb)
+    internal static string Describe(XLWorkbook wb)
     {
         var description = new StringBuilder();
         foreach (var ws in Sheets(wb).OrderBy(s => s.Position))
@@ -606,7 +616,7 @@ public class DeferredCellsTests
 
     private static string Invariant(FormattableString text) => text.ToString(CultureInfo.InvariantCulture);
 
-    private static string FirstDifference(string expected, string actual)
+    internal static string FirstDifference(string expected, string actual)
     {
         var expectedLines = expected.Split('\n');
         var actualLines = actual.Split('\n');

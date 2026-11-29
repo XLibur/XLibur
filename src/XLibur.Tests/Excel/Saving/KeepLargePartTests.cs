@@ -88,7 +88,8 @@ public class KeepLargePartTests
 
     /// <summary>
     /// The load holds the markup around the cells, never the part: a part made large by rows that add
-    /// nothing to the model loads in a fraction of its length.
+    /// nothing to the model loads in a fraction of its length, on top of the copy of the package the
+    /// workbook is read from when something first asks for it.
     /// </summary>
     [Test]
     public async Task Loading_a_large_part_allocates_far_less_than_the_part()
@@ -106,10 +107,12 @@ public class KeepLargePartTests
         source.Position = 0;
         var before = GC.GetAllocatedBytesForCurrentThread();
         using var wb = new XLWorkbook(source);
+        var packageCopy = wb.IsGraphLoaded ? 0 : source.Length;
+        _ = wb.Worksheets.Count;
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
         await Assert.That(partLength).IsGreaterThan(WorksheetPartBuffer.MaxBufferedLength);
-        await Assert.That(allocated).IsLessThan(partLength / 8);
+        await Assert.That(allocated).IsLessThan(packageCopy + partLength / 8);
 
         using var saved = new MemoryStream();
         wb.SaveAs(saved);
