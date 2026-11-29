@@ -30,6 +30,8 @@ if (args.Length > 0 && args[0].Equals("profile", StringComparison.OrdinalIgnoreC
     //   keepsurvey  loads, saves and reloads every workbook in src/XLibur.Tests/Resource (or a given
     //               folder), and counts the sheets whose part the save kept (#702), why the others
     //               were written again, and the cell values that changed; --sheets lists each sheet
+    //   readall     the XLBench open + read all cells ladder (ReadAllBenchmarks): time, exact allocation,
+    //               retained bytes and checksum per rung; optionally takes iterations and an .xlsx path
     //   keptanchors load and save of 1,000 pictures with a kept oneCell or absolute anchor against
     //               the number of sized rows on the sheet (#785); [pictures] [rows] measures one
     //               sheet of that size instead, to compare against the number of pictures (#797)
@@ -55,6 +57,7 @@ if (args.Length > 0 && args[0].Equals("profile", StringComparison.OrdinalIgnoreC
         case "firstedit": FirstEditProfile.Run(args); break;
         case "properties": PropertiesRoundTripProfile.Run(args); break;
         case "keepsurvey": KeepPartSurvey.Run(args); break;
+        case "readall": ReadAllBenchmarks.Profile(args); break;
         default: MemoryProfile.Run(args); break;
     }
 
