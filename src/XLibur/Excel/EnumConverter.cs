@@ -22,7 +22,7 @@ internal static class EnumConverter
     /// </summary>
     private const string NotImplementedValue = "Not implemented value!";
 
-    private static readonly Dictionary<XLPictureFormat, PartTypeInfo> PictureFormatMap =
+    private static Dictionary<XLPictureFormat, PartTypeInfo> PictureFormatMap => field ??=
         new()
         {
             { XLPictureFormat.Unknown, new PartTypeInfo("image/unknown", ".bin") },
@@ -78,7 +78,7 @@ internal static class EnumConverter
         "minor"
     ];
 
-    private static readonly Dictionary<UnderlineValues, XLFontUnderlineValues> UnderlineValuesMap =
+    private static Dictionary<UnderlineValues, XLFontUnderlineValues> UnderlineValuesMap => field ??=
         new()
         {
             { UnderlineValues.Double, XLFontUnderlineValues.Double },
@@ -88,7 +88,7 @@ internal static class EnumConverter
             { UnderlineValues.SingleAccounting, XLFontUnderlineValues.SingleAccounting },
         };
 
-    private static readonly Dictionary<FontSchemeValues, XLFontScheme> FontSchemeMap =
+    private static Dictionary<FontSchemeValues, XLFontScheme> FontSchemeMap => field ??=
         new()
         {
             { FontSchemeValues.None, XLFontScheme.None },
@@ -96,7 +96,7 @@ internal static class EnumConverter
             { FontSchemeValues.Minor, XLFontScheme.Minor },
         };
 
-    private static readonly Dictionary<OrientationValues, XLPageOrientation> OrientationMap =
+    private static Dictionary<OrientationValues, XLPageOrientation> OrientationMap => field ??=
         new()
         {
             { OrientationValues.Default, XLPageOrientation.Default },
@@ -104,8 +104,8 @@ internal static class EnumConverter
             { OrientationValues.Portrait, XLPageOrientation.Portrait },
         };
 
-    private static readonly Dictionary<VerticalAlignmentRunValues, XLFontVerticalTextAlignmentValues>
-        VerticalAlignmentRunMap =
+    private static Dictionary<VerticalAlignmentRunValues, XLFontVerticalTextAlignmentValues>
+        VerticalAlignmentRunMap => field ??=
             new()
             {
                 { VerticalAlignmentRunValues.Baseline, XLFontVerticalTextAlignmentValues.Baseline },
@@ -113,7 +113,7 @@ internal static class EnumConverter
                 { VerticalAlignmentRunValues.Superscript, XLFontVerticalTextAlignmentValues.Superscript },
             };
 
-    private static readonly Dictionary<PatternValues, XLFillPatternValues> PatternMap =
+    private static Dictionary<PatternValues, XLFillPatternValues> PatternMap => field ??=
         new()
         {
             { PatternValues.DarkDown, XLFillPatternValues.DarkDown },
@@ -137,7 +137,7 @@ internal static class EnumConverter
             { PatternValues.Solid, XLFillPatternValues.Solid },
         };
 
-    private static readonly Dictionary<BorderStyleValues, XLBorderStyleValues> BorderStyleMap =
+    private static Dictionary<BorderStyleValues, XLBorderStyleValues> BorderStyleMap => field ??=
         new()
         {
             { BorderStyleValues.DashDot, XLBorderStyleValues.DashDot },
@@ -156,8 +156,8 @@ internal static class EnumConverter
             { BorderStyleValues.Thin, XLBorderStyleValues.Thin },
         };
 
-    private static readonly Dictionary<HorizontalAlignmentValues, XLAlignmentHorizontalValues>
-        HorizontalAlignmentMap =
+    private static Dictionary<HorizontalAlignmentValues, XLAlignmentHorizontalValues>
+        HorizontalAlignmentMap => field ??=
             new()
             {
                 { HorizontalAlignmentValues.Center, XLAlignmentHorizontalValues.Center },
@@ -170,8 +170,8 @@ internal static class EnumConverter
                 { HorizontalAlignmentValues.Right, XLAlignmentHorizontalValues.Right },
             };
 
-    private static readonly Dictionary<VerticalAlignmentValues, XLAlignmentVerticalValues>
-        VerticalAlignmentMap =
+    private static Dictionary<VerticalAlignmentValues, XLAlignmentVerticalValues>
+        VerticalAlignmentMap => field ??=
             new()
             {
                 { VerticalAlignmentValues.Bottom, XLAlignmentVerticalValues.Bottom },
@@ -181,14 +181,14 @@ internal static class EnumConverter
                 { VerticalAlignmentValues.Top, XLAlignmentVerticalValues.Top },
             };
 
-    private static readonly Dictionary<PageOrderValues, XLPageOrderValues> PageOrdersMap =
+    private static Dictionary<PageOrderValues, XLPageOrderValues> PageOrdersMap => field ??=
         new()
         {
             { PageOrderValues.DownThenOver, XLPageOrderValues.DownThenOver },
             { PageOrderValues.OverThenDown, XLPageOrderValues.OverThenDown },
         };
 
-    private static readonly Dictionary<CellCommentsValues, XLShowCommentsValues> CellCommentsMap =
+    private static Dictionary<CellCommentsValues, XLShowCommentsValues> CellCommentsMap => field ??=
         new()
         {
             { CellCommentsValues.AsDisplayed, XLShowCommentsValues.AsDisplayed },
@@ -196,7 +196,7 @@ internal static class EnumConverter
             { CellCommentsValues.None, XLShowCommentsValues.None },
         };
 
-    private static readonly Dictionary<PrintErrorValues, XLPrintErrorValues> PrintErrorMap =
+    private static Dictionary<PrintErrorValues, XLPrintErrorValues> PrintErrorMap => field ??=
         new()
         {
             { PrintErrorValues.Blank, XLPrintErrorValues.Blank },
@@ -205,7 +205,7 @@ internal static class EnumConverter
             { PrintErrorValues.NA, XLPrintErrorValues.NA },
         };
 
-    private static readonly Dictionary<CalculateModeValues, XLCalculateMode> CalculateModeMap =
+    private static Dictionary<CalculateModeValues, XLCalculateMode> CalculateModeMap => field ??=
         new()
         {
             { CalculateModeValues.Auto, XLCalculateMode.Auto },
@@ -213,14 +213,14 @@ internal static class EnumConverter
             { CalculateModeValues.Manual, XLCalculateMode.Manual },
         };
 
-    private static readonly Dictionary<ReferenceModeValues, XLReferenceStyle> ReferenceModeMap =
+    private static Dictionary<ReferenceModeValues, XLReferenceStyle> ReferenceModeMap => field ??=
         new()
         {
             { ReferenceModeValues.R1C1, XLReferenceStyle.R1C1 },
             { ReferenceModeValues.A1, XLReferenceStyle.A1 },
         };
 
-    private static readonly Dictionary<TotalsRowFunctionValues, XLTotalsRowFunction> TotalsRowFunctionMap =
+    private static Dictionary<TotalsRowFunctionValues, XLTotalsRowFunction> TotalsRowFunctionMap => field ??=
         new()
         {
             { TotalsRowFunctionValues.None, XLTotalsRowFunction.None },
@@ -235,7 +235,7 @@ internal static class EnumConverter
             { TotalsRowFunctionValues.Custom, XLTotalsRowFunction.Custom },
         };
 
-    private static readonly Dictionary<DataValidationValues, XLAllowedValues> DataValidationMap =
+    private static Dictionary<DataValidationValues, XLAllowedValues> DataValidationMap => field ??=
         new()
         {
             { DataValidationValues.None, XLAllowedValues.AnyValue },
@@ -248,8 +248,8 @@ internal static class EnumConverter
             { DataValidationValues.Whole, XLAllowedValues.WholeNumber },
         };
 
-    private static readonly Dictionary<DataValidationErrorStyleValues, XLErrorStyle>
-        DataValidationErrorStyleMap =
+    private static Dictionary<DataValidationErrorStyleValues, XLErrorStyle>
+        DataValidationErrorStyleMap => field ??=
             new()
             {
                 { DataValidationErrorStyleValues.Information, XLErrorStyle.Information },
@@ -257,7 +257,7 @@ internal static class EnumConverter
                 { DataValidationErrorStyleValues.Stop, XLErrorStyle.Stop },
             };
 
-    private static readonly Dictionary<DataValidationOperatorValues, XLOperator> DataValidationOperatorMap =
+    private static Dictionary<DataValidationOperatorValues, XLOperator> DataValidationOperatorMap => field ??=
         new()
         {
             { DataValidationOperatorValues.Between, XLOperator.Between },
@@ -270,7 +270,7 @@ internal static class EnumConverter
             { DataValidationOperatorValues.NotEqual, XLOperator.NotEqualTo },
         };
 
-    private static readonly Dictionary<SheetStateValues, XLWorksheetVisibility> SheetStateMap =
+    private static Dictionary<SheetStateValues, XLWorksheetVisibility> SheetStateMap => field ??=
         new()
         {
             { SheetStateValues.Visible, XLWorksheetVisibility.Visible },
@@ -278,7 +278,7 @@ internal static class EnumConverter
             { SheetStateValues.VeryHidden, XLWorksheetVisibility.VeryHidden },
         };
 
-    private static readonly Dictionary<PhoneticAlignmentValues, XLPhoneticAlignment> PhoneticAlignmentMap =
+    private static Dictionary<PhoneticAlignmentValues, XLPhoneticAlignment> PhoneticAlignmentMap => field ??=
         new()
         {
             { PhoneticAlignmentValues.Center, XLPhoneticAlignment.Center },
@@ -287,7 +287,7 @@ internal static class EnumConverter
             { PhoneticAlignmentValues.NoControl, XLPhoneticAlignment.NoControl },
         };
 
-    private static readonly Dictionary<PhoneticValues, XLPhoneticType> PhoneticMap =
+    private static Dictionary<PhoneticValues, XLPhoneticType> PhoneticMap => field ??=
         new()
         {
             { PhoneticValues.FullWidthKatakana, XLPhoneticType.FullWidthKatakana },
@@ -296,8 +296,8 @@ internal static class EnumConverter
             { PhoneticValues.NoConversion, XLPhoneticType.NoConversion },
         };
 
-    private static readonly Dictionary<DataConsolidateFunctionValues, XLPivotSummary>
-        DataConsolidateFunctionMap =
+    private static Dictionary<DataConsolidateFunctionValues, XLPivotSummary>
+        DataConsolidateFunctionMap => field ??=
             new()
             {
                 { DataConsolidateFunctionValues.Sum, XLPivotSummary.Sum },
@@ -313,7 +313,7 @@ internal static class EnumConverter
                 { DataConsolidateFunctionValues.VarianceP, XLPivotSummary.PopulationVariance },
             };
 
-    private static readonly Dictionary<ShowDataAsValues, XLPivotCalculation> ShowDataAsMap =
+    private static Dictionary<ShowDataAsValues, XLPivotCalculation> ShowDataAsMap => field ??=
         new()
         {
             { ShowDataAsValues.Normal, XLPivotCalculation.Normal },
@@ -329,7 +329,7 @@ internal static class EnumConverter
             { ShowDataAsValues.Index, XLPivotCalculation.Index },
         };
 
-    private static readonly Dictionary<FilterOperatorValues, XLFilterOperator> FilterOperatorMap =
+    private static Dictionary<FilterOperatorValues, XLFilterOperator> FilterOperatorMap => field ??=
         new()
         {
             { FilterOperatorValues.Equal, XLFilterOperator.Equal },
@@ -340,14 +340,14 @@ internal static class EnumConverter
             { FilterOperatorValues.LessThanOrEqual, XLFilterOperator.EqualOrLessThan },
         };
 
-    private static readonly Dictionary<DynamicFilterValues, XLFilterDynamicType> DynamicFilterMap =
+    private static Dictionary<DynamicFilterValues, XLFilterDynamicType> DynamicFilterMap => field ??=
         new()
         {
             { DynamicFilterValues.AboveAverage, XLFilterDynamicType.AboveAverage },
             { DynamicFilterValues.BelowAverage, XLFilterDynamicType.BelowAverage },
         };
 
-    private static readonly Dictionary<DateTimeGroupingValues, XLDateTimeGrouping> DateTimeGroupingMap =
+    private static Dictionary<DateTimeGroupingValues, XLDateTimeGrouping> DateTimeGroupingMap => field ??=
         new()
         {
             { DateTimeGroupingValues.Year, XLDateTimeGrouping.Year },
@@ -358,7 +358,7 @@ internal static class EnumConverter
             { DateTimeGroupingValues.Second, XLDateTimeGrouping.Second },
         };
 
-    private static readonly Dictionary<SheetViewValues, XLSheetViewOptions> SheetViewMap =
+    private static Dictionary<SheetViewValues, XLSheetViewOptions> SheetViewMap => field ??=
         new()
         {
             { SheetViewValues.Normal, XLSheetViewOptions.Normal },
@@ -366,7 +366,7 @@ internal static class EnumConverter
             { SheetViewValues.PageLayout, XLSheetViewOptions.PageLayout },
         };
 
-    private static readonly Dictionary<Vml.StrokeLineStyleValues, XLLineStyle> StrokeLineStyleMap =
+    private static Dictionary<Vml.StrokeLineStyleValues, XLLineStyle> StrokeLineStyleMap => field ??=
         new()
         {
             { Vml.StrokeLineStyleValues.Single, XLLineStyle.Single },
@@ -376,7 +376,7 @@ internal static class EnumConverter
             { Vml.StrokeLineStyleValues.ThinThin, XLLineStyle.ThinThin },
         };
 
-    private static readonly Dictionary<ConditionalFormatValues, XLConditionalFormatType> ConditionalFormatMap =
+    private static Dictionary<ConditionalFormatValues, XLConditionalFormatType> ConditionalFormatMap => field ??=
         new()
         {
             { ConditionalFormatValues.Expression, XLConditionalFormatType.Expression },
@@ -399,8 +399,8 @@ internal static class EnumConverter
             { ConditionalFormatValues.AboveAverage, XLConditionalFormatType.AboveAverage },
         };
 
-    private static readonly Dictionary<ConditionalFormatValueObjectValues, XLCFContentType>
-        ConditionalFormatValueObjectMap =
+    private static Dictionary<ConditionalFormatValueObjectValues, XLCFContentType>
+        ConditionalFormatValueObjectMap => field ??=
             new()
             {
                 { ConditionalFormatValueObjectValues.Number, XLCFContentType.Number },
@@ -411,8 +411,8 @@ internal static class EnumConverter
                 { ConditionalFormatValueObjectValues.Percentile, XLCFContentType.Percentile },
             };
 
-    private static readonly Dictionary<ConditionalFormattingOperatorValues, XLCFOperator>
-        ConditionalFormattingOperatorMap =
+    private static Dictionary<ConditionalFormattingOperatorValues, XLCFOperator>
+        ConditionalFormattingOperatorMap => field ??=
             new()
             {
                 { ConditionalFormattingOperatorValues.LessThan, XLCFOperator.LessThan },
@@ -429,7 +429,7 @@ internal static class EnumConverter
                 { ConditionalFormattingOperatorValues.EndsWith, XLCFOperator.EndsWith },
             };
 
-    private static readonly Dictionary<IconSetValues, XLIconSetStyle> IconSetMap =
+    private static Dictionary<IconSetValues, XLIconSetStyle> IconSetMap => field ??=
         new()
         {
             { IconSetValues.ThreeArrows, XLIconSetStyle.ThreeArrows },
@@ -451,7 +451,7 @@ internal static class EnumConverter
             { IconSetValues.FiveQuarters, XLIconSetStyle.FiveQuarters },
         };
 
-    private static readonly Dictionary<TimePeriodValues, XLTimePeriod> TimePeriodMap =
+    private static Dictionary<TimePeriodValues, XLTimePeriod> TimePeriodMap => field ??=
         new()
         {
             { TimePeriodValues.Yesterday, XLTimePeriod.Yesterday },
@@ -466,7 +466,7 @@ internal static class EnumConverter
             { TimePeriodValues.NextMonth, XLTimePeriod.NextMonth },
         };
 
-    private static readonly Dictionary<PivotAreaValues, XLPivotAreaType> PivotAreaMap =
+    private static Dictionary<PivotAreaValues, XLPivotAreaType> PivotAreaMap => field ??=
         new()
         {
             { PivotAreaValues.None, XLPivotAreaType.None },
@@ -479,7 +479,7 @@ internal static class EnumConverter
             { PivotAreaValues.TopEnd, XLPivotAreaType.TopEnd },
         };
 
-    private static readonly Dictionary<X14.SparklineTypeValues, XLSparklineType> SparklineTypeMap =
+    private static Dictionary<X14.SparklineTypeValues, XLSparklineType> SparklineTypeMap => field ??=
         new()
         {
             { X14.SparklineTypeValues.Line, XLSparklineType.Line },
@@ -487,8 +487,8 @@ internal static class EnumConverter
             { X14.SparklineTypeValues.Stacked, XLSparklineType.Stacked },
         };
 
-    private static readonly Dictionary<X14.SparklineAxisMinMaxValues, XLSparklineAxisMinMax>
-        SparklineAxisMinMaxMap =
+    private static Dictionary<X14.SparklineAxisMinMaxValues, XLSparklineAxisMinMax>
+        SparklineAxisMinMaxMap => field ??=
             new()
             {
                 { X14.SparklineAxisMinMaxValues.Individual, XLSparklineAxisMinMax.Automatic },
@@ -496,7 +496,7 @@ internal static class EnumConverter
                 { X14.SparklineAxisMinMaxValues.Custom, XLSparklineAxisMinMax.Custom },
             };
 
-    private static readonly Dictionary<X14.DisplayBlanksAsValues, XLDisplayBlanksAsValues> DisplayBlanksAsMap =
+    private static Dictionary<X14.DisplayBlanksAsValues, XLDisplayBlanksAsValues> DisplayBlanksAsMap => field ??=
         new()
         {
             { X14.DisplayBlanksAsValues.Span, XLDisplayBlanksAsValues.Interpolate },
@@ -504,7 +504,7 @@ internal static class EnumConverter
             { X14.DisplayBlanksAsValues.Zero, XLDisplayBlanksAsValues.Zero },
         };
 
-    private static readonly Dictionary<FieldSortValues, XLPivotSortType> FieldSortMap =
+    private static Dictionary<FieldSortValues, XLPivotSortType> FieldSortMap => field ??=
         new()
         {
             { FieldSortValues.Manual, XLPivotSortType.Default },
@@ -512,7 +512,7 @@ internal static class EnumConverter
             { FieldSortValues.Descending, XLPivotSortType.Descending },
         };
 
-    private static readonly Dictionary<PivotTableAxisValues, XLPivotAxis> PivotTableAxisMap =
+    private static Dictionary<PivotTableAxisValues, XLPivotAxis> PivotTableAxisMap => field ??=
         new()
         {
             { PivotTableAxisValues.AxisRow, XLPivotAxis.AxisRow },
@@ -521,7 +521,7 @@ internal static class EnumConverter
             { PivotTableAxisValues.AxisValues, XLPivotAxis.AxisValues },
         };
 
-    private static readonly Dictionary<ItemValues, XLPivotItemType> ItemMap =
+    private static Dictionary<ItemValues, XLPivotItemType> ItemMap => field ??=
         new()
         {
             { ItemValues.Data, XLPivotItemType.Data },
@@ -541,14 +541,14 @@ internal static class EnumConverter
             { ItemValues.Blank, XLPivotItemType.Blank },
         };
 
-    private static readonly Dictionary<FormatActionValues, XLPivotFormatAction> FormatActionMap =
+    private static Dictionary<FormatActionValues, XLPivotFormatAction> FormatActionMap => field ??=
         new()
         {
             { FormatActionValues.Blank, XLPivotFormatAction.Blank },
             { FormatActionValues.Formatting, XLPivotFormatAction.Formatting },
         };
 
-    private static readonly Dictionary<ScopeValues, XLPivotCfScope> ScopeMap =
+    private static Dictionary<ScopeValues, XLPivotCfScope> ScopeMap => field ??=
         new()
         {
             { ScopeValues.Selection, XLPivotCfScope.SelectedCells },
@@ -556,7 +556,7 @@ internal static class EnumConverter
             { ScopeValues.Field, XLPivotCfScope.FieldIntersections },
         };
 
-    private static readonly Dictionary<RuleValues, XLPivotCfRuleType> RuleMap =
+    private static Dictionary<RuleValues, XLPivotCfRuleType> RuleMap => field ??=
         new()
         {
             { RuleValues.None, XLPivotCfRuleType.None },

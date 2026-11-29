@@ -1288,7 +1288,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <see cref="FunctionRegistry.RegisterFunction"/> outside the registrations below, and a
     /// per-engine function would have to go somewhere other than here.
     /// </remarks>
-    private static readonly FunctionRegistry FunctionTable = GetFunctionTable();
+    private static readonly FunctionRegistry FunctionTable = new(RegisterBuiltInFunctions);
 
     /// <summary>
     /// Parses with the built-in functions and no workbook, for a check of formula text alone. The
@@ -1305,10 +1305,8 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     internal static bool TryParseWithBuiltInFunctions(string text, out FormulaRefusal refusal)
         => BuiltInParser.TryGetAst(text, isA1: true, out _, out refusal);
 
-    private static FunctionRegistry GetFunctionTable()
+    private static void RegisterBuiltInFunctions(FunctionRegistry fr)
     {
-        var fr = new FunctionRegistry();
-
         // register built-in functions (and constants)
         Engineering.Register(fr);
         Information.Register(fr);
@@ -1323,8 +1321,6 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         Financial.Register(fr);
         DynamicArray.Register(fr);
         LambdaHelpers.Register(fr);
-
-        return fr;
     }
 
     /// <summary>
