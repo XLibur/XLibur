@@ -27,6 +27,35 @@
 
 ## Unreleased
 
+### ⚡ Performance
+
+- **Opening a workbook and reading every cell allocates less and does less work.** On a 50,000 x 15 sheet (750,000 cells, the XLBench read fixture), each change below was measured on its own against the same base. Allocation is exact; times are on an i7-7820X, net10.0.
+  - A new row's cell array starts at the length of the dense row above it, so a 15-column row no longer grows its array 4, 8, 16 and throws two away. A load allocates 11.4 MB less (68.7 to 57.3 MB). A sparse row that starts in the same column as a dense row above it takes the dense row's length, which raised retained memory 0.9% on a fixture built to hit that case ([#1047](https://github.com/XLibur/XLibur/pull/1047)).
+  - `XLCell` is 32 B instead of 48 B, and `CellsUsed()` drops one iterator layer. Reading every cell allocates 11.4 MB less (`CellsUsed()` over 200,000 cells: 9.6 to 6.4 MB, about 10.8 to 7.8 ms). A cell's style facade now lives in a small cache on the worksheet and reads the cell's style each time, so a facade you hold stays correct ([#1053](https://github.com/XLibur/XLibur/pull/1053)).
+  - The shared string table is built without growth garbage when the file gives no `uniqueCount` (as ClosedXML and XLibur write it), and a cell that repeats a shared string no longer hashes the text again: 1.6 MB less per load ([#1046](https://github.com/XLibur/XLibur/pull/1046)).
+  - A worksheet part over 16 MB is inflated once instead of twice, which saved about 40 ms of an 840 ms load. Merges, hyperlinks, autofilters, conditional formats, data validation and page setup now load after the cells ([#1048](https://github.com/XLibur/XLibur/pull/1048)).
+  - `GetString()` on a whole number below 1E+15 formats it as a `long`, with the same output: number cells went from 37.1 to 31.9 ms and 9.0 to 7.4 MB ([#1054](https://github.com/XLibur/XLibur/pull/1054)).
+  - Function names are looked up ordinally instead of by culture. Parsing 50,000 formulas went from 73 to 55 ms ([#1052](https://github.com/XLibur/XLibur/pull/1052)).
+
+- **The first load in a process starts faster.** The built-in function table, the 43 OpenXML enum maps and the default font probe are now built at first use, not when a workbook is created or loaded. The first load of a one-cell workbook went from 900 to 710 ms, and from 4,140 to 3,234 JIT-compiled methods. This helps CLI tools, serverless functions and one-shot exports ([#1051](https://github.com/XLibur/XLibur/pull/1051)).
+
+- **New guide: GC settings for apps that load large workbooks.** Most of a large load's GC time is spent promoting cells that survive, and turning off concurrent GC or using server GC cut load time 11–20% in our measurements. [docs/gc-settings-for-large-workbooks.md](docs/gc-settings-for-large-workbooks.md) shows how to set them and when not to ([#1055](https://github.com/XLibur/XLibur/pull/1055)).
+
+### Changed
+
+- **With no font package installed and none registered, `new XLWorkbook()` no longer throws.** The "No font engine is available" error now comes at the first text measurement or picture. An engine set through `LoadOptions` is still checked in the constructor ([#1051](https://github.com/XLibur/XLibur/pull/1051)).
+- **Function names and column letters match ordinally, ignoring case.** Text that only a culture comparison matched, such as `SUM` with a zero-width space inside it, is now `#NAME?` in a formula and is rejected as a column letter ([#1051](https://github.com/XLibur/XLibur/pull/1051), [#1052](https://github.com/XLibur/XLibur/pull/1052)).
+
+### 🐛 Bug Fixes
+
+- **`CellsUsed(predicate)` calls the predicate once per cell.** It called it twice for each cell that matched, so a predicate with side effects or a high cost ran 15 times for 10 cells ([#1053](https://github.com/XLibur/XLibur/pull/1053)).
+
+### 🔧 Dependencies
+
+- SkiaSharp and SkiaSharp.NativeAssets.Linux.NoDependencies 4.157.0 to 4.158.0 ([#1041](https://github.com/XLibur/XLibur/pull/1041)).
+- Polyfill 11.4.5 to 12.0.0 ([#1043](https://github.com/XLibur/XLibur/pull/1043)).
+- Tests only: Microsoft.Data.SqlClient 8.0.0 on net10.0. net8.0 stays on 7.1.2, because 8.0 ships no net8.0 build ([#1042](https://github.com/XLibur/XLibur/pull/1042), [#1056](https://github.com/XLibur/XLibur/pull/1056)).
+
 ## v0.900.0 - 2026-11-28
 
 ### ⚠️ Breaking Changes
