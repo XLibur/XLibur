@@ -26,11 +26,14 @@ public class SaveOptions
     /// always stored uncompressed, as every save of a new workbook stores them. Set
     /// <see cref="RewriteUnchangedSheets"/> to <c>true</c> to have every sheet written at this level.
     /// <para>
-    /// Use <see cref="CompressionLevel.Fastest"/> when save time matters more than file size. On a
-    /// workbook of 8,000 numbers, loading it, changing one cell and saving it takes about a quarter
-    /// less time than at <see cref="CompressionLevel.Optimal"/>; a part it writes comes out 65–90%
-    /// larger in XLibur's measurements. <see cref="CompressionLevel.SmallestSize"/> rarely pays: it
-    /// takes about twice the time for a few percent less, and some content comes out larger than at
+    /// Set <see cref="CompressionLevel.Optimal"/> when file size matters more than save time, for
+    /// example for a file that is stored or sent many times. On 50,000 rows of a string, a number
+    /// and a date, <see cref="CompressionLevel.Optimal"/> makes a file 36% smaller (1.40 MB against
+    /// 2.17 MB) and takes longer to save: 79 ms against 71 ms for a new workbook, and 241 ms against
+    /// 160 ms to load a file, change one cell and save it (medians of 5 alternated runs, Ryzen 9
+    /// 5950X, net10.0).
+    /// <see cref="CompressionLevel.SmallestSize"/> rarely pays: it takes about twice the time for a
+    /// few percent less, and some content comes out larger than at
     /// <see cref="CompressionLevel.Optimal"/>.
     /// </para>
     /// </remarks>

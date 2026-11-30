@@ -241,7 +241,7 @@ var options = new SaveOptions
     ConsolidateDataValidationRanges = true,
     GenerateCalculationChain = true,
     FilterPrivacy = true,
-    CompressionLevel = CompressionLevel.Optimal,
+    CompressionLevel = CompressionLevel.Fastest,
 };
 
 workbook.SaveAs("Report.xlsx", options);
@@ -255,7 +255,7 @@ workbook.SaveAs("Report.xlsx", options);
 | `ConsolidateDataValidationRanges` | `true` | Same, for data validation |
 | `GenerateCalculationChain` | `true` | Write the calc chain part Excel uses to order recalculation |
 | `FilterPrivacy` | `null` | Set the privacy flag; `null` leaves it unchanged |
-| `CompressionLevel` | `Optimal` | How hard to compress the package — `Fastest` trades size for speed |
+| `CompressionLevel` | `Fastest` | How hard to compress the package — `Optimal` makes a file about 36% smaller and takes longer to save |
 | `Password` | `null` | Encrypt the saved file — see [Encryption](./encryption.md) |
 
 :::note `CompressionLevel` applies to new parts

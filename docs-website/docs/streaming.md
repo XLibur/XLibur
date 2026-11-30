@@ -309,18 +309,20 @@ buffered equivalent.
 
 ## Compression
 
-`CompressionLevel` trades file size against write time:
+`CompressionLevel` trades file size against write time. It defaults to `Fastest`. Set `Optimal` for a
+smaller file:
 
 ```csharp
-using var workbook = XLStreamingWorkbook.Create("Fast.xlsx", new XLStreamingOptions
+using var workbook = XLStreamingWorkbook.Create("Small.xlsx", new XLStreamingOptions
 {
-    CompressionLevel = CompressionLevel.Fastest,
+    CompressionLevel = CompressionLevel.Optimal,
 });
 ```
 
-`Fastest` is roughly 1.7× quicker than the default `Optimal`, for a larger file — often the right
-call for a big export a user is waiting on. `SaveOptions.CompressionLevel` is the equivalent for an
-ordinary save.
+On 50,000 rows of a string, a number and a date, `Optimal` makes a file 38% smaller (1.33 MB against
+2.15 MB) and the write takes 131 ms against 57 ms for `Fastest`. Choose `Optimal` for an export
+that is stored or sent many times. `SaveOptions.CompressionLevel` is the equivalent for an ordinary
+save.
 
 ## What it cannot do
 

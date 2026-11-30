@@ -43,14 +43,16 @@ public sealed class XLStreamingOptions
 
     /// <summary>
     /// How hard to compress the package. Defaults to
-    /// <see cref="System.IO.Compression.CompressionLevel.Optimal"/>;
-    /// <see cref="System.IO.Compression.CompressionLevel.Fastest"/> trades a noticeably larger
-    /// file for a faster write, which is often the right call for a large export.
+    /// <see cref="System.IO.Compression.CompressionLevel.Fastest"/>.
+    /// <see cref="System.IO.Compression.CompressionLevel.Optimal"/> makes a smaller file and takes
+    /// longer to write. On 50,000 rows of a string, a number and a date it makes a file 38% smaller
+    /// (1.33 MB against 2.15 MB) and the write takes 131 ms against 57 ms (medians of 5 alternated
+    /// runs, Ryzen 9 5950X, net10.0). Set it for an export that is stored or sent many times.
     /// </summary>
     /// <remarks>
     /// <see cref="SaveOptions.CompressionLevel"/> is the equivalent for an ordinary save, and applies
     /// to every part that save writes. The streaming writer writes every part of its package, so the
     /// level applies to all of them.
     /// </remarks>
-    public CompressionLevel CompressionLevel { get; set; } = CompressionLevel.Fastest;
+    public CompressionLevel CompressionLevel { get; set; } = SaveOptions.DefaultCompressionLevel;
 }

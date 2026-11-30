@@ -276,7 +276,7 @@ public class UntouchedSaveTests
 
     private static readonly Dictionary<string, Action<SaveOptions>> OptionsThatWriteTheModel = new()
     {
-        [nameof(SaveOptions.CompressionLevel)] = o => o.CompressionLevel = CompressionLevel.Fastest,
+        [nameof(SaveOptions.CompressionLevel)] = o => o.CompressionLevel = CompressionLevel.Optimal,
         [nameof(SaveOptions.ConsolidateConditionalFormatRanges)] = o => o.ConsolidateConditionalFormatRanges = false,
         [nameof(SaveOptions.ConsolidateDataValidationRanges)] = o => o.ConsolidateDataValidationRanges = false,
         [nameof(SaveOptions.EvaluateFormulasBeforeSaving)] = o => o.EvaluateFormulasBeforeSaving = true,

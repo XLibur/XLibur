@@ -117,7 +117,7 @@ public class NewWorkbookPackageTests
     [Test]
     public async Task A_sheet_of_several_blocks_is_within_half_a_percent_of_one_deflate_stream()
     {
-        var saved = SaveLarge(new SaveOptions());
+        var saved = SaveLarge(new SaveOptions { CompressionLevel = CompressionLevel.Optimal });
 
         using var zip = new ZipArchive(new MemoryStream(saved), ZipArchiveMode.Read);
         var sheet = zip.GetEntry(Sheet1)!;
