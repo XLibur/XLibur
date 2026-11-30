@@ -163,6 +163,37 @@ public sealed class BenchmarkData
 }
 
 /// <summary>
+/// XLBench's "Write · create + save" fill: a three-column header, one row per element of
+/// <see cref="BenchmarkData"/>, and a <c>SUM</c> row. One body, so the write benchmarks measure the same work.
+/// </summary>
+internal static class XLBenchWorkbook
+{
+    public static XLWorkbook Populate(BenchmarkData data)
+    {
+        var rowCount = data.Strings.Length;
+        var workbook = new XLWorkbook();
+        var worksheet = workbook.AddWorksheet("Data");
+
+        worksheet.Cell(1, 1).Value = "Name";
+        worksheet.Cell(1, 2).Value = "Amount";
+        worksheet.Cell(1, 3).Value = "Date";
+
+        for (var i = 0; i < rowCount; i++)
+        {
+            var row = i + 2;
+            worksheet.Cell(row, 1).Value = data.Strings[i];
+            worksheet.Cell(row, 2).Value = data.Numbers[i];
+            worksheet.Cell(row, 3).Value = data.Dates[i];
+        }
+
+        var sumRow = rowCount + 2;
+        worksheet.Cell(sumRow, 1).Value = "Total";
+        worksheet.Cell(sumRow, 2).FormulaA1 = $"SUM(B2:B{rowCount + 1})";
+        return workbook;
+    }
+}
+
+/// <summary>
 /// The formatted-sheet workload, shared by <see cref="XLiburWorkbookBenchmarks"/> and
 /// <see cref="SaveAllocationProfile"/> so the two never drift apart.
 /// </summary>
