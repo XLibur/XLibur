@@ -300,7 +300,10 @@ public class NewWorkbookPackageTests
             {
                 using var stream = part.GetStream(FileMode.Create, FileAccess.Write);
                 foreach (var chunk in content.Chunk(6_000))
+                {
                     stream.Write(chunk);
+                    stream.Flush();
+                }
             }
         }
 
