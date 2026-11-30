@@ -129,6 +129,87 @@ public class SheetDataTextTests
     }
 
     [Test]
+    [Arguments("\"a\u0001b\"")]
+    [Arguments("\"a\ud800b\"")]
+    [Arguments("\"a￿b\"")]
+    public async Task AStreamingSheetCannotFinishAfterAWriteFailedPartway(string formula)
+    {
+        using var ms = new MemoryStream();
+        using var wb = XLStreamingWorkbook.Create(ms);
+        var ws = wb.AddWorksheet("S");
+        ws.AddRow().Cell(1);
+
+        await Assert.That(() => ws.AddRow().Formula(formula)).Throws<ArgumentException>();
+        await Assert.That(() => ws.AddRow().Cell(2)).Throws<InvalidOperationException>();
+        await Assert.That(wb.Finish).Throws<InvalidOperationException>();
+    }
+
+    [Test]
+    public async Task AStreamingWriteRejectedBeforeItStartsLeavesTheSheetUsable()
+    {
+        using var ms = new MemoryStream();
+        using (var wb = XLStreamingWorkbook.Create(ms))
+        {
+            var ws = wb.AddWorksheet("S");
+            var row = ws.AddRow();
+            var rejected = false;
+            try
+            {
+                row.Formula(" ");
+            }
+            catch (ArgumentException)
+            {
+                rejected = true;
+            }
+
+            row.Cell(1);
+            ws.AddRow().Cell(2);
+            await Assert.That(rejected).IsTrue();
+            wb.Finish();
+        }
+
+        ms.Position = 0;
+        using var loaded = new XLWorkbook(ms);
+        await Assert.That(loaded.Worksheet("S").Cell("A2").GetDouble()).IsEqualTo(2);
+    }
+
+    [Test]
+    [MatrixDataSource]
+    public async Task InlineTextKeepsItsEdgeWhitespace([Matrix(true, false)] bool streaming)
+    {
+        string[] texts = ["   ", " lead", "trail ", "\t", " \n "];
+        using var ms = new MemoryStream();
+        if (streaming)
+        {
+            using var wb = XLStreamingWorkbook.Create(ms,
+                new XLStreamingOptions { StringStorage = XLStreamingStringStorage.Inline });
+            var ws = wb.AddWorksheet("S");
+            foreach (var text in texts)
+                ws.AddRow().Cell(text);
+
+            wb.Finish();
+        }
+        else
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.AddWorksheet("S");
+            for (var i = 0; i < texts.Length; i++)
+            {
+                ws.Cell(i + 1, 1).Value = texts[i];
+                ws.Cell(i + 1, 1).ShareString = false;
+            }
+
+            wb.SaveAs(ms);
+        }
+
+        ms.Position = 0;
+        using var loaded = new XLWorkbook(ms);
+        var sheet = loaded.Worksheet("S");
+        for (var i = 0; i < texts.Length; i++)
+            await Assert.That(sheet.Cell(i + 1, 1).GetString()).IsEqualTo(texts[i]);
+    }
+
+    [Test]
     public async Task ASheetLargerThanTheBufferRoundTrips()
     {
         const int rows = 20_000;

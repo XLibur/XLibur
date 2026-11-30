@@ -29,6 +29,13 @@ public sealed class XLStreamingWorksheet
     private bool _started;
     private bool _completed;
 
+    /// <summary>
+    /// Set when a write emits its first byte and cleared when the element it writes is whole, so
+    /// a write that threw partway leaves it set and the part, no longer well-formed, can never be
+    /// continued or completed.
+    /// </summary>
+    private bool _writeUnfinished;
+
     private int _nextRowNumber = 1;
     private int _openRowNumber;
     private uint _openRowStyleId;
@@ -143,7 +150,7 @@ public sealed class XLStreamingWorksheet
     {
         ThrowIfCompleted();
         EnsureStarted();
-        EndOpenRow();
+        CloseRow();
 
         var cells = _cells!;
         var rowNumber = _nextRowNumber;
@@ -160,6 +167,7 @@ public sealed class XLStreamingWorksheet
             _openRowStyleId = _workbook.Styles.GetOrAdd(_openRowStyleValue);
         }
 
+        BeginWrite();
         CellXmlWriter.WriteRowStart(cells, rowNumber, 0);
 
         if (height is not null)
@@ -180,6 +188,7 @@ public sealed class XLStreamingWorksheet
         _openRowNumber = rowNumber;
         _nextRowNumber = rowNumber + 1;
         _nextColumnNumber = 1;
+        _writeUnfinished = false;
 
         return new XLStreamingRow(this, rowNumber);
     }
@@ -202,7 +211,7 @@ public sealed class XLStreamingWorksheet
         foreach (var value in values)
             row.Cell(value);
 
-        EndOpenRow();
+        CloseRow();
     }
 
     /// <summary>
@@ -213,7 +222,7 @@ public sealed class XLStreamingWorksheet
         ThrowIfCompleted();
         ArgumentOutOfRangeException.ThrowIfNegative(count);
 
-        EndOpenRow();
+        CloseRow();
         _nextRowNumber += count;
     }
 
@@ -227,6 +236,7 @@ public sealed class XLStreamingWorksheet
             return;
 
         EnsureStarted();
+        BeginWrite();
         EndOpenRow();
 
         _cells!.End();
@@ -244,6 +254,7 @@ public sealed class XLStreamingWorksheet
         _xml.WriteEndDocument();
         _xml.Dispose();
         _xml = null;
+        _writeUnfinished = false;
         _completed = true;
     }
 
@@ -273,6 +284,7 @@ public sealed class XLStreamingWorksheet
 
             WriteCellStart(cells, rowNumber, column, null, styleId);
             cells.EndElement(Element.C);
+            _writeUnfinished = false;
             return;
         }
 
@@ -293,6 +305,7 @@ public sealed class XLStreamingWorksheet
         }
 
         cells.EndElement(Element.C);
+        _writeUnfinished = false;
     }
 
     internal void WriteFormulaCell(int rowNumber, string formula, XLCellValue cachedValue, IXLStyle? style)
@@ -339,6 +352,7 @@ public sealed class XLStreamingWorksheet
         }
 
         cells.EndElement(Element.C);
+        _writeUnfinished = false;
     }
 
     internal void SkipCells(int rowNumber, int count)
@@ -364,7 +378,7 @@ public sealed class XLStreamingWorksheet
     internal void EndRow(int rowNumber)
     {
         if (_openRowNumber == rowNumber)
-            EndOpenRow();
+            CloseRow();
     }
 
     /// <summary>
@@ -439,11 +453,13 @@ public sealed class XLStreamingWorksheet
                 $"Row {rowNumber} of '{Name}' exceeds the {XLHelper.MaxColumnNumber} column limit.");
         }
 
+        BeginWrite();
         CellXmlWriter.WriteCellStart(cells, new Point(rowNumber, columnNumber), dataType, styleId);
     }
 
     private Utf8SheetDataWriter RequireOpenRow(int rowNumber)
     {
+        ThrowIfWriteUnfinished();
         if (_openRowNumber != rowNumber || _cells is null)
         {
             throw new InvalidOperationException(
@@ -452,6 +468,29 @@ public sealed class XLStreamingWorksheet
         }
 
         return _cells;
+    }
+
+    private void BeginWrite()
+    {
+        ThrowIfWriteUnfinished();
+        _writeUnfinished = true;
+    }
+
+    private void ThrowIfWriteUnfinished()
+    {
+        if (_writeUnfinished)
+        {
+            throw new InvalidOperationException(
+                $"An earlier write to '{Name}' failed partway, so its XML is incomplete. The worksheet " +
+                "cannot be written to or completed.");
+        }
+    }
+
+    private void CloseRow()
+    {
+        BeginWrite();
+        EndOpenRow();
+        _writeUnfinished = false;
     }
 
     private void EndOpenRow()
