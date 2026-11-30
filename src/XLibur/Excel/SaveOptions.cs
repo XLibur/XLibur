@@ -25,6 +25,7 @@ public class SaveOptions
     /// did not change. The package relationships (<c>_rels/.rels</c>) and the core properties are
     /// always stored uncompressed, as every save of a new workbook stores them. Set
     /// <see cref="RewriteUnchangedSheets"/> to <c>true</c> to have every sheet written at this level.
+    /// A loaded workbook with no change is copied as it was loaded, at any level.
     /// <para>
     /// Set <see cref="CompressionLevel.Optimal"/> when file size matters more than save time, for
     /// example for a file that is stored or sent many times. On 50,000 rows of a string, a number
