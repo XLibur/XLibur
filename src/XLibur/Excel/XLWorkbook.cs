@@ -1095,7 +1095,6 @@ public partial class XLWorkbook : IXLWorkbook
     /// </summary>
     private readonly bool _recalculatesAtLoad;
 
-    /// <summary><see cref="LoadOptions.EagerLoad"/>: the constructor reads the workbook and every sheet's cells.</summary>
     private readonly bool _eagerLoad;
 
     #endregion Fields
@@ -1311,7 +1310,6 @@ public partial class XLWorkbook : IXLWorkbook
         if (!disposing)
             return;
 
-        // A workbook nothing read has only its package to let go of.
         if (CloseGraph() is null)
         {
             _calcEngine = null;

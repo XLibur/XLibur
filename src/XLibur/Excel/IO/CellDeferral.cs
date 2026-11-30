@@ -69,7 +69,6 @@ internal sealed class CellDeferral
         if (!Enabled || sheetData.IsEmptyElement)
             return null;
 
-        // LoadOptions.EagerLoad: the caller asked the constructor for every cell.
         if (_eagerLoad)
             return null;
 

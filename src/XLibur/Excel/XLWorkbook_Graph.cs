@@ -70,7 +70,6 @@ public partial class XLWorkbook
         /// <summary>The package as loaded, which a save writes while nothing has asked for the workbook.</summary>
         internal LoadedPackage? Package { get; set; } = package;
 
-        /// <summary>The package opened over <see cref="Package"/>, for the read.</summary>
         internal Package? Opened { get; set; } = opened;
 
         /// <summary>The culture of the thread that loaded the workbook, which its calc engine works in.</summary>
@@ -117,7 +116,6 @@ public partial class XLWorkbook
         if (!DefersGraphLoad)
             return false;
 
-        // LoadOptions.EagerLoad: the caller asked the constructor for the whole workbook.
         if (options.EagerLoad)
             return false;
 

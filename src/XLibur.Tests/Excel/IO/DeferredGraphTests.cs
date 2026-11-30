@@ -534,7 +534,6 @@ public class DeferredGraphTests
         return Save(wb);
     }
 
-    /// <summary>The workbook of the properties round trip that is measured: 1,000 rows of 8 numbers.</summary>
     private static byte[] ThousandRows()
     {
         using var wb = new XLWorkbook();
