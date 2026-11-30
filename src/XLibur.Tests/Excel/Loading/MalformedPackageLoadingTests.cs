@@ -77,14 +77,15 @@ public class MalformedPackageLoadingTests
     /// <summary>
     /// A package whose content types give the worksheet part the styles content type. The SDK
     /// opens the package and only checks the content type when the loader first reads the part,
-    /// so its exception has to be converted there as well as at the open (#970).
+    /// so its exception has to be converted there as well as at the open (#970). The part is read
+    /// when something first asks for the workbook, or in the constructor of a template.
     /// </summary>
     [Test]
     public async Task Part_with_an_unexpected_content_type_is_rejected_from_a_stream()
     {
         using var package = BuildPackageWithStylesContentTypeOnSheet();
 
-        var exception = await Assert.That(() => new XLWorkbook(package)).Throws<PartStructureException>();
+        var exception = await Assert.That(() => LoadAndReadSheets(() => new XLWorkbook(package))).Throws<PartStructureException>();
 
         await Assert.That(exception!.InnerException).IsTypeOf<DocumentFormat.OpenXml.Packaging.OpenXmlPackageException>();
     }
@@ -97,7 +98,7 @@ public class MalformedPackageLoadingTests
         using (var package = BuildPackageWithStylesContentTypeOnSheet())
             File.WriteAllBytes(file.Path, package.ToArray());
 
-        var exception = await Assert.That(() => new XLWorkbook(file.Path)).Throws<PartStructureException>();
+        var exception = await Assert.That(() => LoadAndReadSheets(() => new XLWorkbook(file.Path))).Throws<PartStructureException>();
 
         await Assert.That(exception!.InnerException).IsTypeOf<DocumentFormat.OpenXml.Packaging.OpenXmlPackageException>();
     }
@@ -219,6 +220,17 @@ public class MalformedPackageLoadingTests
     }
 
     /// <summary>
+    /// Loads the package and asks for its sheets. The constructor refuses what is wrong with the
+    /// package itself. What is wrong inside the workbook part, or any part read after it, is
+    /// refused when something first asks for the workbook.
+    /// </summary>
+    private static void LoadAndReadSheets(Func<XLWorkbook> load)
+    {
+        using var workbook = load();
+        _ = workbook.Worksheets.Count;
+    }
+
+    /// <summary>
     /// Loads the package and reads its cells. The cells of a plain sheet are read when one is first
     /// asked for, not in the constructor, so a cell that cannot be read is refused then.
     /// </summary>
@@ -279,7 +291,7 @@ public class MalformedPackageLoadingTests
             cellFormatCount: 1,
             sheetElementXml: sheetXml);
 
-        await Assert.That(() => new XLWorkbook(package))
+        await Assert.That(() => LoadAndReadSheets(() => new XLWorkbook(package)))
             .Throws<PartStructureException>()
             .WithMessageContaining(missingAttribute);
     }
@@ -348,7 +360,7 @@ public class MalformedPackageLoadingTests
                 </worksheet>
                 """));
 
-        await Assert.That(() => new XLWorkbook(package)).Throws<PartStructureException>();
+        await Assert.That(() => LoadAndReadSheets(() => new XLWorkbook(package))).Throws<PartStructureException>();
     }
 
     /// <summary>
@@ -514,7 +526,7 @@ public class MalformedPackageLoadingTests
             ("xl/worksheets/sheet1.xml", emptySheetXml),
             ("xl/worksheets/sheet2.xml", emptySheetXml));
 
-        await Assert.That(() => new XLWorkbook(package)).Throws<PartStructureException>();
+        await Assert.That(() => LoadAndReadSheets(() => new XLWorkbook(package))).Throws<PartStructureException>();
     }
 
     /// <summary>
@@ -541,7 +553,7 @@ public class MalformedPackageLoadingTests
                 """),
             ("xl/_rels/workbook.xml.rels", EmptyRelationshipsXml));
 
-        await Assert.That(() => new XLWorkbook(package)).Throws<PartStructureException>();
+        await Assert.That(() => LoadAndReadSheets(() => new XLWorkbook(package))).Throws<PartStructureException>();
     }
 
     /// <summary>
@@ -595,7 +607,7 @@ public class MalformedPackageLoadingTests
                 </worksheet>
                 """));
 
-        await Assert.That(() => new XLWorkbook(package)).Throws<PartStructureException>();
+        await Assert.That(() => LoadAndReadSheets(() => new XLWorkbook(package))).Throws<PartStructureException>();
     }
 
     private const string MinimalContentTypes =

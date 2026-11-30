@@ -14,21 +14,32 @@ using SaveOptions = XLibur.Excel.SaveOptions;
 namespace XLibur.Tests.Excel.Saving;
 
 /// <summary>
-/// A save keeps the package of a loaded workbook only while no caller has reached the model
-/// (<see cref="XLWorkbook.KeepsLoadedPackage"/>). Every public instance member of
-/// <see cref="XLWorkbook"/> is listed here, either as one that reaches the model or as one that
+/// A load leaves the workbook unread, and a save keeps the package it was loaded from, until a
+/// caller reaches the model (<see cref="XLWorkbook.IsGraphLoaded"/>). Every public instance member
+/// of <see cref="XLWorkbook"/> is listed here, either as one that reaches the model or as one that
 /// does not, so a member added later fails <see cref="Every_public_member_is_listed"/> until it is
-/// listed, and <see cref="A_member_that_reaches_the_model_stops_a_save_keeping_the_package"/> until
-/// it touches.
+/// listed. One that reaches the model without reading it would work on a workbook that is not
+/// there, and <see cref="A_member_that_reaches_the_model_reads_the_workbook"/> fails for it.
 /// </summary>
 public class XLWorkbookTouchTests
 {
-    // The suite is serial, so the switch cannot reach a test running beside these.
+    private bool _suiteDefersGraphLoad;
+
+    // The suite is serial, so the switches cannot reach a test running beside these.
     [Before(HookType.Test)]
-    public void KeepUntouchedPackages() => XLWorkbook.KeepsUntouchedPackages = true;
+    public void KeepUntouchedPackages()
+    {
+        _suiteDefersGraphLoad = XLWorkbook.DefersGraphLoad;
+        XLWorkbook.DefersGraphLoad = true;
+        XLWorkbook.KeepsUntouchedPackages = true;
+    }
 
     [After(HookType.Test)]
-    public void WriteTheModelAgain() => XLWorkbook.KeepsUntouchedPackages = false;
+    public void WriteTheModelAgain()
+    {
+        XLWorkbook.DefersGraphLoad = _suiteDefersGraphLoad;
+        XLWorkbook.KeepsUntouchedPackages = false;
+    }
 
     private static readonly Dictionary<string, Action<XLWorkbook>> ReachesTheModel = new()
     {
@@ -186,34 +197,34 @@ public class XLWorkbookTouchTests
     }
 
     [Test]
-    public async Task A_member_that_reaches_the_model_stops_a_save_keeping_the_package()
+    public async Task A_member_that_reaches_the_model_reads_the_workbook()
     {
-        var stillKept = new List<string>();
+        var stillUnread = new List<string>();
         foreach (var (member, invoke) in ReachesTheModel)
         {
             // Protect refuses a workbook that is protected; the members that read or lift the protection need one.
             using var wb = Load(isProtected: !member.Contains("Protect("));
             invoke(wb);
-            if (wb.KeepsLoadedPackage)
-                stillKept.Add(member);
+            if (!wb.IsGraphLoaded)
+                stillUnread.Add(member);
         }
 
-        await Assert.That(stillKept).IsEmpty();
+        await Assert.That(stillUnread).IsEmpty();
     }
 
     [Test]
-    public async Task A_member_that_leaves_the_model_alone_lets_a_save_keep_the_package()
+    public async Task A_member_that_leaves_the_model_alone_leaves_the_workbook_unread()
     {
-        var noLongerKept = new List<string>();
+        var read = new List<string>();
         foreach (var (member, invoke) in LeavesTheModelAlone)
         {
             using var wb = Load(isProtected: false);
             invoke(wb);
-            if (!wb.KeepsLoadedPackage)
-                noLongerKept.Add(member);
+            if (wb.IsGraphLoaded)
+                read.Add(member);
         }
 
-        await Assert.That(noLongerKept).IsEmpty();
+        await Assert.That(read).IsEmpty();
     }
 
     /// <summary>
@@ -253,8 +264,8 @@ public class XLWorkbookTouchTests
         wb.SaveAs(package);
         package.Position = 0;
         var loaded = new XLWorkbook(package);
-        if (!loaded.KeepsLoadedPackage)
-            throw new InvalidOperationException("The loaded workbook does not keep its package to begin with.");
+        if (loaded.IsGraphLoaded)
+            throw new InvalidOperationException("The load read the workbook.");
 
         return loaded;
     }

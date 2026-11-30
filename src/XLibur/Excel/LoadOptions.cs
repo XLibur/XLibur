@@ -35,6 +35,25 @@ public class LoadOptions
     public bool RecalculateAllFormulas { get; set; } = false;
 
     /// <summary>
+    /// Should the constructor read the whole workbook, every cell of every sheet included? Default
+    /// value is <c>false</c>.
+    /// </summary>
+    /// <remarks>
+    /// By default the constructor reads the package and the document properties. It reads the rest
+    /// of the workbook the first time a member reaches into it (any member other than
+    /// <see cref="XLWorkbook.Properties"/>, <c>Save</c>, <c>SaveAs</c>, <c>Dispose</c> and the constant
+    /// <c>Default*</c> values), and the cells of a sheet without formulas when one of them is first
+    /// read. A part or a cell that cannot be read then fails that first use, not the constructor.
+    /// <para>
+    /// Set this to <c>true</c> to have every such failure thrown by the constructor, for example to
+    /// validate an uploaded file, or to pay for the whole load at a time of your choosing. The load
+    /// then takes longer, and a save always writes the workbook from the model: it does not keep
+    /// the loaded file for a workbook that only had its properties changed.
+    /// </para>
+    /// </remarks>
+    public bool EagerLoad { get; set; } = false;
+
+    /// <summary>
     /// Password used to decrypt a password-protected workbook. Default value is <c>null</c>, which
     /// is correct for the unencrypted files that make up nearly all input.
     /// </summary>

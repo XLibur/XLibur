@@ -65,12 +65,12 @@ internal static class WorkbookPipeline
         {
             workbook = new XLWorkbook(input);
 
-            // Part of the load: the constructor leaves the cells of a plain sheet unread until one
-            // is asked for, and refuses a cell it cannot read then. Reaching into the workbook also
-            // makes the save below write the model. A save of a workbook nothing reached into
-            // copies the package it was loaded from, and the writer would not run.
-            foreach (var worksheet in workbook.Worksheets)
-                _ = worksheet.LastCellUsed();
+            // Part of the load: the constructor reads the document properties and leaves the rest
+            // of the workbook unread until something asks for it, and the cells of a plain sheet
+            // until one is asked for. What it cannot read it refuses then. Reaching into the
+            // workbook also makes the save below write the model. A save of a workbook nothing
+            // reached into copies the package it was loaded from, and the writer would not run.
+            ReadEverySheet(workbook);
         }
         catch (Exception exception) when (!Oracle.IsLeakedPackageReaderType(exception)
                                           && Oracle.IsRejectionDuringLoad(exception))
@@ -114,6 +114,7 @@ internal static class WorkbookPipeline
         {
             using var reread = new MemoryStream(written, writable: false);
             using var reloaded = new XLWorkbook(reread);
+            ReadEverySheet(reloaded);
         }
         catch (Exception exception) when (Oracle.IsToleratedDuringReload(exception))
         {
@@ -132,6 +133,12 @@ internal static class WorkbookPipeline
         }
 
         return WorkbookOutcome.RoundTripped;
+    }
+
+    private static void ReadEverySheet(XLWorkbook workbook)
+    {
+        foreach (var worksheet in workbook.Worksheets)
+            _ = worksheet.LastCellUsed();
     }
 
     /// <summary>

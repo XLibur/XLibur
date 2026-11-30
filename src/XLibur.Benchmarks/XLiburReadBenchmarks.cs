@@ -66,9 +66,12 @@ public class XLiburReadBenchmarks
     }
 
     [Benchmark]
-    public void LoadWorkbook()
+    public int LoadWorkbook()
     {
         using var workbook = new XLWorkbook(new MemoryStream(_fileBytes));
+
+        // The constructor reads the document properties; the workbook is read when it is asked for.
+        return workbook.Worksheets.Count;
     }
 
     [Benchmark]

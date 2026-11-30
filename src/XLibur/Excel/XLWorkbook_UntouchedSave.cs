@@ -9,27 +9,6 @@ namespace XLibur.Excel;
 public partial class XLWorkbook
 {
     /// <summary>
-    /// The package the workbook was loaded from, while no caller has reached the model since the load:
-    /// the package then still says everything the model says, apart from the document properties, so a
-    /// save keeps every part of it but the core properties.
-    /// </summary>
-    /// <remarks>
-    /// Null for a new workbook and for a load a save cannot keep (see <see cref="KeepLoadedPackage"/>),
-    /// and null for good from the first touch. A save does not bring it back: a caller may hold a
-    /// worksheet from before the save and edit through it afterwards. A read counts as a touch, so the
-    /// proof needs no list of the members that change the model.
-    /// </remarks>
-    private UntouchedPackage? _untouchedPackage;
-
-    private sealed class UntouchedPackage(SpreadsheetDocumentType documentType, DocumentProperties properties)
-    {
-        internal SpreadsheetDocumentType DocumentType { get; } = documentType;
-
-        /// <summary>The document properties the package holds: as loaded, then as each save wrote them.</summary>
-        internal DocumentProperties Properties { get; set; } = properties;
-    }
-
-    /// <summary>
     /// The values of <see cref="XLWorkbookProperties"/> a save writes: the core properties, and the
     /// company and manager, which go to the extended properties part.
     /// </summary>
@@ -58,68 +37,89 @@ public partial class XLWorkbook
     }
 
     /// <summary>
-    /// Whether a load keeps its package for the saves that follow. On, except in XLibur's own tests:
-    /// most of them load a workbook and save it without reaching into it to see what a save writes
-    /// from the model, and with this on such a save writes nothing.
+    /// Whether a save of a workbook nothing has read writes the package it was loaded from. On,
+    /// except in XLibur's own tests: most of them load a workbook and save it without reaching into
+    /// it to see what a save writes from the model, and with this on such a save writes nothing.
     /// </summary>
     internal static bool KeepsUntouchedPackages { get; set; } = true;
-
-    internal bool KeepsLoadedPackage => _untouchedPackage is not null;
 
     internal int UntouchedSaves { get; private set; }
 
     /// <summary>
-    /// Every public member that reaches the model calls this, or <see cref="Touched{T}"/>, before it
-    /// does. <c>XLWorkbookTouchTests</c> fails for a public member that does not.
+    /// The plan of a save, made before anything reads the workbook: the package to write as it was
+    /// loaded, or null when the save has to write the model.
     /// </summary>
-    internal void TouchModel() => _untouchedPackage = null;
-
-    private void ForgetLoadedPackage() => _untouchedPackage = null;
-
-    private T Touched<T>(T value)
+    /// <remarks>
+    /// The package is kept while the workbook is unread (<see cref="DeferredGraph"/>): what nothing
+    /// has read, nothing has changed, and a caller holds no sheet or cell to change later. So there
+    /// is no list of the members that change the model. A save writes the model all the same when
+    /// it changes the document type, when an option asks for more than the parts as they are, and
+    /// when the company or the manager changed, which are in a part only the model is written to.
+    /// </remarks>
+    private LoadedPackage? PackageToKeep(SpreadsheetDocumentType? documentType, SaveOptions options)
     {
-        _untouchedPackage = null;
-        return value;
-    }
-
-    /// <summary>
-    /// Called when a load ends. The package is kept only when it was opened without the SDK's rewrite
-    /// of malformed relationship targets, is not Strict, which a save converts, and is not the
-    /// decrypted copy of an encrypted file.
-    /// </summary>
-    private void KeepLoadedPackage(SpreadsheetDocumentType documentType, bool isStrict)
-    {
-        if (KeepsUntouchedPackages && !isStrict && _encryptedFile is null && _encryptedStream is null)
-            _untouchedPackage = new UntouchedPackage(documentType, DocumentProperties.Of(Properties));
-    }
-
-    /// <summary>
-    /// Saves an untouched workbook into the copy of its package in <paramref name="stream"/> by writing
-    /// only the core properties, when they changed. Returns false, having written nothing, when the
-    /// save has to write the model.
-    /// </summary>
-    private bool TrySaveUntouchedPackage(Stream stream, SpreadsheetDocumentType? documentType, SaveOptions options)
-    {
-        if (_untouchedPackage is not { } loaded
+        if (!KeepsUntouchedPackages
+            || _deferredGraph?.Package is not { } loaded
             || (documentType is { } type && type != loaded.DocumentType)
             || !KeepsUntouchedParts(options))
-            return false;
+            return null;
+
+        return Properties.Company == loaded.Properties.Company && Properties.Manager == loaded.Properties.Manager
+            ? loaded
+            : null;
+    }
+
+    /// <summary>
+    /// Writes the package as it was loaded to <paramref name="destination"/>, and then the core
+    /// properties when they are not the ones it was loaded with.
+    /// </summary>
+    /// <remarks>
+    /// Always from the bytes the load kept, never from where the last save went: the caller may
+    /// have closed that stream or written that file again, and the read still to come is of these
+    /// bytes, so every save and that read start from one package.
+    /// </remarks>
+    private void WriteKeptPackage(LoadedPackage loaded, Stream destination, SaveOptions options)
+    {
+        destination.Write(loaded.Bytes);
+        destination.Flush();
 
         var properties = DocumentProperties.Of(Properties);
-        if (properties.Company != loaded.Properties.Company || properties.Manager != loaded.Properties.Manager)
-            return false;
-
-        // What a failed save of the model left behind describes parts this save does not write.
-        _unkeptSave = null;
-
         if (properties != loaded.Properties || properties.StampsDates)
         {
-            using var zip = new XLZipPackage(stream, options.CompressionLevel, keepPartsOnlyRead: true);
+            using var zip = new XLZipPackage(destination, options.CompressionLevel, keepPartsOnlyRead: true);
             SetPackageProperties(zip.PackageProperties);
         }
 
         UntouchedSaves++;
-        return true;
+    }
+
+    /// <summary>As <see cref="WriteKeptPackage"/>, over what <paramref name="origin"/> holds.</summary>
+    private void OverwriteWithKeptPackage(LoadedPackage loaded, Stream origin, SaveOptions options)
+    {
+        origin.Position = 0;
+        origin.SetLength(0);
+        WriteKeptPackage(loaded, origin, options);
+    }
+
+    /// <summary>
+    /// As <see cref="WriteKeptPackage"/>, to a file. The package is written beside the temp files
+    /// and copied onto <paramref name="file"/>, as <see cref="SaveCopyThenReplace"/> does and for
+    /// its reasons.
+    /// </summary>
+    private void ReplaceWithKeptPackage(LoadedPackage loaded, string file, SaveOptions options)
+    {
+        var copy = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
+        try
+        {
+            using (var copyStream = File.Create(copy))
+                WriteKeptPackage(loaded, copyStream, options);
+
+            File.Copy(copy, file, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(copy);
+        }
     }
 
     /// <summary>

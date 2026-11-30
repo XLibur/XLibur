@@ -15,12 +15,23 @@ namespace XLibur.Tests.Excel.Saving;
 
 public class UntouchedSaveTests
 {
-    // The suite is serial, so the switch cannot reach a test running beside these.
+    private bool _suiteDefersGraphLoad;
+
+    // The suite is serial, so the switches cannot reach a test running beside these.
     [Before(HookType.Test)]
-    public void KeepUntouchedPackages() => XLWorkbook.KeepsUntouchedPackages = true;
+    public void KeepUntouchedPackages()
+    {
+        _suiteDefersGraphLoad = XLWorkbook.DefersGraphLoad;
+        XLWorkbook.DefersGraphLoad = true;
+        XLWorkbook.KeepsUntouchedPackages = true;
+    }
 
     [After(HookType.Test)]
-    public void WriteTheModelAgain() => XLWorkbook.KeepsUntouchedPackages = false;
+    public void WriteTheModelAgain()
+    {
+        XLWorkbook.DefersGraphLoad = _suiteDefersGraphLoad;
+        XLWorkbook.KeepsUntouchedPackages = false;
+    }
 
     private const string StrictWorkbook = @"TryToLoad\LO\xlsx\universal-content-strict.xlsx";
 
@@ -44,6 +55,7 @@ public class UntouchedSaveTests
             wb.SaveAs(saved);
 
             await Assert.That(wb.UntouchedSaves).IsEqualTo(1);
+            await Assert.That(wb.IsGraphLoaded).IsFalse();
         }
 
         var after = ZipEntry.ReadAll(saved.ToArray());
@@ -161,7 +173,7 @@ public class UntouchedSaveTests
 
         using var first = new MemoryStream();
         wb.SaveAs(first);
-        await Assert.That(wb.KeepsLoadedPackage).IsFalse();
+        await Assert.That(wb.IsGraphLoaded).IsTrue();
 
         ws.Cell("A1").Value = "Edited after the save";
         using var second = new MemoryStream();
@@ -313,7 +325,7 @@ public class UntouchedSaveTests
     public async Task A_new_workbook_writes_the_model()
     {
         using var wb = new XLWorkbook();
-        await Assert.That(wb.KeepsLoadedPackage).IsFalse();
+        await Assert.That(wb.IsGraphLoaded).IsTrue();
     }
 
     [Test]
@@ -328,7 +340,7 @@ public class UntouchedSaveTests
 
         using var wb = XLWorkbook.OpenFromTemplate(file.Path);
 
-        await Assert.That(wb.KeepsLoadedPackage).IsFalse();
+        await Assert.That(wb.IsGraphLoaded).IsTrue();
     }
 
     [Test]
@@ -372,7 +384,7 @@ public class UntouchedSaveTests
 
     private static async Task AssertWritesTheModel(XLWorkbook wb)
     {
-        await Assert.That(wb.KeepsLoadedPackage).IsFalse();
+        await Assert.That(wb.IsGraphLoaded).IsTrue();
 
         wb.Properties.Title = "A new title";
         using var saved = new MemoryStream();

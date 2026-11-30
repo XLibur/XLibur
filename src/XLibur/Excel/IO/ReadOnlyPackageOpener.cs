@@ -26,18 +26,28 @@ internal static class ReadOnlyPackageOpener
 {
     private const string TargetModeAttribute = "TargetMode";
     private const string TargetAttribute = "Target";
+    private const string TypeAttribute = "Type";
+    private const string StrictTypePrefix = "http://purl.oclc.org/ooxml/"; // NOSONAR: a namespace name, never fetched
 
     /// <summary>
     /// Opens <paramref name="stream"/> as a read-only package, or returns null when the SDK has to
     /// open it instead. The stream is left open either way.
     /// </summary>
-    internal static Package? TryOpen(Stream stream)
+    internal static Package? TryOpen(Stream stream) => TryOpen(stream, out _);
+
+    /// <summary>
+    /// As <see cref="TryOpen(Stream)"/>, and says whether any relationship of the package has a type
+    /// of the Strict conformance class. The SDK reports a package as Strict for such a relationship
+    /// of a part it loads; every relationship part is read here, so this is true whenever that is.
+    /// </summary>
+    internal static Package? TryOpen(Stream stream, out bool hasStrictRelationship)
     {
+        hasStrictRelationship = false;
         Package? package = null;
         try
         {
             package = Package.Open(stream, FileMode.Open, FileAccess.Read);
-            if (BinaryWorkbook.IsBinaryWorkbook(package) || !NeedsUriRewriting(package))
+            if (BinaryWorkbook.IsBinaryWorkbook(package) || !NeedsUriRewriting(package, out hasStrictRelationship))
                 return package;
         }
         catch (Exception e) when (e is FormatException or IOException or InvalidDataException or ArgumentException
@@ -60,18 +70,19 @@ internal static class ReadOnlyPackageOpener
     /// of <c>TargetMode</c>. Every relationship part is checked, where the SDK checks those of the
     /// parts it visits, so this can only fall back more often than needed, never less.
     /// </remarks>
-    private static bool NeedsUriRewriting(Package package)
+    private static bool NeedsUriRewriting(Package package, out bool hasStrictRelationship)
     {
+        hasStrictRelationship = false;
         foreach (var part in package.GetParts())
         {
-            if (PackUriHelper.IsRelationshipPartUri(part.Uri) && HasUnparsableExternalTarget(part))
+            if (PackUriHelper.IsRelationshipPartUri(part.Uri) && HasUnparsableExternalTarget(part, ref hasStrictRelationship))
                 return true;
         }
 
         return false;
     }
 
-    private static bool HasUnparsableExternalTarget(PackagePart relationshipPart)
+    private static bool HasUnparsableExternalTarget(PackagePart relationshipPart, ref bool hasStrictRelationship)
     {
         using var stream = relationshipPart.GetStream(FileMode.Open, FileAccess.Read);
         using var reader = PartXmlReader.Create(stream);
@@ -79,6 +90,9 @@ internal static class ReadOnlyPackageOpener
         {
             if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "Relationship")
                 continue;
+
+            if (reader.GetAttribute(TypeAttribute)?.StartsWith(StrictTypePrefix, StringComparison.Ordinal) == true)
+                hasStrictRelationship = true;
 
             if (!Enum.TryParse<TargetMode>(reader.GetAttribute(TargetModeAttribute), out var mode)
                 || mode != TargetMode.External)

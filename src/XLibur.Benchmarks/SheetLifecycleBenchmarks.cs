@@ -45,7 +45,12 @@ public class SheetLifecycleBenchmarks
     public void OpenBooks()
     {
         for (var i = 0; i < Books; i++)
+        {
             _books[i] = new XLWorkbook(new MemoryStream(_template, writable: false));
+
+            // Read here, so the operation measured does not include reading the workbook.
+            _ = _books[i].Worksheets.Count;
+        }
     }
 
     [IterationCleanup]

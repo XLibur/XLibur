@@ -115,9 +115,6 @@ public partial class XLWorkbook
     /// </remarks>
     private void EditPackage(Stream stream, SpreadsheetDocumentType? spreadsheetDocumentType, SaveOptions options)
     {
-        if (TrySaveUntouchedPackage(stream, spreadsheetDocumentType, options))
-            return;
-
         var level = options.CompressionLevel;
         var (zip, package) = OpenForEdit(stream, level);
         try
@@ -129,7 +126,6 @@ public partial class XLWorkbook
                     if (type is SpreadsheetDocumentType.Workbook or SpreadsheetDocumentType.Template)
                         RemoveVbaProjectOrRefuse(package.WorkbookPart!, options);
 
-                    ForgetLoadedPackage();
                     package.ChangeDocumentType(type);
                 }
 
@@ -346,9 +342,6 @@ public partial class XLWorkbook
     /// </summary>
     private void KeepWhatTheSaveWrote()
     {
-        if (_untouchedPackage is { } untouched)
-            untouched.Properties = DocumentProperties.Of(Properties);
-
         if (_unkeptSave is not { } save)
             return;
 

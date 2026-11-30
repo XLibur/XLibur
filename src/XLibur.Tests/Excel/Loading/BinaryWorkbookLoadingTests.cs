@@ -54,7 +54,7 @@ public class BinaryWorkbookLoadingTests
     {
         using var stream = BuildPackage("workbook.xml", XmlWorkbookContentType);
 
-        var exception = await Assert.That(() => new XLWorkbook(stream)).Throws<Exception>();
+        var exception = await Assert.That(() => _ = new XLWorkbook(stream).Worksheets.Count).Throws<Exception>();
 
         await Assert.That(exception).IsNotTypeOf<NotSupportedException>();
     }
