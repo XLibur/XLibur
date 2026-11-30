@@ -23,22 +23,10 @@ internal sealed class SharedStringTable
     /// </summary>
     private readonly List<int> _freeIds = new();
 
-    /// <summary>
-    /// Text -&gt; id, chained through the ids of <see cref="_table"/> so a text is held once.
-    /// Slot b holds one more than the first id whose text hashes to bucket b, or 0.
-    /// The length is a power of two, at least the number of linked ids.
-    /// </summary>
     private int[] _buckets = [];
 
-    /// <summary>
-    /// Slot i holds the hash of the text with id i and the next id in its bucket. Only ids
-    /// that hold a text are linked.
-    /// </summary>
     private Link[] _links = [];
 
-    /// <summary>
-    /// 32 minus the base-2 logarithm of the length of <see cref="_buckets"/>.
-    /// </summary>
     private int _bucketShift;
 
     /// <summary>
@@ -150,8 +138,9 @@ internal sealed class SharedStringTable
             return;
         }
 
-        // A freed entry forgets its file index with its text: the id may be reused for another text.
         UnlinkId(id);
+
+        // A freed entry forgets its file index with its text: the id may be reused for another text.
         _table[id] = new Entry(Text.Empty, 0);
         _freeIds.Add(id);
     }
@@ -391,9 +380,6 @@ internal sealed class SharedStringTable
         next = _links[id].NextPlusOne;
     }
 
-    /// <summary>
-    /// Rebuilds the index with room for ids below <paramref name="capacity"/>, keeping every link.
-    /// </summary>
     private void ResizeIndex(int capacity)
     {
         var oldBuckets = _buckets;
@@ -410,10 +396,9 @@ internal sealed class SharedStringTable
         }
     }
 
-    /// <summary>
-    /// Fibonacci hashing, so a text hash with poor low bits still spreads over the buckets.
-    /// </summary>
-    private int BucketOf(int hash) => (int)(((uint)hash * 2654435769u) >> _bucketShift);
+    private const uint FibonacciMultiplier = 2654435769u;
+
+    private int BucketOf(int hash) => (int)(((uint)hash * FibonacciMultiplier) >> _bucketShift);
 
     private int AddText(Text text)
     {
@@ -475,9 +460,6 @@ internal sealed class SharedStringTable
     {
         internal int Hash;
 
-        /// <summary>
-        /// One more than the next id in the bucket, or 0 at the end of the bucket.
-        /// </summary>
         internal int NextPlusOne;
     }
 
