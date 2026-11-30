@@ -724,15 +724,52 @@ internal static class WorksheetSheetDataReader
 
         slices.ValueSlice.SetShareString(cellAddress, false);
 
-        // Rich text / phonetics are rare; reuse the SDK DOM parsing by materializing the <is>
-        // subtree. ReadOuterXml emits the in-scope default namespace, so the fragment parses in
-        // the spreadsheet-main namespace. ReadOuterXml also moves the reader past </is>.
-        var inlineString = new InlineString(reader.ReadOuterXml());
-        if (inlineString.Text is not null)
+        if (reader.IsEmptyElement)
         {
-            slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(inlineString.Text.Text));
+            reader.Read();
+            slices.ValueSlice.SetCellValue(cellAddress, string.Empty);
+            return;
         }
-        else if (inlineString.HasChildren)
+
+        // PROTOTYPE. A plain <is><t>..</t></is> is read straight off the reader. Only rich text
+        // goes through the SDK DOM, which costs a parser per cell.
+        var ns = reader.NamespaceURI;
+        reader.Read();
+        string? plain = null;
+        StringBuilder? rest = null;
+        while (reader.NodeType != XmlNodeType.EndElement)
+        {
+            if (reader.NodeType != XmlNodeType.Element)
+            {
+                reader.Read();
+                continue;
+            }
+
+            if (plain is null && rest is null && IsMainElement(reader, "t"))
+            {
+                plain = reader.ReadElementContentAsString();
+                continue;
+            }
+
+            (rest ??= new StringBuilder()).Append(reader.ReadOuterXml());
+        }
+
+        reader.Read(); // Moves past </is>.
+
+        if (plain is not null)
+        {
+            slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(plain));
+            return;
+        }
+
+        if (rest is null)
+        {
+            slices.ValueSlice.SetCellValue(cellAddress, string.Empty);
+            return;
+        }
+
+        var inlineString = new InlineString($"<is xmlns=\"{ns}\">{rest}</is>");
+        if (inlineString.HasChildren)
         {
             var xlCell = new XLCell(ws, cellAddress);
             SetCellText(xlCell, inlineString);
