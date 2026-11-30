@@ -30,12 +30,21 @@ internal sealed class XLRow : XLRangeBase, IXLRow
     /// The direct constructor should only be used in <see cref="XLWorksheet.RangeFactory"/>.
     /// </summary>
     public XLRow(XLWorksheet worksheet, int row)
-        : base(worksheet.StyleValue)
+        : this(worksheet, row, worksheet.StyleValue, worksheet.RowHeight)
+    {
+    }
+
+    /// <summary>
+    /// A row that starts with a given style and height, for reading a file's rows against the
+    /// sheet as it was loaded (<see cref="XLibur.Excel.IO.InheritedStyles"/>) and not as it is now.
+    /// </summary>
+    internal XLRow(XLWorksheet worksheet, int row, XLStyleValue style, double height)
+        : base(style)
     {
         _worksheet = worksheet;
         _rowNumber = row;
 
-        _height = worksheet.RowHeight;
+        _height = height;
     }
 
     #endregion Constructor
@@ -127,7 +136,11 @@ internal sealed class XLRow : XLRangeBase, IXLRow
     /// own takes the row's style alone, not the column's. A row whose style differs from the sheet's
     /// is formatted, and so is a row the file formatted with the sheet's own style (#958).
     /// </summary>
-    internal bool IsFormatted => _flags.HasFlag(XlRowFlags.CustomFormat) || StyleValue != Worksheet.StyleValue;
+    internal bool IsFormatted => IsFormattedIn(Worksheet.StyleValue);
+
+    /// <summary><see cref="IsFormatted"/>, for a sheet whose style is <paramref name="sheetStyle"/>.</summary>
+    internal bool IsFormattedIn(XLStyleValue sheetStyle) =>
+        _flags.HasFlag(XlRowFlags.CustomFormat) || StyleValue != sheetStyle;
 
     /// <summary>
     /// Marks the row formatted even when its style is the sheet's, as a file's <c>customFormat</c> does.

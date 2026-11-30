@@ -17,7 +17,7 @@ internal abstract class XLStylizedBase : IXLStylized
     /// <summary>
     /// Read-only style property.
     /// </summary>
-    internal virtual XLStyleValue StyleValue { get; private protected set; } = null!;
+    internal abstract XLStyleValue StyleValue { get; private protected set; }
 
     /// <inheritdoc cref="IXLStylized.StyleValue"/>
     XLStyleValue IXLStylized.StyleValue => StyleValue;
@@ -29,21 +29,17 @@ internal abstract class XLStylizedBase : IXLStylized
         set => SetStyle(value, true);
     }
 
-    private XLStyle? _cachedStyle;
-
     /// <inheritdoc cref="IXLStylized.InnerStyle"/>
     public IXLStyle InnerStyle
     {
-        get
-        {
-            if (_cachedStyle == null)
-                _cachedStyle = new XLStyle(this, StyleValue);
-            else
-                _cachedStyle.SyncValue(StyleValue);
-            return _cachedStyle;
-        }
+        get => GetStyleFacade();
         set => SetStyle(value);
     }
+
+    /// <summary>
+    /// The <see cref="XLStyle"/> facade over <see cref="StyleValue"/>, synced to its current value.
+    /// </summary>
+    private protected abstract XLStyle GetStyleFacade();
 
     /// <summary>
     /// Get a collection of stylized entities which current entity's style changes should be propagated to.
@@ -53,21 +49,6 @@ internal abstract class XLStylizedBase : IXLStylized
     public abstract IXLRanges RangesUsed { get; }
 
     #endregion Properties
-
-    protected XLStylizedBase(XLStyleValue? styleValue)
-    {
-        StyleValue = styleValue ?? XLWorkbook.DefaultStyleValue;
-    }
-
-    /// <summary>
-    /// Ctor only for XLCell that stores <see cref="StyleValue"/> in a slice.
-    /// Do not set StyleValue here — XLCell overrides the property with a virtual
-    /// setter that requires fields not yet initialized by the derived constructor.
-    /// The backing field is initialized to <c>null!</c> via the property initializer.
-    /// </summary>
-    protected XLStylizedBase()
-    {
-    }
 
     #region Private methods
 

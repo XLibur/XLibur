@@ -192,7 +192,7 @@ public class WorksheetSheetDataReaderTests
         using var package = SharedPackage("t=\"shared\" ref=\"B1:B3\" si=\"4294967296\"", "t=\"shared\" si=\"0\"");
         package.Position = 0;
 
-        await Assert.That(() => _ = new XLWorkbook(package)).Throws<OverflowException>();
+        await Assert.That(() => _ = new XLWorkbook(package).Worksheets.Count).Throws<OverflowException>();
     }
 
     /// <summary>A formula type the reader does not know is refused rather than loaded as a normal formula.</summary>
@@ -202,7 +202,7 @@ public class WorksheetSheetDataReaderTests
         using var package = SharedPackage("t=\"bogus\" ref=\"B1:B3\" si=\"0\"", "t=\"shared\" si=\"0\"");
         package.Position = 0;
 
-        await Assert.That(() => _ = new XLWorkbook(package)).Throws<NotSupportedException>();
+        await Assert.That(() => _ = new XLWorkbook(package).Worksheets.Count).Throws<NotSupportedException>();
     }
 
     /// <summary>

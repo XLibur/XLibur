@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
@@ -83,31 +84,34 @@ internal static class SharedStringReader
         if (reader.IsEmptyElement)
             return [];
 
-        var entries = uniqueCount > 0 ? new SharedStringEntry[uniqueCount] : [];
-        var count = 0;
+        var items = new EntryBuffer(uniqueCount);
+        try
+        {
+            reader.Read(); // Move into <sst> (first child or </sst>).
 
-        reader.Read(); // Move into <sst> (first child or </sst>).
+            ReadItems(reader, ref items);
 
-        ReadItems(reader, ref entries, ref count);
-
-        if (count != entries.Length)
-            Array.Resize(ref entries, count);
-
-        return entries;
+            return items.ToArray();
+        }
+        finally
+        {
+            // A malformed part throws mid-read; hand the rented buffer back to the pool anyway.
+            items.Return();
+        }
     }
 
     /// <summary>
-    /// Reads every <c>&lt;si&gt;</c> child of <c>&lt;sst&gt;</c> into <paramref name="entries"/>. The reader
+    /// Reads every <c>&lt;si&gt;</c> child of <c>&lt;sst&gt;</c> into <paramref name="items"/>. The reader
     /// enters on the first child (or <c>&lt;/sst&gt;</c>) and returns on <c>&lt;/sst&gt;</c>.
     /// </summary>
-    private static void ReadItems(XmlReader reader, ref SharedStringEntry[] entries, ref int count)
+    private static void ReadItems(XmlReader reader, ref EntryBuffer items)
     {
         while (true)
         {
             if (reader.NodeType == XmlNodeType.Element)
             {
                 if (IsMainElement(reader, "si"))
-                    Append(ref entries, ref count, ReadSharedStringItem(reader)); // Leaves reader after </si>.
+                    items.Add(ReadSharedStringItem(reader)); // Leaves reader after </si>.
                 else
                     reader.Skip(); // Unknown element (e.g. <extLst>).
 
@@ -119,15 +123,62 @@ internal static class SharedStringReader
         }
     }
 
-    private static void Append(ref SharedStringEntry[] entries, ref int count, SharedStringEntry entry)
+    /// <summary>
+    /// The entries read so far. Sized from the sst's uniqueCount when the file gives one, and
+    /// otherwise grown in arrays rented from the pool, so a load allocates only the array it
+    /// returns. XLibur and ClosedXML write no uniqueCount, and growing by doubling allocated
+    /// 2 MB beyond the final 0.9 MB table for a 110,000-entry sst.
+    /// </summary>
+    private struct EntryBuffer
     {
-        if (count == entries.Length)
+        private SharedStringEntry[] _entries;
+        private int _count;
+        private bool _rented;
+
+        internal EntryBuffer(int uniqueCount)
         {
-            // uniqueCount was absent or understated — grow geometrically.
-            Array.Resize(ref entries, entries.Length == 0 ? 16 : entries.Length * 2);
+            _entries = uniqueCount > 0 ? new SharedStringEntry[uniqueCount] : [];
+            _count = 0;
+            _rented = false;
         }
 
-        entries[count++] = entry;
+        internal void Add(SharedStringEntry entry)
+        {
+            if (_count == _entries.Length)
+                Grow();
+
+            _entries[_count++] = entry;
+        }
+
+        private void Grow()
+        {
+            var grown = ArrayPool<SharedStringEntry>.Shared.Rent(Math.Max(1024, _entries.Length * 2));
+            Array.Copy(_entries, grown, _count);
+            Return();
+            _entries = grown;
+            _rented = true;
+        }
+
+        internal SharedStringEntry[] ToArray()
+        {
+            if (!_rented && _count == _entries.Length)
+                return _entries;
+
+            var result = _entries.AsSpan(0, _count).ToArray();
+            Return();
+            return result;
+        }
+
+        /// <summary>Returns the rented buffer to the pool, once; later calls do nothing.</summary>
+        internal void Return()
+        {
+            if (!_rented)
+                return;
+
+            ArrayPool<SharedStringEntry>.Shared.Return(_entries, clearArray: true);
+            _entries = [];
+            _rented = false;
+        }
     }
 
     private static int ReadUniqueCount(XmlReader reader)

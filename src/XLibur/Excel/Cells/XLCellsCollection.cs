@@ -2,15 +2,20 @@ using System;
 using System.Buffers;
 using System.Collections.Generic;
 using System.Linq;
+using System.Threading;
 using XLibur.Excel.CalcEngine.Visitors;
 using XLibur.Excel.Coordinates;
+using XLibur.Excel.IO;
 
 namespace XLibur.Excel;
 
 internal sealed class XLCellsCollection : IWorkbookListener
 {
     private readonly XLWorksheet _ws;
-    private readonly List<ISlice> _slices;
+    private readonly CellSlices _rawSlices;
+
+    /// <summary>Null when the sheet's rows and cells are in the model, as for a sheet not loaded from a file.</summary>
+    private PendingSheetData? _pending;
 
     // Caches for ColumnsUsedKeys / RowsUsedKeys. Each cache is invalidated when the sum of
     // slice versions changes (any slice mutation bumps its own version, which changes the sum).
@@ -23,10 +28,72 @@ internal sealed class XLCellsCollection : IWorkbookListener
     public XLCellsCollection(XLWorksheet ws)
     {
         _ws = ws;
-        ValueSlice = new ValueSlice(ws.Workbook.SharedStringTable);
-        FormulaSlice = new FormulaSlice(ws);
-        _slices = [ValueSlice, FormulaSlice, StyleSlice, MiscSlice];
+        _rawSlices = new CellSlices(ws);
     }
+
+    /// <summary>
+    /// The gate every read and write of the sheet's cells and rows passes: the slices through
+    /// <see cref="Loaded"/>, the rows through <see cref="XLWorksheetInternals.RowsCollection"/>,
+    /// the row outline levels through <see cref="XLWorksheet"/>. Handing out a cell handle
+    /// (<see cref="GetCell"/>) does not pass it, because the handle's own reads do.
+    /// </summary>
+    /// <remarks>
+    /// The first pass reads the cells of a sheet whose load left them in the file's bytes
+    /// (<see cref="PendingSheetData"/>). A read that fails leaves the sheet without cells for good,
+    /// and every pass after it throws what the read threw.
+    /// </remarks>
+    internal void EnsureCells()
+    {
+        if (Volatile.Read(ref _pending) is { } pending)
+            pending.Read(this);
+    }
+
+    /// <summary>
+    /// Are the sheet's cells still only the file's bytes, or lost to a read that failed? Asking
+    /// does not read them. Such a sheet holds no formula (<see cref="CellDeferral.TryDefer"/>).
+    /// </summary>
+    internal bool IsPending => _pending is not null;
+
+    /// <summary>Leaves the sheet's cells in the file's bytes until the gate is first passed.</summary>
+    internal void Defer(PendingSheetData pending) => Volatile.Write(ref _pending, pending);
+
+    /// <summary>
+    /// The slices and the rows hold all the file has. Written after them, so a thread that finds
+    /// no pending cells finds the cells.
+    /// </summary>
+    internal void CompleteDeferredRead() => Volatile.Write(ref _pending, null);
+
+    /// <summary>
+    /// Takes back what a read that failed part way wrote: the cells with the shared strings they
+    /// hold, and the rows. The sheet stays pending, so nothing reads what is left.
+    /// </summary>
+    internal void DropPartlyReadCells()
+    {
+        _rawSlices.ValueSlice.DereferenceSlice();
+        foreach (var slice in _rawSlices.All)
+            slice.Clear(Area.Full);
+
+        _ws.Internals.RawRows.Clear();
+    }
+
+    private void DropPendingCells() => Interlocked.Exchange(ref _pending, null)?.Drop();
+
+    private ref readonly CellSlices Loaded
+    {
+        get
+        {
+            EnsureCells();
+            return ref _rawSlices;
+        }
+    }
+
+    /// <summary>
+    /// The slices without the gate, for the code that fills them while the sheet loads. Anything
+    /// else that reads them sees a sheet without cells where the file has some.
+    /// </summary>
+    internal ref readonly CellSlices RawSlices => ref _rawSlices;
+
+    private List<ISlice> Slices => Loaded.All;
 
     internal HashSet<int> ColumnsUsedKeys
     {
@@ -42,7 +109,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
             else
                 set.Clear();
 
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
                 set.UnionWith(slice.UsedColumns);
 
             _cachedColumnsUsedKeys = set;
@@ -55,7 +122,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
     {
         get
         {
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
             {
                 if (!slice.IsEmpty)
                     return false;
@@ -70,7 +137,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
         get
         {
             var max = int.MinValue;
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
                 max = Math.Max(max, slice.MaxColumn);
 
             return Math.Max(1, max);
@@ -82,7 +149,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
         get
         {
             var max = int.MinValue;
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
                 max = Math.Max(max, slice.MaxRow);
 
             return Math.Max(1, max);
@@ -103,7 +170,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
             else
                 set.Clear();
 
-            foreach (var slice in _slices)
+            foreach (var slice in Slices)
                 set.UnionWith(slice.UsedRows);
 
             _cachedRowsUsedKeys = set;
@@ -112,13 +179,13 @@ internal sealed class XLCellsCollection : IWorkbookListener
         }
     }
 
-    internal ValueSlice ValueSlice { get; }
+    internal ValueSlice ValueSlice => Loaded.ValueSlice;
 
-    internal FormulaSlice FormulaSlice { get; }
+    internal FormulaSlice FormulaSlice => Loaded.FormulaSlice;
 
-    internal Slice<XLStyleValue?> StyleSlice { get; } = new();
+    internal Slice<XLStyleValue?> StyleSlice => Loaded.StyleSlice;
 
-    internal Slice<XLMiscSliceContent> MiscSlice { get; } = new();
+    internal Slice<XLMiscSliceContent> MiscSlice => Loaded.MiscSlice;
 
     internal XLWorksheet Worksheet => _ws;
 
@@ -129,7 +196,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
 
     internal void Clear(Area clearRange)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.Clear(clearRange);
     }
 
@@ -139,19 +206,32 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal void Reset()
     {
-        foreach (var slice in _slices)
+        DropPendingCells();
+        foreach (var slice in _rawSlices.All)
             slice.Reset();
+    }
+
+    /// <summary>
+    /// Drop every cell of a deleted sheet, giving back each shared string the cells hold. Cells
+    /// that were never parsed hold none, so, like <see cref="Reset"/>, it does not parse them.
+    /// </summary>
+    internal void Release()
+    {
+        DropPendingCells();
+        _rawSlices.ValueSlice.DereferenceSlice();
+        foreach (var slice in _rawSlices.All)
+            slice.Clear(Area.Full);
     }
 
     internal void DeleteAreaAndShiftLeft(Area rangeToDelete)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.DeleteAreaAndShiftLeft(rangeToDelete);
     }
 
     internal void DeleteAreaAndShiftUp(Area rangeToDelete)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.DeleteAreaAndShiftUp(rangeToDelete);
     }
 
@@ -160,15 +240,14 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal void DeleteRowsAndCompact(XLRowDeletionMap map)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.DeleteRowsAndCompact(map);
     }
 
     /// <summary>
     /// Direct-mapped cache of recently vended cell wrappers. An <see cref="XLCell"/> is a stateless
     /// handle over (collection, point) — all cell data lives in the slices — so returning the same
-    /// instance twice for the same point is equivalent to returning two, and lets the caller reuse
-    /// the <c>XLStyle</c> that <see cref="XLStylizedBase.InnerStyle"/> caches on it.
+    /// instance twice for the same point is equivalent to returning two.
     /// </summary>
     /// <remarks>
     /// Thread-safety: entries are single reference reads/writes, and the point is read back off the
@@ -181,6 +260,17 @@ internal sealed class XLCellsCollection : IWorkbookListener
 
     private readonly XLCell?[] _cellCache = new XLCell?[CellCacheSize];
 
+    /// <summary>
+    /// Direct-mapped cache of the <see cref="XLStyle"/> facades of recently styled cells, keyed by
+    /// point like <see cref="_cellCache"/>. The cell wrapper has no field for its facade, which keeps
+    /// every wrapper that <c>CellsUsed()</c> yields 8 bytes smaller; this cache keeps the common
+    /// <c>cell.Style.X = ...; cell.Style.Y = ...</c> pattern on one facade. Any wrapper of the same
+    /// point may share the facade, because the wrappers are equivalent. A facade reads its cell's
+    /// value live rather than holding a copy, so one evicted while the caller still holds it stays
+    /// correct beside the facade that replaced it.
+    /// </summary>
+    private readonly XLStyle?[] _styleCache = new XLStyle?[CellCacheSize];
+
     internal XLCell GetCell(Point address)
     {
         var slot = (int)address.PackedValue & CellCacheMask;
@@ -191,6 +281,19 @@ internal sealed class XLCellsCollection : IWorkbookListener
         var cell = new XLCell(_ws, address);
         _cellCache[slot] = cell;
         return cell;
+    }
+
+    internal XLStyle GetCellStyle(XLCell cell)
+    {
+        var point = cell.SheetPoint;
+        var slot = (int)point.PackedValue & CellCacheMask;
+        var cached = _styleCache[slot];
+        if (cached?.CellContainer is { } owner && owner.SheetPoint.Equals(point))
+            return cached;
+
+        var style = new XLStyle(cell, cell.StyleValue);
+        _styleCache[slot] = style;
+        return style;
     }
 
     /// <summary>
@@ -410,13 +513,13 @@ internal sealed class XLCellsCollection : IWorkbookListener
 
     internal void InsertAreaAndShiftDown(Area insertedRange)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.InsertAreaAndShiftDown(insertedRange);
     }
 
     internal void InsertAreaAndShiftRight(Area insertedRange)
     {
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
             slice.InsertAreaAndShiftRight(insertedRange);
     }
 
@@ -611,7 +714,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
         // This is different from XLCellUsedOptions, which uses a business logic (e.g. empty string is considered not-used).
         // Here, we ask whether any slice contains a used elements which might differ from cell used logic.
 #pragma warning disable S3267 // Four slices, asked per cell: Where would allocate an iterator and a closure per call
-        foreach (var slice in _slices)
+        foreach (var slice in Slices)
         {
             if (slice.IsUsed(address))
                 return true;
@@ -756,6 +859,9 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal void CollectReferencesToNames(string sheetName, IReadOnlySet<string> names, ISet<string> found)
     {
+        if (IsPending)
+            return;
+
         using var enumerator = FormulaSlice.GetForwardEnumerator(Area.Full);
         while (enumerator.MoveNext())
         {
@@ -772,6 +878,10 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// <param name="formulaSheetName">The sheet the parser reads each formula as being on.</param>
     private void RewriteSheetInFormulas(SheetRewrite rewrite, string formulaSheetName)
     {
+        // No formula to rewrite, and a rename or a delete of another sheet is no reason to read the cells.
+        if (IsPending)
+            return;
+
         using var enumerator = FormulaSlice.GetForwardEnumerator(Area.Full);
         while (enumerator.MoveNext())
         {

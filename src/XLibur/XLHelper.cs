@@ -90,7 +90,7 @@ public static partial class XLHelper
     static XLHelper()
     {
         AllLetters = new string[MaxColumnNumber];
-        LetterIndexes = new Dictionary<string, int>(MaxColumnNumber, StringComparer.Create(ParseCulture, true));
+        LetterIndexes = new Dictionary<string, int>(MaxColumnNumber, StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < MaxColumnNumber; i++)
         {
             string letter;

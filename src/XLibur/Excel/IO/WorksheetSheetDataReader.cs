@@ -29,25 +29,25 @@ namespace XLibur.Excel.IO;
 internal static class WorksheetSheetDataReader
 {
     /// <summary>
-    /// Loop-invariant parameters for sheet data reading.
+    /// Loop-invariant parameters for sheet data reading. The read writes the sheet's rows and cells
+    /// from these and the bytes of <c>&lt;sheetData&gt;</c>, and takes the styles a cell inherits
+    /// from <see cref="Inherited"/>, not from the worksheet.
     /// </summary>
-#pragma warning disable S107 // One field per piece of sheet-read context
+    /// <remarks>
+    /// One path still reads the worksheet as it is at the time: a rich text, shared or inline, is
+    /// built through an <see cref="XLCell"/>, whose font is the cell's style then. So a sheet that
+    /// could hold one has its cells read at load (<see cref="CellDeferral.TryDefer"/>).
+    /// </remarks>
     internal readonly struct SheetDataReadContext(
-        StylesheetData styles,
+        LoadedCellContext cells,
         XLWorksheet worksheet,
-        SharedStringEntry[]? sharedStrings,
-        Dictionary<uint, SharedFormula> sharedFormulas,
-        StyleValueCache styleCache,
-        Dictionary<XLNumberFormatValue, XLDataType> numberDataTypeCache,
-        bool use1904DateSystem,
-        HashSet<uint>? dynamicArrayCmIndexes = null)
-#pragma warning restore S107
+        InheritedStyles inherited)
     {
-        public readonly StylesheetData Styles = styles;
         public readonly XLWorksheet Worksheet = worksheet;
-        public readonly SharedStringEntry[]? SharedStrings = sharedStrings;
-        public readonly Dictionary<uint, SharedFormula> SharedFormulas = sharedFormulas;
-        public readonly StyleValueCache StyleCache = styleCache;
+        public readonly InheritedStyles Inherited = inherited;
+        public readonly SharedStringEntry[]? SharedStrings = cells.SharedStrings;
+        public readonly Dictionary<uint, SharedFormula> SharedFormulas = new();
+        public readonly StyleValueCache StyleCache = cells.StyleCache;
 
         /// <summary>
         /// Memoizes the <see cref="XLDataType"/> derived from a cell's number format
@@ -55,24 +55,15 @@ internal static class WorksheetSheetDataReader
         /// <see cref="XLNumberFormatValue"/>, so it holds one entry per distinct format
         /// rather than recomputing the format-string scan for every numeric cell.
         /// </summary>
-        public readonly Dictionary<XLNumberFormatValue, XLDataType> NumberDataTypeCache = numberDataTypeCache;
+        public readonly Dictionary<XLNumberFormatValue, XLDataType> NumberDataTypeCache = new();
 
-        public readonly bool Use1904DateSystem = use1904DateSystem;
+        public readonly bool Use1904DateSystem = cells.Use1904DateSystem;
 
         /// <summary>
         /// 1-based cell-metadata (<c>cm</c>) indexes that mark a formula as a dynamic array.
         /// <c>null</c> when the workbook has no dynamic-array metadata.
         /// </summary>
-        public readonly HashSet<uint>? DynamicArrayCmIndexes = dynamicArrayCmIndexes;
-
-        /// <summary>
-        /// Whether the worksheet has any custom column styles. When <c>false</c>,
-        /// the inherited style for any cell equals the row-level style, avoiding
-        /// per-cell column dictionary lookups during loading.
-        /// Evaluated live (not snapshot) because <c>&lt;cols&gt;</c> is parsed
-        /// between context construction and the first <c>&lt;row&gt;</c>.
-        /// </summary>
-        public bool HasColumnStyles => Worksheet.Internals.ColumnsCollection.Count > 0;
+        public readonly HashSet<uint>? DynamicArrayCmIndexes = cells.DynamicArrayCmIndexes;
 
         /// <summary>
         /// Scratch buffer for reading cell attribute values and <c>&lt;v&gt;</c> content as characters
@@ -175,6 +166,24 @@ internal static class WorksheetSheetDataReader
     // ---------------------------------------------------------------------------------------
 
     /// <summary>
+    /// Moves to the first element named <c>sheetData</c> and confirms it is the one
+    /// <see cref="SheetDataLocator"/> found: in the main namespace, a child of the root, and written
+    /// with the same prefix.
+    /// </summary>
+    internal static bool MoveToLocatedSheetData(XmlReader reader, string prefix)
+    {
+        while (reader.Read())
+        {
+            if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "sheetData")
+                continue;
+
+            return OpenXmlConst.IsMainSsNs(reader.NamespaceURI) && reader.Depth == 1 && reader.Prefix == prefix;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// Reads all <c>&lt;row&gt;</c> children of <c>&lt;sheetData&gt;</c> from a raw
     /// <see cref="XmlReader"/>. The reader must be positioned on the first child of
     /// <c>&lt;sheetData&gt;</c>, or on <c>&lt;/sheetData&gt;</c> when it has none, and returns on
@@ -183,9 +192,11 @@ internal static class WorksheetSheetDataReader
     /// <remarks>
     /// A child that is not a row is skipped, subtree and all, and the rows after it are read.
     /// </remarks>
-    internal static void LoadSheetDataRows(XmlReader reader, in SheetDataReadContext context,
-        ref SheetDataReadState state)
+    internal static void LoadSheetDataRows(XmlReader reader, LoadedCellContext cells, XLWorksheet worksheet,
+        InheritedStyles inherited)
     {
+        var context = new SheetDataReadContext(cells, worksheet, inherited);
+        var state = new SheetDataReadState();
         while (MoveToChildElement(reader))
         {
             if (IsMainElement(reader, "row"))
@@ -329,13 +340,11 @@ internal static class WorksheetSheetDataReader
         state.LastRow = rowIndex;
 
         if (rowProps.HasCustomProps)
-            ApplyRowCustomProps(in rowProps, context.Worksheet, rowIndex, context.Styles);
+            ApplyRowCustomProps(in rowProps, in context, rowIndex);
 
-        var ws = context.Worksheet;
-        var sheetStyle = ws.StyleValue;
-        var hasRow = ws.Internals.RowsCollection.TryGetValue(rowIndex, out var r);
-        state.CachedRowInheritedStyle = hasRow ? r!.StyleValue : sheetStyle;
-        state.CachedRowIsFormatted = hasRow && r!.IsFormatted;
+        var hasRow = context.Worksheet.Internals.RawRows.TryGetValue(rowIndex, out var r);
+        state.CachedRowInheritedStyle = hasRow ? r!.StyleValue : context.Inherited.SheetStyle;
+        state.CachedRowIsFormatted = hasRow && r!.IsFormattedIn(context.Inherited.SheetStyle);
         state.LastColumnNumber = 0;
 
         if (isEmptyRow)
@@ -374,11 +383,11 @@ internal static class WorksheetSheetDataReader
         var cellStyleValue = context.StyleCache.Resolve(cellProps.StyleIndex);
 
         var ws = context.Worksheet;
-        var cellsCollection = ws.Internals.CellsCollection;
-        var inherited = GetInheritedStyleFast(ws, state.CachedRowInheritedStyle!, state.CachedRowIsFormatted, cellAddress.Column, context.HasColumnStyles);
+        ref readonly var slices = ref ws.Internals.CellsCollection.RawSlices;
+        var inherited = GetInheritedStyleFast(context.Inherited, state.CachedRowInheritedStyle!, state.CachedRowIsFormatted, cellAddress.Column);
         var styleMatchesInherited = ReferenceEquals(cellStyleValue, inherited);
         if (!styleMatchesInherited)
-            cellsCollection.StyleSlice.SetNonDefault(cellAddress.Row, cellAddress.Column, cellStyleValue);
+            slices.StyleSlice.SetNonDefault(cellAddress.Row, cellAddress.Column, cellStyleValue);
 
         if (cellProps.HasMisc)
         {
@@ -388,27 +397,27 @@ internal static class WorksheetSheetDataReader
                 CellMetaIndex = cellMetaIndex,
                 ValueMetaIndex = cellProps.ValueMetaIndex
             };
-            cellsCollection.MiscSlice.Set(cellAddress, in misc);
+            slices.MiscSlice.Set(cellAddress, in misc);
         }
 
         if (isEmptyCell)
         {
             // <c/> with no content. Only string-typed cells materialize an empty value.
             if (dataType == CellValues.SharedString || dataType == CellValues.String)
-                cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, false);
+                slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, false);
 
             if (styleMatchesInherited)
-                EnsureStyleForBlankCell(cellsCollection, cellAddress, cellStyleValue);
+                EnsureStyleForBlankCell(slices, cellAddress, cellStyleValue);
 
             reader.Read(); // Move past <c/>.
             return;
         }
 
         reader.Read(); // Move into the cell's children (first <f>/<v>/<is> or </c>).
-        LoadCellContentXml(reader, in context, dataType, cellAddress, cellStyleValue, ws, cellsCollection, cellMetaIndex);
+        LoadCellContentXml(reader, in context, dataType, cellAddress, cellStyleValue, ws, slices, cellMetaIndex);
 
         if (styleMatchesInherited)
-            EnsureStyleForBlankCell(cellsCollection, cellAddress, cellStyleValue);
+            EnsureStyleForBlankCell(slices, cellAddress, cellStyleValue);
 
         reader.Read(); // Move past </c>.
     }
@@ -479,7 +488,7 @@ internal static class WorksheetSheetDataReader
 #pragma warning disable S107 // One parameter per cell attribute read from sheetData
     private static void LoadCellContentXml(XmlReader reader, in SheetDataReadContext context,
         CellValues dataType, Point cellAddress, XLStyleValue cellStyleValue,
-        XLWorksheet ws, XLCellsCollection cellsCollection, uint? cellMetaIndex)
+        XLWorksheet ws, in CellSlices slices, uint? cellMetaIndex)
 #pragma warning restore S107
     {
         // Positioned on the first child of <c> or on </c>. Each child is looked for in schema order,
@@ -501,17 +510,17 @@ internal static class WorksheetSheetDataReader
         var formulaInline = formula is not null || dataType == CellValues.String;
 
         var cellValueWasSet = LoadCellValueXml(reader, in context, dataType, cellAddress, cellStyleValue,
-            cellsCollection, formulaInline);
+            slices, formulaInline);
 
         // The calc engine learns that the load left formulas clean when the load ends (#504).
         if (formula is not null && cellValueWasSet)
             formula.MarkClean();
 
         if (IsMainElement(reader, "is"))
-            LoadInlineStringXml(reader, dataType, cellsCollection, cellAddress, ws);
+            LoadInlineStringXml(reader, dataType, slices, cellAddress, ws);
 
         if (context.Use1904DateSystem && dataType == CellValues.Number)
-            Adjust1904DateSystem(cellsCollection, cellAddress);
+            Adjust1904DateSystem(slices, cellAddress);
 
         // Ensure we land on </c>: skip any unrecognized trailing child elements.
         while (MoveToChildElement(reader))
@@ -525,7 +534,7 @@ internal static class WorksheetSheetDataReader
     /// <returns>Whether the cell's value was set.</returns>
     private static bool LoadCellValueXml(XmlReader reader, in SheetDataReadContext context,
         CellValues dataType, Point cellAddress, XLStyleValue cellStyleValue,
-        XLCellsCollection cellsCollection, bool formulaInline)
+        in CellSlices slices, bool formulaInline)
     {
         if (IsMainElement(reader, "v"))
         {
@@ -533,7 +542,7 @@ internal static class WorksheetSheetDataReader
             // shared-string cases that dominate a sheet.
             var text = ReadElementContentSpan(reader, context.ValueBuffer);
 
-            SetCellValue(dataType, text, cellsCollection, cellAddress, cellStyleValue, context.Worksheet,
+            SetCellValue(dataType, text, slices, cellAddress, cellStyleValue, context.Worksheet,
                 context.SharedStrings, formulaInline, context.NumberDataTypeCache);
             SkipToTag(reader);
             return true;
@@ -541,7 +550,7 @@ internal static class WorksheetSheetDataReader
 
         if (dataType == CellValues.SharedString || dataType == CellValues.String)
         {
-            cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, formulaInline);
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, formulaInline);
             return true;
         }
 
@@ -555,7 +564,7 @@ internal static class WorksheetSheetDataReader
 
         var formulaText = reader.ReadElementContentAsString(); // Reads <f> text and moves past </f>.
 
-        var formulaSlice = ws.Internals.CellsCollection.FormulaSlice;
+        var formulaSlice = ws.Internals.CellsCollection.RawSlices.FormulaSlice;
         XLCellFormula? formula = null;
         if (attrs.Type == CellFormulaValues.Normal)
         {
@@ -705,7 +714,7 @@ internal static class WorksheetSheetDataReader
     }
 
     private static void LoadInlineStringXml(XmlReader reader, CellValues dataType,
-        XLCellsCollection cellsCollection, Point cellAddress, XLWorksheet ws)
+        in CellSlices slices, Point cellAddress, XLWorksheet ws)
     {
         if (dataType != CellValues.InlineString)
         {
@@ -713,7 +722,7 @@ internal static class WorksheetSheetDataReader
             return;
         }
 
-        cellsCollection.ValueSlice.SetShareString(cellAddress, false);
+        slices.ValueSlice.SetShareString(cellAddress, false);
 
         // Rich text / phonetics are rare; reuse the SDK DOM parsing by materializing the <is>
         // subtree. ReadOuterXml emits the in-scope default namespace, so the fragment parses in
@@ -721,7 +730,7 @@ internal static class WorksheetSheetDataReader
         var inlineString = new InlineString(reader.ReadOuterXml());
         if (inlineString.Text is not null)
         {
-            cellsCollection.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(inlineString.Text.Text));
+            slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(inlineString.Text.Text));
         }
         else if (inlineString.HasChildren)
         {
@@ -730,7 +739,7 @@ internal static class WorksheetSheetDataReader
         }
         else
         {
-            cellsCollection.ValueSlice.SetCellValue(cellAddress, string.Empty);
+            slices.ValueSlice.SetCellValue(cellAddress, string.Empty);
         }
     }
 
@@ -843,17 +852,15 @@ internal static class WorksheetSheetDataReader
     /// <summary>
     /// Fast inherited style lookup using pre-cached row style. When the worksheet has no
     /// custom column styles (the common case for data sheets), returns the row style directly,
-    /// avoiding a per-cell dictionary lookup into <c>ColumnsCollection</c>.
+    /// avoiding a per-cell lookup of the column.
     /// </summary>
-    private static XLStyleValue GetInheritedStyleFast(XLWorksheet ws, XLStyleValue rowStyle, bool rowIsFormatted,
-        int column, bool hasColumnStyles)
+    private static XLStyleValue GetInheritedStyleFast(InheritedStyles inherited, XLStyleValue rowStyle,
+        bool rowIsFormatted, int column)
     {
-        if (rowIsFormatted || !hasColumnStyles)
+        if (rowIsFormatted || !inherited.HasColumnStyles)
             return rowStyle;
 
-        return ws.Internals.ColumnsCollection.TryGetValue(column, out var c)
-            ? c.StyleValue
-            : ws.StyleValue;
+        return inherited.OfColumn(column);
     }
 
     /// <summary>
@@ -917,7 +924,7 @@ internal static class WorksheetSheetDataReader
     /// </summary>
 #pragma warning disable S107 // One parameter per cell attribute needed to set the value
     internal static void SetCellValue(CellValues dataType, ReadOnlySpan<char> cellValue,
-        XLCellsCollection cellsCollection, Point cellAddress, XLStyleValue cellStyleValue,
+        in CellSlices slices, Point cellAddress, XLStyleValue cellStyleValue,
         XLWorksheet ws, SharedStringEntry[]? sharedStrings, bool inline,
         Dictionary<XLNumberFormatValue, XLDataType>? numberDataTypeCache = null)
 #pragma warning restore S107
@@ -926,17 +933,17 @@ internal static class WorksheetSheetDataReader
         // String keeps the text, so it materializes one either way. Error and Date are rare enough
         // that materializing a string for them is not worth a span-based parser.
         if (dataType == CellValues.Number)
-            SetNumberCellValue(cellValue, cellsCollection, cellAddress, cellStyleValue, inline, numberDataTypeCache);
+            SetNumberCellValue(cellValue, slices, cellAddress, cellStyleValue, inline, numberDataTypeCache);
         else if (dataType == CellValues.SharedString)
-            SetSharedStringCellValue(cellValue, cellsCollection, cellAddress, cellStyleValue, ws, sharedStrings, inline);
+            SetSharedStringCellValue(cellValue, slices, cellAddress, cellStyleValue, ws, sharedStrings, inline);
         else if (dataType == CellValues.String)
-            cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, XmlEncoder.DecodeString(cellValue.ToString()), inline);
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, XmlEncoder.DecodeString(cellValue.ToString()), inline);
         else if (dataType == CellValues.Boolean)
-            SetBooleanCellValue(cellValue, cellsCollection, cellAddress, inline);
+            SetBooleanCellValue(cellValue, slices, cellAddress, inline);
         else if (dataType == CellValues.Error)
-            SetErrorCellValue(cellValue.ToString(), cellsCollection, cellAddress, inline);
+            SetErrorCellValue(cellValue.ToString(), slices, cellAddress, inline);
         else if (dataType == CellValues.Date)
-            SetDateCellValue(cellValue.ToString(), cellsCollection, cellAddress, inline);
+            SetDateCellValue(cellValue.ToString(), slices, cellAddress, inline);
     }
 
     /// <summary>
@@ -1114,10 +1121,9 @@ internal static class WorksheetSheetDataReader
         throw new InvalidOperationException($"XML doesn't contain required attribute '{attributeName}'.");
     }
 
-    private static void ApplyRowCustomProps(in RowProperties props, XLWorksheet ws,
-        int rowIndex, StylesheetData styles)
+    private static void ApplyRowCustomProps(in RowProperties props, in SheetDataReadContext context, int rowIndex)
     {
-        var xlRow = ws.Row(rowIndex, false);
+        var xlRow = GetOrAddRow(in context, rowIndex);
 
         if (props.Height is not null)
         {
@@ -1128,7 +1134,7 @@ internal static class WorksheetSheetDataReader
         }
         else
         {
-            xlRow.SetHeightNoFlag(ws.RowHeight);
+            xlRow.SetHeightNoFlag(context.Inherited.RowHeight);
         }
 
         if (props.DyDescent is not null)
@@ -1147,21 +1153,69 @@ internal static class WorksheetSheetDataReader
             xlRow.ShowPhonetic = true;
 
         if (props.CustomFormat)
-            ApplyRowCustomFormat(xlRow, props.StyleIndex, ws, styles);
+            ApplyRowCustomFormat(xlRow, props.StyleIndex, in context);
     }
 
-    private static void ApplyRowCustomFormat(XLRow xlRow, int? styleIndex, XLWorksheet ws, StylesheetData styles)
+    /// <summary>
+    /// The row a <c>&lt;row&gt;</c> states something of, made when the sheet has none there yet. A
+    /// new row starts from <see cref="SheetDataReadContext.Inherited"/>, where
+    /// <see cref="XLWorksheet.Row(int, bool)"/> would start it from the sheet as it is now.
+    /// </summary>
+    private static XLRow GetOrAddRow(in SheetDataReadContext context, int rowIndex)
+    {
+        var rows = context.Worksheet.Internals.RawRows;
+        if (rows.TryGetValue(rowIndex, out var row))
+            return row;
+
+        XLWorksheet.ThrowIfNotRowNumber(rowIndex);
+        row = new XLRow(context.Worksheet, rowIndex, context.Inherited.SheetStyle, context.Inherited.RowHeight);
+        rows.Add(rowIndex, row);
+        return row;
+    }
+
+    private static void ApplyRowCustomFormat(XLRow xlRow, int? styleIndex, in SheetDataReadContext context)
     {
         if (styleIndex is not null)
         {
-            StyleDecoder.ApplyStyle(xlRow, styleIndex.Value, styles);
+            xlRow.InnerStyle = new XLStyle(xlRow, context.StyleCache.Resolve(styleIndex.Value));
         }
         else
         {
-            xlRow.Style = ws.Style;
+            PassSheetStyleToRow(xlRow, in context);
         }
 
         xlRow.MarkFormatted();
+    }
+
+    /// <summary>
+    /// Gives a row that states <c>customFormat</c> without a style the sheet's style, and passes it
+    /// on as <see cref="XLStylizedBase.Style"/> passes a row's style on: to each cell the row has,
+    /// and to each cell where the row meets a column with a style of its own (#1030).
+    /// </summary>
+    /// <remarks>
+    /// The columns are those of <see cref="SheetDataReadContext.Inherited"/>. Through
+    /// <see cref="XLStylizedBase.Style"/> they would be the columns the sheet has now, which the
+    /// caller may have restyled before the cells are read.
+    /// </remarks>
+    private static void PassSheetStyleToRow(XLRow xlRow, in SheetDataReadContext context)
+    {
+        var sheetStyle = context.Inherited.SheetStyle;
+        xlRow.InnerStyle = new XLStyle(xlRow, sheetStyle);
+
+        var row = xlRow.RowNumber();
+        var rowArea = new Area(row, 1, row, XLHelper.MaxColumnNumber);
+        ref readonly var slices = ref context.Worksheet.Internals.CellsCollection.RawSlices;
+        var points = new List<Point>();
+        var used = new XLCellsCollection.SlicesEnumerator(false, slices.ValueSlice.GetEnumerator(rowArea),
+            slices.FormulaSlice.GetEnumerator(rowArea), slices.StyleSlice.GetEnumerator(rowArea),
+            slices.MiscSlice.GetEnumerator(rowArea));
+        while (used.MoveNext())
+            points.Add(used.Current);
+
+        points.AddRange(context.Inherited.StyledColumns.Select(column => new Point(row, column)));
+
+        foreach (var point in points)
+            slices.StyleSlice.Set(point, sheetStyle);
     }
 
     /// <summary>
@@ -1169,11 +1223,11 @@ internal static class WorksheetSheetDataReader
     /// Must only be called for numeric serial date cells (t="n" or absent type attribute).
     /// ISO 8601 date cells (t="d") are absolute and must not be adjusted.
     /// </summary>
-    private static void Adjust1904DateSystem(XLCellsCollection cellsCollection, Point cellAddress)
+    private static void Adjust1904DateSystem(in CellSlices slices, Point cellAddress)
     {
         // The model counts dates in the 1900 date system. The serial is moved by arithmetic, not by
         // way of a DateTime, which would round it to the millisecond (#741).
-        var cellValue = cellsCollection.ValueSlice.GetCellValue(cellAddress);
+        var cellValue = slices.ValueSlice.GetCellValue(cellAddress);
         if (cellValue.Type == XLDataType.DateTime)
         {
             var fileSerial = cellValue.GetUnifiedNumber();
@@ -1182,19 +1236,19 @@ internal static class WorksheetSheetDataReader
             // A file serial near the end of the date range is past it once moved. Like any number
             // no date can be made from, it stays a number (D39), and is written back as it was.
             var value = serial.IsValidOADateNumber() ? XLCellValue.FromSerialDateTime(serial) : fileSerial;
-            cellsCollection.ValueSlice.SetCellValue(cellAddress, value);
+            slices.ValueSlice.SetCellValue(cellAddress, value);
         }
     }
 
-    private static void EnsureStyleForBlankCell(XLCellsCollection cellsCollection, Point cellAddress,
+    private static void EnsureStyleForBlankCell(in CellSlices slices, Point cellAddress,
         XLStyleValue cellStyleValue)
     {
-        var hasOtherData = cellsCollection.ValueSlice.IsUsed(cellAddress)
-                           || cellsCollection.FormulaSlice.IsUsed(cellAddress)
-                           || cellsCollection.MiscSlice.IsUsed(cellAddress);
+        var hasOtherData = slices.ValueSlice.IsUsed(cellAddress)
+                           || slices.FormulaSlice.IsUsed(cellAddress)
+                           || slices.MiscSlice.IsUsed(cellAddress);
 
         if (!hasOtherData)
-            cellsCollection.StyleSlice.SetNonDefault(cellAddress.Row, cellAddress.Column, cellStyleValue);
+            slices.StyleSlice.SetNonDefault(cellAddress.Row, cellAddress.Column, cellStyleValue);
     }
 
     private static XLCellFormula LoadSharedFormula(string formulaText, Point cellAddress,
@@ -1276,7 +1330,7 @@ internal static class WorksheetSheetDataReader
         }
     }
 
-    private static void SetNumberCellValue(ReadOnlySpan<char> cellValue, XLCellsCollection cellsCollection,
+    private static void SetNumberCellValue(ReadOnlySpan<char> cellValue, in CellSlices slices,
         Point cellAddress, XLStyleValue cellStyleValue, bool inline,
         Dictionary<XLNumberFormatValue, XLDataType>? numberDataTypeCache = null)
     {
@@ -1308,11 +1362,11 @@ internal static class WorksheetSheetDataReader
             XLDataType.TimeSpan => XLCellValue.FromSerialTimeSpan(number),
             _ => number
         };
-        cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, cellNumber, inline);
+        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, cellNumber, inline);
     }
 
 #pragma warning disable S107 // One parameter per cell attribute needed to set the value
-    private static void SetSharedStringCellValue(ReadOnlySpan<char> cellValue, XLCellsCollection cellsCollection,
+    private static void SetSharedStringCellValue(ReadOnlySpan<char> cellValue, in CellSlices slices,
         Point cellAddress, XLStyleValue cellStyleValue, XLWorksheet ws, SharedStringEntry[]? sharedStrings, bool inline)
 #pragma warning restore S107
     {
@@ -1323,54 +1377,54 @@ internal static class WorksheetSheetDataReader
             var entry = sharedStrings[sharedStringId];
             if (entry.IsRichText)
             {
-                SetRichSharedText(entry.RichText, cellsCollection, cellAddress, cellStyleValue, ws, inline);
+                SetRichSharedText(entry.RichText, slices, cellAddress, cellStyleValue, ws, inline);
 
                 // Recorded after the fact: building the runs replaces the cell's text entry once
                 // per property, and only the last one is the text the cell keeps.
                 if (!inline)
-                    cellsCollection.ValueSlice.RecordSharedTextFileIndex(cellAddress, sharedStringId);
+                    slices.ValueSlice.RecordSharedTextFileIndex(cellAddress, sharedStringId);
                 else
                     ws.Workbook.SharedStringTable.MarkFileIndicesIncomplete();
             }
             else if (!inline)
             {
-                cellsCollection.ValueSlice.SetSharedTextDuringLoad(cellAddress, entry.PlainText, sharedStringId);
+                slices.ValueSlice.SetSharedTextDuringLoad(cellAddress, entry.PlainText, sharedStringId);
             }
             else
             {
-                cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, entry.PlainText, inline);
+                slices.ValueSlice.SetCellValueDuringLoad(cellAddress, entry.PlainText, inline);
                 ws.Workbook.SharedStringTable.MarkFileIndicesIncomplete();
             }
         }
         else
         {
-            cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, inline);
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, inline);
             ws.Workbook.SharedStringTable.MarkFileIndicesIncomplete();
         }
     }
 
-    private static void SetBooleanCellValue(ReadOnlySpan<char> cellValue, XLCellsCollection cellsCollection,
+    private static void SetBooleanCellValue(ReadOnlySpan<char> cellValue, in CellSlices slices,
         Point cellAddress, bool inline)
     {
         var isTrue = cellValue.SequenceEqual("1") ||
                      cellValue.Equals("TRUE", StringComparison.OrdinalIgnoreCase);
-        cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, isTrue, inline);
+        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, isTrue, inline);
     }
 
-    private static void SetErrorCellValue(string cellValue, XLCellsCollection cellsCollection,
+    private static void SetErrorCellValue(string cellValue, in CellSlices slices,
         Point cellAddress, bool inline)
     {
         if (XLErrorParser.TryParseError(cellValue, out var error))
-            cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, error, inline);
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, error, inline);
     }
 
-    private static void SetDateCellValue(string cellValue, XLCellsCollection cellsCollection,
+    private static void SetDateCellValue(string cellValue, in CellSlices slices,
         Point cellAddress, bool inline)
     {
         var date = DateTime.ParseExact(cellValue, DateCellFormats,
             XLHelper.ParseCulture,
             DateTimeStyles.AllowLeadingWhite | DateTimeStyles.AllowTrailingWhite);
-        cellsCollection.ValueSlice.SetCellValueDuringLoad(cellAddress, date, inline);
+        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, date, inline);
     }
 
     /// <summary>
@@ -1381,18 +1435,18 @@ internal static class WorksheetSheetDataReader
     /// A cell kept inline does not take the built text: its text is not the table's to share, and
     /// it is rare.
     /// </remarks>
-    private static void SetRichSharedText(RichSharedString richString, XLCellsCollection cellsCollection,
+    private static void SetRichSharedText(RichSharedString richString, in CellSlices slices,
         Point cellAddress, XLStyleValue cellStyleValue, XLWorksheet ws, bool inline)
     {
         var font = cellStyleValue.Font.Key;
         if (!inline && richString.TryGetBuilt(font, out var built))
         {
-            cellsCollection.ValueSlice.SetRichText(cellAddress, built);
+            slices.ValueSlice.SetRichText(cellAddress, built);
             return;
         }
 
         SetCellText(new XLCell(ws, cellAddress), richString.Element);
-        if (!inline && cellsCollection.ValueSlice.GetRichText(cellAddress) is { } richText)
+        if (!inline && slices.ValueSlice.GetRichText(cellAddress) is { } richText)
             richString.AddBuilt(font, richText);
     }
 

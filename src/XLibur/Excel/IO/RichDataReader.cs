@@ -32,6 +32,8 @@ internal static class RichDataReader
         if (richValuePart is null)
             return;
 
+        context.HasRichData = true;
+
         // 1. Parse structures to find each _localImage and _error structure and the positions of its keys
         var structures = richValueStructurePart is null
             ? new Dictionary<int, StructureLayout>()

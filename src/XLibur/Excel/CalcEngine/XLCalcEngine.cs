@@ -177,6 +177,27 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     internal void BeginLoad() => _loading = true;
 
     /// <summary>
+    /// A sheet's cells are read from the file after the workbook has loaded. As in the load, a cell
+    /// the read writes is not an edit. Disposing the result puts <see cref="_loading"/> back as it
+    /// was: the read can also run inside the load.
+    /// </summary>
+    /// <remarks>
+    /// It ends without what <see cref="EndLoad"/> does. Such a sheet holds no formula, so the read
+    /// adds none to the tree or the chain and leaves none clean.
+    /// </remarks>
+    internal CellReadScope BeginCellRead()
+    {
+        var scope = new CellReadScope(this, _loading);
+        _loading = true;
+        return scope;
+    }
+
+    internal readonly struct CellReadScope(XLCalcEngine engine, bool wasLoading) : IDisposable
+    {
+        public void Dispose() => engine._loading = wasLoading;
+    }
+
+    /// <summary>
     /// A workbook has loaded. If the load left any formula clean, with the cached value Excel saved,
     /// the next edit builds the dependency tree to find the formulas it reaches.
     /// </summary>
@@ -205,6 +226,10 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     {
         foreach (var sheet in workbook.WorksheetsInternal)
         {
+            // Cells left for later hold no formula, and asking would read them now.
+            if (sheet.Internals.CellsCollection.IsPending)
+                continue;
+
             using var enumerator = sheet.Internals.CellsCollection.FormulaSlice.GetForwardEnumerator(Area.Full);
             while (enumerator.MoveNext())
             {
@@ -1288,7 +1313,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <see cref="FunctionRegistry.RegisterFunction"/> outside the registrations below, and a
     /// per-engine function would have to go somewhere other than here.
     /// </remarks>
-    private static readonly FunctionRegistry FunctionTable = GetFunctionTable();
+    private static readonly FunctionRegistry FunctionTable = new(RegisterBuiltInFunctions);
 
     /// <summary>
     /// Parses with the built-in functions and no workbook, for a check of formula text alone. The
@@ -1305,10 +1330,8 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     internal static bool TryParseWithBuiltInFunctions(string text, out FormulaRefusal refusal)
         => BuiltInParser.TryGetAst(text, isA1: true, out _, out refusal);
 
-    private static FunctionRegistry GetFunctionTable()
+    private static void RegisterBuiltInFunctions(FunctionRegistry fr)
     {
-        var fr = new FunctionRegistry();
-
         // register built-in functions (and constants)
         Engineering.Register(fr);
         Information.Register(fr);
@@ -1323,8 +1346,6 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         Financial.Register(fr);
         DynamicArray.Register(fr);
         LambdaHelpers.Register(fr);
-
-        return fr;
     }
 
     /// <summary>

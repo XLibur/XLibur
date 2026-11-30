@@ -369,6 +369,11 @@ public partial class XLWorkbook
         var workbookPart = document.WorkbookPart ?? document.AddWorkbookPart();
         var worksheets = WorksheetsInternal;
 
+        // A save of the model reads every cell: for the styles, the shared strings and the sheets.
+        // Read first, a sheet's texts are in the shared string table before any index is given out.
+        foreach (var worksheet in worksheets)
+            worksheet.Internals.CellsCollection.EnsureCells();
+
         DeleteRemovedWorksheets(workbookPart, worksheets);
 
         context.RelIdGenerator.AddExistingValues(workbookPart, this);
@@ -1237,6 +1242,37 @@ public partial class XLWorkbook
         document.PackageProperties.Keywords = Properties.Keywords;
         document.PackageProperties.Description = Properties.Comments;
         document.PackageProperties.ContentStatus = Properties.Status;
+    }
+
+    /// <summary>
+    /// The same assignments as <see cref="SetPackageProperties(OpenXmlPackage)"/>, in the same order,
+    /// on the package itself. The order decides the order of the elements in the part, and the SDK's
+    /// properties share no type with the package's.
+    /// </summary>
+    private void SetPackageProperties(PackageProperties properties)
+    {
+        var created = Properties.Created == DateTime.MinValue ? DateTime.Now : Properties.Created;
+        var modified = Properties.Modified == DateTime.MinValue ? DateTime.Now : Properties.Modified;
+        properties.Created = created;
+        properties.Modified = modified;
+
+        if (Properties.LastModifiedBy == null) properties.LastModifiedBy = "";
+        if (Properties.Author == null) properties.Creator = "";
+        if (Properties.Title == null) properties.Title = "";
+        if (Properties.Subject == null) properties.Subject = "";
+        if (Properties.Category == null) properties.Category = "";
+        if (Properties.Keywords == null) properties.Keywords = "";
+        if (Properties.Comments == null) properties.Description = "";
+        if (Properties.Status == null) properties.ContentStatus = "";
+
+        properties.LastModifiedBy = Properties.LastModifiedBy;
+        properties.Creator = Properties.Author;
+        properties.Title = Properties.Title;
+        properties.Subject = Properties.Subject;
+        properties.Category = Properties.Category;
+        properties.Keywords = Properties.Keywords;
+        properties.Description = Properties.Comments;
+        properties.ContentStatus = Properties.Status;
     }
 
     private static void SynchronizePivotTableParts(WorkbookPart workbookPart,

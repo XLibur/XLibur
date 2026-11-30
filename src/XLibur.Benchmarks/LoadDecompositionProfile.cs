@@ -35,8 +35,15 @@ namespace XLibur.Benchmarks;
 /// <para>
 /// 100,000 rows rather than <c>XLiburReadBenchmarks</c>' 250,000: the per-cell costs are the same
 /// and eight fixtures have to be built. Figures are reported per cell so they compare directly.
-/// Bytes are exact (<c>GC.GetTotalAllocatedBytes(precise: true)</c>); the elapsed column is a single
+/// Bytes are exact (<c>GC.GetAllocatedBytesForCurrentThread()</c>); the elapsed column is a single
 /// pass and must not be used to claim a change moved.
+/// </para>
+/// <para>
+/// Each fixture is loaded once before the measured load. The first load of a part size the process
+/// has not seen rents a new <see cref="System.Buffers.ArrayPool{T}"/> buffer for the inflated
+/// worksheet (<c>WorksheetPartBuffer</c>, #701), and the pool keeps it after the workbook is gone.
+/// Counted, that buffer read as per-row cost: the one-column variant showed 189.6 B per row
+/// retained against 105.4 B for the load itself. It is what the process keeps, not the workbook.
 /// </para>
 /// </remarks>
 public static class LoadDecompositionProfile
@@ -120,17 +127,22 @@ public static class LoadDecompositionProfile
         // baseline reading so it is not counted as load allocation.
         var stream = new MemoryStream(fileBytes, writable: false);
 
+        // Untimed warm-up load, so the pool buffer the part needs already exists (see remarks).
+        using (new XLWorkbook(new MemoryStream(fileBytes, writable: false)))
+        {
+        }
+
         Collect();
 #pragma warning disable S1215 // Intentionally forcing GC: retained bytes are only meaningful after one
         var retainedBefore = GC.GetTotalMemory(forceFullCollection: true);
 #pragma warning restore S1215
-        var allocatedBefore = GC.GetTotalAllocatedBytes(precise: true);
+        var allocatedBefore = GC.GetAllocatedBytesForCurrentThread();
 
         var sw = Stopwatch.StartNew();
         var workbook = new XLWorkbook(stream);
         sw.Stop();
 
-        var allocatedAfter = GC.GetTotalAllocatedBytes(precise: true);
+        var allocatedAfter = GC.GetAllocatedBytesForCurrentThread();
 
         Collect();
 #pragma warning disable S1215 // Intentionally forcing GC: retained bytes are only meaningful after one

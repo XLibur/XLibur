@@ -11,8 +11,10 @@ namespace XLibur.Benchmarks;
 /// </summary>
 /// <remarks>
 /// Mirrors the <c>OpenAmendPropertiesAndSave</c> scenario of the cross-library XLBench suite, on
-/// the same fixture. Nothing in the edit touches a worksheet, so the whole cost is the fixed price
-/// of loading an 8,000-cell sheet into the model and serialising it back out.
+/// the same fixture. Nothing in the edit reaches the model, so the load leaves the 8,000 cells of
+/// the sheet in the file's bytes and the save keeps the loaded package and writes only its core
+/// properties: the cost is loading everything but the cells, copying the package and storing one
+/// part.
 /// </remarks>
 [MemoryDiagnoser]
 [BenchmarkCategory("CI")]
@@ -59,12 +61,30 @@ public class PropertiesRoundTripBenchmarks
         return first.Length + second.Length;
     }
 
-    /// <summary>Parse only, to split the round trip between load and save.</summary>
+    /// <summary>The load alone, to split the round trip between load and save. It reads no cell.</summary>
     [Benchmark]
     public int Open()
     {
         using var wb = new XLWorkbook(new MemoryStream(_propertiesBytes));
         return wb.Worksheets.Count;
+    }
+
+    /// <summary>
+    /// The load, then a read of every cell. The load leaves the sheet's cells in the file's bytes,
+    /// so this pays for the copy of those bytes on top of reading the cells at load.
+    /// </summary>
+    [Benchmark]
+    public double OpenAndReadCells()
+    {
+        using var wb = new XLWorkbook(new MemoryStream(_propertiesBytes));
+        var sum = 0d;
+        foreach (var cell in wb.Worksheet(1).CellsUsed())
+        {
+            if (cell.DataType == XLDataType.Number)
+                sum += cell.GetDouble();
+        }
+
+        return sum;
     }
 }
 

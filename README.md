@@ -108,6 +108,9 @@ How XLibur's own benchmarks change from release to release (allocations and indi
 measured on a GitHub runner) is in
 [performance.md](https://github.com/XLibur/XLibur/blob/perf-history/docs/performance.md).
 
+Apps that load large workbooks in a batch job or on a server can load them faster with different
+garbage collector settings. See [docs/gc-settings-for-large-workbooks.md](docs/gc-settings-for-large-workbooks.md).
+
 ## Contributing
 
 Building, testing, and developer guidelines are in [CONTRIBUTING.md](CONTRIBUTING.md).

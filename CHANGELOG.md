@@ -3,6 +3,7 @@
 ## Contents
 
 - [Unreleased](#unreleased)
+- [v0.901.0](#v09010---2026-11-29)
 - [v0.900.0](#v09000---2026-11-28)
 - [v0.800.0](#v08000---2026-11-01)
 - [v0.730.0](#v07300---2026-10-26)
@@ -26,6 +27,55 @@
 - [v0.106.0](#v01060---2026-07-25)
 
 ## Unreleased
+
+### Added
+
+- **`LoadOptions.EagerLoad` has the constructor read the whole workbook, every cell included.** By default the constructor reads the package and the document properties, and the rest waits for its first use (see Performance). With `EagerLoad = true` a part or a cell that cannot be read fails `new XLWorkbook(...)`, as it did before the load waited. The load then takes as long as it did, and a save writes the workbook from the model.
+
+### ⚡ Performance
+
+- **A load reads the document properties and leaves the rest of the workbook unread until something asks for it.** The constructor copies the package and reads its core properties, company and manager. The first use of any other member of `XLWorkbook` reads the sheets, styles, shared strings and names from the copy. Loading a workbook of 8,000 numbers, setting `Properties.Title` and `Properties.Category` and saving it went from 1.01–1.03 to 0.285–0.287 ms and from 1,051 to 510 KB allocated (Ryzen 9 5950X, net10.0, three alternated runs each). A load followed by a first use takes what the load took, 0.81–0.85 ms against 0.80–0.84 ms, and allocates the copy on top, 820 KB against 762 KB. The copy is the size of the file and is released when the workbook is read or disposed. The constructor still reads the whole workbook for an encrypted or Strict file, a template, a stream that cannot seek, a package over 64 MB, a package the Open XML SDK has to repair to open, and with `LoadOptions.RecalculateAllFormulas` or `LoadOptions.EagerLoad`.
+- **Saving a loaded workbook whose model nothing reached copies the package and writes only the core properties.** Loading a workbook of 8,000 numbers, setting `Properties.Title` and `Properties.Category` and saving it went from 4.09 to 3.28–3.47 ms and from 1,318 to 925 KB allocated (i7-7820X, net10.0); the load is 3.10 ms of that. A workbook stays on this path while the caller uses only `Properties`, `Save` and `SaveAs`. Any other member of `XLWorkbook` that reaches the model, a read included, makes every later save write the model, as before.
+- **A load leaves the cells of a plain sheet unread until one of them is asked for.** The cells stay in a copy of the sheet's bytes, and the first read or write of a cell or a row of the sheet reads them all. Loading a workbook of 8,000 numbers went from 3.05–3.10 to 0.76–0.79 ms, and loading it, setting two properties and saving it from 3.27–3.32 to 0.97–1.02 ms (Ryzen 9 5950X, net10.0, three alternated runs each). The kept bytes replace the cells in memory, so the load allocates 761 KB where it allocated 635 KB, and loading the workbook and then reading every cell takes 3.58–3.70 ms where it took 3.40–3.45 ms, with 1,224 KB allocated where it was 886 KB. A sheet waits only when its part is at most 16 MB and it has no formula, inline string, comment, table or pivot table, and the workbook has no rich text among its shared strings, no cell images, and is not loaded with `LoadOptions.RecalculateAllFormulas`. The sheets of one workbook keep at most 64 MB between them. Every other sheet is read at load, as before.
+
+### Changed
+
+- **A part that cannot be read fails the first use of the workbook, not the constructor.** The constructor still refuses what is wrong with the package: a file that is not a zip archive or not a package, an `.xlsb` file, a missing workbook part, a wrong password, core properties that cannot be read. What is wrong inside `xl/workbook.xml`, the styles, the shared strings or a sheet, such as markup that is not well formed, a sheet with no name, two sheets with one name or a part with the wrong content type, is now thrown by the first member other than `Properties`, `Save` and `SaveAs` that is used, and by `Save` and `SaveAs` when they write the model. The exception is the one the constructor threw, and every later use throws it again. To have the constructor throw it, set `LoadOptions.EagerLoad`, or use the workbook once after the load: `workbook.Worksheets.Count` is enough.
+- **A save that keeps the loaded file no longer needs the stream the workbook was loaded from, or a worksheet.** It writes the copy the load took, so it works after the caller closed that stream, and a workbook made only of chartsheets, which a save of the model refuses, is saved as it was. `Save()` writes that copy over the file or stream the workbook came from. Each such save writes the core properties when they differ from the loaded ones, so a second save with nothing changed between costs what the first did.
+- **A workbook that is disposed before anything read it stays unread.** A member that reads the workbook then throws `ObjectDisposedException`.
+- **A cell that cannot be read fails the first read of its sheet, not the constructor.** A plain sheet's cells are read when one is first asked for (see Performance), so a cell with an unknown type, a reference past the last row, a number no cell can hold, or markup that is not well formed no longer stops `new XLWorkbook(...)`. The exception is the one the constructor threw. It comes from the first member that reads or writes a cell or a row of that sheet, from `SaveAs` when the save writes the model, and again from every later read or write of the sheet, which has no cells to offer. A sheet with a formula, and every sheet the load still reads, fails in the constructor as before. To find such a cell at load, read the sheet: `worksheet.LastCellUsed()` is enough. `LoadOptions.EagerLoad` reads every sheet in the constructor.
+- **A workbook that is loaded and saved with nothing but `Properties` used keeps every part of its file except the core properties, byte for byte.** Such a save used to write every part from the model, so the first save of a file from Excel respelled its styles, shared strings, `docProps/app.xml`, calculation chain and `xl/workbook.xml`, and repaired what the load had repaired, such as a sheet declared with an empty `r:id`. To have the file written from the model, set `SaveOptions.RewriteUnchangedSheets`. A save also writes the model, as before, when it changes the document type, when a save option other than `DiscardVbaProject` is not at its default, when `Properties.Company` or `Properties.Manager` changed, and after a load of a Strict or encrypted workbook or one with `LoadOptions.RecalculateAllFormulas`.
+
+## v0.901.0 - 2026-11-29
+
+### ⚡ Performance
+
+- **Opening a workbook and reading every cell allocates less and does less work.** On a 50,000 x 15 sheet (750,000 cells, the XLBench read fixture), each change below was measured on its own against the same base. Allocation is exact; times are on an i7-7820X, net10.0.
+  - A new row's cell array starts at the length of the dense row above it, so a 15-column row no longer grows its array 4, 8, 16 and throws two away. A load allocates 11.4 MB less (68.7 to 57.3 MB). A sparse row that starts in the same column as a dense row above it takes the dense row's length, which raised retained memory 0.9% on a fixture built to hit that case ([#1047](https://github.com/XLibur/XLibur/pull/1047)).
+  - `XLCell` is 32 B instead of 48 B, and `CellsUsed()` drops one iterator layer. Reading every cell allocates 11.4 MB less (`CellsUsed()` over 200,000 cells: 9.6 to 6.4 MB, about 10.8 to 7.8 ms). A cell's style facade now lives in a small cache on the worksheet and reads the cell's style each time, so a facade you hold stays correct ([#1053](https://github.com/XLibur/XLibur/pull/1053)).
+  - The shared string table is built without growth garbage when the file gives no `uniqueCount` (as ClosedXML and XLibur write it), and a cell that repeats a shared string no longer hashes the text again: 1.6 MB less per load ([#1046](https://github.com/XLibur/XLibur/pull/1046)).
+  - A worksheet part over 16 MB is inflated once instead of twice, which saved about 40 ms of an 840 ms load. Merges, hyperlinks, autofilters, conditional formats, data validation and page setup now load after the cells ([#1048](https://github.com/XLibur/XLibur/pull/1048)).
+  - `GetString()` on a whole number below 1E+15 formats it as a `long`, with the same output: number cells went from 37.1 to 31.9 ms and 9.0 to 7.4 MB ([#1054](https://github.com/XLibur/XLibur/pull/1054)).
+  - Function names are looked up ordinally instead of by culture. Parsing 50,000 formulas went from 73 to 55 ms ([#1052](https://github.com/XLibur/XLibur/pull/1052)).
+
+- **The first load in a process starts faster.** The built-in function table, the 43 OpenXML enum maps and the default font probe are now built at first use, not when a workbook is created or loaded. The first load of a one-cell workbook went from 900 to 710 ms, and from 4,140 to 3,234 JIT-compiled methods. This helps CLI tools, serverless functions and one-shot exports ([#1051](https://github.com/XLibur/XLibur/pull/1051)).
+
+- **New guide: GC settings for apps that load large workbooks.** Most of a large load's GC time is spent promoting cells that survive, and turning off concurrent GC or using server GC cut load time 11–20% in our measurements. [docs/gc-settings-for-large-workbooks.md](docs/gc-settings-for-large-workbooks.md) shows how to set them and when not to ([#1055](https://github.com/XLibur/XLibur/pull/1055)).
+
+### Changed
+
+- **With no font package installed and none registered, `new XLWorkbook()` no longer throws.** The "No font engine is available" error now comes at the first text measurement or picture. An engine set through `LoadOptions` is still checked in the constructor ([#1051](https://github.com/XLibur/XLibur/pull/1051)).
+- **Function names and column letters match ordinally, ignoring case.** Text that only a culture comparison matched, such as `SUM` with a zero-width space inside it, is now `#NAME?` in a formula and is rejected as a column letter ([#1051](https://github.com/XLibur/XLibur/pull/1051), [#1052](https://github.com/XLibur/XLibur/pull/1052)).
+
+### 🐛 Bug Fixes
+
+- **`CellsUsed(predicate)` calls the predicate once per cell.** It called it twice for each cell that matched, so a predicate with side effects or a high cost ran 15 times for 10 cells ([#1053](https://github.com/XLibur/XLibur/pull/1053)).
+
+### 🔧 Dependencies
+
+- SkiaSharp and SkiaSharp.NativeAssets.Linux.NoDependencies 4.157.0 to 4.158.0 ([#1041](https://github.com/XLibur/XLibur/pull/1041)).
+- Polyfill 11.4.5 to 12.0.0 ([#1043](https://github.com/XLibur/XLibur/pull/1043)).
+- Tests only: Microsoft.Data.SqlClient 8.0.0 on net10.0. net8.0 stays on 7.1.2, because 8.0 ships no net8.0 build ([#1042](https://github.com/XLibur/XLibur/pull/1042), [#1056](https://github.com/XLibur/XLibur/pull/1056)).
 
 ## v0.900.0 - 2026-11-28
 

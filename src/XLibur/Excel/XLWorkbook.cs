@@ -114,19 +114,52 @@ public partial class XLWorkbook : IXLWorkbook
 
     #endregion Static
 
-    internal readonly List<UnsupportedSheet> UnsupportedSheets = [];
+    internal List<UnsupportedSheet> UnsupportedSheets => Graph.UnsupportedSheets;
 
-    internal IXLGraphicEngine GraphicEngine { get; }
+    private IXLGraphicEngine? _graphicEngine;
+    private IXLFontEngine? _fontEngine;
 
-    internal IXLFontEngine FontEngine { get; }
+    internal IXLGraphicEngine GraphicEngine
+    {
+        get
+        {
+            if (_fontEngine is null)
+                CompleteEngines(DefaultFontEngineProbe.TryResolveDefault());
+
+            return _graphicEngine!;
+        }
+    }
+
+    internal IXLFontEngine FontEngine
+    {
+        get
+        {
+            if (_fontEngine is null)
+                CompleteEngines(DefaultFontEngineProbe.TryResolveDefault());
+
+            return _fontEngine!;
+        }
+    }
+
+    /// <summary>
+    /// Settles both engines from the font engine, once it is known. The default font package is probed
+    /// at the first measurement or picture, not when the workbook is built: probing it loads SkiaSharp
+    /// and four embedded fonts, and a workbook opened only to be read never measures text.
+    /// </summary>
+    private void CompleteEngines(IXLFontEngine? fontEngine)
+    {
+        _graphicEngine ??= fontEngine is not null
+            ? new DefaultGraphicEngine(fontEngine)
+            : throw new InvalidOperationException(
+                "No font engine is available. Install the XLibur.Fonts.SkiaSharp package (or XLibur.Bundle) " +
+                "for the default engine, or register one explicitly by setting LoadOptions.FontEngine / " +
+                "LoadOptions.DefaultFontEngine (e.g. SkiaSharpFontBootstrap.Register() or PinataLabsFontBootstrap.Register()).");
+        _fontEngine = fontEngine ?? (_graphicEngine as IXLFontEngine ?? new GraphicEngineFontAdapter(_graphicEngine));
+    }
 
     internal double DpiX { get; }
 
     internal double DpiY { get; }
-
-    private XLFont? _firstFont;
-
-    private int? _maxDigitWidth;
 
     /// <summary>
     /// The first font of the stylesheet (<c>&lt;fonts&gt;</c>, index 0), which Excel measures column
@@ -139,7 +172,7 @@ public partial class XLWorkbook : IXLWorkbook
     /// its fonts in order when it is saved, so its first font stays first. Only the load sets it, once
     /// (<see cref="SetFirstFont"/>).
     /// </remarks>
-    internal XLFont FirstFont => _firstFont ??= new XLFont(XLFontValue.Default.Key);
+    internal XLFont FirstFont => Graph.FirstFont ??= new XLFont(XLFontValue.Default.Key);
 
     /// <summary>
     /// Sets <see cref="FirstFont"/> to the first font of the stylesheet being loaded. It is set once,
@@ -147,23 +180,23 @@ public partial class XLWorkbook : IXLWorkbook
     /// </summary>
     internal void SetFirstFont(XLFont firstFont)
     {
-        if (_firstFont is not null || _maxDigitWidth is not null)
+        if (Graph.FirstFont is not null || Graph.MaxDigitWidth is not null)
             throw new InvalidOperationException("The first font is set once, by the load, before any column is measured.");
 
-        _firstFont = firstFont;
+        Graph.FirstFont = firstFont;
     }
 
     /// <summary>
     /// The maximum digit width of <see cref="FirstFont"/>, in whole pixels at <see cref="DpiX"/>: the
     /// unit of the column widths Excel shows and the file states.
     /// </summary>
-    internal int MaxDigitWidth => _maxDigitWidth ??= XLHelper.GetMdw(FirstFont, this);
+    internal int MaxDigitWidth => Graph.MaxDigitWidth ??= XLHelper.GetMdw(FirstFont, this);
 
-    internal XLPivotCaches PivotCachesInternal { get; }
+    internal XLPivotCaches PivotCachesInternal => Graph.PivotCaches;
 
-    internal SharedStringTable SharedStringTable { get; } = new();
+    internal SharedStringTable SharedStringTable => Graph.SharedStringTable;
 
-    internal XLInCellImageStore InCellImages { get; } = new();
+    internal XLInCellImageStore InCellImages => Graph.InCellImages;
 
     /// <summary>
     /// The loaded workbook has rich values that the load did not take over as in-cell images,
@@ -171,14 +204,14 @@ public partial class XLWorkbook : IXLWorkbook
     /// as the file had them. The save can only write the rich data of in-cell images, so an image
     /// cannot be added to such a workbook without losing the other rich values.
     /// </summary>
-    internal bool KeepsLoadedRichData { get; set; }
+    internal bool KeepsLoadedRichData { get => Graph.KeepsLoadedRichData; set => Graph.KeepsLoadedRichData = value; }
 
     /// <summary>
     /// The rich value of each error, by the 1-based vm index that names it, as the file or the last
     /// save wrote them. A cell holds an error newer than Excel 2007, such as <c>#CALC!</c>, as
     /// <c>#VALUE!</c> with such an index, and any error may have one that says more about it (#954).
     /// </summary>
-    internal IReadOnlyDictionary<uint, ErrorRichValue> ErrorRichValues { get; set; } = new Dictionary<uint, ErrorRichValue>();
+    internal IReadOnlyDictionary<uint, ErrorRichValue> ErrorRichValues { get => Graph.ErrorRichValues; set => Graph.ErrorRichValues = value; }
 
     /// <summary>
     /// Throws if an in-cell image cannot be written to this workbook. See
@@ -206,14 +239,14 @@ public partial class XLWorkbook : IXLWorkbook
 
     #endregion Nested Type : XLLoadSource
 
-    internal XLWorksheets WorksheetsInternal { get; private set; }
+    internal XLWorksheets WorksheetsInternal => Graph.Worksheets;
 
     /// <summary>
     ///   Gets an object to manipulate the worksheets.
     /// </summary>
     public IXLWorksheets Worksheets => WorksheetsInternal;
 
-    internal XLDefinedNames DefinedNamesInternal { get; }
+    internal XLDefinedNames DefinedNamesInternal => Graph.DefinedNames;
 
     /// <summary>
     ///   Gets an object to manipulate this workbook's named ranges.
@@ -223,7 +256,7 @@ public partial class XLWorkbook : IXLWorkbook
     /// <summary>
     ///   Gets an object to manipulate this workbook's theme.
     /// </summary>
-    public IXLTheme Theme { get; private set; } = null!;
+    public IXLTheme Theme => Graph.Theme;
 
     /// <summary>
     /// All pivot caches in the workbook, whether they have a pivot table or not.
@@ -234,13 +267,13 @@ public partial class XLWorkbook : IXLWorkbook
     ///   Gets or sets the default style for the workbook.
     ///   <para>All new worksheets will use this style.</para>
     /// </summary>
-    public IXLStyle Style { get; set; }
+    public IXLStyle Style { get => Graph.Style; set => Graph.Style = value; }
 
     /// <summary>
     ///   Gets or sets the default row height for the workbook.
     ///   <para>All new worksheets will use this row height.</para>
     /// </summary>
-    public double RowHeight { get; set; }
+    public double RowHeight { get => Graph.RowHeight; set => Graph.RowHeight = value; }
 
     /// <summary>
     ///   Gets or sets the default column width for the workbook.
@@ -253,17 +286,15 @@ public partial class XLWorkbook : IXLWorkbook
     /// </remarks>
     public double ColumnWidth
     {
-        get => _columnWidth ?? StandardColumnWidth;
-        set => _columnWidth = value;
+        get => Graph.ColumnWidth ?? StandardColumnWidth;
+        set => Graph.ColumnWidth = value;
     }
-
-    private double? _columnWidth;
 
     /// <summary>
     ///   The <see cref="ColumnWidth"/> set on the workbook, or <c>null</c> while it is the
     ///   <see cref="StandardColumnWidth"/>.
     /// </summary>
-    internal double? ExplicitColumnWidth => _columnWidth;
+    internal double? ExplicitColumnWidth => Graph.ColumnWidth;
 
     /// <summary>
     ///   The width Excel gives a column whose file states no width, in digits of
@@ -276,13 +307,13 @@ public partial class XLWorkbook : IXLWorkbook
     ///   Gets or sets the default page options for the workbook.
     ///   <para>All new worksheets will use these page options.</para>
     /// </summary>
-    public IXLPageSetup PageOptions { get; set; }
+    public IXLPageSetup PageOptions { get => Graph.PageOptions; set => Graph.PageOptions = value; }
 
     /// <summary>
     ///   Gets or sets the default outline options for the workbook.
     ///   <para>All new worksheets will use these outline options.</para>
     /// </summary>
-    public IXLOutline Outline { get; set; }
+    public IXLOutline Outline { get => Graph.Outline; set => Graph.Outline = value; }
 
     /// <summary>
     ///   Gets or sets the workbook's properties.
@@ -292,40 +323,40 @@ public partial class XLWorkbook : IXLWorkbook
     /// <summary>
     ///   Gets or sets the workbook's calculation mode.
     /// </summary>
-    public XLCalculateMode CalculateMode { get; set; }
+    public XLCalculateMode CalculateMode { get => Graph.CalculateMode; set => Graph.CalculateMode = value; }
 
-    public bool CalculationOnSave { get; set; }
+    public bool CalculationOnSave { get => Graph.CalculationOnSave; set => Graph.CalculationOnSave = value; }
 
-    public bool ForceFullCalculation { get; set; }
+    public bool ForceFullCalculation { get => Graph.ForceFullCalculation; set => Graph.ForceFullCalculation = value; }
 
-    public bool FullCalculationOnLoad { get; set; }
+    public bool FullCalculationOnLoad { get => Graph.FullCalculationOnLoad; set => Graph.FullCalculationOnLoad = value; }
 
-    public bool FullPrecision { get; set; }
+    public bool FullPrecision { get => Graph.FullPrecision; set => Graph.FullPrecision = value; }
 
     /// <summary>
     ///   Gets or sets the workbook's reference style.
     /// </summary>
-    public XLReferenceStyle ReferenceStyle { get; set; }
+    public XLReferenceStyle ReferenceStyle { get => Graph.ReferenceStyle; set => Graph.ReferenceStyle = value; }
 
     public IXLCustomProperties CustomProperties => CustomPropertiesInternal;
 
-    internal XLCustomProperties CustomPropertiesInternal { get; private set; }
+    internal XLCustomProperties CustomPropertiesInternal => Graph.CustomProperties;
 
-    public bool ShowFormulas { get; set; }
+    public bool ShowFormulas { get => Graph.ShowFormulas; set => Graph.ShowFormulas = value; }
 
-    public bool ShowGridLines { get; set; }
+    public bool ShowGridLines { get => Graph.ShowGridLines; set => Graph.ShowGridLines = value; }
 
-    public bool ShowOutlineSymbols { get; set; }
+    public bool ShowOutlineSymbols { get => Graph.ShowOutlineSymbols; set => Graph.ShowOutlineSymbols = value; }
 
-    public bool ShowRowColHeaders { get; set; }
+    public bool ShowRowColHeaders { get => Graph.ShowRowColHeaders; set => Graph.ShowRowColHeaders = value; }
 
-    public bool ShowRuler { get; set; }
+    public bool ShowRuler { get => Graph.ShowRuler; set => Graph.ShowRuler = value; }
 
-    public bool ShowWhiteSpace { get; set; }
+    public bool ShowWhiteSpace { get => Graph.ShowWhiteSpace; set => Graph.ShowWhiteSpace = value; }
 
-    public bool ShowZeros { get; set; }
+    public bool ShowZeros { get => Graph.ShowZeros; set => Graph.ShowZeros = value; }
 
-    public bool RightToLeft { get; set; }
+    public bool RightToLeft { get => Graph.RightToLeft; set => Graph.RightToLeft = value; }
 
     public bool DefaultShowFormulas => false;
 
@@ -341,32 +372,13 @@ public partial class XLWorkbook : IXLWorkbook
 
     public bool DefaultShowZeros => true;
 
-    public IXLFileSharing FileSharing { get; } = new XLFileSharing();
+    public IXLFileSharing FileSharing => Graph.FileSharing;
 
     public IXLPersons Persons => PersonsInternal;
 
-    internal XLPersons PersonsInternal { get; } = new();
+    internal XLPersons PersonsInternal => Graph.Persons;
 
     public bool DefaultRightToLeft => false;
-
-    private void InitializeTheme()
-    {
-        Theme = new XLTheme
-        {
-            Text1 = XLColor.FromHtml("#FF000000"),
-            Background1 = XLColor.FromHtml("#FFFFFFFF"),
-            Text2 = XLColor.FromHtml("#FF1F497D"),
-            Background2 = XLColor.FromHtml("#FFEEECE1"),
-            Accent1 = XLColor.FromHtml("#FF4F81BD"),
-            Accent2 = XLColor.FromHtml("#FFC0504D"),
-            Accent3 = XLColor.FromHtml("#FF9BBB59"),
-            Accent4 = XLColor.FromHtml("#FF8064A2"),
-            Accent5 = XLColor.FromHtml("#FF4BACC6"),
-            Accent6 = XLColor.FromHtml("#FFF79646"),
-            Hyperlink = XLColor.FromHtml("#FF0000FF"),
-            FollowedHyperlink = XLColor.FromHtml("#FF800080")
-        };
-    }
 
     /// <inheritdoc/>
     public IXLDefinedName? DefinedName(string name)
@@ -474,6 +486,18 @@ public partial class XLWorkbook : IXLWorkbook
 
     public void Save(SaveOptions options)
     {
+        // Decided before anything reads the workbook: a save that keeps the package reads none of it.
+        var originType = _loadSource == XLLoadSource.File ? GetSpreadsheetDocumentType(_originalFile!) : (SpreadsheetDocumentType?)null;
+        if (PackageToKeep(originType, options) is { } loaded)
+        {
+            if (_loadSource == XLLoadSource.File)
+                ReplaceWithKeptPackage(loaded, _originalFile!, options);
+            else
+                OverwriteWithKeptPackage(loaded, _originalStream!, options);
+
+            return;
+        }
+
         CheckForWorksheetsPresent();
         if (_loadSource == XLLoadSource.New)
             throw new InvalidOperationException("This is a new file. Please use one of the 'SaveAs' methods.");
@@ -621,10 +645,21 @@ public partial class XLWorkbook : IXLWorkbook
     public void SaveAs(string file, SaveOptions options)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
-        CheckForWorksheetsPresent();
+
+        // As in Save: decided before anything reads the workbook.
+        var loaded = IsGraphLoaded ? null : PackageToKeep(GetSpreadsheetDocumentType(file), options);
+        if (loaded is null)
+            CheckForWorksheetsPresent();
 
         var directoryName = Path.GetDirectoryName(file);
         if (!string.IsNullOrWhiteSpace(directoryName)) Directory.CreateDirectory(directoryName);
+
+        if (loaded is not null)
+        {
+            ReplaceWithKeptPackage(loaded, file, options);
+            AdoptOrigin(file);
+            return;
+        }
 
         // SaveAs states the encryption of the file it writes: a password means encrypt with it,
         // no password means write plaintext, whichever the workbook was loaded as. That asymmetry
@@ -657,9 +692,26 @@ public partial class XLWorkbook : IXLWorkbook
             SaveCopyThenReplace(file, options);
         }
 
+        AdoptOrigin(file);
+    }
+
+    /// <summary>The file a save wrote is where the next save copies the package from.</summary>
+    private void AdoptOrigin(string file)
+    {
         _loadSource = XLLoadSource.File;
         _originalFile = file;
         _originalStream = null;
+        _templateSheetSource = null;
+        ClearEncryptedOrigin();
+        KeepWhatTheSaveWrote();
+    }
+
+    /// <summary>The stream a save wrote is where the next save copies the package from.</summary>
+    private void AdoptOrigin(Stream stream)
+    {
+        _loadSource = XLLoadSource.Stream;
+        _originalStream = stream;
+        _originalFile = null;
         _templateSheetSource = null;
         ClearEncryptedOrigin();
         KeepWhatTheSaveWrote();
@@ -721,6 +773,18 @@ public partial class XLWorkbook : IXLWorkbook
 
     public void SaveAs(Stream stream, SaveOptions options)
     {
+        // As in Save: decided before anything reads the workbook.
+        if (PackageToKeep(documentType: null, options) is { } loaded)
+        {
+            if (_loadSource == XLLoadSource.Stream && _originalStream == stream)
+                OverwriteWithKeptPackage(loaded, stream, options);
+            else
+                WriteKeptPackage(loaded, stream, options);
+
+            AdoptOrigin(stream);
+            return;
+        }
+
         CheckForWorksheetsPresent();
 
         if (!string.IsNullOrEmpty(options.Password))
@@ -772,12 +836,7 @@ public partial class XLWorkbook : IXLWorkbook
             CreatePackage(stream, false, _spreadsheetDocumentType, options);
         }
 
-        _loadSource = XLLoadSource.Stream;
-        _originalStream = stream;
-        _originalFile = null;
-        _templateSheetSource = null;
-        ClearEncryptedOrigin();
-        KeepWhatTheSaveWrote();
+        AdoptOrigin(stream);
     }
 
     /// <summary>
@@ -850,7 +909,7 @@ public partial class XLWorkbook : IXLWorkbook
         // of an existing relationship", because the write path re-creates a relationship for a
         // sheet element it is also copying through. One guard hides the other. Fixing this needs
         // the relationship-writing path examined, not a wider condition here.
-        if (Worksheets.Count == 0)
+        if (WorksheetsInternal.Count == 0)
             throw new InvalidOperationException("Workbooks need at least one worksheet.");
     }
 
@@ -967,10 +1026,17 @@ public partial class XLWorkbook : IXLWorkbook
     public IEnumerable<IXLCell> Search(string searchText, CompareOptions compareOptions = CompareOptions.Ordinal,
         bool searchFormulae = false)
     {
-        foreach (var ws in WorksheetsInternal)
+        // Taken here, not when the result is first enumerated: a workbook that cannot be read says so now.
+        var worksheets = WorksheetsInternal;
+        return SearchSheets();
+
+        IEnumerable<IXLCell> SearchSheets()
         {
-            foreach (var cell in ws.Search(searchText, compareOptions, searchFormulae))
-                yield return cell;
+            foreach (var ws in worksheets)
+            {
+                foreach (var cell in ws.Search(searchText, compareOptions, searchFormulae))
+                    yield return cell;
+            }
         }
     }
 
@@ -981,7 +1047,7 @@ public partial class XLWorkbook : IXLWorkbook
     /// this is always <see cref="XLLoadSource.Stream"/> over a package held in memory, because the
     /// container the workbook actually came from is a compound file rather than a package.
     /// </summary>
-    private XLLoadSource _loadSource = XLLoadSource.New;
+    private XLLoadSource _loadSource;
 
     private string? _originalFile;
     private Stream? _originalStream;
@@ -1023,6 +1089,14 @@ public partial class XLWorkbook : IXLWorkbook
     internal IO.Encryption.IWorkbookEncryptor Encryptor { get; set; } =
         IO.Encryption.WorkbookEncryptor.Default;
 
+    /// <summary>
+    /// <see cref="LoadOptions.RecalculateAllFormulas"/>: the constructor calculates every formula as
+    /// soon as the load ends, so the load leaves no sheet's cells unread.
+    /// </summary>
+    private readonly bool _recalculatesAtLoad;
+
+    private readonly bool _eagerLoad;
+
     #endregion Fields
 
     #region Constructor
@@ -1036,9 +1110,10 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     internal XLWorkbook(string file, bool asTemplate)
-        : this(new LoadOptions())
+        : this(new LoadOptions(), XLLoadSource.New)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
+        StartEmptyGraph();
         LoadSheetsFromTemplate(file);
         SharedStringTable.TrimExcess();
     }
@@ -1053,7 +1128,7 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     public XLWorkbook(string file, LoadOptions loadOptions)
-        : this(loadOptions)
+        : this(loadOptions, XLLoadSource.File)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
         _spreadsheetDocumentType = GetSpreadsheetDocumentType(file);
@@ -1069,12 +1144,16 @@ public partial class XLWorkbook : IXLWorkbook
             _originalStream = decrypted;
             _encryptionPassword = loadOptions.Password;
             _encryptedFile = file;
+            StartEmptyGraph();
             Load(decrypted);
         }
         else
         {
-            _loadSource = XLLoadSource.File;
             _originalFile = file;
+            if (TryDeferGraph(loadOptions, stream: null, file))
+                return;
+
+            StartEmptyGraph();
             Load(file);
         }
 
@@ -1106,10 +1185,9 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     public XLWorkbook(Stream stream, LoadOptions loadOptions)
-        : this(loadOptions)
+        : this(loadOptions, XLLoadSource.Stream)
     {
         ArgumentNullException.ThrowIfNull(stream);
-        _loadSource = XLLoadSource.Stream;
 
         // A seekable stream can be sniffed for the compound file signature that marks an encrypted
         // workbook. One that isn't can only be an ordinary package, and is passed straight through
@@ -1126,6 +1204,10 @@ public partial class XLWorkbook : IXLWorkbook
         else
             _originalStream = stream;
 
+        if (TryDeferGraph(loadOptions, _originalStream, file: null))
+            return;
+
+        StartEmptyGraph();
         Load(_originalStream);
         SharedStringTable.TrimExcess();
 
@@ -1134,49 +1216,33 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     public XLWorkbook(LoadOptions loadOptions)
+        : this(loadOptions, XLLoadSource.New)
+    {
+        StartEmptyGraph();
+    }
+
+    /// <summary>
+    /// What every workbook has before it has a model: a new workbook starts an empty one, and a
+    /// load reads one, in the constructor or when something first asks for it.
+    /// </summary>
+    private XLWorkbook(LoadOptions loadOptions, XLLoadSource loadSource)
     {
         ArgumentNullException.ThrowIfNull(loadOptions);
 
+        _loadSource = loadSource;
+        _recalculatesAtLoad = loadOptions.RecalculateAllFormulas;
+        _eagerLoad = loadOptions.EagerLoad;
         DpiX = loadOptions.Dpi.X;
         DpiY = loadOptions.Dpi.Y;
         var explicitGraphic = loadOptions.GraphicEngine;
         var fontEngine = loadOptions.FontEngine
                          ?? (explicitGraphic as IXLFontEngine)
-                         ?? LoadOptions.DefaultFontEngine
-                         ?? DefaultFontEngineProbe.TryResolveDefault();
-        GraphicEngine = explicitGraphic
-                        ?? LoadOptions.DefaultGraphicEngine
-                        ?? (fontEngine is not null
-                            ? new DefaultGraphicEngine(fontEngine)
-                            : throw new InvalidOperationException(
-                                "No font engine is available. Install the XLibur.Fonts.SkiaSharp package (or XLibur.Bundle) " +
-                                "for the default engine, or register one explicitly by setting LoadOptions.FontEngine / " +
-                                "LoadOptions.DefaultFontEngine (e.g. SkiaSharpFontBootstrap.Register() or PinataLabsFontBootstrap.Register())."));
-        FontEngine = fontEngine
-                     ?? (GraphicEngine as IXLFontEngine ?? new GraphicEngineFontAdapter(GraphicEngine));
-        Protection = new XLWorkbookProtection(DefaultProtectionAlgorithm);
+                         ?? LoadOptions.DefaultFontEngine;
+        _graphicEngine = explicitGraphic ?? LoadOptions.DefaultGraphicEngine;
+        if (fontEngine is not null)
+            CompleteEngines(fontEngine);
         DefaultRowHeight = 15;
-        Style = new XLStyle(null!, DefaultStyle);
-        RowHeight = DefaultRowHeight;
-        PageOptions = DefaultPageOptions;
-        Outline = DefaultOutline;
         Properties = new XLWorkbookProperties();
-        CalculateMode = XLCalculateMode.Default;
-        ReferenceStyle = XLReferenceStyle.Default;
-        InitializeTheme();
-        ShowFormulas = DefaultShowFormulas;
-        ShowGridLines = DefaultShowGridLines;
-        ShowOutlineSymbols = DefaultShowOutlineSymbols;
-        ShowRowColHeaders = DefaultShowRowColHeaders;
-        ShowRuler = DefaultShowRuler;
-        ShowWhiteSpace = DefaultShowWhiteSpace;
-        ShowZeros = DefaultShowZeros;
-        RightToLeft = DefaultRightToLeft;
-        WorksheetsInternal = new XLWorksheets(this);
-        DefinedNamesInternal = new XLDefinedNames(this);
-        PivotCachesInternal = new XLPivotCaches(this);
-        CustomPropertiesInternal = new XLCustomProperties(this);
-        ShapeIdManager = new XLIdManager();
     }
 
     #endregion Constructor
@@ -1231,7 +1297,7 @@ public partial class XLWorkbook : IXLWorkbook
         return retVal;
     }
 
-    internal XLIdManager ShapeIdManager { get; private set; }
+    internal XLIdManager ShapeIdManager { get => Graph.ShapeIdManager; private set => Graph.ShapeIdManager = value; }
 
     public void Dispose()
     {
@@ -1244,7 +1310,14 @@ public partial class XLWorkbook : IXLWorkbook
         if (!disposing)
             return;
 
-        Worksheets.ForEach(w => ((XLWorksheet)w).Cleanup(workbookDisposing: true));
+        if (CloseGraph() is null)
+        {
+            _calcEngine = null;
+            return;
+        }
+
+        foreach (var worksheet in WorksheetsInternal)
+            worksheet.Cleanup(workbookDisposing: true);
 
         // Release calc engine and its heavy structures (DependencyTree,
         // CalculationChain, ExpressionCache, ArrayPool buffers).
@@ -1258,7 +1331,7 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
 
-    public bool Use1904DateSystem { get; set; }
+    public bool Use1904DateSystem { get => Graph.Use1904DateSystem; set => Graph.Use1904DateSystem = value; }
 
     public XLWorkbook SetUse1904DateSystem()
     {
@@ -1336,6 +1409,7 @@ public partial class XLWorkbook : IXLWorkbook
     {
         // Recursive, as IXLWorksheet.Evaluate and a cell read are: a dirty cell the expression reads
         // is calculated first. Without it the engine's internal pending signal escaped (D57).
+        ReadWorkbook();
         return CalcEngine.EvaluateFormula(expression, this, recursive: true).ToCellValue();
     }
 
@@ -1393,18 +1467,16 @@ public partial class XLWorkbook : IXLWorkbook
         return new XLCalcEngine(CultureInfo.CurrentCulture).EvaluateFormula(expression).ToCellValue();
     }
 
-    private string? _author;
-
     public string Author
     {
-        get => _author ??= Environment.UserName;
+        get => Graph.Author;
         set
         {
-            var current = Author;
+            var current = Graph.Author;
             foreach (var worksheet in WorksheetsInternal)
                 worksheet.PinInheritedAuthor(current);
 
-            _author = value;
+            Graph.Author = value;
         }
     }
 
@@ -1458,8 +1530,8 @@ public partial class XLWorkbook : IXLWorkbook
 
     internal XLWorkbookProtection Protection
     {
-        get;
-        set => field = value.Clone().CastTo<XLWorkbookProtection>();
+        get => Graph.Protection;
+        set => Graph.Protection = value.Clone().CastTo<XLWorkbookProtection>();
     }
 
     public IXLWorkbookProtection Protect(Algorithm algorithm = DefaultProtectionAlgorithm)
