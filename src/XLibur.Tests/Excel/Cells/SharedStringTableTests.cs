@@ -95,6 +95,65 @@ public class SharedStringTableTests
     }
 
     [Test]
+    public async Task Texts_added_and_freed_in_any_order_keep_one_id_each()
+    {
+        var sst = new SharedStringTable();
+        var model = new System.Collections.Generic.Dictionary<(string Text, bool Inline), (int Id, int Refs)>();
+        var random = new Random(7);
+        var mismatches = 0;
+        for (var step = 0; step < 40_000; step++)
+        {
+            if (step == 20_000)
+                sst.TrimExcess();
+
+            var key = ($"t{random.Next(3_000)}", random.Next(4) == 0);
+            if (random.Next(3) > 0 || !model.TryGetValue(key, out var known))
+            {
+                var id = sst.IncreaseRef(key.Item1, key.Item2);
+                var refs = 1;
+                if (model.TryGetValue(key, out var existing))
+                {
+                    if (existing.Id != id)
+                        mismatches++;
+                    refs = existing.Refs + 1;
+                }
+
+                model[key] = (id, refs);
+            }
+            else
+            {
+                sst.DecreaseRef(known.Id);
+                if (known.Refs == 1)
+                    model.Remove(key);
+                else
+                    model[key] = (known.Id, known.Refs - 1);
+            }
+        }
+
+        await Assert.That(mismatches).IsEqualTo(0);
+        await Assert.That(sst.Count).IsEqualTo(model.Count);
+        await Assert.That(model.Values.Select(v => v.Id).Distinct().Count()).IsEqualTo(model.Count);
+        foreach (var ((text, _), (id, _)) in model)
+            await Assert.That(sst[id]).IsEqualTo(text);
+    }
+
+    [Test]
+    public async Task Adding_many_texts_allocates_the_table_and_its_index_once_per_text()
+    {
+        const int textCount = 20_000;
+        const int ceilingBytesPerText = 150;
+        var texts = Enumerable.Range(0, textCount).Select(i => $"Item {i}").ToArray();
+        var sst = new SharedStringTable();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        foreach (var text in texts)
+            sst.IncreaseRef(text, false);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        await Assert.That(allocated / textCount).IsLessThanOrEqualTo(ceilingBytesPerText);
+    }
+
+    [Test]
     public async Task Texts_loaded_from_a_file_are_mapped_in_the_file_order_before_new_texts()
     {
         var sst = new SharedStringTable();

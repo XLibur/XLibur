@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Numerics;
 using XLibur.Excel.RichText;
 
 namespace XLibur.Excel;
@@ -23,9 +24,22 @@ internal sealed class SharedStringTable
     private readonly List<int> _freeIds = new();
 
     /// <summary>
-    /// text -&gt; id
+    /// Text -&gt; id, chained through the ids of <see cref="_table"/> so a text is held once.
+    /// Slot b holds one more than the first id whose text hashes to bucket b, or 0.
+    /// The length is a power of two, at least the number of linked ids.
     /// </summary>
-    private readonly Dictionary<Text, int> _reverseDict = new();
+    private int[] _buckets = [];
+
+    /// <summary>
+    /// Slot i holds the hash of the text with id i and the next id in its bucket. Only ids
+    /// that hold a text are linked.
+    /// </summary>
+    private Link[] _links = [];
+
+    /// <summary>
+    /// 32 minus the base-2 logarithm of the length of <see cref="_buckets"/>.
+    /// </summary>
+    private int _bucketShift;
 
     /// <summary>
     /// Set when a cell was loaded from the file's shared string table without its text recording
@@ -53,7 +67,8 @@ internal sealed class SharedStringTable
     {
         _table.Clear();
         _freeIds.Clear();
-        _reverseDict.Clear();
+        _buckets = [];
+        _links = [];
     }
 
     /// <summary>
@@ -64,7 +79,8 @@ internal sealed class SharedStringTable
     internal void BeginLoad(int fileTextCount)
     {
         _table.EnsureCapacity(fileTextCount);
-        _reverseDict.EnsureCapacity(fileTextCount);
+        if (fileTextCount > _links.Length)
+            ResizeIndex(fileTextCount);
         _idsByFileIndex = new int[fileTextCount];
     }
 
@@ -75,7 +91,7 @@ internal sealed class SharedStringTable
     {
         _idsByFileIndex = null;
         _table.TrimExcess();
-        _reverseDict.TrimExcess();
+        ResizeIndex(_table.Count);
         _freeIds.TrimExcess();
     }
 
@@ -135,9 +151,9 @@ internal sealed class SharedStringTable
         }
 
         // A freed entry forgets its file index with its text: the id may be reused for another text.
+        UnlinkId(id);
         _table[id] = new Entry(Text.Empty, 0);
         _freeIds.Add(id);
-        _reverseDict.Remove(entry.Text);
     }
 
     /// <summary>
@@ -328,10 +344,12 @@ internal sealed class SharedStringTable
 
     private int IncreaseTextRef(Text text)
     {
-        if (!_reverseDict.TryGetValue(text, out var id))
+        var hash = text.GetHashCode();
+        var id = FindId(text, hash);
+        if (id < 0)
         {
             id = AddText(text);
-            _reverseDict.Add(text, id);
+            LinkId(id, hash);
             return id;
         }
 
@@ -339,6 +357,63 @@ internal sealed class SharedStringTable
         _table[id] = new Entry(entry.Text, entry.RefCount + 1, entry.FileIndex);
         return id;
     }
+
+    private int FindId(Text text, int hash)
+    {
+        if (_buckets.Length == 0)
+            return -1;
+
+        for (var id = _buckets[BucketOf(hash)] - 1; id >= 0; id = _links[id].NextPlusOne - 1)
+        {
+            if (_links[id].Hash == hash && _table[id].Text.Equals(text))
+                return id;
+        }
+
+        return -1;
+    }
+
+    private void LinkId(int id, int hash)
+    {
+        if (id >= _links.Length)
+            ResizeIndex(Math.Max(4, _links.Length * 2));
+
+        ref var head = ref _buckets[BucketOf(hash)];
+        _links[id] = new Link { Hash = hash, NextPlusOne = head };
+        head = id + 1;
+    }
+
+    private void UnlinkId(int id)
+    {
+        ref var next = ref _buckets[BucketOf(_links[id].Hash)];
+        while (next - 1 != id)
+            next = ref _links[next - 1].NextPlusOne;
+
+        next = _links[id].NextPlusOne;
+    }
+
+    /// <summary>
+    /// Rebuilds the index with room for ids below <paramref name="capacity"/>, keeping every link.
+    /// </summary>
+    private void ResizeIndex(int capacity)
+    {
+        var oldBuckets = _buckets;
+        var oldLinks = _links;
+        var bucketCount = (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(capacity, 2));
+        _buckets = new int[bucketCount];
+        _links = new Link[capacity];
+        _bucketShift = 32 - BitOperations.Log2((uint)bucketCount);
+
+        foreach (var head in oldBuckets)
+        {
+            for (var id = head - 1; id >= 0; id = oldLinks[id].NextPlusOne - 1)
+                LinkId(id, oldLinks[id].Hash);
+        }
+    }
+
+    /// <summary>
+    /// Fibonacci hashing, so a text hash with poor low bits still spreads over the buckets.
+    /// </summary>
+    private int BucketOf(int hash) => (int)(((uint)hash * 2654435769u) >> _bucketShift);
 
     private int AddText(Text text)
     {
@@ -394,6 +469,16 @@ internal sealed class SharedStringTable
                 return ((Value is not null ? Value.GetHashCode() : 0) * 397) ^ Inline.GetHashCode();
             }
         }
+    }
+
+    private struct Link
+    {
+        internal int Hash;
+
+        /// <summary>
+        /// One more than the next id in the bucket, or 0 at the end of the bucket.
+        /// </summary>
+        internal int NextPlusOne;
     }
 
     [DebuggerDisplay("{Text.Value}:{RefCount} (Shared:{!Text.Inline})")]
