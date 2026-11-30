@@ -5,39 +5,22 @@ using System.IO;
 using System.Text;
 using System.Text.Unicode;
 using System.Xml;
+using XLibur.Excel.Coordinates;
 using XLibur.Excel.RichText;
 using static XLibur.Excel.IO.OpenXmlConst;
 
 namespace XLibur.Excel.IO;
 
 /// <summary>
-/// Writes the content of <c>&lt;sheetData&gt;</c> as UTF-8 straight into the part stream, the same
-/// bytes the <see cref="XmlWriter"/> that writes the rest of the part would produce.
+/// Writes a <c>&lt;sheetData&gt;</c> element: its start and end tags through the part's
+/// <see cref="XmlWriter"/>, and its rows and cells as UTF-8 straight into the stream that writer
+/// writes to, byte for byte what the writer would have written.
 /// </summary>
-/// <remarks>
-/// Created once the <see cref="XmlWriter"/> has written the <c>&lt;sheetData&gt;</c> start tag. The
-/// first write closes that tag through the writer and drains it into the stream, and from there
-/// bytes are buffered here and written to the stream in large blocks. <see cref="Finish"/> writes
-/// what is left, after which the writer can write the end tag. A sheet with no rows never starts,
-/// so the writer closes the element as <c>&lt;sheetData /&gt;</c> as before.
-/// <para>
-/// Text is written as <see cref="XmlWriter"/> writes it with <see cref="PartXmlWriter"/>'s
-/// settings: <c>&amp;</c>, <c>&lt;</c> and <c>&gt;</c> are escaped, and every other character
-/// that writer passes through unchanged is encoded here. Text holding anything else (a line break,
-/// a control character, a surrogate, U+FFFE or U+FFFF) is rendered by a scratch writer with the
-/// same settings, so line breaks become <see cref="Environment.NewLine"/> and an invalid
-/// character throws the same exception. Rich text is rendered the same way.
-/// </para>
-/// </remarks>
 internal sealed class Utf8SheetDataWriter : IDisposable
 {
-    private const int BufferSize = 64 * 1024;
+    internal const int BufferSize = 64 * 1024;
 
-    /// <summary>The longest number this writes: a <c>double</c> in "R" or "G15" form is 24 chars.</summary>
     private const int MaxNumberLength = 32;
-
-    /// <summary>The local names of <see cref="Element"/>, in its order.</summary>
-    private static readonly string[] LocalNames = ["row", "c", "v", "f", "is", "t"];
 
     private static readonly SearchValues<char> TextEscapes = SearchValues.Create("&<>");
 
@@ -50,7 +33,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     private static readonly SearchValues<char> TextNeedsWriter = SearchValues.Create(
         "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000A\u000B\u000C\u000D\u000E\u000F" +
         "\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F" +
-        Surrogates() + "￾￿");
+        Surrogates() + (char)0xFFFE + (char)0xFFFF);
 
     private readonly XmlWriter _xml;
     private readonly Stream _output;
@@ -65,22 +48,23 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     private byte[]? _x14AcQualifier;
     private ScratchWriter? _scratch;
 
-    /// <param name="xml">The writer of the part, with the <c>&lt;sheetData&gt;</c> start tag just written.</param>
-    /// <param name="output">The stream <paramref name="xml"/> writes into. It is flushed once, when the
-    /// first row starts, so it must be one whose flush does not change what it holds.</param>
+    /// <summary>Writes the <c>&lt;sheetData&gt;</c> start tag.</summary>
+    /// <param name="xml">The part's writer.</param>
+    /// <param name="output">The stream <paramref name="xml"/> writes to. It is flushed when the first
+    /// row starts, so its flush must not change what it holds.</param>
     internal Utf8SheetDataWriter(XmlWriter xml, Stream output)
     {
         _xml = xml;
         _output = output;
-        _prefix = xml.LookupPrefix(Main2006SsNs)
-                  ?? throw new InvalidOperationException("The sheetData element is not in the main namespace.");
+        xml.WriteStartElement("sheetData", Main2006SsNs);
+        _prefix = xml.LookupPrefix(Main2006SsNs)!;
 
         var qualifier = _prefix.Length == 0 ? string.Empty : _prefix + ":";
-        _startTags = Array.ConvertAll(LocalNames, name => Encoding.ASCII.GetBytes("<" + qualifier + name));
-        _endTags = Array.ConvertAll(LocalNames, name => Encoding.ASCII.GetBytes("</" + qualifier + name + ">"));
+        var elements = Enum.GetValues<Element>();
+        _startTags = Array.ConvertAll(elements, e => Encoding.ASCII.GetBytes("<" + qualifier + LocalName(e)));
+        _endTags = Array.ConvertAll(elements, e => Encoding.ASCII.GetBytes("</" + qualifier + LocalName(e) + ">"));
     }
 
-    /// <summary>The elements of <c>&lt;sheetData&gt;</c> this writes.</summary>
     internal enum Element
     {
         Row,
@@ -98,10 +82,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         _startTagOpen = true;
     }
 
-    /// <summary>
-    /// Ends <paramref name="element"/>, as <c>/&gt;</c> when nothing was written into it, as the
-    /// <see cref="XmlWriter"/> does.
-    /// </summary>
     internal void EndElement(Element element)
     {
         if (_startTagOpen)
@@ -135,30 +115,33 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         Append((byte)'"');
     }
 
+    /// <summary>
+    /// An attribute holding a reference, an index or a fixed word, which are printable ASCII.
+    /// </summary>
     internal void Attribute(ReadOnlySpan<byte> name, string value)
     {
-        AttributeStart(name);
         if (value.AsSpan().IndexOfAnyExceptInRange(' ', '~') >= 0)
-            Append(Scratch.AttributeValue(value));
-        else
-            AppendEscaped(value, AttributeEscapes);
+            throw new ArgumentException($"'{value}' is not printable ASCII.", nameof(value));
 
-        Append((byte)'"');
-    }
-
-    /// <summary>
-    /// An attribute whose value is ASCII that needs no escaping, such as a cell reference.
-    /// </summary>
-    internal void AsciiAttribute(ReadOnlySpan<byte> name, ReadOnlySpan<char> value)
-    {
         AttributeStart(name);
-        Reserve(value.Length);
-        Encoding.ASCII.GetBytes(value, _buffer.AsSpan(_length));
-        _length += value.Length;
+        AppendEscaped(value, AttributeEscapes);
         Append((byte)'"');
     }
 
-    /// <summary>The <c>spans</c> attribute of a row, <c>1:</c> to <paramref name="maxColumn"/>.</summary>
+    /// <summary>The <c>r</c> attribute of a cell.</summary>
+    internal void ReferenceAttribute(Point point)
+    {
+        AttributeStart("r"u8);
+        Span<char> reference = stackalloc char[CellXmlWriter.CellRefBufferLength];
+        var length = point.Format(reference);
+        Reserve(length);
+        for (var i = 0; i < length; i++)
+            _buffer[_length + i] = (byte)reference[i];
+
+        _length += length;
+        Append((byte)'"');
+    }
+
     internal void SpansAttribute(int maxColumn)
     {
         AttributeStart("spans"u8);
@@ -167,7 +150,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         Append((byte)'"');
     }
 
-    /// <summary>An attribute in the <c>x14ac</c> namespace, which the part's root declares.</summary>
     internal void X14AcAttribute(ReadOnlySpan<byte> name, double value, string format)
     {
         _x14AcQualifier ??= Encoding.ASCII.GetBytes(
@@ -196,7 +178,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         AppendNumber(value, format);
     }
 
-    /// <summary>Element text, escaped as <see cref="XmlWriter.WriteString"/> escapes it.</summary>
     internal void Text(string text)
     {
         CloseStartTag();
@@ -206,7 +187,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
             AppendEscaped(text, TextEscapes);
     }
 
-    /// <summary>The runs, phonetic runs and phonetic properties of a rich text, inside its open parent.</summary>
     internal void RichText(XLImmutableRichText richText, XLWorkbook.SaveContext context)
     {
         var elements = Scratch.RichText(richText, context);
@@ -217,14 +197,11 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         Append(elements);
     }
 
-    /// <summary>Writes what is buffered to the part, so the <see cref="XmlWriter"/> can go on.</summary>
-    internal void Finish()
+    /// <summary>Writes out the rows and cells and the <c>&lt;sheetData&gt;</c> end tag.</summary>
+    internal void End()
     {
-        if (_length == 0)
-            return;
-
-        _output.Write(_buffer, 0, _length);
-        _length = 0;
+        WriteBuffer();
+        _xml.WriteEndElement();
     }
 
     public void Dispose()
@@ -233,6 +210,16 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         _buffer = [];
         _scratch?.Dispose();
     }
+
+    private static string LocalName(Element element) => element switch
+    {
+        Element.Row => "row",
+        Element.C => "c",
+        Element.V => "v",
+        Element.F => "f",
+        Element.Is => "is",
+        _ => "t",
+    };
 
     private ScratchWriter Scratch => _scratch ??= new ScratchWriter(_prefix);
 
@@ -272,7 +259,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         }
     }
 
-    /// <summary>Text with no surrogate, so every char is at most three bytes.</summary>
     private void AppendUtf8(ReadOnlySpan<char> text)
     {
         Reserve(text.Length * 3);
@@ -314,10 +300,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         _length += bytes.Length;
     }
 
-    /// <summary>
-    /// Makes room for <paramref name="count"/> bytes: writes the buffer out when it is full, and
-    /// grows it only for text longer than the buffer.
-    /// </summary>
     private void Reserve(int count)
     {
         if (!_started)
@@ -332,12 +314,18 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         if (_buffer.Length - _length >= count)
             return;
 
-        Finish();
+        WriteBuffer();
         if (_buffer.Length >= count)
             return;
 
         ArrayPool<byte>.Shared.Return(_buffer);
         _buffer = ArrayPool<byte>.Shared.Rent(count);
+    }
+
+    private void WriteBuffer()
+    {
+        _output.Write(_buffer, 0, _length);
+        _length = 0;
     }
 
     private static string Surrogates()
@@ -359,9 +347,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         private readonly MemoryStream _stream = new();
         private readonly XmlWriter _xml;
 
-        /// <summary>The length of <c>&lt;x:_ v="</c>, before an attribute value.</summary>
-        private readonly int _attributeValueStart;
-
         internal ScratchWriter(string prefix)
         {
             _xml = PartXmlWriter.Create(_stream, closeOutput: false);
@@ -369,7 +354,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
             _xml.WriteString(string.Empty);
             _xml.Flush();
             _stream.SetLength(0);
-            _attributeValueStart = (prefix.Length == 0 ? 0 : prefix.Length + 1) + "<_ v=\"".Length;
         }
 
         internal ReadOnlySpan<byte> Text(string text)
@@ -384,18 +368,8 @@ internal sealed class Utf8SheetDataWriter : IDisposable
             return Take();
         }
 
-        internal ReadOnlySpan<byte> AttributeValue(string value)
-        {
-            _xml.WriteStartElement("_", Main2006SsNs);
-            _xml.WriteAttributeString("v", value);
-            _xml.WriteEndElement();
-            var element = Take();
-            return element[_attributeValueStart..^"\" />".Length];
-        }
-
         public void Dispose() => _xml.Dispose();
 
-        /// <summary>What was written since the last call. Valid until the next write.</summary>
         private ReadOnlySpan<byte> Take()
         {
             _xml.Flush();

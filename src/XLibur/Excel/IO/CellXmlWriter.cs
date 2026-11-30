@@ -1,5 +1,6 @@
 using System;
 using System.Xml;
+using XLibur.Excel.Coordinates;
 using XLibur.Extensions;
 using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
@@ -33,11 +34,6 @@ internal static class CellXmlWriter
     /// for <c>=2.8/0.1</c>); "G15" stopped at 15 and changed the value (#741).
     /// </summary>
     internal const string NumberFormat = XmlWriterExtensions.RoundTripNumberFormat;
-
-    /// <summary>
-    /// The format of a measure such as a row height, as <see cref="XmlWriterExtensions"/> writes one.
-    /// </summary>
-    internal const string MeasureFormat = "G15";
 
     /// <summary>
     /// The first serial date after the 1900 date system's phantom 29 February 1900 (serial 60), as
@@ -114,13 +110,11 @@ internal static class CellXmlWriter
     /// <summary>
     /// Open a <c>&lt;c&gt;</c> element with its reference, style (unless 0) and type attributes. The
     /// element is left open so the caller can add optional attributes and the value.
-    /// <c>reference</c> holds the cell reference as written by <c>Point.Format</c>.
     /// </summary>
-    internal static void WriteCellStart(Utf8SheetDataWriter w, ReadOnlySpan<char> reference, string? dataType,
-        uint styleId)
+    internal static void WriteCellStart(Utf8SheetDataWriter w, Point point, string? dataType, uint styleId)
     {
         w.StartElement(Element.C);
-        w.AsciiAttribute("r"u8, reference);
+        w.ReferenceAttribute(point);
 
         // Style 0 is what a missing s means, and Excel does not write it.
         if (styleId != 0)
@@ -211,7 +205,6 @@ internal static class CellXmlWriter
         w.EndElement(Element.T);
     }
 
-    /// <inheritdoc cref="WriteTextElement(Utf8SheetDataWriter, string)"/>
     internal static void WriteTextElement(XmlWriter w, string text)
     {
         w.WriteStartElement("t", Main2006SsNs);

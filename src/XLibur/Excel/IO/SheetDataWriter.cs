@@ -15,28 +15,13 @@ namespace XLibur.Excel.IO;
 
 internal static class SheetDataWriter
 {
-    /// <summary>
-    /// Writes <c>&lt;sheetData&gt;</c>. Its start and end tags go through <paramref name="xml"/>, and
-    /// the rows and cells as UTF-8 straight into <paramref name="output"/>, the stream it writes to.
-    /// </summary>
     internal static void StreamSheetData(XmlWriter xml, Stream output, XLWorksheet xlWorksheet, SaveContext context,
         SaveOptions options)
     {
         var maxColumn = GetMaxColumn(xlWorksheet);
 
-        xml.WriteStartElement("sheetData", Main2006SsNs);
-        using (var w = new Utf8SheetDataWriter(xml, output))
-        {
-            WriteRowsAndCells(w, xlWorksheet, maxColumn, context, options);
-            w.Finish();
-        }
+        using var w = new Utf8SheetDataWriter(xml, output);
 
-        xml.WriteEndElement(); // SheetData
-    }
-
-    private static void WriteRowsAndCells(Utf8SheetDataWriter w, XLWorksheet xlWorksheet, int maxColumn,
-        SaveContext context, SaveOptions options)
-    {
         // Evaluating a dirty dynamic-array formula spills into its footprint, which both creates the
         // cells the write loop has to visit and sets the Range that identifies them. Left to the
         // per-cell evaluation below, a spill triggered part-way through the pass would land behind
@@ -54,7 +39,6 @@ internal static class SheetDataWriter
         var cellCtx = new CellWriteContext
         {
             CellsCollection = xlWorksheet.Internals.CellsCollection,
-            CellRef = new char[CellXmlWriter.CellRefBufferLength],
             SaveContext = context,
             SaveOptions = options,
             CachedResultFormulas = cachedResultFormulas,
@@ -99,6 +83,8 @@ internal static class SheetDataWriter
             w.EndElement(Element.Row);
 
         WriteTrailingRows(w, rows, rowState.RowPropIndex, context);
+
+        w.End();
     }
 
     /// <summary>
@@ -332,8 +318,6 @@ internal static class SheetDataWriter
         var writtenValue = formula.IsClean() ? cellsCollection.ValueSlice.GetCellValue(point) : Blank.Value;
         var dataType = writtenValue.Type != XLDataType.Blank ? CellXmlWriter.GetFormulaCellType(writtenValue.Type) : null;
 
-        Span<char> cellRefSpan = ctx.CellRef;
-        var cellRefLen = point.Format(cellRefSpan);
         ref readonly var misc = ref cellsCollection.MiscSlice[point];
 
         // Compute "cm" attribute: explicit MiscSlice override, or workbook-wide dynamic-array
@@ -342,7 +326,7 @@ internal static class SheetDataWriter
         if (cmIndex is null && formula.IsDynamicArray && saveContext.DynamicArrayMetaIndex is not null)
             cmIndex = saveContext.DynamicArrayMetaIndex.Value;
 
-        WriteStartCellDirect(w, cellRefSpan[..cellRefLen], dataType, cellStyleId,
+        WriteStartCellDirect(w, point, dataType, cellStyleId,
             Meta(ref ctx, in misc, writtenValue, point, cmIndex));
 
         WriteFormulaElement(w, xlWorksheet, formula, point, ctx.SharedFormulas);
@@ -496,12 +480,10 @@ internal static class SheetDataWriter
     private static void WriteCachedResultCell(Utf8SheetDataWriter w, ref CellWriteContext ctx,
         Point point, uint cellStyleId, XLCellValue cellValue)
     {
-        Span<char> cellRefSpan = ctx.CellRef;
-        var cellRefLen = point.Format(cellRefSpan);
         var dataType = CellXmlWriter.GetFormulaCellType(cellValue.Type);
         ref readonly var misc = ref ctx.CellsCollection.MiscSlice[point];
 
-        WriteStartCellDirect(w, cellRefSpan[..cellRefLen], dataType, cellStyleId,
+        WriteStartCellDirect(w, point, dataType, cellStyleId,
             Meta(ref ctx, in misc, cellValue, point, misc.CellMetaIndex));
         WriteCachedFormulaValue(w, cellValue, ctx.Use1904DateSystem);
         w.EndElement(Element.C);
@@ -510,12 +492,10 @@ internal static class SheetDataWriter
     private static void WriteValueOnlyCell(Utf8SheetDataWriter w, ref CellWriteContext ctx,
         Point point, uint cellStyleId, XLCellValue cellValue, bool shareString)
     {
-        Span<char> cellRefSpan = ctx.CellRef;
-        var cellRefLen = point.Format(cellRefSpan);
         var dataType = CellXmlWriter.GetValueCellType(cellValue.Type, shareString);
         ref readonly var misc = ref ctx.CellsCollection.MiscSlice[point];
 
-        WriteStartCellDirect(w, cellRefSpan[..cellRefLen], dataType, cellStyleId,
+        WriteStartCellDirect(w, point, dataType, cellStyleId,
             Meta(ref ctx, in misc, cellValue, point, misc.CellMetaIndex));
         WriteCellValueDirect(w, cellValue, shareString, point, ctx.CellsCollection, ctx.Use1904DateSystem,
             ctx.SaveContext);
@@ -525,11 +505,9 @@ internal static class SheetDataWriter
     private static void WriteBlankStyledCell(Utf8SheetDataWriter w, ref CellWriteContext ctx, Point point,
         uint cellStyleId)
     {
-        Span<char> cellRefSpan = ctx.CellRef;
-        var cellRefLen = point.Format(cellRefSpan);
         ref readonly var misc = ref ctx.CellsCollection.MiscSlice[point];
 
-        WriteStartCellDirect(w, cellRefSpan[..cellRefLen], null, cellStyleId,
+        WriteStartCellDirect(w, point, null, cellStyleId,
             Meta(ref ctx, in misc, Blank.Value, point, misc.CellMetaIndex));
         w.EndElement(Element.C);
     }
@@ -568,7 +546,7 @@ internal static class SheetDataWriter
             w.Attribute("thickBot"u8, TrueValue);
 
         if (props.Row?.DyDescent is { } dyDescent)
-            w.X14AcAttribute("dyDescent"u8, dyDescent, CellXmlWriter.MeasureFormat);
+            w.X14AcAttribute("dyDescent"u8, dyDescent, XmlWriterExtensions.MeasureNumberFormat);
     }
 
     /// <summary>
@@ -579,7 +557,7 @@ internal static class SheetDataWriter
     {
         if (xlRow.HeightChanged)
         {
-            w.Attribute("ht"u8, xlRow.Height.SaveRound(), CellXmlWriter.MeasureFormat);
+            w.Attribute("ht"u8, xlRow.Height.SaveRound(), XmlWriterExtensions.MeasureNumberFormat);
 
             if (!xlRow.HeightIsAuto)
                 w.Attribute("customHeight"u8, TrueValue);
@@ -637,10 +615,10 @@ internal static class SheetDataWriter
         w.EndElement(Element.F);
     }
 
-    private static void WriteStartCellDirect(Utf8SheetDataWriter w, ReadOnlySpan<char> reference, string? dataType,
+    private static void WriteStartCellDirect(Utf8SheetDataWriter w, Point point, string? dataType,
         uint styleId, in CellMetaAttributes meta)
     {
-        CellXmlWriter.WriteCellStart(w, reference, dataType, styleId);
+        CellXmlWriter.WriteCellStart(w, point, dataType, styleId);
         CellXmlWriter.WriteCellMetaAttributes(w, in meta);
     }
 
@@ -704,7 +682,6 @@ internal static class SheetDataWriter
     private ref struct CellWriteContext
     {
         public XLCellsCollection CellsCollection;
-        public char[] CellRef;
         public SaveContext SaveContext;
         public SaveOptions SaveOptions;
         public List<XLCellFormula>? CachedResultFormulas;

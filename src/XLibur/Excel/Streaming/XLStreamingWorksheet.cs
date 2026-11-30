@@ -22,7 +22,6 @@ public sealed class XLStreamingWorksheet
     private const int StreamingDigitWidth = 7;
 
     private readonly XLStreamingWorkbook _workbook;
-    private readonly char[] _cellRef = new char[CellXmlWriter.CellRefBufferLength];
     private readonly Dictionary<(int First, int Last), XLStreamingColumn> _columns = [];
 
     private XmlWriter? _xml;
@@ -165,7 +164,7 @@ public sealed class XLStreamingWorksheet
 
         if (height is not null)
         {
-            cells.Attribute("ht"u8, height.Value.SaveRound(), CellXmlWriter.MeasureFormat);
+            cells.Attribute("ht"u8, height.Value.SaveRound(), XmlWriterExtensions.MeasureNumberFormat);
             cells.Attribute("customHeight"u8, TrueValue);
         }
 
@@ -230,19 +229,18 @@ public sealed class XLStreamingWorksheet
         EnsureStarted();
         EndOpenRow();
 
-        _cells!.Finish();
+        _cells!.End();
         _cells.Dispose();
         _cells = null;
-        _xml!.WriteEndElement(); // sheetData
 
         if (!string.IsNullOrEmpty(AutoFilterRange))
         {
-            _xml.WriteStartElement("autoFilter", Main2006SsNs);
+            _xml!.WriteStartElement("autoFilter", Main2006SsNs);
             _xml.WriteAttributeString("ref", AutoFilterRange);
             _xml.WriteEndElement();
         }
 
-        _xml.WriteEndElement(); // worksheet
+        _xml!.WriteEndElement(); // worksheet
         _xml.WriteEndDocument();
         _xml.Dispose();
         _xml = null;
@@ -441,8 +439,7 @@ public sealed class XLStreamingWorksheet
                 $"Row {rowNumber} of '{Name}' exceeds the {XLHelper.MaxColumnNumber} column limit.");
         }
 
-        var length = new Point(rowNumber, columnNumber).Format(_cellRef);
-        CellXmlWriter.WriteCellStart(cells, _cellRef.AsSpan(0, length), dataType, styleId);
+        CellXmlWriter.WriteCellStart(cells, new Point(rowNumber, columnNumber), dataType, styleId);
     }
 
     private Utf8SheetDataWriter RequireOpenRow(int rowNumber)
@@ -491,7 +488,6 @@ public sealed class XLStreamingWorksheet
         WriteSheetViews(_xml);
         WriteColumns(_xml);
 
-        _xml.WriteStartElement("sheetData", Main2006SsNs);
         _cells = new Utf8SheetDataWriter(_xml, part);
     }
 

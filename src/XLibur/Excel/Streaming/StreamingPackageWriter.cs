@@ -54,8 +54,7 @@ internal sealed class StreamingPackageWriter : IDisposable
     internal XmlWriter CreatePart(string entryName) => PartXmlWriter.Create(OpenPart(entryName), closeOutput: true);
 
     /// <summary>
-    /// Start a part and return the stream of its entry. Disposing the stream closes the entry, and
-    /// no other part may be started until it has been.
+    /// Disposing the stream closes the entry, and no other part may be started until it has been.
     /// </summary>
     internal Stream OpenPart(string entryName)
     {
