@@ -129,7 +129,7 @@ internal sealed partial class Slice<TElement>
             var bucket = _buckets[topIdx];
             if (bucket.Nodes is null)
             {
-                var newNodes = new T[DoubleToFit(4, bottomIdx)];
+                var newNodes = new T[NewBucketLength(topIdx, bottomIdx)];
                 _buckets[topIdx] = new LutBucket(newNodes, 0);
                 return newNodes;
             }
@@ -143,6 +143,20 @@ internal sealed partial class Slice<TElement>
             _buckets[topIdx] = new LutBucket(bucketNodes, bucket.Bitmap);
             return bucketNodes;
         }
+
+        /// <summary>
+        /// The array length for a new bucket: full width when the bucket before it is full,
+        /// otherwise just enough for <paramref name="bottomIdx"/>.
+        /// </summary>
+        /// <remarks>
+        /// Rows are written top to bottom, by a load and by most fills, so a bucket after a full one
+        /// usually fills too. Started at 4, it grows to 8, 16 and 32 and throws three arrays away.
+        /// A sparse table never fills a bucket and keeps the small start.
+        /// </remarks>
+        private int NewBucketLength(int topIdx, int bottomIdx)
+            => topIdx > 0 && _buckets[topIdx - 1].Bitmap == uint.MaxValue
+                ? 1 << BottomLutBits
+                : DoubleToFit(4, bottomIdx);
 
         private static (int TopLevelIndex, int BottomLevelIndex) SplitIndex(int index)
         {

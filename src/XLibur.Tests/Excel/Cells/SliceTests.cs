@@ -116,6 +116,53 @@ public class SliceTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Rows_After_A_Full_Block_Of_32_Allocate_Their_Block_Once(bool loadPath)
+    {
+        // Rows 1 to 32 are one block. Only whether row 32 holds a value differs.
+        var afterFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: 32);
+        var afterPartBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: 31);
+
+        // Rows 33 to 64 grow their block 4, 8, 16, 32 without the hint and start at 32 with it.
+        await Assert.That(afterFullBlock).IsLessThan(afterPartBlock);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Rows_After_A_Part_Block_Size_Their_Block_Themselves(bool loadPath)
+    {
+        var afterNearlyFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: 31);
+        var afterOneRow = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: 1);
+
+        await Assert.That(afterNearlyFullBlock).IsEqualTo(afterOneRow);
+    }
+
+    /// <summary>
+    /// Bytes this thread allocates writing column 1 of rows 33 to 64, after rows 1 to
+    /// <paramref name="rowsInFirstBlock"/>. A first pass on another slice pays one-time costs outside
+    /// the measurement.
+    /// </summary>
+    private static long AllocatedWritingSecondBlock(bool loadPath, int rowsInFirstBlock)
+    {
+        WriteColumnOne(new Slice<int>(), loadPath, 1, 64);
+
+        var slice = new Slice<int>();
+        WriteColumnOne(slice, loadPath, 1, rowsInFirstBlock);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        WriteColumnOne(slice, loadPath, 33, 64);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    private static void WriteColumnOne(Slice<int> slice, bool loadPath, int firstRow, int lastRow)
+    {
+        for (var row = firstRow; row <= lastRow; row++)
+            WriteRow(slice, loadPath, row, 1, 1);
+    }
+
+    [Test]
     public async Task Setting_Value_To_Default_Clears_Element()
     {
         var slice = new Slice<int>();
