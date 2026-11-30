@@ -27,25 +27,10 @@ public class DeferredGraphTests
 
     private const string EncryptedWorkbook = @"Encrypted\Encrypted_XL365.xlsx";
 
-    private bool _suiteDefersGraphLoad;
-    private long _maxDeferredPackageBytes;
-
-    // The suite is serial, so a switch set here cannot reach a test running beside these.
+    // The suite is serial, and sets every switch before each test, so a switch set here reaches
+    // no other test.
     [Before(HookType.Test)]
-    public void DeferTheGraph()
-    {
-        _suiteDefersGraphLoad = XLWorkbook.DefersGraphLoad;
-        _maxDeferredPackageBytes = XLWorkbook.MaxDeferredPackageBytes;
-        XLWorkbook.DefersGraphLoad = true;
-    }
-
-    [After(HookType.Test)]
-    public void RestoreSwitches()
-    {
-        XLWorkbook.DefersGraphLoad = _suiteDefersGraphLoad;
-        XLWorkbook.MaxDeferredPackageBytes = _maxDeferredPackageBytes;
-        XLWorkbook.KeepsUntouchedPackages = false;
-    }
+    public void DeferTheGraph() => LoadBehaviour.DefersGraph = true;
 
     [Test]
     public async Task Every_fixture_loads_to_the_same_model_and_saves_to_the_same_file_whenever_the_workbook_is_read()
@@ -74,7 +59,7 @@ public class DeferredGraphTests
     [Test]
     public async Task A_workbook_that_waits_is_not_strict_and_has_the_document_type_the_sdk_reads()
     {
-        XLWorkbook.KeepsUntouchedPackages = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
         var wrong = new List<string>();
         foreach (var fixture in Fixtures())
         {
@@ -145,7 +130,7 @@ public class DeferredGraphTests
     [Test]
     public async Task A_change_of_properties_saves_a_thousand_rows_without_reading_the_workbook()
     {
-        XLWorkbook.KeepsUntouchedPackages = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
         using var wb = Load(ThousandRows());
 
         wb.Properties.Title = "A new title";
@@ -165,7 +150,7 @@ public class DeferredGraphTests
     [Test]
     public async Task A_workbook_nothing_read_is_saved_after_the_caller_closed_the_stream_it_was_loaded_from()
     {
-        XLWorkbook.KeepsUntouchedPackages = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
         var source = new MemoryStream(PlainWorkbook());
         using var wb = new XLWorkbook(source);
         source.Dispose();
@@ -196,7 +181,7 @@ public class DeferredGraphTests
         await Assert.That(wb.Worksheet("Data").Cell("A2").GetText()).IsEqualTo("two");
         var saveOfTheModel = Catch(() => wb.SaveAs(new MemoryStream()));
 
-        XLWorkbook.DefersGraphLoad = false;
+        LoadBehaviour.DefersGraph = false;
         var eagerSource = new MemoryStream(package);
         using var eager = new XLWorkbook(eagerSource);
         eagerSource.Dispose();
@@ -229,7 +214,7 @@ public class DeferredGraphTests
     [Test]
     public async Task An_edit_made_after_a_save_that_kept_the_package_is_in_the_next_save()
     {
-        XLWorkbook.KeepsUntouchedPackages = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
         using var wb = Load(PlainWorkbook());
 
         wb.Properties.Title = "First";
@@ -254,7 +239,7 @@ public class DeferredGraphTests
     [Test]
     public async Task A_save_in_place_that_keeps_the_package_writes_over_what_the_stream_holds()
     {
-        XLWorkbook.KeepsUntouchedPackages = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
         var package = PlainWorkbook();
         using var origin = new MemoryStream();
         origin.Write(package);
@@ -316,11 +301,11 @@ public class DeferredGraphTests
             ? xml.Replace(find, replacement, StringComparison.Ordinal)
             : throw new InvalidOperationException($"{part} has no {find}.")).ToArray();
 
-        XLWorkbook.DefersGraphLoad = false;
+        LoadBehaviour.DefersGraph = false;
         var atLoad = Catch(() => new XLWorkbook(new MemoryStream(package)).Dispose());
         await Assert.That(atLoad).IsNotNull();
 
-        XLWorkbook.DefersGraphLoad = true;
+        LoadBehaviour.DefersGraph = true;
         using var wb = new XLWorkbook(new MemoryStream(package));
         await Assert.That(wb.Properties.Title).IsEqualTo("The title");
 
@@ -334,7 +319,7 @@ public class DeferredGraphTests
         await Assert.That(third).IsSameReferenceAs(first);
         await Assert.That(wb.IsGraphLoaded).IsFalse();
 
-        XLWorkbook.KeepsUntouchedPackages = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
         await Assert.That(Catch(() => wb.SaveAs(new MemoryStream()))).IsSameReferenceAs(first);
         await Assert.That(Catch(wb.Dispose)).IsNull();
     }
@@ -386,15 +371,15 @@ public class DeferredGraphTests
         using (var created = new XLWorkbook())
             await Assert.That(created.IsGraphLoaded).IsTrue().Because("a new workbook");
 
-        XLWorkbook.MaxDeferredPackageBytes = package.Length - 1;
+        LoadBehaviour.MaxDeferredPackageBytes = package.Length - 1;
         using (var large = Load(package))
             await Assert.That(large.IsGraphLoaded).IsTrue().Because("a package too large to copy");
 
-        XLWorkbook.MaxDeferredPackageBytes = package.Length;
+        LoadBehaviour.MaxDeferredPackageBytes = package.Length;
         using (var small = Load(package))
             await Assert.That(small.IsGraphLoaded).IsFalse();
 
-        XLWorkbook.DefersGraphLoad = false;
+        LoadBehaviour.DefersGraph = false;
         using (var eager = Load(package))
             await Assert.That(eager.IsGraphLoaded).IsTrue().Because("the switch");
     }
@@ -402,7 +387,7 @@ public class DeferredGraphTests
     [Test]
     public async Task A_load_that_read_the_workbook_in_the_constructor_writes_the_model()
     {
-        XLWorkbook.KeepsUntouchedPackages = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
         using var wb = new XLWorkbook(new MemoryStream(PlainWorkbook()), new LoadOptions { RecalculateAllFormulas = true });
 
         wb.Properties.Title = "A new title";
@@ -446,7 +431,7 @@ public class DeferredGraphTests
     [Test]
     public async Task With_EagerLoad_the_constructor_reads_the_workbook_and_every_cell_and_a_save_writes_the_model()
     {
-        XLWorkbook.KeepsUntouchedPackages = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
         var package = PlainWorkbook();
 
         using (var waiting = Load(package))
@@ -583,7 +568,7 @@ public class DeferredGraphTests
     private static string Model(byte[] package, bool defer, out bool deferred)
     {
         deferred = false;
-        XLWorkbook.DefersGraphLoad = defer;
+        LoadBehaviour.DefersGraph = defer;
         try
         {
             using var wb = Load(package);
@@ -598,16 +583,12 @@ public class DeferredGraphTests
         {
             return $"{e.GetType().FullName}: {e.Message}";
         }
-        finally
-        {
-            XLWorkbook.DefersGraphLoad = true;
-        }
     }
 
     /// <summary>Every part a save of the model writes, or an exception in place of them.</summary>
     private static Dictionary<string, string> SavedParts(byte[] package, bool defer)
     {
-        XLWorkbook.DefersGraphLoad = defer;
+        LoadBehaviour.DefersGraph = defer;
         try
         {
             using var wb = Load(package);
@@ -616,10 +597,6 @@ public class DeferredGraphTests
         catch (Exception e)
         {
             return new Dictionary<string, string> { ["<exception>"] = $"{e.GetType().FullName}: {e.Message}" };
-        }
-        finally
-        {
-            XLWorkbook.DefersGraphLoad = true;
         }
     }
 

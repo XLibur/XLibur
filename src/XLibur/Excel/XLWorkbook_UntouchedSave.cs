@@ -36,13 +36,6 @@ public partial class XLWorkbook
         internal bool StampsDates => Created == DateTime.MinValue || Modified == DateTime.MinValue;
     }
 
-    /// <summary>
-    /// Whether a save of a workbook nothing has read writes the package it was loaded from. On,
-    /// except in XLibur's own tests: most of them load a workbook and save it without reaching into
-    /// it to see what a save writes from the model, and with this on such a save writes nothing.
-    /// </summary>
-    internal static bool KeepsUntouchedPackages { get; set; } = true;
-
     internal int UntouchedSaves { get; private set; }
 
     /// <summary>
@@ -58,7 +51,7 @@ public partial class XLWorkbook
     /// </remarks>
     private LoadedPackage? PackageToKeep(SpreadsheetDocumentType? documentType, SaveOptions options)
     {
-        if (!KeepsUntouchedPackages
+        if (!LoadBehaviour.KeepsUntouchedPackages
             || _deferredGraph?.Package is not { } loaded
             || (documentType is { } type && type != loaded.DocumentType)
             || !KeepsUntouchedParts(options))
@@ -70,27 +63,47 @@ public partial class XLWorkbook
     }
 
     /// <summary>
-    /// Writes the package as it was loaded to <paramref name="destination"/>, and then the core
-    /// properties when they are not the ones it was loaded with.
+    /// Writes the kept package to <paramref name="destination"/>, with the core properties written
+    /// again first when they are not the ones it holds. The package written is kept for the next
+    /// save, so a save with no change of properties since writes its bytes and nothing else.
     /// </summary>
     /// <remarks>
-    /// Always from the bytes the load kept, never from where the last save went: the caller may
-    /// have closed that stream or written that file again, and the read still to come is of these
-    /// bytes, so every save and that read start from one package.
+    /// Always from bytes the workbook owns, never from where the last save went: the caller may
+    /// have closed that stream or written that file again. The kept package differs from the one
+    /// the read still to come starts from in the core properties alone, which that read leaves to
+    /// <see cref="Properties"/>.
     /// </remarks>
     private void WriteKeptPackage(LoadedPackage loaded, Stream destination, SaveOptions options)
     {
-        destination.Write(loaded.Bytes);
-        destination.Flush();
-
         var properties = DocumentProperties.Of(Properties);
+        var bytes = loaded.Bytes;
         if (properties != loaded.Properties || properties.StampsDates)
         {
-            using var zip = new XLZipPackage(destination, options.CompressionLevel, keepPartsOnlyRead: true);
-            SetPackageProperties(zip.PackageProperties);
+            // Sized for the package, which the rewrite of one small part barely changes, and kept
+            // as written rather than copied out to an array of the exact length.
+            using var package = new MemoryStream(bytes.Length);
+            package.Write(bytes.Span);
+            using (var zip = new XLZipPackage(package, options.CompressionLevel, keepPartsOnlyRead: true))
+                SetPackageProperties(zip.PackageProperties);
+
+            bytes = package.GetBuffer().AsMemory(0, (int)package.Length);
+            KeepPackage(loaded with { Bytes = bytes, Properties = properties });
         }
 
+        destination.Write(bytes.Span);
+        destination.Flush();
         UntouchedSaves++;
+    }
+
+    /// <summary>Keeps <paramref name="saved"/> for the next save, unless a read of the workbook let go of the package.</summary>
+    private void KeepPackage(LoadedPackage saved)
+    {
+        var deferred = _deferredGraph!;
+        lock (deferred)
+        {
+            if (deferred.Package is not null)
+                deferred.Package = saved;
+        }
     }
 
     /// <summary>As <see cref="WriteKeptPackage"/>, over what <paramref name="origin"/> holds.</summary>
