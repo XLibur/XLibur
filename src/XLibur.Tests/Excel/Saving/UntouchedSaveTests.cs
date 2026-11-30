@@ -155,6 +155,65 @@ public class UntouchedSaveTests
         await Assert.That(reloadedSecond.Properties.Title).IsEqualTo("Second");
     }
 
+    /// <summary>
+    /// The first save leaves the package it wrote to the next, so a save with no change since writes
+    /// those bytes and nothing else: it rewrites no part, and so never reads back what it wrote.
+    /// </summary>
+    [Test]
+    public async Task A_second_save_with_no_change_since_the_first_writes_the_bytes_of_the_first()
+    {
+        using var source = NewWorkbook();
+        using var wb = new XLWorkbook(source);
+
+        wb.Properties.Title = "A new title";
+        using var first = new MemoryStream();
+        wb.SaveAs(first);
+
+        using var second = new WriteOnlyStream();
+        wb.SaveAs(second);
+
+        await Assert.That(wb.UntouchedSaves).IsEqualTo(2);
+        await Assert.That(second.Written.ToArray().AsSpan().SequenceEqual(first.ToArray())).IsTrue();
+    }
+
+    [Test]
+    public async Task A_property_set_after_a_save_with_no_change_is_in_the_next_save()
+    {
+        using var source = NewWorkbook();
+        using var wb = new XLWorkbook(source);
+
+        using var first = new MemoryStream();
+        wb.SaveAs(first);
+
+        wb.Properties.Title = "Set after the save";
+        using var second = new MemoryStream();
+        wb.SaveAs(second);
+
+        await Assert.That(wb.UntouchedSaves).IsEqualTo(2);
+        using var reloaded = new XLWorkbook(second);
+        await Assert.That(reloaded.Properties.Title).IsEqualTo("Set after the save");
+    }
+
+    [Test]
+    public async Task A_property_set_back_to_its_loaded_value_after_a_save_is_in_the_next_save()
+    {
+        using var source = NewWorkbook();
+        using var wb = new XLWorkbook(source);
+        var loadedTitle = wb.Properties.Title;
+
+        wb.Properties.Title = "Saved once";
+        using var first = new MemoryStream();
+        wb.SaveAs(first);
+
+        wb.Properties.Title = loadedTitle;
+        using var second = new MemoryStream();
+        wb.SaveAs(second);
+
+        await Assert.That(wb.UntouchedSaves).IsEqualTo(2);
+        using var reloaded = new XLWorkbook(second);
+        await Assert.That(reloaded.Properties.Title).IsEqualTo(loadedTitle);
+    }
+
     [Test]
     public async Task An_edit_through_a_sheet_held_from_before_a_save_is_in_the_next_save()
     {
@@ -422,6 +481,38 @@ public class UntouchedSaveTests
         wb.SaveAs(package);
         package.Position = 0;
         return package;
+    }
+
+    /// <summary>A stream a save can write to but not read back or seek in, as a network stream is.</summary>
+    private sealed class WriteOnlyStream : Stream
+    {
+        internal MemoryStream Written { get; } = new();
+
+        public override bool CanRead => false;
+
+        public override bool CanSeek => false;
+
+        public override bool CanWrite => true;
+
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => Written.Write(buffer, offset, count);
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+
+        public override void SetLength(long value) => throw new NotSupportedException();
+
+        public override void Flush()
+        {
+        }
     }
 
     /// <summary>A zip entry as the archive stores it: what an entry a save did not write keeps.</summary>

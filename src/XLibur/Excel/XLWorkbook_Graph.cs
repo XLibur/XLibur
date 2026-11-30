@@ -83,7 +83,7 @@ public partial class XLWorkbook
     /// the document properties it holds. A copy the workbook owns: the caller may close its stream,
     /// or write its file again, before anything reads the workbook.
     /// </summary>
-    private sealed record LoadedPackage(byte[] Bytes, SpreadsheetDocumentType DocumentType, DocumentProperties Properties);
+    private sealed record LoadedPackage(ReadOnlyMemory<byte> Bytes,SpreadsheetDocumentType DocumentType, DocumentProperties Properties);
 
     /// <summary>
     /// Opens the package without reading the workbook, when the workbook can be read from a copy of
