@@ -215,7 +215,18 @@ public class MalformedPackageLoadingTests
     {
         using var package = BuildSheetPackage($"""<row r="1"><c r="{cellRef}"><v>1</v></c></row>""", cellFormatCount: 1);
 
-        await Assert.That(() => new XLWorkbook(package)).Throws<FormatException>();
+        await Assert.That(() => LoadAndReadCells(package)).Throws<FormatException>();
+    }
+
+    /// <summary>
+    /// Loads the package and reads its cells. The cells of a plain sheet are read when one is first
+    /// asked for, not in the constructor, so a cell that cannot be read is refused then.
+    /// </summary>
+    private static void LoadAndReadCells(Stream package)
+    {
+        using var workbook = new XLWorkbook(package);
+        foreach (var worksheet in workbook.Worksheets)
+            _ = worksheet.LastCellUsed();
     }
 
     /// <summary>
@@ -228,7 +239,7 @@ public class MalformedPackageLoadingTests
     {
         using var package = BuildSheetPackage("""<row r="1"><c r="A1"><v>1e309</v></c></row>""", cellFormatCount: 1);
 
-        await Assert.That(() => new XLWorkbook(package)).Throws<PartStructureException>();
+        await Assert.That(() => LoadAndReadCells(package)).Throws<PartStructureException>();
     }
 
     /// <summary>

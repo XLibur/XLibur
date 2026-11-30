@@ -376,6 +376,11 @@ public partial class XLWorkbook
         var workbookPart = document.WorkbookPart ?? document.AddWorkbookPart();
         var worksheets = WorksheetsInternal;
 
+        // A save of the model reads every cell: for the styles, the shared strings and the sheets.
+        // Read first, a sheet's texts are in the shared string table before any index is given out.
+        foreach (var worksheet in worksheets)
+            worksheet.Internals.CellsCollection.EnsureCells();
+
         DeleteRemovedWorksheets(workbookPart, worksheets);
 
         context.RelIdGenerator.AddExistingValues(workbookPart, this);

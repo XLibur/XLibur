@@ -64,6 +64,13 @@ internal static class WorkbookPipeline
         try
         {
             workbook = new XLWorkbook(input);
+
+            // Part of the load: the constructor leaves the cells of a plain sheet unread until one
+            // is asked for, and refuses a cell it cannot read then. Reaching into the workbook also
+            // makes the save below write the model. A save of a workbook nothing reached into
+            // copies the package it was loaded from, and the writer would not run.
+            foreach (var worksheet in workbook.Worksheets)
+                _ = worksheet.LastCellUsed();
         }
         catch (Exception exception) when (!Oracle.IsLeakedPackageReaderType(exception)
                                           && Oracle.IsRejectionDuringLoad(exception))

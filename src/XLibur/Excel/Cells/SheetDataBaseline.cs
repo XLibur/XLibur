@@ -10,7 +10,10 @@ namespace XLibur.Excel;
 /// <c>&lt;sheetData&gt;</c> would come out as the file had it (#702).
 /// </summary>
 /// <remarks>
-/// It is captured as soon as the load has read the cells. Later steps of the load can write to a
+/// It is captured as soon as the load has read the cells. For a sheet whose cells wait, the sheet
+/// style, the column styles and the date system are captured where the load would have read them,
+/// and the rows and slice versions once the cells are read (<see cref="RecordCells"/>), so an edit
+/// made before the first read still counts as a change. Later steps of the load can write to a
 /// cell: loading a table names its empty header cells after the fields. Those count as changes, since
 /// the file's cells do not hold them. The misc slice is the exception. Comments, threaded comments
 /// and in-cell images are loaded into it after the cells. The first two are not written into the
@@ -47,9 +50,9 @@ namespace XLibur.Excel;
 /// </remarks>
 internal sealed class SheetDataBaseline
 {
-    private readonly int _valueVersion;
-    private readonly int _formulaVersion;
-    private readonly int _styleVersion;
+    private int _valueVersion;
+    private int _formulaVersion;
+    private int _styleVersion;
     private int _miscVersion;
     private readonly XLStyleValue _sheetStyle;
     private readonly bool _use1904DateSystem;
@@ -57,7 +60,7 @@ internal sealed class SheetDataBaseline
     /// <summary>
     /// Every row that writes an attribute or passes a style to its cells, ordered by row number.
     /// </summary>
-    private readonly RowAttributes[] _rows;
+    private RowAttributes[] _rows = [];
 
     /// <summary>
     /// Every column whose style differs from the sheet's, ordered by column number.
@@ -66,21 +69,42 @@ internal sealed class SheetDataBaseline
 
     private SheetDataBaseline(XLWorksheet sheet)
     {
-        var cells = sheet.Internals.CellsCollection;
-        _valueVersion = cells.ValueSlice.Version;
-        _formulaVersion = cells.FormulaSlice.Version;
-        _styleVersion = cells.StyleSlice.Version;
-        _miscVersion = cells.MiscSlice.Version;
         _sheetStyle = sheet.StyleValue;
         _use1904DateSystem = sheet.Workbook.Use1904DateSystem;
-        _rows = CaptureRows(sheet);
         _columns = CaptureColumns(sheet);
     }
 
     /// <summary>
     /// Records the cells of <paramref name="sheet"/> as they are now.
     /// </summary>
-    internal static SheetDataBaseline Capture(XLWorksheet sheet) => new(sheet);
+    /// <remarks>
+    /// For a sheet whose cells are still in the file's bytes, this records what is outside them and
+    /// the caller can change without reading a cell: the sheet's style, its columns' styles and the
+    /// date system. A change to one of those before the cells are read is then a change at save.
+    /// <see cref="RecordCells"/> adds the rest once the cells are read.
+    /// </remarks>
+    internal static SheetDataBaseline Capture(XLWorksheet sheet)
+    {
+        var baseline = new SheetDataBaseline(sheet);
+        if (!sheet.Internals.CellsCollection.IsPending)
+            baseline.RecordCells(sheet);
+
+        return baseline;
+    }
+
+    /// <summary>
+    /// Records the slices and the rows of <paramref name="sheet"/> as they are now: for a sheet
+    /// whose cells were read after the load, straight after the read, when they hold what the file has.
+    /// </summary>
+    internal void RecordCells(XLWorksheet sheet)
+    {
+        var cells = sheet.Internals.CellsCollection;
+        _valueVersion = cells.ValueSlice.Version;
+        _formulaVersion = cells.FormulaSlice.Version;
+        _styleVersion = cells.StyleSlice.Version;
+        _miscVersion = cells.MiscSlice.Version;
+        _rows = CaptureRows(sheet, _sheetStyle);
+    }
 
     /// <summary>
     /// Takes in the comments, threaded comments and in-cell images the load added to the misc slice
@@ -110,14 +134,19 @@ internal sealed class SheetDataBaseline
         return RowsMatch(sheet) && ColumnsMatch(sheet) && !HasStaleCachedValue(cells);
     }
 
-    private static RowAttributes[] CaptureRows(XLWorksheet sheet)
+    /// <param name="sheet">The sheet whose rows are recorded.</param>
+    /// <param name="sheetStyle">
+    /// The sheet's style as recorded, which a row is plain against. It is the sheet's style now,
+    /// unless the caller changed that before the cells were read, and then nothing matches.
+    /// </param>
+    private static RowAttributes[] CaptureRows(XLWorksheet sheet, XLStyleValue sheetStyle)
     {
         var rows = new RowAttributes[sheet.Internals.RowsCollection.Count];
         var count = 0;
         foreach (var (rowNumber, row) in sheet.Internals.RowsCollection)
         {
             var attributes = RowAttributes.Of(rowNumber, row);
-            if (!attributes.IsPlain(sheet.StyleValue))
+            if (!attributes.IsPlain(sheetStyle))
                 rows[count++] = attributes;
         }
 

@@ -18,6 +18,19 @@ internal sealed record StylesheetData(
     Fonts? Fonts,
     Dictionary<int, DifferentialFormat> DifferentialFormats)
 {
+    /// <summary>The stylesheet of a workbook's styles part, or of a workbook that has none.</summary>
+    internal static StylesheetData From(Stylesheet? stylesheet)
+    {
+        var differentialFormats = stylesheet?.DifferentialFormats
+            ?.Elements<DifferentialFormat>()
+            .Select((df, i) => (df, i))
+            .ToDictionary(x => x.i, x => x.df)
+            ?? new Dictionary<int, DifferentialFormat>();
+
+        return new StylesheetData(stylesheet, stylesheet?.NumberingFormats, stylesheet?.Fills, stylesheet?.Borders,
+            stylesheet?.Fonts, differentialFormats);
+    }
+
     /// <summary>
     /// <c>numFmtId</c> → format code for every custom format the workbook declares. Built once, so
     /// resolving a style's number format is a dictionary hit rather than a scan of
@@ -244,6 +257,18 @@ internal sealed class LoadContext
     /// worksheet because <see cref="Styles"/> is workbook-global.
     /// </summary>
     internal StyleValueCache StyleCache => _styleCache ??= new StyleValueCache(Styles);
+
+    /// <summary>
+    /// Whether the workbook has a rich value part: a cell with a <c>vm</c> index can then hold an
+    /// image or an error newer than Excel 2007. Set by <see cref="RichDataReader"/>.
+    /// </summary>
+    internal bool HasRichData { get; set; }
+
+    /// <summary>
+    /// Which sheets leave their cells unread, set once the workbook's shared strings and styles
+    /// are loaded.
+    /// </summary>
+    internal CellDeferral? CellDeferral { get; set; }
 
     /// <summary>
     /// Maps 1-based vm (value metadata) index to cell image info loaded from rich data parts.
