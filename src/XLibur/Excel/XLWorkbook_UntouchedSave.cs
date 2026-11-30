@@ -143,7 +143,7 @@ public partial class XLWorkbook
     private static bool KeepsUntouchedParts(SaveOptions options) =>
         options is
         {
-            CompressionLevel: CompressionLevel.Optimal,
+            CompressionLevel: SaveOptions.DefaultCompressionLevel,
             ConsolidateConditionalFormatRanges: true,
             ConsolidateDataValidationRanges: true,
             EvaluateFormulasBeforeSaving: false,

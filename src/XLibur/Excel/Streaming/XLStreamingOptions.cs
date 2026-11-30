@@ -52,5 +52,5 @@ public sealed class XLStreamingOptions
     /// to every part that save writes. The streaming writer writes every part of its package, so the
     /// level applies to all of them.
     /// </remarks>
-    public CompressionLevel CompressionLevel { get; set; } = CompressionLevel.Optimal;
+    public CompressionLevel CompressionLevel { get; set; } = CompressionLevel.Fastest;
 }

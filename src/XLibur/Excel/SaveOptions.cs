@@ -5,6 +5,8 @@ namespace XLibur.Excel;
 
 public class SaveOptions
 {
+    internal const CompressionLevel DefaultCompressionLevel = CompressionLevel.Fastest;
+
     public SaveOptions()
     {
         ValidatePackage = false;
@@ -12,8 +14,8 @@ public class SaveOptions
 
     /// <summary>
     /// How hard to compress the parts the save writes. Defaults to
-    /// <see cref="CompressionLevel.Optimal"/>; <see cref="CompressionLevel.Fastest"/> trades a
-    /// larger file for a quicker save.
+    /// <see cref="CompressionLevel.Fastest"/>. <see cref="CompressionLevel.Optimal"/> makes a
+    /// smaller file and takes longer to save.
     /// </summary>
     /// <remarks>
     /// The level applies to every part the save writes, whether the workbook is new or was loaded
@@ -32,7 +34,7 @@ public class SaveOptions
     /// <see cref="CompressionLevel.Optimal"/>.
     /// </para>
     /// </remarks>
-    public CompressionLevel CompressionLevel { get; set; } = CompressionLevel.Optimal;
+    public CompressionLevel CompressionLevel { get; set; } = DefaultCompressionLevel;
 
     public bool ConsolidateConditionalFormatRanges { get; set; } = true;
 
