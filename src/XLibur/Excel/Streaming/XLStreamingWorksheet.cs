@@ -5,6 +5,7 @@ using XLibur.Excel.Coordinates;
 using XLibur.Excel.IO;
 using XLibur.Extensions;
 using static XLibur.Excel.IO.OpenXmlConst;
+using Element = XLibur.Excel.IO.Utf8SheetDataWriter.Element;
 
 namespace XLibur.Excel.Streaming;
 
@@ -21,12 +22,19 @@ public sealed class XLStreamingWorksheet
     private const int StreamingDigitWidth = 7;
 
     private readonly XLStreamingWorkbook _workbook;
-    private readonly char[] _cellRef = new char[CellXmlWriter.CellRefBufferLength];
     private readonly Dictionary<(int First, int Last), XLStreamingColumn> _columns = [];
 
     private XmlWriter? _xml;
+    private Utf8SheetDataWriter? _cells;
     private bool _started;
     private bool _completed;
+
+    /// <summary>
+    /// Set when a write emits its first byte and cleared when the element it writes is whole, so
+    /// a write that threw partway leaves it set and the part, no longer well-formed, can never be
+    /// continued or completed.
+    /// </summary>
+    private bool _writeUnfinished;
 
     private int _nextRowNumber = 1;
     private int _openRowNumber;
@@ -142,9 +150,9 @@ public sealed class XLStreamingWorksheet
     {
         ThrowIfCompleted();
         EnsureStarted();
-        EndOpenRow();
+        CloseRow();
 
-        var xml = _xml!;
+        var cells = _cells!;
         var rowNumber = _nextRowNumber;
 
         if (style is null)
@@ -159,26 +167,28 @@ public sealed class XLStreamingWorksheet
             _openRowStyleId = _workbook.Styles.GetOrAdd(_openRowStyleValue);
         }
 
-        CellXmlWriter.WriteRowStart(xml, rowNumber, 0);
+        BeginWrite();
+        CellXmlWriter.WriteRowStart(cells, rowNumber, 0);
 
         if (height is not null)
         {
-            xml.WriteAttribute("ht", height.Value.SaveRound());
-            xml.WriteAttributeString("customHeight", TrueValue);
+            cells.Attribute("ht"u8, height.Value.SaveRound(), XmlWriterExtensions.MeasureNumberFormat);
+            cells.Attribute("customHeight"u8, TrueValue);
         }
 
         if (hidden)
-            xml.WriteAttributeString("hidden", TrueValue);
+            cells.Attribute("hidden"u8, TrueValue);
 
         if (_openRowStyleId != 0)
         {
-            xml.WriteAttribute("s", _openRowStyleId);
-            xml.WriteAttributeString("customFormat", TrueValue);
+            cells.Attribute("s"u8, _openRowStyleId);
+            cells.Attribute("customFormat"u8, TrueValue);
         }
 
         _openRowNumber = rowNumber;
         _nextRowNumber = rowNumber + 1;
         _nextColumnNumber = 1;
+        _writeUnfinished = false;
 
         return new XLStreamingRow(this, rowNumber);
     }
@@ -201,7 +211,7 @@ public sealed class XLStreamingWorksheet
         foreach (var value in values)
             row.Cell(value);
 
-        EndOpenRow();
+        CloseRow();
     }
 
     /// <summary>
@@ -212,7 +222,7 @@ public sealed class XLStreamingWorksheet
         ThrowIfCompleted();
         ArgumentOutOfRangeException.ThrowIfNegative(count);
 
-        EndOpenRow();
+        CloseRow();
         _nextRowNumber += count;
     }
 
@@ -226,21 +236,25 @@ public sealed class XLStreamingWorksheet
             return;
 
         EnsureStarted();
+        BeginWrite();
         EndOpenRow();
 
-        _xml!.WriteEndElement(); // sheetData
+        _cells!.End();
+        _cells.Dispose();
+        _cells = null;
 
         if (!string.IsNullOrEmpty(AutoFilterRange))
         {
-            _xml.WriteStartElement("autoFilter", Main2006SsNs);
+            _xml!.WriteStartElement("autoFilter", Main2006SsNs);
             _xml.WriteAttributeString("ref", AutoFilterRange);
             _xml.WriteEndElement();
         }
 
-        _xml.WriteEndElement(); // worksheet
+        _xml!.WriteEndElement(); // worksheet
         _xml.WriteEndDocument();
         _xml.Dispose();
         _xml = null;
+        _writeUnfinished = false;
         _completed = true;
     }
 
@@ -250,7 +264,7 @@ public sealed class XLStreamingWorksheet
 
     internal void WriteValueCell(int rowNumber, XLCellValue value, IXLStyle? style)
     {
-        var xml = RequireOpenRow(rowNumber);
+        var cells = RequireOpenRow(rowNumber);
         var column = _nextColumnNumber++;
 
         // A date, a duration and a number are all stored as a serial number, so only the number
@@ -268,35 +282,37 @@ public sealed class XLStreamingWorksheet
             if (styleId == _openRowStyleId)
                 return;
 
-            WriteCellStart(xml, rowNumber, column, null, styleId);
-            xml.WriteEndElement(); // c
+            WriteCellStart(cells, rowNumber, column, null, styleId);
+            cells.EndElement(Element.C);
+            _writeUnfinished = false;
             return;
         }
 
         var shareStrings = _workbook.Options.StringStorage == XLStreamingStringStorage.SharedStrings;
-        WriteCellStart(xml, rowNumber, column, CellXmlWriter.GetValueCellType(value.Type, shareStrings), styleId);
+        WriteCellStart(cells, rowNumber, column, CellXmlWriter.GetValueCellType(value.Type, shareStrings), styleId);
 
         if (value.Type == XLDataType.Text)
         {
             var text = value.GetText();
             if (shareStrings)
-                CellXmlWriter.WriteSharedStringValue(xml, _workbook.SharedStrings.GetOrAdd(text));
+                CellXmlWriter.WriteSharedStringValue(cells, _workbook.SharedStrings.GetOrAdd(text));
             else
-                CellXmlWriter.WriteInlineString(xml, text);
+                CellXmlWriter.WriteInlineString(cells, text);
         }
         else
         {
-            CellXmlWriter.WriteNonTextValue(xml, value, _workbook.Options.Use1904DateSystem);
+            CellXmlWriter.WriteNonTextValue(cells, value, _workbook.Options.Use1904DateSystem);
         }
 
-        xml.WriteEndElement(); // c
+        cells.EndElement(Element.C);
+        _writeUnfinished = false;
     }
 
     internal void WriteFormulaCell(int rowNumber, string formula, XLCellValue cachedValue, IXLStyle? style)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(formula);
 
-        var xml = RequireOpenRow(rowNumber);
+        var cells = RequireOpenRow(rowNumber);
         var column = _nextColumnNumber++;
 
         // A cached date or duration needs the same number format a literal one would, or it
@@ -317,25 +333,26 @@ public sealed class XLStreamingWorksheet
             ? CellXmlWriter.GetFormulaCellType(cachedValue.Type)
             : null;
 
-        WriteCellStart(xml, rowNumber, column, dataType, styleId);
+        WriteCellStart(cells, rowNumber, column, dataType, styleId);
 
-        xml.WriteStartElement("f", Main2006SsNs);
-        xml.WriteString(formula);
-        xml.WriteEndElement(); // f
+        cells.StartElement(Element.F);
+        cells.Text(formula);
+        cells.EndElement(Element.F);
 
         switch (cachedValue.Type)
         {
             case XLDataType.Blank:
                 break;
             case XLDataType.Text:
-                CellXmlWriter.WriteStringValue(xml, cachedValue.GetText());
+                CellXmlWriter.WriteStringValue(cells, cachedValue.GetText());
                 break;
             default:
-                CellXmlWriter.WriteNonTextValue(xml, cachedValue, _workbook.Options.Use1904DateSystem);
+                CellXmlWriter.WriteNonTextValue(cells, cachedValue, _workbook.Options.Use1904DateSystem);
                 break;
         }
 
-        xml.WriteEndElement(); // c
+        cells.EndElement(Element.C);
+        _writeUnfinished = false;
     }
 
     internal void SkipCells(int rowNumber, int count)
@@ -361,7 +378,7 @@ public sealed class XLStreamingWorksheet
     internal void EndRow(int rowNumber)
     {
         if (_openRowNumber == rowNumber)
-            EndOpenRow();
+            CloseRow();
     }
 
     /// <summary>
@@ -427,7 +444,8 @@ public sealed class XLStreamingWorksheet
         };
     }
 
-    private void WriteCellStart(XmlWriter xml, int rowNumber, int columnNumber, string? dataType, uint styleId)
+    private void WriteCellStart(Utf8SheetDataWriter cells, int rowNumber, int columnNumber, string? dataType,
+        uint styleId)
     {
         if (columnNumber > XLHelper.MaxColumnNumber)
         {
@@ -435,20 +453,44 @@ public sealed class XLStreamingWorksheet
                 $"Row {rowNumber} of '{Name}' exceeds the {XLHelper.MaxColumnNumber} column limit.");
         }
 
-        var length = new Point(rowNumber, columnNumber).Format(_cellRef);
-        CellXmlWriter.WriteCellStart(xml, _cellRef, length, dataType, styleId);
+        BeginWrite();
+        CellXmlWriter.WriteCellStart(cells, new Point(rowNumber, columnNumber), dataType, styleId);
     }
 
-    private XmlWriter RequireOpenRow(int rowNumber)
+    private Utf8SheetDataWriter RequireOpenRow(int rowNumber)
     {
-        if (_openRowNumber != rowNumber || _xml is null)
+        ThrowIfWriteUnfinished();
+        if (_openRowNumber != rowNumber || _cells is null)
         {
             throw new InvalidOperationException(
                 $"Row {rowNumber} of '{Name}' is no longer being written. A row can only be written to until " +
                 "the next row starts or the worksheet completes.");
         }
 
-        return _xml;
+        return _cells;
+    }
+
+    private void BeginWrite()
+    {
+        ThrowIfWriteUnfinished();
+        _writeUnfinished = true;
+    }
+
+    private void ThrowIfWriteUnfinished()
+    {
+        if (_writeUnfinished)
+        {
+            throw new InvalidOperationException(
+                $"An earlier write to '{Name}' failed partway, so its XML is incomplete. The worksheet " +
+                "cannot be written to or completed.");
+        }
+    }
+
+    private void CloseRow()
+    {
+        BeginWrite();
+        EndOpenRow();
+        _writeUnfinished = false;
     }
 
     private void EndOpenRow()
@@ -456,7 +498,7 @@ public sealed class XLStreamingWorksheet
         if (_openRowNumber == 0)
             return;
 
-        _xml!.WriteEndElement(); // row
+        _cells!.EndElement(Element.Row);
         _openRowNumber = 0;
         _openRowStyleId = 0;
         _openRowStyleValue = XLStyleValue.Default;
@@ -476,7 +518,8 @@ public sealed class XLStreamingWorksheet
             return;
 
         _started = true;
-        _xml = _workbook.CreatePart(EntryName(Index));
+        var part = _workbook.OpenPart(EntryName(Index));
+        _xml = PartXmlWriter.Create(part, closeOutput: true);
 
         _xml.WriteStartDocument(true);
         _xml.WriteStartElement("worksheet", Main2006SsNs);
@@ -484,7 +527,7 @@ public sealed class XLStreamingWorksheet
         WriteSheetViews(_xml);
         WriteColumns(_xml);
 
-        _xml.WriteStartElement("sheetData", Main2006SsNs);
+        _cells = new Utf8SheetDataWriter(_xml, part);
     }
 
     private void WriteSheetViews(XmlWriter xml)

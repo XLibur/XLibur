@@ -24,6 +24,9 @@ internal static class XmlWriterExtensions
     /// </summary>
     internal const string RoundTripNumberFormat = "R";
 
+    /// <summary>The format of a measure or a setting, such as a width, a height or a tint.</summary>
+    internal const string MeasureNumberFormat = "G15";
+
     [ThreadStatic] private static char[]? _tNumberBuffer;
 
     extension(XmlWriter w)
@@ -138,7 +141,7 @@ internal static class XmlWriterExtensions
         /// For measures and settings such as a width, a height or a tint. A value whose double a
         /// load must read back unchanged takes <see cref="RoundTripNumberFormat"/> instead.
         /// </remarks>
-        public void WriteNumberValue(double value) => w.WriteNumberValue(value, "G15");
+        public void WriteNumberValue(double value) => w.WriteNumberValue(value, MeasureNumberFormat);
 
         /// <summary>
         /// Write a double in the invariant <paramref name="format"/>, formatted into a reusable

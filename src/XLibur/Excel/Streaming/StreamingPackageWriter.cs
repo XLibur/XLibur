@@ -51,12 +51,16 @@ internal sealed class StreamingPackageWriter : IDisposable
     /// Start a part. The returned writer owns the entry: disposing it closes both the writer and
     /// the entry, and no other part may be started until it has been.
     /// </summary>
-    internal XmlWriter CreatePart(string entryName)
+    internal XmlWriter CreatePart(string entryName) => PartXmlWriter.Create(OpenPart(entryName), closeOutput: true);
+
+    /// <summary>
+    /// Disposing the stream closes the entry, and no other part may be started until it has been.
+    /// </summary>
+    internal Stream OpenPart(string entryName)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        var entry = _archive.CreateEntry(entryName, _compressionLevel);
-        return PartXmlWriter.Create(entry.Open(), closeOutput: true);
+        return _archive.CreateEntry(entryName, _compressionLevel).Open();
     }
 
     public void Dispose()
