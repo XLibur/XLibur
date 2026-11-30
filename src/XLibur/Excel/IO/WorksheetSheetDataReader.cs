@@ -724,10 +724,34 @@ internal static class WorksheetSheetDataReader
 
         slices.ValueSlice.SetShareString(cellAddress, false);
 
-        // Rich text / phonetics are rare; reuse the SDK DOM parsing by materializing the <is>
-        // subtree. ReadOuterXml emits the in-scope default namespace, so the fragment parses in
-        // the spreadsheet-main namespace. ReadOuterXml also moves the reader past </is>.
-        var inlineString = new InlineString(reader.ReadOuterXml());
+        if (reader.IsEmptyElement)
+        {
+            reader.Read();
+            slices.ValueSlice.SetCellValue(cellAddress, string.Empty);
+            return;
+        }
+
+        var isNamespace = reader.NamespaceURI;
+        reader.Read();
+
+        if (MoveToChildElement(reader) && IsMainElement(reader, "t"))
+        {
+            var text = reader.ReadElementContentAsString();
+            while (MoveToChildElement(reader))
+                reader.Skip();
+
+            reader.Read();
+            slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(text));
+            return;
+        }
+
+        // ReadOuterXml declares each child's namespace on it.
+        var children = new StringBuilder();
+        while (MoveToChildElement(reader))
+            children.Append(reader.ReadOuterXml());
+
+        reader.Read();
+        var inlineString = new InlineString($"<is xmlns=\"{isNamespace}\">{children}</is>");
         if (inlineString.Text is not null)
         {
             slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(inlineString.Text.Text));

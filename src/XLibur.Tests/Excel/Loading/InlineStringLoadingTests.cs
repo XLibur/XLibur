@@ -1,0 +1,192 @@
+using System;
+using System.IO;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using XLibur.Excel;
+using XLibur.Tests.Utils;
+
+namespace XLibur.Tests.Excel.Loading;
+
+public class InlineStringLoadingTests
+{
+    private const string MainNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+
+    [Test]
+    [Arguments("<x:is><x:t>plain</x:t></x:is>", "plain")]
+    [Arguments("<x:is><x:t xml:space=\"preserve\">  both ends  </x:t></x:is>", "  both ends  ")]
+    [Arguments("<x:is><x:t xml:space=\"preserve\">   </x:t></x:is>", "   ")]
+    [Arguments("<x:is><x:t>   </x:t></x:is>", "")]
+    [Arguments("<x:is/>", "")]
+    [Arguments("<x:is></x:is>", "")]
+    [Arguments("<x:is><x:t/></x:is>", "")]
+    [Arguments("<x:is>\r\n  <x:t>indented</x:t>\r\n</x:is>", "indented")]
+    [Arguments("<x:is><!-- a comment --><x:t>after a comment</x:t></x:is>", "after a comment")]
+    [Arguments("<x:is><x:t>a &amp; b &lt;c&gt; &#x41;</x:t></x:is>", "a & b <c> A")]
+    [Arguments("<x:is><x:t><![CDATA[<cdata>]]></x:t></x:is>", "<cdata>")]
+    [Arguments("<x:is><x:t>a_x000D_b_x0041_</x:t></x:is>", "a\rbA")]
+    [Arguments("<is xmlns=\"" + MainNamespace + "\"><t>default namespace</t></is>", "default namespace")]
+    [Arguments("<y:is xmlns:y=\"" + MainNamespace + "\"><y:t>other prefix</y:t></y:is>", "other prefix")]
+    [Arguments("<x:is><x:t>漢字</x:t><x:rPh sb=\"0\" eb=\"2\"><x:t>かんじ</x:t></x:rPh><x:phoneticPr fontId=\"0\"/></x:is>", "漢字")]
+    [Arguments("<x:is><x:t>text</x:t><x:phoneticPr fontId=\"0\"/></x:is>", "text")]
+    public async Task An_inline_string_loads_its_text(string inlineString, string expected)
+    {
+        using var source = WithCellA1($"<x:c r=\"A1\" t=\"inlineStr\">{inlineString}</x:c>");
+
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet("Sheet1");
+
+        await Assert.That(ws.Cell("A1").DataType).IsEqualTo(XLDataType.Text);
+        await Assert.That(Visible(ws.Cell("A1").GetText())).IsEqualTo(Visible(expected));
+        await Assert.That(ws.Cell("A1").HasRichText).IsFalse();
+        await Assert.That(ws.Cell("B1").GetDouble()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task A_carriage_return_written_as_a_character_reference_loads_as_in_a_shared_string()
+    {
+        const string text = "a&#13;&#10;b&#13;c";
+        using var source = WithCellA1($"<x:c r=\"A1\" t=\"inlineStr\"><x:is><x:t>{text}</x:t></x:is></x:c>");
+        source.RewritePart("xl/sharedStrings.xml", xml => xml.Replace("<x:t>shared</x:t>", $"<x:t>{text}</x:t>",
+            StringComparison.Ordinal));
+
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet("Sheet1");
+
+        await Assert.That(Visible(ws.Cell("C1").GetText())).IsEqualTo(Visible("a\r\nb\rc"));
+        await Assert.That(Visible(ws.Cell("A1").GetText())).IsEqualTo(Visible(ws.Cell("C1").GetText()));
+    }
+
+    [Test]
+    public async Task An_inline_string_of_runs_loads_as_rich_text()
+    {
+        using var source = WithCellA1("<x:c r=\"A1\" t=\"inlineStr\"><x:is>" +
+            "<x:r><x:t xml:space=\"preserve\">plain_x0041_ </x:t></x:r>" +
+            "<x:r><x:rPr><x:b/></x:rPr><x:t>bold</x:t></x:r></x:is></x:c>");
+
+        using var wb = new XLWorkbook(source);
+        var a1 = wb.Worksheet("Sheet1").Cell("A1");
+
+        await Assert.That(a1.GetText()).IsEqualTo("plainA bold");
+        await Assert.That(a1.HasRichText).IsTrue();
+        await Assert.That(a1.GetRichText().Select(r => $"{r.Text}{(r.Bold ? "/b" : "")}").ToArray())
+            .IsEquivalentTo(new[] { "plainA ", "bold/b" });
+        await Assert.That(wb.Worksheet("Sheet1").Cell("B1").GetDouble()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task An_inline_string_of_runs_keeps_its_phonetic_guide()
+    {
+        using var source = WithCellA1("<x:c r=\"A1\" t=\"inlineStr\"><x:is>" +
+            "<x:r><x:t>漢</x:t></x:r><x:r><x:rPr><x:b/></x:rPr><x:t>字</x:t></x:r>" +
+            "<x:rPh sb=\"0\" eb=\"2\"><x:t>かんじ</x:t></x:rPh><x:phoneticPr fontId=\"0\"/></x:is></x:c>");
+
+        using var wb = new XLWorkbook(source);
+        var a1 = wb.Worksheet("Sheet1").Cell("A1");
+
+        await Assert.That(a1.GetText()).IsEqualTo("漢字");
+        await Assert.That(a1.GetRichText().HasPhonetics).IsTrue();
+        await Assert.That(a1.GetRichText().Phonetics.Single().Text).IsEqualTo("かんじ");
+    }
+
+    [Test]
+    public async Task An_inline_string_in_a_formula_cell_loads_as_its_cached_value()
+    {
+        using var source = WithCellA1("<x:c r=\"A1\" t=\"inlineStr\"><x:f>\"in\"&amp;\"line\"</x:f>" +
+            "<x:is><x:t>inline</x:t></x:is></x:c>");
+
+        using var wb = new XLWorkbook(source);
+        var a1 = wb.Worksheet("Sheet1").Cell("A1");
+
+        await Assert.That(a1.FormulaA1).IsEqualTo("\"in\"&\"line\"");
+        await Assert.That(a1.CachedValue.GetText()).IsEqualTo("inline");
+        await Assert.That(wb.Worksheet("Sheet1").Cell("B1").GetDouble()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task An_inline_string_in_a_strict_workbook_loads_its_text()
+    {
+        using var source = new MemoryStream();
+        using (var fixture = TestHelper.GetStreamFromResource(
+                   TestHelper.GetResourcePath(@"TryToLoad\LO\xlsx\universal-content-strict.xlsx")))
+            fixture.CopyTo(source);
+
+        source.RewriteSheet1(xml => xml.Replace("<c r=\"C4\">",
+            "<c r=\"A4\" t=\"inlineStr\"><is><t>strict plain</t></is></c>" +
+            "<c r=\"B4\" t=\"inlineStr\"><is><r><t>strict </t></r><r><rPr><b/></rPr><t>rich</t></r></is></c>" +
+            "<c r=\"C4\">", StringComparison.Ordinal));
+
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet(1);
+
+        await Assert.That(ws.Cell("A4").GetText()).IsEqualTo("strict plain");
+        await Assert.That(ws.Cell("B4").GetText()).IsEqualTo("strict rich");
+        await Assert.That(ws.Cell("B4").GetRichText().Last().Bold).IsTrue();
+        await Assert.That(ws.Cell("C4").FormulaA1).IsEqualTo("C1+C2");
+    }
+
+    [Test]
+    public async Task A_plain_inline_string_costs_little_to_load()
+    {
+        using var small = PlainInlineStrings(cells: 1_000);
+        using var large = PlainInlineStrings(cells: 3_000);
+
+        var perCell = (LoadAllocation(large) - LoadAllocation(small)) / 2_000;
+
+        await Assert.That(perCell).IsLessThan(1_000);
+    }
+
+    private static MemoryStream WithCellA1(string cellA1)
+    {
+        var package = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            ws.Cell("A1").Value = 1;
+            ws.Cell("B1").Value = 2;
+            ws.Cell("C1").Value = "shared";
+            wb.SaveAs(package);
+        }
+
+        return package.RewriteSheet1(xml => Regex.Replace(xml, "<x:c r=\"A1\"[^>]*>.*?</x:c>", _ => cellA1));
+    }
+
+    private static MemoryStream PlainInlineStrings(int cells)
+    {
+        var package = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            for (var row = 1; row <= cells; row++)
+                ws.Cell(row, 1).Value = row;
+
+            wb.SaveAs(package);
+        }
+
+        return package.RewriteSheet1(xml => Regex.Replace(xml, "<x:c r=\"A(\\d+)\"[^>]*>.*?</x:c>",
+            m => $"<x:c r=\"A{m.Groups[1].Value}\" t=\"inlineStr\"><x:is><x:t>Item {m.Groups[1].Value}</x:t></x:is></x:c>"));
+    }
+
+    private static long LoadAllocation(MemoryStream package)
+    {
+        LoadAndRead(package);
+
+        GC.Collect();
+        GC.WaitForPendingFinalizers();
+        GC.Collect();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        LoadAndRead(package);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    private static string Visible(string s) => s.Replace("\r", "\\r").Replace("\n", "\\n");
+
+    private static void LoadAndRead(MemoryStream package)
+    {
+        package.Position = 0;
+        using var wb = new XLWorkbook(package);
+        if (wb.Worksheet(1).Cell("A1").GetText() != "Item 1")
+            throw new InvalidOperationException("The sheet's cells were not read.");
+    }
+}
