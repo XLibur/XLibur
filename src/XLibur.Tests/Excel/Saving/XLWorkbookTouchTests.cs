@@ -23,22 +23,13 @@ namespace XLibur.Tests.Excel.Saving;
 /// </summary>
 public class XLWorkbookTouchTests
 {
-    private bool _suiteDefersGraphLoad;
-
-    // The suite is serial, so the switches cannot reach a test running beside these.
+    // The suite is serial, and sets every switch before each test, so the switches set here reach
+    // no other test.
     [Before(HookType.Test)]
     public void KeepUntouchedPackages()
     {
-        _suiteDefersGraphLoad = XLWorkbook.DefersGraphLoad;
-        XLWorkbook.DefersGraphLoad = true;
-        XLWorkbook.KeepsUntouchedPackages = true;
-    }
-
-    [After(HookType.Test)]
-    public void WriteTheModelAgain()
-    {
-        XLWorkbook.DefersGraphLoad = _suiteDefersGraphLoad;
-        XLWorkbook.KeepsUntouchedPackages = false;
+        LoadBehaviour.DefersGraph = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
     }
 
     private static readonly Dictionary<string, Action<XLWorkbook>> ReachesTheModel = new()

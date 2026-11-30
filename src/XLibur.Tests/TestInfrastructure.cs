@@ -30,18 +30,27 @@ public static class TestDefaults
     {
         Fonts.PinataLabs.PinataLabsFontBootstrap.Register();
         SetCulture(DefaultCulture);
+    }
 
-        XLibur.Excel.XLWorkbook.KeepsUntouchedPackages = false;
+    // A load leaves the cells of most sheets unread until a test reads one. A run with
+    // XLIBUR_DEFER_CELLS=0 reads every sheet at load, which is the path the rest still take.
+    private static readonly bool DefersCells = Environment.GetEnvironmentVariable("XLIBUR_DEFER_CELLS") != "0";
 
-        // A load leaves the cells of most sheets unread until a test reads one. A run with
-        // XLIBUR_DEFER_CELLS=0 reads every sheet at load, which is the path the rest still take.
-        if (Environment.GetEnvironmentVariable("XLIBUR_DEFER_CELLS") == "0")
-            XLibur.Excel.IO.CellDeferral.Enabled = false;
+    // A load leaves the whole workbook unread until a test asks for something of it. A run
+    // with XLIBUR_DEFER_GRAPH=0 reads it in the constructor, as a load that cannot wait does.
+    private static readonly bool DefersGraph = Environment.GetEnvironmentVariable("XLIBUR_DEFER_GRAPH") != "0";
 
-        // A load leaves the whole workbook unread until a test asks for something of it. A run
-        // with XLIBUR_DEFER_GRAPH=0 reads it in the constructor, as a load that cannot wait does.
-        if (Environment.GetEnvironmentVariable("XLIBUR_DEFER_GRAPH") == "0")
-            XLibur.Excel.XLWorkbook.DefersGraphLoad = false;
+    /// <summary>
+    /// Sets the load and save switches to the suite's values before each test, so a test that
+    /// changes one needs no restore and cannot pass its change to the next.
+    /// </summary>
+    [BeforeEvery(HookType.Test)]
+    public static void ApplyLoadBehaviour()
+    {
+        XLibur.Excel.LoadBehaviour.Reset();
+        XLibur.Excel.LoadBehaviour.KeepsUntouchedPackages = false;
+        XLibur.Excel.LoadBehaviour.DefersCells = DefersCells;
+        XLibur.Excel.LoadBehaviour.DefersGraph = DefersGraph;
     }
 
     /// <summary>The culture the suite runs under unless a test opts out via [SetCulture].</summary>

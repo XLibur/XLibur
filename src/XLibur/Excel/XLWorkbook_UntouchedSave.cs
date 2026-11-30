@@ -36,13 +36,6 @@ public partial class XLWorkbook
         internal bool StampsDates => Created == DateTime.MinValue || Modified == DateTime.MinValue;
     }
 
-    /// <summary>
-    /// Whether a save of a workbook nothing has read writes the package it was loaded from. On,
-    /// except in XLibur's own tests: most of them load a workbook and save it without reaching into
-    /// it to see what a save writes from the model, and with this on such a save writes nothing.
-    /// </summary>
-    internal static bool KeepsUntouchedPackages { get; set; } = true;
-
     internal int UntouchedSaves { get; private set; }
 
     /// <summary>
@@ -58,7 +51,7 @@ public partial class XLWorkbook
     /// </remarks>
     private LoadedPackage? PackageToKeep(SpreadsheetDocumentType? documentType, SaveOptions options)
     {
-        if (!KeepsUntouchedPackages
+        if (!LoadBehaviour.KeepsUntouchedPackages
             || _deferredGraph?.Package is not { } loaded
             || (documentType is { } type && type != loaded.DocumentType)
             || !KeepsUntouchedParts(options))

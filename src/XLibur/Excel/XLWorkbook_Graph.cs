@@ -32,18 +32,6 @@ public partial class XLWorkbook
     internal bool IsGraphLoaded => Volatile.Read(ref _graph) is not null;
 
     /// <summary>
-    /// Whether a load leaves the workbook unread until something asks for it. Off, every load reads
-    /// the workbook in the constructor.
-    /// </summary>
-    internal static bool DefersGraphLoad { get; set; } = true;
-
-    /// <summary>
-    /// The largest package a load copies to read the workbook from later. A larger one is read in
-    /// the constructor, from the caller's stream or file.
-    /// </summary>
-    internal static long MaxDeferredPackageBytes { get; set; } = 64L * 1024 * 1024;
-
-    /// <summary>
     /// Reads the workbook if a load left it unread, for a member that works on the workbook without
     /// first taking anything from it: an expression is evaluated against the workbook whether or
     /// not it names a cell.
@@ -113,7 +101,7 @@ public partial class XLWorkbook
     /// <param name="file">The file the package is in, opened as the SDK opens one to read it.</param>
     private bool TryDeferGraph(LoadOptions options, Stream? stream, string? file)
     {
-        if (!DefersGraphLoad)
+        if (!LoadBehaviour.DefersGraph)
             return false;
 
         if (options.EagerLoad)
@@ -131,7 +119,7 @@ public partial class XLWorkbook
         var source = stream ?? opened!;
 
         // The copy is taken by seeking, and a package too large to copy is read where it is.
-        if (!source.CanSeek || source.Length > MaxDeferredPackageBytes)
+        if (!source.CanSeek || source.Length > LoadBehaviour.MaxDeferredPackageBytes)
             return false;
 
         var bytes = new byte[source.Length];
