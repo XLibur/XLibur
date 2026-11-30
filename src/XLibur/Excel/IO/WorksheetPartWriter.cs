@@ -472,7 +472,7 @@ internal static class WorksheetPartWriter
                 if (loadedSheetData is not null)
                     loadedSheetData.WriteTo(xml, output);
                 else
-                    SheetDataWriter.StreamSheetData(xml, xlWorksheet, context, options);
+                    SheetDataWriter.StreamSheetData(xml, output, xlWorksheet, context, options);
 
                 recorder?.SheetDataEnded(xml);
             }

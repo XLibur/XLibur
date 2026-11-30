@@ -3,6 +3,7 @@ using System.Xml;
 using XLibur.Extensions;
 using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
+using Element = XLibur.Excel.IO.Utf8SheetDataWriter.Element;
 
 namespace XLibur.Excel.IO;
 
@@ -32,6 +33,11 @@ internal static class CellXmlWriter
     /// for <c>=2.8/0.1</c>); "G15" stopped at 15 and changed the value (#741).
     /// </summary>
     internal const string NumberFormat = XmlWriterExtensions.RoundTripNumberFormat;
+
+    /// <summary>
+    /// The format of a measure such as a row height, as <see cref="XmlWriterExtensions"/> writes one.
+    /// </summary>
+    internal const string MeasureFormat = "G15";
 
     /// <summary>
     /// The first serial date after the 1900 date system's phantom 29 February 1900 (serial 60), as
@@ -96,109 +102,97 @@ internal static class CellXmlWriter
     /// Open a <c>&lt;row&gt;</c> element and write its <c>r</c> and (when known) <c>spans</c>
     /// attributes. The element is left open so the caller can add its own attributes.
     /// </summary>
-    internal static void WriteRowStart(XmlWriter w, int rowNumber, int maxColumn)
+    internal static void WriteRowStart(Utf8SheetDataWriter w, int rowNumber, int maxColumn)
     {
-        w.WriteStartElement("row", Main2006SsNs);
-
-        w.WriteStartAttribute("r");
-        w.WriteNumberValue(rowNumber);
-        w.WriteEndAttribute();
+        w.StartElement(Element.Row);
+        w.Attribute("r"u8, rowNumber);
 
         if (maxColumn > 0)
-        {
-            w.WriteStartAttribute("spans");
-            w.WriteString("1:");
-            w.WriteNumberValue(maxColumn);
-            w.WriteEndAttribute();
-        }
+            w.SpansAttribute(maxColumn);
     }
 
     /// <summary>
     /// Open a <c>&lt;c&gt;</c> element with its reference, style (unless 0) and type attributes. The
     /// element is left open so the caller can add optional attributes and the value.
-    /// <c>reference</c> holds the cell reference as written by <c>Point.Format</c>, of which
-    /// <c>referenceLength</c> chars are used.
+    /// <c>reference</c> holds the cell reference as written by <c>Point.Format</c>.
     /// </summary>
-    internal static void WriteCellStart(XmlWriter w, char[] reference, int referenceLength, string? dataType,
+    internal static void WriteCellStart(Utf8SheetDataWriter w, ReadOnlySpan<char> reference, string? dataType,
         uint styleId)
     {
-        w.WriteStartElement("c", Main2006SsNs);
-
-        w.WriteStartAttribute("r");
-        w.WriteRaw(reference, 0, referenceLength);
-        w.WriteEndAttribute();
+        w.StartElement(Element.C);
+        w.AsciiAttribute("r"u8, reference);
 
         // Style 0 is what a missing s means, and Excel does not write it.
         if (styleId != 0)
-            w.WriteAttribute("s", styleId);
+            w.Attribute("s"u8, styleId);
 
         if (dataType is not null)
-            w.WriteAttributeString("t", dataType);
+            w.Attribute("t"u8, dataType);
     }
 
     /// <summary>
     /// The optional cell attributes carried by the misc slice: phonetic flag and the cell and
     /// value metadata indexes. Written straight after <see cref="WriteCellStart"/>.
     /// </summary>
-    internal static void WriteCellMetaAttributes(XmlWriter w, in CellMetaAttributes meta)
+    internal static void WriteCellMetaAttributes(Utf8SheetDataWriter w, in CellMetaAttributes meta)
     {
         if (meta.HasPhonetic)
-            w.WriteAttributeString("ph", TrueValue);
+            w.Attribute("ph"u8, TrueValue);
 
         if (meta.CellMetaIndex is { } cellMetaIndex)
-            w.WriteAttribute("cm", cellMetaIndex);
+            w.Attribute("cm"u8, cellMetaIndex);
 
         if (meta.ValueMetaIndex is { } valueMetaIndex)
-            w.WriteAttribute("vm", valueMetaIndex);
+            w.Attribute("vm"u8, valueMetaIndex);
     }
 
     /// <summary>
     /// Write a <c>&lt;v&gt;</c> element holding a shared string index.
     /// </summary>
-    internal static void WriteSharedStringValue(XmlWriter w, int sharedStringId)
+    internal static void WriteSharedStringValue(Utf8SheetDataWriter w, int sharedStringId)
     {
-        w.WriteStartElement("v", Main2006SsNs);
-        w.WriteNumberValue(sharedStringId);
-        w.WriteEndElement();
+        w.StartElement(Element.V);
+        w.Number(sharedStringId);
+        w.EndElement(Element.V);
     }
 
     /// <summary>
     /// Write a <c>&lt;v&gt;</c> element holding the text of a formula's cached string result,
     /// encoded by the <c>_xHHHH_</c> text codec like every other cell text.
     /// </summary>
-    internal static void WriteStringValue(XmlWriter w, string text)
+    internal static void WriteStringValue(Utf8SheetDataWriter w, string text)
         => WriteVerbatimValue(w, XmlEncoder.EncodeString(text));
 
     /// <summary>
     /// Write a <c>&lt;v&gt;</c> element holding fixed text that needs no escaping, such as the
     /// spelling of a boolean or an error, so those cells skip the codec's scan.
     /// </summary>
-    private static void WriteVerbatimValue(XmlWriter w, string text)
+    private static void WriteVerbatimValue(Utf8SheetDataWriter w, string text)
     {
-        w.WriteStartElement("v", Main2006SsNs);
-        w.WriteString(text);
-        w.WriteEndElement();
+        w.StartElement(Element.V);
+        w.Text(text);
+        w.EndElement(Element.V);
     }
 
     /// <summary>
     /// Write a <c>&lt;v&gt;</c> element holding a number.
     /// </summary>
-    internal static void WriteNumberValue(XmlWriter w, double value)
+    private static void WriteNumberValue(Utf8SheetDataWriter w, double value)
     {
-        w.WriteStartElement("v", Main2006SsNs);
-        w.WriteNumberValue(value, NumberFormat);
-        w.WriteEndElement();
+        w.StartElement(Element.V);
+        w.Number(value, NumberFormat);
+        w.EndElement(Element.V);
     }
 
     /// <summary>
     /// Write an <c>&lt;is&gt;&lt;t&gt;</c> inline string, preserving leading/trailing spaces
     /// when needed.
     /// </summary>
-    internal static void WriteInlineString(XmlWriter w, string text)
+    internal static void WriteInlineString(Utf8SheetDataWriter w, string text)
     {
-        w.WriteStartElement("is", Main2006SsNs);
+        w.StartElement(Element.Is);
         WriteTextElement(w, text);
-        w.WriteEndElement(); // is
+        w.EndElement(Element.Is);
     }
 
     /// <summary>
@@ -207,6 +201,17 @@ internal static class CellXmlWriter
     /// encoded here, so no write path can skip it and none can encode twice. The matching decode
     /// is applied where cell text is read.
     /// </summary>
+    private static void WriteTextElement(Utf8SheetDataWriter w, string text)
+    {
+        w.StartElement(Element.T);
+        if (text.PreserveSpaces())
+            w.XmlSpacePreserve();
+
+        w.Text(XmlEncoder.EncodeString(text));
+        w.EndElement(Element.T);
+    }
+
+    /// <inheritdoc cref="WriteTextElement(Utf8SheetDataWriter, string)"/>
     internal static void WriteTextElement(XmlWriter w, string text)
     {
         w.WriteStartElement("t", Main2006SsNs);
@@ -223,7 +228,7 @@ internal static class CellXmlWriter
     /// <see cref="XLDataType.Text"/>, whose representation differs per caller: a shared string
     /// index, an inline string, rich text, or - for a formula's cached value - verbatim text.
     /// </summary>
-    internal static void WriteNonTextValue(XmlWriter w, XLCellValue cellValue, bool use1904DateSystem)
+    internal static void WriteNonTextValue(Utf8SheetDataWriter w, XLCellValue cellValue, bool use1904DateSystem)
     {
         switch (cellValue.Type)
         {

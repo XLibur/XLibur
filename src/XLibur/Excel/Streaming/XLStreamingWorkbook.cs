@@ -217,7 +217,7 @@ public sealed class XLStreamingWorkbook : IDisposable
         _finished = true;
     }
 
-    internal XmlWriter CreatePart(string entryName) => _package.CreatePart(entryName);
+    internal Stream OpenPart(string entryName) => _package.OpenPart(entryName);
 
     private void WriteStylesPart()
     {
