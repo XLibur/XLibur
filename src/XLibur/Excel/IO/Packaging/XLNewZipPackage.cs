@@ -13,15 +13,11 @@ namespace XLibur.Excel.IO.Packaging;
 /// </summary>
 /// <remarks>
 /// <see cref="ZipPackage"/> holds a new package the same way, uncompressed in memory until it
-/// closes, and then compresses one part after another on the closing thread. On a sheet of 50,000
-/// rows that was half the time of the save. Here a part is compressed a block at a time
-/// (<see cref="PartContent"/>, <see cref="BlockDeflater"/>), most of it while the save is still
-/// writing later content, and the archive is written by <see cref="ZipEntryWriter"/>, which takes
-/// compressed data where <see cref="ZipArchive"/> does not.
+/// closes, and then compresses one part after another on the closing thread. Here a part is
+/// compressed a block at a time, most of it while the save is still writing later content.
 /// <para>
 /// The package holds any part the OpenXML SDK or the save creates, reads back or writes again, so
-/// nothing about a workbook decides whether it is used. A part of one block is compressed exactly
-/// as <see cref="ZipPackage"/> compressed it. The output is only written, never read or sought.
+/// nothing about a workbook decides whether it is used.
 /// </para>
 /// </remarks>
 internal sealed class XLNewZipPackage : Package
@@ -36,7 +32,6 @@ internal sealed class XLNewZipPackage : Package
 
     private readonly OpcContentTypes _contentTypes = new();
 
-    /// <summary>In the order they were created, which is the order of their entries.</summary>
     private readonly List<NewPart> _parts = [];
 
     private readonly List<PartContent> _deleted = [];
@@ -45,7 +40,8 @@ internal sealed class XLNewZipPackage : Package
 
     /// <summary>
     /// Creates a package that is written to <paramref name="output"/> when it closes, from the
-    /// position the stream is at then. The stream is left open.
+    /// position the stream is at then. The stream is left open. With
+    /// <paramref name="forceZip64"/>, the archive is written as one past 4 GB is.
     /// </summary>
     internal XLNewZipPackage(Stream output, CompressionLevel level, bool forceZip64 = false)
         : base(FileAccess.ReadWrite)

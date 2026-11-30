@@ -102,9 +102,9 @@ internal sealed class OpcContentTypes
     }
 
     /// <summary>
-    /// Reads the content types. The package was loaded before it is saved, through
-    /// <see cref="ZipPackage"/>, which checks the file against its schema; this reads only what
-    /// the save needs.
+    /// Reads the content types of a package a save edits. It reads only what the save needs: the
+    /// package was loaded first, through <see cref="ZipPackage"/>, which checks the file against
+    /// its schema.
     /// </summary>
     internal void Read(Stream stream)
     {

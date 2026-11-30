@@ -45,8 +45,10 @@ internal sealed class ZipEntryWriter
     private readonly record struct Entry(byte[] Name, ushort Flags, ushort Method, uint Crc, long CompressedLength,
         long Length, long Offset);
 
-    /// <param name="output">Written from its current position on.</param>
-    /// <param name="forceZip64">Write every size and offset in Zip64 form, as an archive past 4 GB has them.</param>
+    /// <summary>
+    /// With <paramref name="forceZip64"/>, every size and offset is written in Zip64 form, as an
+    /// archive past 4 GB has them.
+    /// </summary>
     internal ZipEntryWriter(Stream output, bool forceZip64 = false)
     {
         _output = output;
@@ -102,7 +104,6 @@ internal sealed class ZipEntryWriter
 
     internal void Write(ReadOnlySpan<byte> data) => Put(data);
 
-    /// <summary>Writes the central directory. Nothing may be written after it.</summary>
     internal void Finish()
     {
         CheckEntryComplete();

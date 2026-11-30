@@ -173,6 +173,50 @@ public class NewWorkbookPackageTests
     }
 
     [Test]
+    public async Task A_save_finishes_when_the_thread_pool_has_no_thread_to_spare()
+    {
+        ThreadPool.GetMinThreads(out var minWorkers, out _);
+        ThreadPool.GetMaxThreads(out var maxWorkers, out var maxCompletionPorts);
+        var limit = Math.Max(minWorkers, Environment.ProcessorCount);
+
+        using var release = new ManualResetEventSlim();
+        var blocked = 0;
+        byte[]? saved = null;
+        bool poolIsFull;
+        bool finished;
+        try
+        {
+            ThreadPool.SetMaxThreads(limit, maxCompletionPorts);
+            for (var index = 0; index < limit; index++)
+            {
+                ThreadPool.UnsafeQueueUserWorkItem(_ =>
+                {
+                    Interlocked.Increment(ref blocked);
+                    release.Wait();
+                }, null);
+            }
+
+            // This test may hold one pool thread itself.
+            poolIsFull = SpinWait.SpinUntil(() => Volatile.Read(ref blocked) >= limit - 1, TimeSpan.FromSeconds(30));
+
+            var save = new Thread(() => saved = SaveLarge(new SaveOptions()));
+            save.Start();
+            finished = save.Join(TimeSpan.FromSeconds(120));
+        }
+        finally
+        {
+            release.Set();
+            ThreadPool.SetMaxThreads(maxWorkers, maxCompletionPorts);
+        }
+
+        await Assert.That(poolIsFull).IsTrue();
+        await Assert.That(finished).IsTrue();
+
+        using var wb = new XLWorkbook(new MemoryStream(saved!));
+        await Assert.That(wb.Worksheet("Data").Cell(LargeRowCount, 1).GetString()).IsEqualTo(TextOf(LargeRowCount));
+    }
+
+    [Test]
     public async Task A_save_into_a_stream_that_holds_more_replaces_all_of_it()
     {
         using var wb = new XLWorkbook();
@@ -212,20 +256,18 @@ public class NewWorkbookPackageTests
     [Arguments(true)]
     public async Task Parts_of_every_shape_are_read_back_by_ZipArchive_and_System_IO_Packaging(bool zip64)
     {
-        // Lengths around the block boundaries, an empty part, a part written over after its first
-        // blocks were complete, one created a second time, and one deleted.
         var block = PartContent.BlockSize;
         var expected = new Dictionary<string, byte[]>
         {
             ["/parts/empty.bin"] = [],
-            ["/parts/one-byte.bin"] = Bytes(1, seed: 1),
-            ["/parts/under-a-block.bin"] = Bytes(block - 1, seed: 2),
-            ["/parts/one-block.bin"] = Bytes(block, seed: 3),
-            ["/parts/over-a-block.bin"] = Bytes(block + 1, seed: 4),
-            ["/parts/three-blocks.bin"] = Bytes(3 * block, seed: 5),
-            ["/parts/written-over.bin"] = Bytes(2 * block + 4_000, seed: 6),
-            ["/parts/created-twice.bin"] = Bytes(900, seed: 7),
-            ["/parts/stored.bin"] = Bytes(block + 77, seed: 8)
+            ["/parts/one-byte.bin"] = CompressibleBytes(1, seed: 1),
+            ["/parts/under-a-block.bin"] = CompressibleBytes(block - 1, seed: 2),
+            ["/parts/one-block.bin"] = CompressibleBytes(block, seed: 3),
+            ["/parts/over-a-block.bin"] = CompressibleBytes(block + 1, seed: 4),
+            ["/parts/three-blocks.bin"] = CompressibleBytes(3 * block, seed: 5),
+            ["/parts/written-over.bin"] = CompressibleBytes(2 * block + 4_000, seed: 6),
+            ["/parts/created-twice.bin"] = CompressibleBytes(900, seed: 7),
+            ["/parts/stored.bin"] = CompressibleBytes(block + 77, seed: 8)
         };
 
         using var output = new MemoryStream();
@@ -238,7 +280,7 @@ public class NewWorkbookPackageTests
             if (name.Contains("written-over"))
             {
                 using var stream = part.GetStream(FileMode.Create, FileAccess.ReadWrite);
-                stream.Write(Bytes(content.Length, seed: 99));
+                stream.Write(CompressibleBytes(content.Length, seed: 99));
                 stream.Position = 10;
                 stream.Write(content.AsSpan(10, block + 500));
                 stream.Position = 0;
@@ -249,7 +291,7 @@ public class NewWorkbookPackageTests
             else if (name.Contains("created-twice"))
             {
                 using (var stream = part.GetStream(FileMode.Create, FileAccess.Write))
-                    stream.Write(Bytes(2 * block + 5, seed: 98));
+                    stream.Write(CompressibleBytes(2 * block + 5, seed: 98));
 
                 using (var stream = part.GetStream(FileMode.Create, FileAccess.Write))
                     stream.Write(content);
@@ -264,7 +306,7 @@ public class NewWorkbookPackageTests
 
         var deleted = new Uri("/parts/deleted.bin", UriKind.Relative);
         using (var stream = package.CreatePart(deleted, "application/octet-stream").GetStream())
-            stream.Write(Bytes(block + 9, seed: 97));
+            stream.Write(CompressibleBytes(block + 9, seed: 97));
 
         package.DeletePart(deleted);
         package.CreateRelationship(new Uri("/parts/one-block.bin", UriKind.Relative), TargetMode.Internal, "urn:test");
@@ -319,8 +361,7 @@ public class NewWorkbookPackageTests
 
     private static string TextOf(int row) => $"Item {row} - {row * 7919 % 10_007:D5}";
 
-    /// <summary>Text-like bytes that deflate, different for each seed.</summary>
-    private static byte[] Bytes(int length, int seed)
+    private static byte[] CompressibleBytes(int length, int seed)
     {
         var random = new Random(seed);
         var bytes = new byte[length];

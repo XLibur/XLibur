@@ -8,26 +8,30 @@ using System.Threading;
 
 namespace XLibur.Excel.IO.Packaging;
 
-/// <summary>One block of a part's content, and the compressed form of it once that exists.</summary>
 internal sealed class PartBlock
 {
     internal byte[] Raw = [];
 
-    /// <summary>Counts the writes into the block, so a compressed form can tell it is out of date.</summary>
-    internal int Version;
+    internal int Version { get; private set; }
 
     /// <summary>The last compression asked for. Read and written under the deflater's lock.</summary>
     internal (int Version, bool IsFinal)? Requested;
 
-    /// <summary>The result of <see cref="Requested"/>, once it ran. Under the deflater's lock.</summary>
+    /// <summary>
+    /// The result of <see cref="Requested"/>, once it ran. Written under the deflater's lock, and
+    /// read by the package after <see cref="BlockDeflater.Complete"/>.
+    /// </summary>
     internal DeflatedBlock? Deflated;
+
+    /// <summary>Makes any compressed form of the block out of date.</summary>
+    internal void MarkChanged() => Version++;
 }
 
 /// <summary>
 /// A block as the zip entry stores it. <paramref name="Data"/> is null for a block that is stored
 /// uncompressed, which is written from the block itself.
 /// </summary>
-internal sealed record DeflatedBlock(int Version, bool IsFinal, uint Crc, int RawLength, byte[]? Data, int Length);
+internal sealed record DeflatedBlock(uint Crc, int RawLength, byte[]? Data, int Length);
 
 /// <summary>
 /// Compresses the blocks of one package's parts, on the thread pool while the save still writes
@@ -47,11 +51,14 @@ internal sealed record DeflatedBlock(int Version, bool IsFinal, uint Crc, int Ra
 /// </remarks>
 internal sealed class BlockDeflater
 {
-    /// <summary>Pool threads one save uses, beside the saving thread.</summary>
-    private static readonly int MaxWorkersPerSave = Math.Min(8, Environment.ProcessorCount - 1);
+    /// <summary>
+    /// Pool threads one save uses, beside the saving thread. One thread writes a sheet about as fast
+    /// as one thread deflates it at <see cref="CompressionLevel.Optimal"/>, so more than a few have
+    /// nothing to take: 2, 4 and 8 saved 50,000 rows in the same time.
+    /// </summary>
+    private static readonly int MaxWorkersPerSave = Math.Min(4, Environment.ProcessorCount - 1);
 
-    /// <summary>Pool threads all saves in the process use together.</summary>
-    private static readonly int MaxWorkers = Environment.ProcessorCount;
+    private static readonly int MaxWorkersInProcess = Environment.ProcessorCount;
 
     private static int _workersInProcess;
 
@@ -85,7 +92,7 @@ internal sealed class BlockDeflater
             if (!inBackground || _workers >= MaxWorkersPerSave)
                 return;
 
-            if (Interlocked.Increment(ref _workersInProcess) > MaxWorkers)
+            if (Interlocked.Increment(ref _workersInProcess) > MaxWorkersInProcess)
             {
                 Interlocked.Decrement(ref _workersInProcess);
                 return;
@@ -96,7 +103,10 @@ internal sealed class BlockDeflater
         }
     }
 
-    /// <summary>Compresses every block asked for and not yet done. Returns when all of them are.</summary>
+    /// <summary>
+    /// Compresses every block asked for and not yet done. When it returns or throws, no pool thread
+    /// is reading a block, and none will start one.
+    /// </summary>
     internal void Complete()
     {
         try
@@ -104,13 +114,17 @@ internal sealed class BlockDeflater
             while (TryTake(out var job))
                 Run(job);
         }
+        catch
+        {
+            lock (_gate)
+                _queue.Clear();
+
+            throw;
+        }
         finally
         {
             lock (_gate)
             {
-                // Empty unless this thread failed: no pool thread may start a block after this
-                // returns, when the caller gives the blocks back.
-                _queue.Clear();
                 while (_inFlight > 0)
                     Monitor.Wait(_gate);
             }
@@ -119,7 +133,6 @@ internal sealed class BlockDeflater
         _failure?.Throw();
     }
 
-    /// <summary>Returns the compressed form of <paramref name="block"/> to the pool it came from.</summary>
     internal static void Release(PartBlock block)
     {
         if (block.Deflated?.Data is { } data)
@@ -182,8 +195,7 @@ internal sealed class BlockDeflater
         var deflated = Deflate(job);
         lock (_gate)
         {
-            // A block written again since this was asked for has a later request in the queue.
-            if (job.Block.Requested != (job.Version, job.IsFinal))
+            if (!IsLatestRequest(job))
             {
                 if (deflated.Data is not null)
                     ArrayPool<byte>.Shared.Return(deflated.Data);
@@ -196,12 +208,15 @@ internal sealed class BlockDeflater
         }
     }
 
+    /// <summary>A block written again since the job was queued has a later job in the queue.</summary>
+    private static bool IsLatestRequest(Job job) => job.Block.Requested == (job.Version, job.IsFinal);
+
     private static DeflatedBlock Deflate(Job job)
     {
         var raw = job.Block.Raw.AsSpan(0, job.Length);
         var crc = ZipCrc32.Compute(raw);
         if (job.Level == CompressionLevel.NoCompression)
-            return new DeflatedBlock(job.Version, job.IsFinal, crc, job.Length, Data: null, job.Length);
+            return new DeflatedBlock(crc, job.Length, Data: null, job.Length);
 
         var output = new PooledOutput(job.Length / 4 + 64);
         var length = -1;
@@ -217,11 +232,9 @@ internal sealed class BlockDeflater
             }
         }
 
-        return new DeflatedBlock(job.Version, job.IsFinal, crc, job.Length, output.Buffer,
-            job.IsFinal ? output.Written : length);
+        return new DeflatedBlock(crc, job.Length, output.Buffer, job.IsFinal ? output.Written : length);
     }
 
-    /// <summary>A write-only stream into a pooled array, which the caller takes.</summary>
     private sealed class PooledOutput(int capacity) : Stream
     {
         internal byte[] Buffer { get; private set; } = ArrayPool<byte>.Shared.Rent(capacity);

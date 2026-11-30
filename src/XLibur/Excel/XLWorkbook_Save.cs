@@ -102,9 +102,8 @@ public partial class XLWorkbook
     /// whatever the stream holds.
     /// </summary>
     /// <remarks>
-    /// The package is an <see cref="XLNewZipPackage"/> rather than the SDK's own, which compresses
-    /// every part on this thread when it closes. The SDK does not close a package it was given, so
-    /// the package is closed here, after the document.
+    /// The SDK does not close a package it was given, so the package is closed here, after the
+    /// document.
     /// </remarks>
     private void WriteNewPackage(Stream stream, SpreadsheetDocumentType spreadsheetDocumentType, SaveOptions options)
     {

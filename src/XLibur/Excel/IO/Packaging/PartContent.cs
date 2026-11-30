@@ -13,19 +13,21 @@ namespace XLibur.Excel.IO.Packaging;
 /// <remarks>
 /// A block is handed to the <see cref="BlockDeflater"/> as soon as the content grows past it, while
 /// the save goes on writing. A block written again after that is compressed again when the package
-/// closes. The blocks come from the shared array pool and go back to it in <see cref="Release"/>.
+/// closes.
 /// </remarks>
 internal sealed class PartContent(BlockDeflater deflater, CompressionLevel level)
 {
     /// <summary>
-    /// Smaller blocks compress on more threads but restart the deflate window more often. On a
-    /// sheet of 8 MB, blocks of 1 MB made the package 0.13% larger than one stream did.
+    /// Each block starts deflate with an empty window, so smaller blocks make a larger file, and
+    /// the last block of a part is compressed only when the package closes, so larger blocks make
+    /// a longer wait there. On a sheet of 8 MB, blocks of 1 MB made the package 0.13% larger than
+    /// one stream did, and blocks of 512 KB 0.3% larger for a save 5 ms shorter in 76.
     /// </summary>
     internal const int BlockSize = 1024 * 1024;
 
     private const int SmallestBlock = 4096;
 
-    /// <summary>A block the save finishes with is left to the saving thread when it is this small.</summary>
+    /// <summary>A smaller block is quicker to compress on the saving thread than to hand over.</summary>
     private const int SmallestBackgroundBlock = 64 * 1024;
 
     private readonly List<PartBlock> _blocks = [];
@@ -75,10 +77,9 @@ internal sealed class PartContent(BlockDeflater deflater, CompressionLevel level
             return;
         }
 
-        // A block cut short is no longer what was compressed. Blocks past the end keep their
-        // arrays, for the content to grow into again.
+        // Blocks past the end keep their arrays, for the content to grow into again.
         if (value % BlockSize != 0)
-            _blocks[(int)(value / BlockSize)].Version++;
+            _blocks[(int)(value / BlockSize)].MarkChanged();
 
         Length = value;
     }
@@ -111,13 +112,13 @@ internal sealed class PartContent(BlockDeflater deflater, CompressionLevel level
             var offset = (int)(position % BlockSize);
             var count = Math.Min(data.Length, BlockSize - offset);
 
-            // The content grows into a new block, so the one before it is complete.
-            if (offset == 0 && index > 0 && position == Length)
+            var completesBlockBefore = offset == 0 && index > 0 && position == Length;
+            if (completesBlockBefore)
                 deflater.Request(_blocks[index - 1], BlockSize, isFinal: false, level, inBackground: true);
 
             var block = BlockWithCapacity(index, offset + count);
             data[..count].CopyTo(block.Raw.AsSpan(offset));
-            block.Version++;
+            block.MarkChanged();
 
             data = data[count..];
             position += count;
@@ -136,7 +137,7 @@ internal sealed class PartContent(BlockDeflater deflater, CompressionLevel level
             var count = (int)Math.Min(to - from, BlockSize - offset);
             var block = BlockWithCapacity(index, offset + count);
             block.Raw.AsSpan(offset, count).Clear();
-            block.Version++;
+            block.MarkChanged();
             from += count;
         }
 
