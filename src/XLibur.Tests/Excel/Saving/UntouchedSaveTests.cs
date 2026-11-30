@@ -286,6 +286,7 @@ public class UntouchedSaveTests
         [nameof(SaveOptions.Password)] = o => o.Password = "secret",
         [nameof(SaveOptions.ValidatePackage)] = o => o.ValidatePackage = true,
         [nameof(SaveOptions.WriteSharedFormulas)] = o => o.WriteSharedFormulas = false,
+        [nameof(SaveOptions.StringStorage)] = o => o.StringStorage = XLibur.Excel.Streaming.XLStreamingStringStorage.Inline,
     };
 
     [Test]

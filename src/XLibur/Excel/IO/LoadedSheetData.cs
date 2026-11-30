@@ -52,6 +52,7 @@ internal sealed class LoadedSheetData : IDisposable
     /// <param name="context">The save.</param>
     internal static bool CanKeepCells(XLWorksheet xlWorksheet, SaveOptions options, SaveContext context) =>
         !options.RewriteUnchangedSheets
+        && options.StringStorage == Streaming.XLStreamingStringStorage.SharedStrings
         && context.StylesheetWasLoaded
         && !context.ReservedFillsReplaced
         && CellsCanBeKept(xlWorksheet, options, context)

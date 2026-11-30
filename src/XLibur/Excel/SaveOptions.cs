@@ -139,4 +139,11 @@ public class SaveOptions
     /// </para>
     /// </remarks>
     public bool WriteSharedFormulas { get; set; } = true;
+
+    /// <summary>
+    /// PROTOTYPE. How the text of value cells is written: to the shared string table, or inline in
+    /// each cell. With <see cref="Streaming.XLStreamingStringStorage.Inline"/> no shared string part
+    /// is written.
+    /// </summary>
+    public Streaming.XLStreamingStringStorage StringStorage { get; set; } = Streaming.XLStreamingStringStorage.SharedStrings;
 }

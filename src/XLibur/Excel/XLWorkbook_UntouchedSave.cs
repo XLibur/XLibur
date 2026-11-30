@@ -151,7 +151,8 @@ public partial class XLWorkbook
             GenerateCalculationChain: true,
             RewriteUnchangedSheets: false,
             ValidatePackage: false,
-            WriteSharedFormulas: true
+            WriteSharedFormulas: true,
+            StringStorage: Streaming.XLStreamingStringStorage.SharedStrings
         }
         && string.IsNullOrEmpty(options.Password);
 }

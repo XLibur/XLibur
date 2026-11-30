@@ -62,6 +62,7 @@ if (args.Length > 0 && args[0].Equals("profile", StringComparison.OrdinalIgnoreC
         case "readall": ReadAllBenchmarks.Profile(args); break;
         case "recalcread": RecalcOnReadProfile.Run(args); break;
         case "formulaacct": FormulaAccountingProfile.Run(args); break;
+        case "inline": InlineStringBenchmarks.Profile(args); break;
         default: MemoryProfile.Run(args); break;
     }
 

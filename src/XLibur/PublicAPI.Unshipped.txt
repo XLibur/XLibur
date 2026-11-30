@@ -794,3 +794,5 @@ XLibur.Excel.IXLWorksheet.Shapes.get -> XLibur.Excel.Drawings.IXLShapes!
 *REMOVED*XLibur.Excel.XLFontCharSet.Hangeul = 129 -> XLibur.Excel.XLFontCharSet
 *REMOVED*XLibur.Excel.XLWorkbook.NamedRange(string! name) -> XLibur.Excel.IXLDefinedName?
 *REMOVED*XLibur.Excel.XLWorkbook.NamedRanges.get -> XLibur.Excel.IXLDefinedNames!
+XLibur.Excel.SaveOptions.StringStorage.get -> XLibur.Excel.Streaming.XLStreamingStringStorage
+XLibur.Excel.SaveOptions.StringStorage.set -> void

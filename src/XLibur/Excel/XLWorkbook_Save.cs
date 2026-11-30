@@ -617,9 +617,21 @@ public partial class XLWorkbook
         Worksheets.ForEach(w => w.Tables.ForEach(t => _ = ((XLTable)t).FieldNames.Count));
 
         // The parts are added in this order so a new package keeps its relationship ids.
-        var sharedStringTablePart = workbookPart.SharedStringTablePart ??
+        var inline = options.StringStorage == Streaming.XLStreamingStringStorage.Inline;
+        SharedStringTablePart? sharedStringTablePart;
+        if (inline)
+        {
+            if (workbookPart.SharedStringTablePart is { } existing)
+                workbookPart.DeletePart(existing);
+            sharedStringTablePart = null;
+            context.SstMap = [];
+        }
+        else
+        {
+            sharedStringTablePart = workbookPart.SharedStringTablePart ??
                                     workbookPart.AddNewPart<SharedStringTablePart>(
                                         context.RelIdGenerator.GetNext(RelType.Workbook));
+        }
 
         context.StylesheetWasLoaded = workbookPart.WorkbookStylesPart?.Stylesheet is not null;
         var workbookStylesPart = workbookPart.WorkbookStylesPart ??
@@ -631,7 +643,8 @@ public partial class XLWorkbook
         // name their font by its id (#801). Written first, the texts registered that font before
         // the default font, which then lost index 0 (#802).
         WorkbookStylesPartWriter.GenerateContent(workbookStylesPart.Stylesheet, this, context);
-        SharedStringTableWriter.GenerateSharedStringTablePartContent(this, sharedStringTablePart, context);
+        if (sharedStringTablePart is not null)
+            SharedStringTableWriter.GenerateSharedStringTablePartContent(this, sharedStringTablePart, context);
     }
 
     /// <summary>

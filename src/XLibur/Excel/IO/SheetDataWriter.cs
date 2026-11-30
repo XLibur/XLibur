@@ -47,6 +47,7 @@ internal static class SheetDataWriter
         };
         XLStyleValue? lastCachedStyle = null;
         uint lastCachedStyleId = 0;
+        var inlineAll = options.StringStorage == Streaming.XLStreamingStringStorage.Inline;
         var enumerator = new XLCellsCollection.SlicesEnumerator(Area.Full, cellCtx.CellsCollection);
         while (enumerator.MoveNext())
         {
@@ -58,6 +59,7 @@ internal static class SheetDataWriter
             // Resolve the value and its share-string flag once for both the blank-and-empty check
             // and the value write below, avoiding a second ValueSlice traversal per cell.
             var cellValue = cellCtx.CellsCollection.ValueSlice.GetCellValueAndShareString(point, out var shareString);
+            shareString &= !inlineAll;
             if (IsBlankAndEmpty(cellValue, cellCtx.CellsCollection, point))
                 continue;
 
