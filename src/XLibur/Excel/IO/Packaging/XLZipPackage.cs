@@ -10,7 +10,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.IO.Packaging;
-using System.Xml;
 
 namespace XLibur.Excel.IO.Packaging;
 
@@ -42,8 +41,6 @@ namespace XLibur.Excel.IO.Packaging;
 /// </remarks>
 internal sealed class XLZipPackage : Package
 {
-    private const string ContentTypesFile = "[Content_Types].xml";
-
     private const string ForwardSlash = "/";
 
     private const string CorePropertiesContentType = "application/vnd.openxmlformats-package.core-properties+xml";
@@ -113,7 +110,7 @@ internal sealed class XLZipPackage : Package
     {
         ArgumentNullException.ThrowIfNull(contentType);
 
-        var normalizedName = NormalizedName(partUri);
+        var normalizedName = OpcContentTypes.NormalizedName(partUri);
 
         // An ignored entry that names the same part would show up as a second part next time.
         _ignoredItemHelper.Delete(normalizedName);
@@ -136,7 +133,7 @@ internal sealed class XLZipPackage : Package
 
     protected override void DeletePartCore(Uri partUri)
     {
-        var normalizedName = NormalizedName(partUri);
+        var normalizedName = OpcContentTypes.NormalizedName(partUri);
 
         // The base class still holds the part when it calls this.
         if (PartExists(partUri) && GetPart(partUri) is XLZipPackagePart part)
@@ -155,7 +152,7 @@ internal sealed class XLZipPackage : Package
                 continue;
 
             var partUri = new Uri(ForwardSlash + entry.FullName, UriKind.Relative);
-            if (!TryNormalizedName(partUri, out var normalizedName))
+            if (!OpcContentTypes.TryNormalizedName(partUri, out var normalizedName))
             {
                 // Not a valid part name, so no part can ever map to this entry.
                 continue;
@@ -279,39 +276,14 @@ internal sealed class XLZipPackage : Package
     /// </summary>
     private static bool IsZipItemValidOpcPart(string zipItemName)
     {
-        if (zipItemName.StartsWith(ContentTypesFile, StringComparison.OrdinalIgnoreCase))
+        if (zipItemName.StartsWith(OpcContentTypes.FileName, StringComparison.OrdinalIgnoreCase))
             return false;
 
         return !zipItemName.StartsWith(ForwardSlash, StringComparison.Ordinal)
                && !zipItemName.EndsWith(ForwardSlash, StringComparison.Ordinal);
     }
 
-    private static string NormalizedName(Uri partUri) =>
-        PackUriHelper.GetNormalizedPartUri(partUri).OriginalString;
-
-    private static bool TryNormalizedName(Uri partUri, out string normalizedName)
-    {
-        try
-        {
-            normalizedName = NormalizedName(partUri);
-            return true;
-        }
-        catch (ArgumentException)
-        {
-            normalizedName = string.Empty;
-            return false;
-        }
-    }
-
-    /// <summary>The extension of a part name, without the dot, or empty.</summary>
-    private static string ExtensionOf(string partName)
-    {
-        var slash = partName.LastIndexOf('/');
-        var dot = partName.LastIndexOf('.');
-        return dot > slash ? partName[(dot + 1)..] : string.Empty;
-    }
-
-    private static CompressionLevel ToCompressionLevel(CompressionOption compressionOption) => compressionOption switch
+    internal static CompressionLevel ToCompressionLevel(CompressionOption compressionOption) => compressionOption switch
     {
         CompressionOption.NotCompressed => CompressionLevel.NoCompression,
         CompressionOption.Normal => CompressionLevel.Optimal,
@@ -329,30 +301,17 @@ internal sealed class XLZipPackage : Package
     };
 
     /// <summary>
-    /// Keeps the content types of the package, <c>[Content_Types].xml</c>: a default content type per
-    /// extension, and an override per part whose content type differs from its extension's default.
+    /// Keeps the <c>[Content_Types].xml</c> entry of the archive as <see cref="OpcContentTypes"/> has it.
     /// </summary>
     private sealed class ContentTypeHelper
     {
-        private const string TypesNamespaceUri = "http://schemas.openxmlformats.org/package/2006/content-types";
-        private const string TypesTagName = "Types";
-        private const string DefaultTagName = "Default";
-        private const string ExtensionAttributeName = "Extension";
-        private const string ContentTypeAttributeName = "ContentType";
-        private const string OverrideTagName = "Override";
-        private const string PartNameAttributeName = "PartName";
-
         private readonly ZipArchive _zipArchive;
 
         private readonly CompressionLevel _level;
 
         private readonly IgnoredItemHelper _ignoredItemHelper;
 
-        /// <summary>Extensions as the file spelled them, compared ignoring case.</summary>
-        private readonly Dictionary<string, string> _defaults = new(StringComparer.OrdinalIgnoreCase);
-
-        /// <summary>Overrides by normalized part name: the part name as given, and its content type.</summary>
-        private readonly Dictionary<string, (string PartName, string ContentType)> _overrides = new(StringComparer.Ordinal);
+        private readonly OpcContentTypes _types = new();
 
         private ZipArchiveEntry? _contentTypesEntry;
 
@@ -371,51 +330,35 @@ internal sealed class XLZipPackage : Package
 
             if (package.ReadAsLoaded(_contentTypesEntry) is { } asLoaded)
             {
-                Parse(asLoaded);
+                _types.Read(asLoaded);
                 return;
             }
 
             using (var stream = _contentTypesEntry.Open())
-                Parse(stream);
+                _types.Read(stream);
 
             // Reading the entry made the archive write it again, so it is written at the save's level.
             _dirty = true;
         }
 
-        /// <summary>
-        /// Records the content type of a new part: as its extension's default when the extension has
-        /// none yet, as nothing more when the default matches, or else as an override.
-        /// </summary>
         internal void AddContentType(Uri partUri, string normalizedName, string contentType)
         {
-            var extension = ExtensionOf(partUri.OriginalString);
-            if (extension.Length == 0
-                || (_defaults.TryGetValue(extension, out var defaultType) && !AreTypeAndSubTypeEqual(defaultType, contentType)))
-            {
-                _overrides[normalizedName] = (partUri.OriginalString, contentType);
-                _dirty = true;
-            }
-            else if (defaultType is null)
-            {
-                _defaults.Add(extension, contentType);
-                _dirty = true;
+            var change = _types.Add(partUri, normalizedName, contentType);
+            if (change == OpcContentTypes.Change.None)
+                return;
 
-                // Ignored items with this extension would show up as parts the next time.
-                _ignoredItemHelper.DeleteItemsWithExtension(extension);
-            }
+            _dirty = true;
+
+            // Ignored items with this extension would show up as parts the next time.
+            if (change == OpcContentTypes.Change.AddedDefault)
+                _ignoredItemHelper.DeleteItemsWithExtension(OpcContentTypes.ExtensionOf(partUri.OriginalString));
         }
 
-        internal string? GetContentType(Uri partUri, string normalizedName)
-        {
-            if (_overrides.TryGetValue(normalizedName, out var entry))
-                return entry.ContentType;
-
-            return _defaults.GetValueOrDefault(ExtensionOf(partUri.OriginalString));
-        }
+        internal string? GetContentType(Uri partUri, string normalizedName) => _types.Get(partUri, normalizedName);
 
         internal void DeleteContentType(string normalizedName)
         {
-            if (_overrides.Remove(normalizedName))
+            if (_types.Delete(normalizedName))
                 _dirty = true;
         }
 
@@ -427,33 +370,10 @@ internal sealed class XLZipPackage : Package
             // Created again rather than overwritten: an entry's level is fixed when it is created,
             // and a shorter text would not truncate the old one.
             _contentTypesEntry?.Delete();
-            _contentTypesEntry = _zipArchive.CreateEntry(ContentTypesFile, _level);
+            _contentTypesEntry = _zipArchive.CreateEntry(OpcContentTypes.FileName, _level);
 
             using (var stream = _contentTypesEntry.Open())
-            using (var writer = XmlWriter.Create(stream, new XmlWriterSettings { Encoding = System.Text.Encoding.UTF8 }))
-            {
-                writer.WriteStartDocument();
-                writer.WriteStartElement(TypesTagName, TypesNamespaceUri);
-
-                foreach (var (extension, contentType) in _defaults)
-                {
-                    writer.WriteStartElement(DefaultTagName);
-                    writer.WriteAttributeString(ExtensionAttributeName, extension);
-                    writer.WriteAttributeString(ContentTypeAttributeName, contentType);
-                    writer.WriteEndElement();
-                }
-
-                foreach (var (partName, contentType) in _overrides.Values)
-                {
-                    writer.WriteStartElement(OverrideTagName);
-                    writer.WriteAttributeString(PartNameAttributeName, partName);
-                    writer.WriteAttributeString(ContentTypeAttributeName, contentType);
-                    writer.WriteEndElement();
-                }
-
-                writer.WriteEndElement();
-                writer.WriteEndDocument();
-            }
+                _types.WriteTo(stream);
 
             _dirty = false;
         }
@@ -462,65 +382,11 @@ internal sealed class XLZipPackage : Package
         {
             foreach (var entry in zipArchive.Entries)
             {
-                if (string.Equals(entry.FullName, ContentTypesFile, StringComparison.OrdinalIgnoreCase))
+                if (string.Equals(entry.FullName, OpcContentTypes.FileName, StringComparison.OrdinalIgnoreCase))
                     return entry;
             }
 
             return null;
-        }
-
-        /// <summary>
-        /// Reads the content types. The package was loaded before it is saved, through
-        /// <see cref="ZipPackage"/>, which checks the file against its schema; this reads only what
-        /// the save needs.
-        /// </summary>
-        private void Parse(Stream stream)
-        {
-            using var reader = XmlReader.Create(stream, new XmlReaderSettings { IgnoreWhitespace = true });
-            reader.MoveToContent();
-            if (reader.NodeType != XmlNodeType.Element || reader.LocalName != TypesTagName
-                                                       || reader.NamespaceURI != TypesNamespaceUri)
-                throw new XmlException("The content types of the package do not start with a Types element.");
-
-            while (reader.Read())
-            {
-                if (reader.NodeType == XmlNodeType.Element && reader.Depth == 1 && reader.NamespaceURI == TypesNamespaceUri)
-                    ReadEntry(reader);
-            }
-        }
-
-        /// <summary>Reads one <c>Default</c> or <c>Override</c> element; skips any other.</summary>
-        private void ReadEntry(XmlReader reader)
-        {
-            var contentType = reader.GetAttribute(ContentTypeAttributeName);
-            if (contentType is null)
-                return;
-
-            if (reader.LocalName == DefaultTagName)
-            {
-                var extension = reader.GetAttribute(ExtensionAttributeName);
-                if (!string.IsNullOrEmpty(extension))
-                    _defaults[extension] = contentType;
-            }
-            else if (reader.LocalName == OverrideTagName)
-            {
-                var partName = reader.GetAttribute(PartNameAttributeName);
-                if (!string.IsNullOrEmpty(partName)
-                    && TryNormalizedName(new Uri(partName, UriKind.Relative), out var normalizedName))
-                    _overrides[normalizedName] = (partName, contentType);
-            }
-        }
-
-        /// <summary>Do two content types have the same type and subtype, ignoring case and parameters?</summary>
-        private static bool AreTypeAndSubTypeEqual(string first, string second)
-        {
-            var firstMediaType = first.AsSpan();
-            var secondMediaType = second.AsSpan();
-            var firstEnd = firstMediaType.IndexOf(';');
-            var secondEnd = secondMediaType.IndexOf(';');
-            if (firstEnd >= 0) firstMediaType = firstMediaType[..firstEnd];
-            if (secondEnd >= 0) secondMediaType = secondMediaType[..secondEnd];
-            return firstMediaType.Trim().Equals(secondMediaType.Trim(), StringComparison.OrdinalIgnoreCase);
         }
     }
 
@@ -540,7 +406,7 @@ internal sealed class XLZipPackage : Package
         internal void AddItemForAtomicPart(Uri partUri, string normalizedName, string zipItemName)
         {
             AddTo(_items, normalizedName, zipItemName);
-            AddTo(_extensions, ExtensionOf(partUri.OriginalString), normalizedName);
+            AddTo(_extensions, OpcContentTypes.ExtensionOf(partUri.OriginalString), normalizedName);
         }
 
         private static void AddTo(Dictionary<string, List<string>> lists, string key, string value)

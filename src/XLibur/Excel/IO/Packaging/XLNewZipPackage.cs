@@ -1,0 +1,184 @@
+using System;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+using System.IO.Packaging;
+
+namespace XLibur.Excel.IO.Packaging;
+
+/// <summary>
+/// The zip package a save of a new workbook writes: every part is held in memory while the save
+/// builds it, compressed in blocks on several threads, and written to the output once, when the
+/// package closes.
+/// </summary>
+/// <remarks>
+/// <see cref="ZipPackage"/> holds a new package the same way, uncompressed in memory until it
+/// closes, and then compresses one part after another on the closing thread. Here a part is
+/// compressed a block at a time, most of it while the save is still writing later content.
+/// <para>
+/// The package holds any part the OpenXML SDK or the save creates, reads back or writes again, so
+/// nothing about a workbook decides whether it is used.
+/// </para>
+/// </remarks>
+internal sealed class XLNewZipPackage : Package
+{
+    private readonly Stream _output;
+
+    private readonly CompressionLevel _level;
+
+    private readonly bool _forceZip64;
+
+    private readonly BlockDeflater _deflater = new();
+
+    private readonly OpcContentTypes _contentTypes = new();
+
+    private readonly List<NewPart> _parts = [];
+
+    private readonly List<PartContent> _deleted = [];
+
+    private bool _written;
+
+    /// <summary>
+    /// Creates a package that is written to <paramref name="output"/> when it closes, from the
+    /// position the stream is at then. The stream is left open. With
+    /// <paramref name="forceZip64"/>, the archive is written as one past 4 GB is.
+    /// </summary>
+    internal XLNewZipPackage(Stream output, CompressionLevel level, bool forceZip64 = false)
+        : base(FileAccess.ReadWrite)
+    {
+        _output = output;
+        _level = level;
+        _forceZip64 = forceZip64;
+    }
+
+    protected override PackagePart CreatePartCore(Uri partUri, string contentType, CompressionOption compressionOption)
+    {
+        ArgumentNullException.ThrowIfNull(contentType);
+
+        var normalizedName = OpcContentTypes.NormalizedName(partUri);
+        _contentTypes.Add(partUri, normalizedName, contentType);
+
+        var content = new PartContent(_deflater, XLZipPackage.ToCompressionLevel(compressionOption));
+        var part = new NewPart(this, partUri, normalizedName, contentType, compressionOption, content);
+        _parts.Add(part);
+        return part;
+    }
+
+    protected override PackagePart? GetPartCore(Uri partUri)
+    {
+        // The base class holds every part this package created, and there are no others.
+        return null;
+    }
+
+    protected override void DeletePartCore(Uri partUri)
+    {
+        var normalizedName = OpcContentTypes.NormalizedName(partUri);
+        var index = _parts.FindIndex(part => part.NormalizedName == normalizedName);
+        if (index >= 0)
+        {
+            // Not given back yet: a pool thread may still be compressing one of its blocks.
+            _deleted.Add(_parts[index].Content);
+            _parts.RemoveAt(index);
+        }
+
+        _contentTypes.Delete(normalizedName);
+    }
+
+    protected override PackagePart[] GetPartsCore() => [];
+
+    protected override void FlushCore()
+    {
+        // The package is written once, when it closes.
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        try
+        {
+            if (disposing && !_written)
+            {
+                _written = true;
+                Write();
+            }
+        }
+        finally
+        {
+            base.Dispose(disposing);
+        }
+    }
+
+    private void Write()
+    {
+        var contentTypes = new PartContent(_deflater, _level);
+        try
+        {
+            using (var stream = contentTypes.Open(FileAccess.Write))
+                _contentTypes.WriteTo(stream);
+
+            foreach (var part in _parts)
+                part.Content.RequestDeflate();
+
+            contentTypes.RequestDeflate();
+            _deflater.Complete();
+
+            var zip = new ZipEntryWriter(_output, _forceZip64);
+            foreach (var part in _parts)
+                WriteEntry(zip, part.EntryName, part.Content);
+
+            WriteEntry(zip, OpcContentTypes.FileName, contentTypes);
+            zip.Finish();
+        }
+        finally
+        {
+            contentTypes.Release();
+            foreach (var part in _parts)
+                part.Content.Release();
+
+            foreach (var content in _deleted)
+                content.Release();
+        }
+    }
+
+    private static void WriteEntry(ZipEntryWriter zip, string name, PartContent content)
+    {
+        var count = content.BlockCount;
+        var crc = 0u;
+        var compressedLength = 0L;
+        var deflated = false;
+        for (var index = 0; index < count; index++)
+        {
+            var block = content.Block(index).Deflated!;
+            crc = ZipCrc32.Combine(crc, block.Crc, block.RawLength);
+            compressedLength += block.Length;
+            deflated |= block.Data is not null;
+        }
+
+        zip.BeginEntry(name, deflated, crc, compressedLength, content.Length);
+        for (var index = 0; index < count; index++)
+        {
+            var block = content.Block(index);
+            var data = block.Deflated!.Data ?? block.Raw;
+            zip.Write(data.AsSpan(0, block.Deflated.Length));
+        }
+    }
+
+    private sealed class NewPart(XLNewZipPackage package, Uri partUri, string normalizedName, string contentType,
+        CompressionOption compressionOption, PartContent content)
+        : PackagePart(package, partUri, contentType, compressionOption)
+    {
+        internal PartContent Content => content;
+
+        internal string NormalizedName => normalizedName;
+
+        /// <summary>The base class passes a validated part URI, whose original string is the part name.</summary>
+        internal string EntryName { get; } = partUri.OriginalString[1..];
+
+        protected override Stream GetStreamCore(FileMode mode, FileAccess access)
+        {
+            if (mode == FileMode.Create)
+                content.SetLength(0);
+
+            return content.Open(access);
+        }
+    }
+}

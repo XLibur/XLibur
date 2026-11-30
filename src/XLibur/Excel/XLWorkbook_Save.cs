@@ -64,10 +64,8 @@ public partial class XLWorkbook
             return;
         }
 
-        using var package = SpreadsheetDocument.Create(filePath, spreadsheetDocumentType);
-        package.CompressionOption = ToCompressionOption(options.CompressionLevel);
-        CreateParts(package, options);
-        if (options.ValidatePackage) Validate(package);
+        using var created = new FileStream(filePath, FileMode.Create, FileAccess.ReadWrite, FileShare.None);
+        WriteNewPackage(created, spreadsheetDocumentType, options);
     }
 
     /// <summary>
@@ -96,10 +94,34 @@ public partial class XLWorkbook
             return;
         }
 
-        using var package = SpreadsheetDocument.Create(stream, spreadsheetDocumentType);
-        package.CompressionOption = ToCompressionOption(options.CompressionLevel);
-        CreateParts(package, options);
-        if (options.ValidatePackage) Validate(package);
+        WriteNewPackage(stream, spreadsheetDocumentType, options);
+    }
+
+    /// <summary>
+    /// Saves a workbook that has no package to edit into <paramref name="stream"/>, replacing
+    /// whatever the stream holds.
+    /// </summary>
+    /// <remarks>
+    /// The SDK does not close a package it was given, so the package is closed here, after the
+    /// document.
+    /// </remarks>
+    private void WriteNewPackage(Stream stream, SpreadsheetDocumentType spreadsheetDocumentType, SaveOptions options)
+    {
+        stream.Position = 0;
+        var zip = new XLNewZipPackage(stream, options.CompressionLevel);
+        try
+        {
+            using var package = SpreadsheetDocument.Create(zip, spreadsheetDocumentType);
+            package.CompressionOption = ToCompressionOption(options.CompressionLevel);
+            CreateParts(package, options);
+            if (options.ValidatePackage) Validate(package);
+        }
+        finally
+        {
+            zip.Close();
+        }
+
+        stream.SetLength(stream.Position);
     }
 
     /// <summary>
