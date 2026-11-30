@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.InteropServices;
 using XLibur.Excel.Coordinates;
 using XLibur.Excel.RichText;
 
@@ -390,11 +391,14 @@ internal sealed class ValueSlice : ISlice
     }
 
     /// <summary>
-    /// Per-cell value storage packed into 9 bytes (double + flags byte) instead
-    /// of the previous 16 bytes (double + enum + bool + alignment padding).
+    /// Per-cell value storage packed into 9 bytes (double + flags byte).
     /// Layout: <c>[Value:8 bytes][_flags:1 byte]</c> where _flags packs
     /// <see cref="XLDataType"/> in bits 0-3 and Inline flag in bit 4.
     /// </summary>
+    /// <remarks>
+    /// Without <c>Pack = 1</c> the double's alignment pads each array element to 16 bytes.
+    /// </remarks>
+    [StructLayout(LayoutKind.Sequential, Pack = 1)]
     private readonly record struct XLValueSliceContent
     {
         /// <summary>

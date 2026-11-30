@@ -1,3 +1,4 @@
+using System;
 using XLibur.Excel;
 using XLibur.Excel.Coordinates;
 using System.Threading.Tasks;
@@ -6,6 +7,28 @@ namespace XLibur.Tests.Excel.Cells;
 
 public class ValueSliceTests
 {
+    [Test]
+    public async Task A_Row_Of_Sixteen_Numbers_Takes_Nine_Bytes_A_Value()
+    {
+        var slice = new ValueSlice(new SharedStringTable());
+        WriteSixteenNumbers(slice, row: 1);
+        WriteSixteenNumbers(slice, row: 30);
+
+        // Row 1 is dense, so row 2 starts at 16 slots and allocates one array.
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        WriteSixteenNumbers(slice, row: 2);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        // A 24-byte array header and 9 bytes a slot. Padded to the double's alignment, a slot takes 16.
+        await Assert.That(allocated).IsLessThanOrEqualTo(24 + 16 * 9);
+    }
+
+    private static void WriteSixteenNumbers(ValueSlice slice, int row)
+    {
+        for (var column = 1; column <= 16; column++)
+            slice.SetCellValue(new Point(row, column), column);
+    }
+
     [Test]
     public async Task Deleting_worksheet_dereferences_all_texts_in_its_value_slice()
     {
