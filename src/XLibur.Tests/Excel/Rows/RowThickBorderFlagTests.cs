@@ -97,6 +97,22 @@ public class RowThickBorderFlagTests
     }
 
     [Test]
+    public async Task A_sheet_thick_border_set_before_any_cell_sets_the_flags_of_a_later_cell()
+    {
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Style.Border.TopBorder = XLBorderStyleValues.Double;
+            ws.Cell("B4").Value = 1;
+            wb.SaveAs(saved);
+        }
+
+        await Assert.That(Flags(saved, 3)).IsEqualTo("thickBot");
+        await Assert.That(Flags(saved, 4)).IsEqualTo("thickTop");
+    }
+
+    [Test]
     public async Task Cells_with_records_and_without_set_the_flags_of_their_own_rows_only()
     {
         using var saved = SaveNew(ws =>
