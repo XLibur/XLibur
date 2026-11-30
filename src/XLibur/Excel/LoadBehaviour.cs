@@ -29,7 +29,15 @@ internal static class LoadBehaviour
     /// </summary>
     internal static long MaxDeferredPackageBytes { get; set; }
 
-    internal const long DefaultMaxDeferredPackageBytes = 64L * 1024 * 1024;
+    /// <remarks>
+    /// Measured on generated plain workbooks of 28 to 405 MiB, loaded from a file. For a caller who
+    /// then reads every cell, the copy adds about its own size to the peak working set, 14 to 21%
+    /// over a load in the constructor, and no time. For a caller who only opens the workbook, the
+    /// peak is 64 to 75% lower and the open 30 to 90 times faster. The trade does not turn at any
+    /// size measured, so the cap only bounds the bytes the copy adds: at 206 MiB they were 19% of
+    /// the peak of a full read.
+    /// </remarks>
+    internal const long DefaultMaxDeferredPackageBytes = 256L * 1024 * 1024;
 
     static LoadBehaviour() => Reset();
 
