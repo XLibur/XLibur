@@ -268,13 +268,15 @@ internal static class WorkbookStylesPartWriter
             foreach (var s in worksheet.Internals.RowsCollection.Select(r => r.Value.StyleValue))
                 styles.Add(s);
 
-            // Read the effective style straight from the slices. Going through GetCells() would
-            // materialise an XLCell wrapper for every used cell just to read one property, which
-            // on a large sheet is the single biggest allocation of the whole save.
-            var cellsCollection = worksheet.Internals.CellsCollection;
-            var cells = new XLCellsCollection.SlicesEnumerator(Area.Full, cellsCollection);
-            while (cells.MoveNext())
-                styles.Add(worksheet.GetStyleValue(cells.Current));
+            // A cell without a style record takes its row's, its column's or the sheet's style, all
+            // added above, so only the records can add a style. They are read in the order the cells
+            // are, which keeps the order of the set and so the order of the cellXfs.
+            var records = new Slice<XLStyleValue?>.Enumerator(worksheet.Internals.CellsCollection.StyleSlice, Area.Full);
+            while (records.MoveNext())
+            {
+                if (records.Current is { } style)
+                    styles.Add(style);
+            }
 
             var xlPivotTableDataFieldFormats = worksheet.PivotTables
                 .SelectMany<XLPivotTable, XLPivotDataField>(pt => pt.DataFields)

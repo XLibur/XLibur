@@ -84,6 +84,52 @@ public class RowThickBorderFlagTests
     }
 
     [Test]
+    public async Task A_cell_with_the_sheets_thick_border_sets_the_flags()
+    {
+        using var saved = SaveNew(ws =>
+        {
+            ws.Style.Border.BottomBorder = XLBorderStyleValues.Thick;
+            ws.Cell("C5").Value = 2;
+        });
+
+        await Assert.That(Flags(saved, 5)).IsEqualTo("thickBot");
+        await Assert.That(Flags(saved, 6)).IsEqualTo("thickTop");
+    }
+
+    [Test]
+    public async Task A_sheet_thick_border_set_before_any_cell_sets_the_flags_of_a_later_cell()
+    {
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Style.Border.TopBorder = XLBorderStyleValues.Double;
+            ws.Cell("B4").Value = 1;
+            wb.SaveAs(saved);
+        }
+
+        await Assert.That(Flags(saved, 3)).IsEqualTo("thickBot");
+        await Assert.That(Flags(saved, 4)).IsEqualTo("thickTop");
+    }
+
+    [Test]
+    public async Task Cells_with_records_and_without_set_the_flags_of_their_own_rows_only()
+    {
+        using var saved = SaveNew(ws =>
+        {
+            ws.Cell("B4").Value = "plain";
+            ws.Cell("B4").Style.Font.Bold = true;
+            ws.Cell("D7").Style.Border.TopBorder = XLBorderStyleValues.Double;
+            ws.Cell("E9").Value = 3;
+        });
+
+        await Assert.That(Flags(saved, 4)).IsEqualTo("");
+        await Assert.That(Flags(saved, 6)).IsEqualTo("thickBot");
+        await Assert.That(Flags(saved, 7)).IsEqualTo("thickTop");
+        await Assert.That(Flags(saved, 9)).IsEqualTo("");
+    }
+
+    [Test]
     public async Task Removing_a_thick_border_clears_the_flags_the_file_had()
     {
         using var source = ThickBottomBorderSource();

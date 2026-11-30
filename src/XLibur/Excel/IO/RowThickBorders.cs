@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using XLibur.Excel.Coordinates;
 
 namespace XLibur.Excel.IO;
@@ -41,11 +42,24 @@ internal sealed class RowThickBorders
     {
         var borders = new RowThickBorders();
 
-        // The cells the sheet-data writer visits, with the style it writes for each: a loaded cell
-        // whose style is its column's has no style record of its own.
-        var cells = new XLCellsCollection.SlicesEnumerator(Area.Full, worksheet.Internals.CellsCollection);
-        while (cells.MoveNext())
-            borders.Add(cells.Current.Row, worksheet.GetStyleValue(cells.Current));
+        // A cell without a style record, as a loaded cell in a styled column is, is written with its
+        // formatted row's style, which the row loop below adds, or its column's or the sheet's. Only
+        // a heavy column or sheet style makes such a cell worth reading.
+        if (IsHeavy(worksheet.StyleValue) || worksheet.Internals.ColumnsCollection.Values.Any(c => IsHeavy(c.StyleValue)))
+        {
+            var cells = new XLCellsCollection.SlicesEnumerator(Area.Full, worksheet.Internals.CellsCollection);
+            while (cells.MoveNext())
+                borders.Add(cells.Current.Row, worksheet.GetStyleValue(cells.Current));
+        }
+        else
+        {
+            var records = new Slice<XLStyleValue?>.Enumerator(worksheet.Internals.CellsCollection.StyleSlice, Area.Full);
+            while (records.MoveNext())
+            {
+                if (records.Current is { } style)
+                    borders.Add(records.Point.Row, style);
+            }
+        }
 
         foreach (var (rowNumber, row) in worksheet.Internals.RowsCollection)
         {
@@ -96,6 +110,9 @@ internal sealed class RowThickBorders
     }
 
     private static Weight Max(Weight a, Weight b) => a > b ? a : b;
+
+    private static bool IsHeavy(XLStyleValue style) =>
+        WeightOf(style.Border.TopBorder) != Weight.Thin || WeightOf(style.Border.BottomBorder) != Weight.Thin;
 
     private static Weight WeightOf(XLBorderStyleValues style) => style switch
     {
