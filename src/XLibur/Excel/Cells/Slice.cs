@@ -36,8 +36,10 @@ internal sealed partial class Slice<TElement> : ISlice
 
     internal Slice()
     {
-        _data = new Lut<RowData>();
+        _data = NewRowTable();
     }
+
+    private static Lut<RowData> NewRowTable() => new(startBucketFullAfterFullBucket: true);
 
     /// <inheritdoc />
     public int Version => _version;
@@ -88,7 +90,7 @@ internal sealed partial class Slice<TElement> : ISlice
     /// <inheritdoc />
     public void Reset()
     {
-        _data = new Lut<RowData>();
+        _data = NewRowTable();
         _columnUsage.Clear();
         MaxColumn = 0;
         _version++;

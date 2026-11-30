@@ -24,6 +24,7 @@ internal sealed partial class Slice<TElement>
     {
         private const int BottomLutBits = 5;
         private const int BottomLutMask = (1 << BottomLutBits) - 1;
+        private const int BucketWidth = 1 << BottomLutBits;
 
         /// <summary>
         /// The default value lut ref returns for elements not defined in the lut.
@@ -34,6 +35,18 @@ internal sealed partial class Slice<TElement>
         /// A sparse array of values in the lut. The top level always allocated at least one element.
         /// </summary>
         private LutBucket[] _buckets = new LutBucket[1];
+
+        private readonly bool _startBucketFullAfterFullBucket;
+
+        /// <param name="startBucketFullAfterFullBucket">
+        /// Give a new bucket all 32 slots when the bucket before it is full. Right for the rows
+        /// of a sheet, which run on for thousands. Wrong for the columns of a row, which mostly
+        /// end a few columns past a full bucket.
+        /// </param>
+        internal Lut(bool startBucketFullAfterFullBucket = false)
+        {
+            _startBucketFullAfterFullBucket = startBucketFullAfterFullBucket;
+        }
 
         /// <summary>
         /// Get maximal node that is used. Return -1 if LUT is unused.
@@ -129,7 +142,7 @@ internal sealed partial class Slice<TElement>
             var bucket = _buckets[topIdx];
             if (bucket.Nodes is null)
             {
-                var newNodes = new T[DoubleToFit(4, bottomIdx)];
+                var newNodes = new T[NewBucketLength(topIdx, bottomIdx)];
                 _buckets[topIdx] = new LutBucket(newNodes, 0);
                 return newNodes;
             }
@@ -143,6 +156,12 @@ internal sealed partial class Slice<TElement>
             _buckets[topIdx] = new LutBucket(bucketNodes, bucket.Bitmap);
             return bucketNodes;
         }
+
+        private int NewBucketLength(int topIdx, int bottomIdx)
+            => PreviousBucketIsFull(topIdx) ? BucketWidth : DoubleToFit(4, bottomIdx);
+
+        private bool PreviousBucketIsFull(int topIdx)
+            => _startBucketFullAfterFullBucket && topIdx > 0 && _buckets[topIdx - 1].Bitmap == uint.MaxValue;
 
         private static (int TopLevelIndex, int BottomLevelIndex) SplitIndex(int index)
         {

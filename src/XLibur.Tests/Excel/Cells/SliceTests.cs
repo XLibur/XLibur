@@ -116,6 +116,75 @@ public class SliceTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Rows_After_A_Full_Block_Allocate_Their_Block_Once(bool loadPath)
+    {
+        var afterFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: RowsPerBlock);
+        var afterNearlyFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: RowsPerBlock - 1);
+
+        await Assert.That(afterFullBlock).IsLessThan(afterNearlyFullBlock);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Rows_After_A_Part_Block_Size_Their_Block_Themselves(bool loadPath)
+    {
+        var afterNearlyFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: RowsPerBlock - 1);
+        var afterOneRow = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: 1);
+
+        await Assert.That(afterNearlyFullBlock).IsEqualTo(afterOneRow);
+    }
+
+    private const int RowsPerBlock = 32;
+
+    private static long AllocatedWritingSecondBlock(bool loadPath, int rowsInFirstBlock)
+    {
+        PayOneTimeCosts(loadPath);
+
+        var slice = new Slice<int>();
+        WriteColumnOne(slice, loadPath, 1, rowsInFirstBlock);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        WriteColumnOne(slice, loadPath, RowsPerBlock + 1, 2 * RowsPerBlock);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    private static void PayOneTimeCosts(bool loadPath)
+        => WriteColumnOne(new Slice<int>(), loadPath, 1, 2 * RowsPerBlock);
+
+    private static void WriteColumnOne(Slice<int> slice, bool loadPath, int firstRow, int lastRow)
+    {
+        for (var row = firstRow; row <= lastRow; row++)
+            WriteRow(slice, loadPath, row, 1, 1);
+    }
+
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_Column_Past_A_Full_Block_Of_Columns_Sizes_Its_Block_Itself(bool loadPath)
+    {
+        var afterFullBlock = AllocatedWritingColumnPastFirstBlock(loadPath, columnsInFirstBlock: ColumnsPerBlock);
+        var afterNearlyFullBlock = AllocatedWritingColumnPastFirstBlock(loadPath, columnsInFirstBlock: ColumnsPerBlock - 1);
+
+        await Assert.That(afterFullBlock).IsEqualTo(afterNearlyFullBlock);
+    }
+
+    private const int ColumnsPerBlock = 32;
+
+    private static long AllocatedWritingColumnPastFirstBlock(bool loadPath, int columnsInFirstBlock)
+    {
+        var slice = new Slice<int>();
+        WriteRow(slice, loadPath, 30, 1, ColumnsPerBlock + 1);
+        WriteRow(slice, loadPath, 2, 1, columnsInFirstBlock);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        WriteRow(slice, loadPath, 2, ColumnsPerBlock + 1, ColumnsPerBlock + 1);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [Test]
     public async Task Setting_Value_To_Default_Clears_Element()
     {
         var slice = new Slice<int>();
