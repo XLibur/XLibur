@@ -30,6 +30,8 @@ public static class TestDefaults
     {
         Fonts.PinataLabs.PinataLabsFontBootstrap.Register();
         SetCulture(DefaultCulture);
+
+        XLibur.Excel.XLWorkbook.KeepsUntouchedPackages = false;
     }
 
     /// <summary>The culture the suite runs under unless a test opts out via [SetCulture].</summary>

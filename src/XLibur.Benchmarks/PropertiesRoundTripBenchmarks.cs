@@ -11,8 +11,9 @@ namespace XLibur.Benchmarks;
 /// </summary>
 /// <remarks>
 /// Mirrors the <c>OpenAmendPropertiesAndSave</c> scenario of the cross-library XLBench suite, on
-/// the same fixture. Nothing in the edit touches a worksheet, so the whole cost is the fixed price
-/// of loading an 8,000-cell sheet into the model and serialising it back out.
+/// the same fixture. Nothing in the edit reaches the model, so the save keeps the loaded package
+/// and writes only its core properties: the cost is loading an 8,000-cell sheet into the model,
+/// copying the package and storing one part.
 /// </remarks>
 [MemoryDiagnoser]
 [BenchmarkCategory("CI")]

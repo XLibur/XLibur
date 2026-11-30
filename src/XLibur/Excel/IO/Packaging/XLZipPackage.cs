@@ -52,6 +52,12 @@ internal sealed class XLZipPackage : Package
 
     private readonly ZipArchive _zipArchive;
 
+    /// <summary>
+    /// The same archive, opened to be read, when a part that is only read is to stay as the file
+    /// had it: the archive being updated writes again every entry it opens.
+    /// </summary>
+    private readonly ZipArchive? _asLoaded;
+
     private readonly CompressionLevel _level;
 
     private readonly ContentTypeHelper _contentTypeHelper;
@@ -64,8 +70,11 @@ internal sealed class XLZipPackage : Package
     /// <summary>
     /// Opens the package in <paramref name="stream"/> for reading and writing. Each part the save
     /// opens is stored at <paramref name="level"/>. The stream is left open when the package closes.
+    /// With <paramref name="keepPartsOnlyRead"/>, a part that is only read, and the content types
+    /// when no part is added or removed, stay as the file had them, down to the compressed bytes:
+    /// for a save that writes one part of a package and keeps the rest.
     /// </summary>
-    internal XLZipPackage(Stream stream, CompressionLevel level)
+    internal XLZipPackage(Stream stream, CompressionLevel level, bool keepPartsOnlyRead = false)
         : base(FileAccess.ReadWrite)
     {
         if (stream.CanSeek && stream.Length == 0)
@@ -75,6 +84,9 @@ internal sealed class XLZipPackage : Package
         stream.Position = 0;
         try
         {
+            if (keepPartsOnlyRead)
+                _asLoaded = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
+
             _zipArchive = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true);
         }
         catch (InvalidDataException)
@@ -85,7 +97,7 @@ internal sealed class XLZipPackage : Package
         try
         {
             _ignoredItemHelper = new IgnoredItemHelper(_zipArchive);
-            _contentTypeHelper = new ContentTypeHelper(_zipArchive, level, _ignoredItemHelper);
+            _contentTypeHelper = new ContentTypeHelper(_zipArchive, level, _ignoredItemHelper, this);
 
             // As Package.Open does for a ZipPackage: every part is read now, which GetPartCore relies on.
             GetParts();
@@ -182,6 +194,7 @@ internal sealed class XLZipPackage : Package
                     part.StoreAtLevelIfRead();
 
                 _contentTypeHelper.SaveToFile();
+                _asLoaded?.Dispose();
                 _zipArchive.Dispose();
             }
         }
@@ -189,6 +202,20 @@ internal sealed class XLZipPackage : Package
         {
             base.Dispose(disposing);
         }
+    }
+
+    internal MemoryStream? ReadAsLoaded(ZipArchiveEntry entry)
+    {
+        if (_asLoaded?.GetEntry(entry.FullName) is not { } asLoaded)
+            return null;
+
+        // Read whole: the two archives share one stream.
+        var content = new MemoryStream();
+        using (var stream = asLoaded.Open())
+            stream.CopyTo(content);
+
+        content.Position = 0;
+        return content;
     }
 
     /// <summary>
@@ -331,7 +358,8 @@ internal sealed class XLZipPackage : Package
 
         private bool _dirty;
 
-        internal ContentTypeHelper(ZipArchive zipArchive, CompressionLevel level, IgnoredItemHelper ignoredItemHelper)
+        internal ContentTypeHelper(ZipArchive zipArchive, CompressionLevel level, IgnoredItemHelper ignoredItemHelper,
+            XLZipPackage package)
         {
             _zipArchive = zipArchive;
             _level = level;
@@ -340,6 +368,12 @@ internal sealed class XLZipPackage : Package
             _contentTypesEntry = FindContentTypesEntry(zipArchive);
             if (_contentTypesEntry is null)
                 return;
+
+            if (package.ReadAsLoaded(_contentTypesEntry) is { } asLoaded)
+            {
+                Parse(asLoaded);
+                return;
+            }
 
             using (var stream = _contentTypesEntry.Open())
                 Parse(stream);
