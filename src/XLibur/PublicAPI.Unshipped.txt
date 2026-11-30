@@ -243,6 +243,8 @@ XLibur.Excel.IXLWorksheet.FocusCell(XLibur.Excel.IXLCell! cell) -> XLibur.Excel.
 XLibur.Excel.IXLWorksheet.PictureGroups.get -> System.Collections.Generic.IEnumerable<XLibur.Excel.Drawings.IXLPictureGroup!>!
 XLibur.Excel.IXLWorksheet.SetActiveCell(string! address) -> XLibur.Excel.IXLWorksheet!
 XLibur.Excel.IXLWorksheet.SetActiveCell(XLibur.Excel.IXLCell! cell) -> XLibur.Excel.IXLWorksheet!
+XLibur.Excel.LoadOptions.EagerLoad.get -> bool
+XLibur.Excel.LoadOptions.EagerLoad.set -> void
 XLibur.Excel.LoadOptions.FontEngine.get -> XLibur.Graphics.IXLFontEngine?
 XLibur.Excel.LoadOptions.FontEngine.set -> void
 XLibur.Excel.LoadOptions.Password.get -> string?

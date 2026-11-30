@@ -26,14 +26,16 @@ internal sealed class CellDeferral
     /// </summary>
     internal const long MaxRetainedBytes = 64L * 1024 * 1024;
 
+    private readonly bool _eagerLoad;
     private readonly bool _recalculatesAtLoad;
     private readonly bool _hasRichData;
     private bool? _hasRichSharedStrings;
     private long _retainedBytes;
 
-    internal CellDeferral(LoadedCellContext cells, bool recalculatesAtLoad, bool hasRichData)
+    internal CellDeferral(LoadedCellContext cells, bool eagerLoad, bool recalculatesAtLoad, bool hasRichData)
     {
         Cells = cells;
+        _eagerLoad = eagerLoad;
         _recalculatesAtLoad = recalculatesAtLoad;
         _hasRichData = hasRichData;
     }
@@ -65,6 +67,10 @@ internal sealed class CellDeferral
     {
         var sheetData = part.SheetData;
         if (!Enabled || sheetData.IsEmptyElement)
+            return null;
+
+        // LoadOptions.EagerLoad: the caller asked the constructor for every cell.
+        if (_eagerLoad)
             return null;
 
         // The recalculation reads every formula slice as soon as the load ends.

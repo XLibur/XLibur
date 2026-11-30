@@ -117,6 +117,10 @@ public partial class XLWorkbook
         if (!DefersGraphLoad)
             return false;
 
+        // LoadOptions.EagerLoad: the caller asked the constructor for the whole workbook.
+        if (options.EagerLoad)
+            return false;
+
         // The recalculation reads every sheet as soon as the load ends.
         if (options.RecalculateAllFormulas)
             return false;

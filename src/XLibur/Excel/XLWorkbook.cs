@@ -1095,6 +1095,9 @@ public partial class XLWorkbook : IXLWorkbook
     /// </summary>
     private readonly bool _recalculatesAtLoad;
 
+    /// <summary><see cref="LoadOptions.EagerLoad"/>: the constructor reads the workbook and every sheet's cells.</summary>
+    private readonly bool _eagerLoad;
+
     #endregion Fields
 
     #region Constructor
@@ -1229,6 +1232,7 @@ public partial class XLWorkbook : IXLWorkbook
 
         _loadSource = loadSource;
         _recalculatesAtLoad = loadOptions.RecalculateAllFormulas;
+        _eagerLoad = loadOptions.EagerLoad;
         DpiX = loadOptions.Dpi.X;
         DpiY = loadOptions.Dpi.Y;
         var explicitGraphic = loadOptions.GraphicEngine;

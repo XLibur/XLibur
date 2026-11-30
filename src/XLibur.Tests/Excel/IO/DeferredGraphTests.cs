@@ -414,6 +414,73 @@ public class DeferredGraphTests
         await Assert.That(reloaded.Properties.Title).IsEqualTo("A new title");
     }
 
+    [Test]
+    [Arguments("xl/workbook.xml", "</x:sheets>", "</x:sheet>")]
+    [Arguments("xl/styles.xml", "</x:fonts>", "</x:font>")]
+    [Arguments("xl/worksheets/sheet1.xml", "</x:row>", "<x:c r=\"Z1\" t=\"zz\"><x:v>1</x:v></x:c></x:row>")]
+    public async Task With_EagerLoad_a_part_or_a_cell_that_cannot_be_read_fails_the_constructor(
+        string part, string find, string replacement)
+    {
+        var source = new MemoryStream();
+        source.Write(PlainWorkbook());
+        var package = source.RewritePart(part, xml => xml.Contains(find, StringComparison.Ordinal)
+            ? xml.Replace(find, replacement, StringComparison.Ordinal)
+            : throw new InvalidOperationException($"{part} has no {find}.")).ToArray();
+
+        using (var waiting = new XLWorkbook(new MemoryStream(package)))
+            await Assert.That(waiting.IsGraphLoaded).IsFalse();
+
+        var eager = Catch(() => new XLWorkbook(new MemoryStream(package), new LoadOptions { EagerLoad = true }).Dispose());
+
+        await Assert.That(eager).IsNotNull();
+        var onFirstUse = Catch(() =>
+        {
+            using var wb = new XLWorkbook(new MemoryStream(package));
+            foreach (var ws in wb.Worksheets)
+                _ = ws.LastCellUsed();
+        });
+        await Assert.That(eager!.GetType()).IsEqualTo(onFirstUse!.GetType());
+        await Assert.That(eager.Message).IsEqualTo(onFirstUse.Message);
+    }
+
+    [Test]
+    public async Task With_EagerLoad_the_constructor_reads_the_workbook_and_every_cell_and_a_save_writes_the_model()
+    {
+        XLWorkbook.KeepsUntouchedPackages = true;
+        var package = PlainWorkbook();
+
+        using (var waiting = Load(package))
+        {
+            _ = waiting.Worksheets.Count;
+            await Assert.That(Pending(waiting)).IsEqualTo(1).Because("the sheet is one whose cells wait");
+        }
+
+        using var wb = new XLWorkbook(new MemoryStream(package), new LoadOptions { EagerLoad = true });
+        await Assert.That(wb.IsGraphLoaded).IsTrue();
+        await Assert.That(Pending(wb)).IsEqualTo(0);
+
+        wb.Properties.Title = "A new title";
+        using var saved = new MemoryStream();
+        wb.SaveAs(saved);
+
+        await Assert.That(wb.UntouchedSaves).IsEqualTo(0);
+        using var reloaded = new XLWorkbook(saved);
+        await Assert.That(reloaded.Properties.Title).IsEqualTo("A new title");
+        await Assert.That(reloaded.Worksheet("Data").Cell("A2").GetText()).IsEqualTo("two");
+    }
+
+    private static int Pending(XLWorkbook wb)
+    {
+        var pending = 0;
+        foreach (var ws in wb.WorksheetsInternal)
+        {
+            if (ws.Internals.CellsCollection.IsPending)
+                pending++;
+        }
+
+        return pending;
+    }
+
     private static IEnumerable<string> Fixtures() => TestHelper.ListResourceFiles(name =>
         name.EndsWith(".xlsx", StringComparison.OrdinalIgnoreCase)
         || name.EndsWith(".xlsm", StringComparison.OrdinalIgnoreCase));

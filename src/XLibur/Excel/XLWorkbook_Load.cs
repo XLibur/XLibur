@@ -529,7 +529,7 @@ public partial class XLWorkbook
         var styles = context.Styles;
         var cells = new LoadedCellContext(sharedStrings, context.StyleCache, Use1904DateSystem,
             context.DynamicArrayCmIndexes);
-        context.CellDeferral = new CellDeferral(cells, _recalculatesAtLoad, context.HasRichData);
+        context.CellDeferral = new CellDeferral(cells, _eagerLoad, _recalculatesAtLoad, context.HasRichData);
 
         foreach (var dSheet in sheets.OfType<Sheet>())
         {

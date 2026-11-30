@@ -56,6 +56,7 @@ public class SheetGraphGateTests
         ["_calcEngine"] = "the engine; what it knows of the sheets it builds from them",
         ["Encryptor"] = "a test seam",
         ["_recalculatesAtLoad"] = "a load option",
+        ["_eagerLoad"] = "a load option",
         ["_loadSource"] = "where the package came from",
         ["_originalFile"] = "where the package came from",
         ["_originalStream"] = "where the package came from",
