@@ -161,6 +161,30 @@ public class SliceTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_Column_Past_A_Full_Block_Of_Columns_Sizes_Its_Block_Itself(bool loadPath)
+    {
+        var afterFullBlock = AllocatedWritingColumnPastFirstBlock(loadPath, columnsInFirstBlock: ColumnsPerBlock);
+        var afterNearlyFullBlock = AllocatedWritingColumnPastFirstBlock(loadPath, columnsInFirstBlock: ColumnsPerBlock - 1);
+
+        await Assert.That(afterFullBlock).IsEqualTo(afterNearlyFullBlock);
+    }
+
+    private const int ColumnsPerBlock = 32;
+
+    private static long AllocatedWritingColumnPastFirstBlock(bool loadPath, int columnsInFirstBlock)
+    {
+        var slice = new Slice<int>();
+        WriteRow(slice, loadPath, 30, 1, ColumnsPerBlock + 1);
+        WriteRow(slice, loadPath, 2, 1, columnsInFirstBlock);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        WriteRow(slice, loadPath, 2, ColumnsPerBlock + 1, ColumnsPerBlock + 1);
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [Test]
     public async Task Setting_Value_To_Default_Clears_Element()
     {
         var slice = new Slice<int>();

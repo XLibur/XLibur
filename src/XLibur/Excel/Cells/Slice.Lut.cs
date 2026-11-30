@@ -36,6 +36,18 @@ internal sealed partial class Slice<TElement>
         /// </summary>
         private LutBucket[] _buckets = new LutBucket[1];
 
+        private readonly bool _startBucketFullAfterFullBucket;
+
+        /// <param name="startBucketFullAfterFullBucket">
+        /// Give a new bucket all 32 slots when the bucket before it is full. Right for the rows
+        /// of a sheet, which run on for thousands. Wrong for the columns of a row, which mostly
+        /// end a few columns past a full bucket.
+        /// </param>
+        internal Lut(bool startBucketFullAfterFullBucket = false)
+        {
+            _startBucketFullAfterFullBucket = startBucketFullAfterFullBucket;
+        }
+
         /// <summary>
         /// Get maximal node that is used. Return -1 if LUT is unused.
         /// </summary>
@@ -149,7 +161,7 @@ internal sealed partial class Slice<TElement>
             => PreviousBucketIsFull(topIdx) ? BucketWidth : DoubleToFit(4, bottomIdx);
 
         private bool PreviousBucketIsFull(int topIdx)
-            => topIdx > 0 && _buckets[topIdx - 1].Bitmap == uint.MaxValue;
+            => _startBucketFullAfterFullBucket && topIdx > 0 && _buckets[topIdx - 1].Bitmap == uint.MaxValue;
 
         private static (int TopLevelIndex, int BottomLevelIndex) SplitIndex(int index)
         {
