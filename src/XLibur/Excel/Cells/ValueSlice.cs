@@ -391,7 +391,6 @@ internal sealed class ValueSlice : ISlice
     }
 
     /// <summary>
-    /// Per-cell value storage packed into 9 bytes (double + flags byte).
     /// Layout: <c>[Value:8 bytes][_flags:1 byte]</c> where _flags packs
     /// <see cref="XLDataType"/> in bits 0-3 and Inline flag in bit 4.
     /// </summary>

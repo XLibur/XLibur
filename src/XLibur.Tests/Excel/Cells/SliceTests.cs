@@ -118,14 +118,12 @@ public class SliceTests
     [Test]
     [Arguments(false)]
     [Arguments(true)]
-    public async Task Rows_After_A_Full_Block_Of_32_Allocate_Their_Block_Once(bool loadPath)
+    public async Task Rows_After_A_Full_Block_Allocate_Their_Block_Once(bool loadPath)
     {
-        // Rows 1 to 32 are one block. Only whether row 32 holds a value differs.
-        var afterFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: 32);
-        var afterPartBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: 31);
+        var afterFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: RowsPerBlock);
+        var afterNearlyFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: RowsPerBlock - 1);
 
-        // Rows 33 to 64 grow their block 4, 8, 16, 32 without the hint and start at 32 with it.
-        await Assert.That(afterFullBlock).IsLessThan(afterPartBlock);
+        await Assert.That(afterFullBlock).IsLessThan(afterNearlyFullBlock);
     }
 
     [Test]
@@ -133,28 +131,28 @@ public class SliceTests
     [Arguments(true)]
     public async Task Rows_After_A_Part_Block_Size_Their_Block_Themselves(bool loadPath)
     {
-        var afterNearlyFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: 31);
+        var afterNearlyFullBlock = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: RowsPerBlock - 1);
         var afterOneRow = AllocatedWritingSecondBlock(loadPath, rowsInFirstBlock: 1);
 
         await Assert.That(afterNearlyFullBlock).IsEqualTo(afterOneRow);
     }
 
-    /// <summary>
-    /// Bytes this thread allocates writing column 1 of rows 33 to 64, after rows 1 to
-    /// <paramref name="rowsInFirstBlock"/>. A first pass on another slice pays one-time costs outside
-    /// the measurement.
-    /// </summary>
+    private const int RowsPerBlock = 32;
+
     private static long AllocatedWritingSecondBlock(bool loadPath, int rowsInFirstBlock)
     {
-        WriteColumnOne(new Slice<int>(), loadPath, 1, 64);
+        PayOneTimeCosts(loadPath);
 
         var slice = new Slice<int>();
         WriteColumnOne(slice, loadPath, 1, rowsInFirstBlock);
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        WriteColumnOne(slice, loadPath, 33, 64);
+        WriteColumnOne(slice, loadPath, RowsPerBlock + 1, 2 * RowsPerBlock);
         return GC.GetAllocatedBytesForCurrentThread() - before;
     }
+
+    private static void PayOneTimeCosts(bool loadPath)
+        => WriteColumnOne(new Slice<int>(), loadPath, 1, 2 * RowsPerBlock);
 
     private static void WriteColumnOne(Slice<int> slice, bool loadPath, int firstRow, int lastRow)
     {
