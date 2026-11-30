@@ -237,6 +237,60 @@ public class NewWorkbookPackageTests
     }
 
     [Test]
+    public async Task A_save_into_a_new_memory_stream_allocates_its_buffer_once()
+    {
+        using var warmUp = new MemoryStream();
+        using (var wb = WorkbookOfTexts())
+            wb.SaveAs(warmUp);
+
+        using var presized = new MemoryStream(checked((int)warmUp.Length * 2));
+        using var growing = new MemoryStream();
+        using var first = WorkbookOfTexts();
+        using var second = WorkbookOfTexts();
+
+        var intoPresized = AllocatedBy(() => first.SaveAs(presized));
+        var intoGrowing = AllocatedBy(() => second.SaveAs(growing));
+
+        await Assert.That(growing.Length).IsEqualTo(warmUp.Length);
+        await Assert.That(intoGrowing - intoPresized).IsLessThanOrEqualTo(growing.Length * 3 / 2);
+    }
+
+    [Test]
+    public async Task A_save_into_a_fixed_buffer_the_archive_just_fits_is_read_back()
+    {
+        using var first = new MemoryStream();
+        using (var wb = WorkbookOfTexts())
+            wb.SaveAs(first);
+
+        var buffer = new byte[first.Length];
+        using (var wb = WorkbookOfTexts())
+        using (var exact = new MemoryStream(buffer))
+            wb.SaveAs(exact);
+
+        using var read = new XLWorkbook(new MemoryStream(buffer));
+        await Assert.That(read.Worksheet("Data").Cell(TextRowCount, 1).GetString()).IsEqualTo(TextOf(TextRowCount));
+    }
+
+    private const int TextRowCount = 20_000;
+
+    private static XLWorkbook WorkbookOfTexts()
+    {
+        var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Data");
+        for (var row = 1; row <= TextRowCount; row++)
+            ws.Cell(row, 1).Value = TextOf(row);
+
+        return wb;
+    }
+
+    private static long AllocatedBy(Action action)
+    {
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        action();
+        return GC.GetAllocatedBytesForCurrentThread() - before;
+    }
+
+    [Test]
     public async Task A_new_file_is_read_back()
     {
         using var file = new TemporaryFile();

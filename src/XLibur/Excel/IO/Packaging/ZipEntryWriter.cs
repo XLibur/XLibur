@@ -104,6 +104,17 @@ internal sealed class ZipEntryWriter
 
     internal void Write(ReadOnlySpan<byte> data) => Put(data);
 
+    /// <summary>
+    /// The most bytes the local and central headers of an entry named <paramref name="name"/> take,
+    /// Zip64 fields included.
+    /// </summary>
+    internal static long MaxHeadersLength(string name) => 30 + 20 + 46 + 28 + 2L * Encoding.UTF8.GetByteCount(name);
+
+    /// <summary>
+    /// The most bytes the end of the archive takes after the central directory, Zip64 records included.
+    /// </summary>
+    internal const int MaxEndLength = 56 + 20 + 22;
+
     internal void Finish()
     {
         CheckEntryComplete();

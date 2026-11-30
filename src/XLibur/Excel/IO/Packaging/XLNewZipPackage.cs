@@ -121,6 +121,7 @@ internal sealed class XLNewZipPackage : Package
             contentTypes.RequestDeflate();
             _deflater.Complete();
 
+            ReserveOutput(contentTypes);
             var zip = new ZipEntryWriter(_output, _forceZip64);
             foreach (var part in _parts)
                 WriteEntry(zip, part.EntryName, part.Content);
@@ -137,6 +138,43 @@ internal sealed class XLNewZipPackage : Package
             foreach (var content in _deleted)
                 content.Release();
         }
+    }
+
+    /// <summary>
+    /// Grows a caller's <see cref="MemoryStream"/> once to hold the archive. Written into as it is,
+    /// it doubles its buffer from 256 bytes up to the archive size, and allocates about three times
+    /// the archive.
+    /// </summary>
+    private void ReserveOutput(PartContent contentTypes)
+    {
+        if (_output is not MemoryStream memory)
+            return;
+
+        var length = memory.Position + ZipEntryWriter.MaxEndLength
+                                     + MaxEntryLength(OpcContentTypes.FileName, contentTypes);
+        foreach (var part in _parts)
+            length += MaxEntryLength(part.EntryName, part.Content);
+
+        if (length <= memory.Capacity || length > int.MaxValue)
+            return;
+
+        try
+        {
+            memory.Capacity = (int)length;
+        }
+        catch (NotSupportedException)
+        {
+            // A stream over a fixed buffer cannot grow. The writes fail if the archive does not fit.
+        }
+    }
+
+    private static long MaxEntryLength(string name, PartContent content)
+    {
+        var length = ZipEntryWriter.MaxHeadersLength(name);
+        for (var index = 0; index < content.BlockCount; index++)
+            length += content.Block(index).Deflated!.Length;
+
+        return length;
     }
 
     private static void WriteEntry(ZipEntryWriter zip, string name, PartContent content)
