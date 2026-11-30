@@ -20,25 +20,10 @@ namespace XLibur.Tests.Excel.IO;
 /// </summary>
 public class DeferredCellsTests
 {
-    private bool _suiteDefersCells;
-    private bool _suiteDefersGraphLoad;
-
-    // The suite is serial, so a switch set here cannot reach a test running beside these.
+    // The suite is serial, and sets every switch before each test, so a switch set here reaches
+    // no other test.
     [Before(HookType.Test)]
-    public void DeferCells()
-    {
-        _suiteDefersCells = CellDeferral.Enabled;
-        _suiteDefersGraphLoad = XLWorkbook.DefersGraphLoad;
-        CellDeferral.Enabled = true;
-    }
-
-    [After(HookType.Test)]
-    public void RestoreSwitches()
-    {
-        CellDeferral.Enabled = _suiteDefersCells;
-        XLWorkbook.DefersGraphLoad = _suiteDefersGraphLoad;
-        XLWorkbook.KeepsUntouchedPackages = false;
-    }
+    public void DeferCells() => LoadBehaviour.DefersCells = true;
 
     [Test]
     public async Task Every_fixture_loads_to_the_same_model_and_saves_to_the_same_file_whenever_its_cells_are_read()
@@ -135,7 +120,7 @@ public class DeferredCellsTests
         using (var recalculated = new XLWorkbook(new MemoryStream(package), new LoadOptions { RecalculateAllFormulas = true }))
             await Assert.That(Sheet(recalculated, "Data").Internals.CellsCollection.IsPending).IsFalse();
 
-        CellDeferral.Enabled = false;
+        LoadBehaviour.DefersCells = false;
         using var eager = Load(package);
         await Assert.That(Sheet(eager, "Data").Internals.CellsCollection.IsPending).IsFalse();
     }
@@ -144,8 +129,8 @@ public class DeferredCellsTests
     public async Task A_save_that_keeps_the_loaded_package_leaves_the_cells_unread()
     {
         // A save keeps the package of a workbook nothing has read, which only a load that waits leaves.
-        XLWorkbook.DefersGraphLoad = true;
-        XLWorkbook.KeepsUntouchedPackages = true;
+        LoadBehaviour.DefersGraph = true;
+        LoadBehaviour.KeepsUntouchedPackages = true;
         using var wb = Load(PlainWorkbook());
 
         wb.Properties.Title = "A new title";
@@ -303,11 +288,11 @@ public class DeferredCellsTests
     {
         var package = WithSheetXml(PlainWorkbook(), xml => xml.Replace("</x:row>", badCell + "</x:row>", StringComparison.Ordinal));
 
-        CellDeferral.Enabled = false;
+        LoadBehaviour.DefersCells = false;
         var atLoad = Catch(() => _ = new XLWorkbook(new MemoryStream(package)).Worksheets.Count);
         await Assert.That(atLoad?.GetType()).IsEqualTo(exceptionType);
 
-        CellDeferral.Enabled = true;
+        LoadBehaviour.DefersCells = true;
         using var wb = new XLWorkbook(new MemoryStream(package));
         var ws = wb.Worksheet("Data");
         var cells = Sheet(wb, "Data").Internals.CellsCollection;
@@ -486,8 +471,7 @@ public class DeferredCellsTests
     private static string Model(byte[] package, bool defer, out int pending, Action<XLWorkbook>? edit)
     {
         pending = 0;
-        var enabled = CellDeferral.Enabled;
-        CellDeferral.Enabled = defer;
+        LoadBehaviour.DefersCells = defer;
         try
         {
             using var wb = Load(package);
@@ -499,10 +483,6 @@ public class DeferredCellsTests
         {
             return $"{e.GetType().FullName}: {e.Message}";
         }
-        finally
-        {
-            CellDeferral.Enabled = enabled;
-        }
     }
 
     /// <summary>
@@ -512,8 +492,7 @@ public class DeferredCellsTests
     /// </summary>
     private static Dictionary<string, string> SavedParts(byte[] package, bool defer, Action<XLWorkbook>? edit)
     {
-        var enabled = CellDeferral.Enabled;
-        CellDeferral.Enabled = defer;
+        LoadBehaviour.DefersCells = defer;
         try
         {
             using var wb = Load(package);
@@ -523,10 +502,6 @@ public class DeferredCellsTests
         catch (Exception e)
         {
             return new Dictionary<string, string> { ["<exception>"] = $"{e.GetType().FullName}: {e.Message}" };
-        }
-        finally
-        {
-            CellDeferral.Enabled = enabled;
         }
     }
 

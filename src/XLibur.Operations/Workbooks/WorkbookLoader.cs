@@ -32,9 +32,12 @@ internal static class WorkbookLoader
         {
             workbook = new XLWorkbook(new MemoryStream(bytes, writable: false), Options(recalculate));
 
-            // The constructor leaves the workbook unread until something asks for it. Asked for
-            // here, a workbook that cannot be read is refused as input, not by a later operation.
-            _ = workbook.Worksheets.Count;
+            // The constructor leaves the workbook, and the cells of a plain sheet, unread until
+            // something asks for them. Asked for here, a workbook that cannot be read is refused
+            // as input, not by a later operation.
+            foreach (var worksheet in workbook.Worksheets)
+                _ = worksheet.LastCellUsed();
+
             return workbook;
         }
         catch (Exception e) when (e is NotImplementedException or NotSupportedException)

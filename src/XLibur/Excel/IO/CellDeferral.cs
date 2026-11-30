@@ -40,11 +40,6 @@ internal sealed class CellDeferral
         _hasRichData = hasRichData;
     }
 
-    /// <summary>
-    /// Whether a load leaves any sheet's cells unread. Off, every load reads every sheet.
-    /// </summary>
-    internal static bool Enabled { get; set; } = true;
-
     internal LoadedCellContext Cells { get; }
 
     /// <summary>
@@ -66,7 +61,7 @@ internal sealed class CellDeferral
     internal PendingSheetData? TryDefer(WorksheetPartBuffer part, WorksheetPart worksheetPart, InheritedStyles inherited)
     {
         var sheetData = part.SheetData;
-        if (!Enabled || sheetData.IsEmptyElement)
+        if (!LoadBehaviour.DefersCells || sheetData.IsEmptyElement)
             return null;
 
         if (_eagerLoad)
