@@ -122,8 +122,6 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         _name = sheetName;
         Charts = new XLCharts(this);
         _selectedRanges = new XLRanges();
-
-        Author = workbook.Author;
     }
 
     #endregion Constructor
@@ -1847,7 +1845,15 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     public XLUsedCellEnumerable EnumerateUsedCells() =>
         new(Internals.CellsCollection.ValueSlice, Area.Full);
 
-    public string Author { get; set; }
+    private string? _author;
+
+    public string Author
+    {
+        get => _author ?? Workbook.Author;
+        set => _author = value;
+    }
+
+    internal void PinInheritedAuthor(string author) => _author ??= author;
 
     public override string ToString()
     {

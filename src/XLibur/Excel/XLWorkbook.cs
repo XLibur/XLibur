@@ -1467,7 +1467,18 @@ public partial class XLWorkbook : IXLWorkbook
         return new XLCalcEngine(CultureInfo.CurrentCulture).EvaluateFormula(expression).ToCellValue();
     }
 
-    public string Author { get => Graph.Author; set => Graph.Author = value; }
+    public string Author
+    {
+        get => Graph.Author;
+        set
+        {
+            var current = Graph.Author;
+            foreach (var worksheet in WorksheetsInternal)
+                worksheet.PinInheritedAuthor(current);
+
+            Graph.Author = value;
+        }
+    }
 
     public bool LockStructure
     {

@@ -330,6 +330,10 @@ public partial class XLWorkbook
 
         internal bool RightToLeft { get; set; } = workbook.DefaultRightToLeft;
 
-        internal string Author { get; set; } = Environment.UserName;
+        internal string Author
+        {
+            get => field ??= Environment.UserName;
+            set;
+        }
     }
 }
