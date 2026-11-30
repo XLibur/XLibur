@@ -1,0 +1,240 @@
+using System;
+using System.Buffers;
+using System.Collections.Generic;
+using System.IO;
+using System.IO.Compression;
+
+namespace XLibur.Excel.IO.Packaging;
+
+/// <summary>
+/// The content of one part of a package being created, held in blocks of
+/// <see cref="BlockSize"/> bytes so that each can be compressed apart from the others.
+/// </summary>
+/// <remarks>
+/// A block is handed to the <see cref="BlockDeflater"/> as soon as the content grows past it, while
+/// the save goes on writing. A block written again after that is compressed again when the package
+/// closes. The blocks come from the shared array pool and go back to it in <see cref="Release"/>.
+/// </remarks>
+internal sealed class PartContent(BlockDeflater deflater, CompressionLevel level)
+{
+    /// <summary>
+    /// Smaller blocks compress on more threads but restart the deflate window more often. On a
+    /// sheet of 8 MB, blocks of 1 MB made the package 0.13% larger than one stream did.
+    /// </summary>
+    internal const int BlockSize = 1024 * 1024;
+
+    private const int SmallestBlock = 4096;
+
+    /// <summary>A block the save finishes with is left to the saving thread when it is this small.</summary>
+    private const int SmallestBackgroundBlock = 64 * 1024;
+
+    private readonly List<PartBlock> _blocks = [];
+
+    internal long Length { get; private set; }
+
+    internal int BlockCount => (int)((Length + BlockSize - 1) / BlockSize);
+
+    internal PartBlock Block(int index) => _blocks[index];
+
+    internal int BlockLength(int index) => (int)Math.Min(BlockSize, Length - (long)index * BlockSize);
+
+    internal Stream Open(FileAccess access) => new PartStream(this, access);
+
+    /// <summary>Asks for every block that has no compressed form of its present content.</summary>
+    internal void RequestDeflate()
+    {
+        var count = BlockCount;
+        for (var index = 0; index < count; index++)
+        {
+            var length = BlockLength(index);
+            deflater.Request(_blocks[index], length, isFinal: index == count - 1, level,
+                inBackground: length >= SmallestBackgroundBlock);
+        }
+    }
+
+    internal void Release()
+    {
+        foreach (var block in _blocks)
+        {
+            BlockDeflater.Release(block);
+            ArrayPool<byte>.Shared.Return(block.Raw);
+            block.Raw = [];
+        }
+
+        _blocks.Clear();
+        Length = 0;
+    }
+
+    internal void SetLength(long value)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(value);
+
+        if (value > Length)
+        {
+            Fill(Length, value);
+            return;
+        }
+
+        // A block cut short is no longer what was compressed. Blocks past the end keep their
+        // arrays, for the content to grow into again.
+        if (value % BlockSize != 0)
+            _blocks[(int)(value / BlockSize)].Version++;
+
+        Length = value;
+    }
+
+    internal int Read(long position, Span<byte> buffer)
+    {
+        var read = 0;
+        while (!buffer.IsEmpty && position < Length)
+        {
+            var index = (int)(position / BlockSize);
+            var offset = (int)(position % BlockSize);
+            var count = Math.Min(buffer.Length, BlockLength(index) - offset);
+            _blocks[index].Raw.AsSpan(offset, count).CopyTo(buffer);
+            buffer = buffer[count..];
+            position += count;
+            read += count;
+        }
+
+        return read;
+    }
+
+    internal void Write(long position, ReadOnlySpan<byte> data)
+    {
+        if (position > Length)
+            Fill(Length, position);
+
+        while (!data.IsEmpty)
+        {
+            var index = (int)(position / BlockSize);
+            var offset = (int)(position % BlockSize);
+            var count = Math.Min(data.Length, BlockSize - offset);
+
+            // The content grows into a new block, so the one before it is complete.
+            if (offset == 0 && index > 0 && position == Length)
+                deflater.Request(_blocks[index - 1], BlockSize, isFinal: false, level, inBackground: true);
+
+            var block = BlockWithCapacity(index, offset + count);
+            data[..count].CopyTo(block.Raw.AsSpan(offset));
+            block.Version++;
+
+            data = data[count..];
+            position += count;
+            if (position > Length)
+                Length = position;
+        }
+    }
+
+    /// <summary>Extends the content with zeros: a pooled array holds what its last user left.</summary>
+    private void Fill(long from, long to)
+    {
+        while (from < to)
+        {
+            var index = (int)(from / BlockSize);
+            var offset = (int)(from % BlockSize);
+            var count = (int)Math.Min(to - from, BlockSize - offset);
+            var block = BlockWithCapacity(index, offset + count);
+            block.Raw.AsSpan(offset, count).Clear();
+            block.Version++;
+            from += count;
+        }
+
+        Length = to;
+    }
+
+    private PartBlock BlockWithCapacity(int index, int capacity)
+    {
+        while (_blocks.Count <= index)
+            _blocks.Add(new PartBlock());
+
+        var block = _blocks[index];
+        if (block.Raw.Length >= capacity)
+            return block;
+
+        // Only the first block starts small, so a part of a few hundred bytes does not take a
+        // whole block. It cannot be in the deflater yet: a block goes there once it is full.
+        var size = index == 0
+            ? Math.Min(BlockSize, Math.Max(capacity, Math.Max(SmallestBlock, block.Raw.Length * 2)))
+            : BlockSize;
+        var raw = ArrayPool<byte>.Shared.Rent(size);
+        var used = index < BlockCount ? BlockLength(index) : 0;
+        block.Raw.AsSpan(0, used).CopyTo(raw);
+        if (block.Raw.Length > 0)
+            ArrayPool<byte>.Shared.Return(block.Raw);
+
+        block.Raw = raw;
+        return block;
+    }
+
+    private sealed class PartStream(PartContent content, FileAccess access) : Stream
+    {
+        private long _position;
+
+        public override bool CanRead => access != FileAccess.Write;
+
+        public override bool CanWrite => access != FileAccess.Read;
+
+        public override bool CanSeek => true;
+
+        public override long Length => content.Length;
+
+        public override long Position
+        {
+            get => _position;
+            set
+            {
+                ArgumentOutOfRangeException.ThrowIfNegative(value);
+                _position = value;
+            }
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => Read(buffer.AsSpan(offset, count));
+
+        public override int Read(Span<byte> buffer)
+        {
+            if (!CanRead)
+                throw new NotSupportedException();
+
+            var read = content.Read(_position, buffer);
+            _position += read;
+            return read;
+        }
+
+        public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            if (!CanWrite)
+                throw new NotSupportedException();
+
+            content.Write(_position, buffer);
+            _position += buffer.Length;
+        }
+
+        public override void SetLength(long value)
+        {
+            if (!CanWrite)
+                throw new NotSupportedException();
+
+            content.SetLength(value);
+        }
+
+        public override long Seek(long offset, SeekOrigin origin)
+        {
+            Position = origin switch
+            {
+                SeekOrigin.Begin => offset,
+                SeekOrigin.Current => _position + offset,
+                SeekOrigin.End => content.Length + offset,
+                _ => throw new ArgumentOutOfRangeException(nameof(origin), origin, null)
+            };
+            return _position;
+        }
+
+        public override void Flush()
+        {
+            // The content is the store: nothing is buffered.
+        }
+    }
+}

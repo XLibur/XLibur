@@ -8,6 +8,7 @@ The zip package that a save of a loaded workbook edits is ported from `System.IO
 [dotnet/runtime](https://github.com/dotnet/runtime) v10.0.0, and changed for XLibur:
 
 - `src/XLibur/Excel/IO/Packaging/XLZipPackage.cs`, from `ZipPackage.cs`
+- `src/XLibur/Excel/IO/Packaging/OpcContentTypes.cs`, from `ZipPackage.cs`
 - `src/XLibur/Excel/IO/Packaging/XLZipPackagePart.cs`, from `ZipPackagePart.cs`, `ZipStreamManager.cs`
   and `ZipWrappingStream.cs`
 
