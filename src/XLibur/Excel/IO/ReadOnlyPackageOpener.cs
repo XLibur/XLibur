@@ -27,7 +27,7 @@ internal static class ReadOnlyPackageOpener
     private const string TargetModeAttribute = "TargetMode";
     private const string TargetAttribute = "Target";
     private const string TypeAttribute = "Type";
-    private const string StrictTypePrefix = "http://purl.oclc.org/ooxml/";
+    private const string StrictTypePrefix = "http://purl.oclc.org/ooxml/"; // NOSONAR: a namespace name, never fetched
 
     /// <summary>
     /// Opens <paramref name="stream"/> as a read-only package, or returns null when the SDK has to
