@@ -3,7 +3,6 @@ using System.Buffers;
 using System.Globalization;
 using System.IO;
 using System.Text;
-using System.Text.Unicode;
 using System.Xml;
 using XLibur.Excel.Coordinates;
 using XLibur.Excel.RichText;
@@ -22,19 +21,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
 
     private const int MaxNumberLength = 32;
 
-    private static readonly SearchValues<char> TextEscapes = SearchValues.Create("&<>");
-
-    private static readonly SearchValues<char> AttributeEscapes = SearchValues.Create("&<>\"");
-
-    /// <summary>
-    /// The characters element text cannot be encoded here for: everything below U+0020 but the tab
-    /// (line breaks are converted, the rest are invalid), surrogates, and U+FFFE and U+FFFF.
-    /// </summary>
-    private static readonly SearchValues<char> TextNeedsWriter = SearchValues.Create(
-        "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000A\u000B\u000C\u000D\u000E\u000F" +
-        "\u0010\u0011\u0012\u0013\u0014\u0015\u0016\u0017\u0018\u0019\u001A\u001B\u001C\u001D\u001E\u001F" +
-        Surrogates() + (char)0xFFFE + (char)0xFFFF);
-
     private readonly XmlWriter _xml;
     private readonly Stream _output;
     private readonly string _prefix;
@@ -46,7 +32,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     private bool _started;
     private bool _startTagOpen;
     private byte[]? _x14AcQualifier;
-    private ScratchWriter? _scratch;
+    private Utf8XmlText.ScratchWriter? _scratch;
 
     /// <summary>Writes the <c>&lt;sheetData&gt;</c> start tag.</summary>
     /// <param name="xml">The part's writer.</param>
@@ -124,7 +110,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
             throw new ArgumentException($"'{value}' is not printable ASCII.", nameof(value));
 
         AttributeStart(name);
-        AppendEscaped(value, AttributeEscapes);
+        AppendEscaped(value, Utf8XmlText.AttributeEscapes);
         Append((byte)'"');
     }
 
@@ -181,10 +167,10 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     internal void Text(string text)
     {
         CloseStartTag();
-        if (text.AsSpan().ContainsAny(TextNeedsWriter))
+        if (text.AsSpan().ContainsAny(Utf8XmlText.TextNeedsWriter))
             Append(Scratch.Text(text));
         else
-            AppendEscaped(text, TextEscapes);
+            AppendEscaped(text, Utf8XmlText.TextEscapes);
     }
 
     internal void RichText(XLImmutableRichText richText, XLWorkbook.SaveContext context)
@@ -221,7 +207,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         _ => "t",
     };
 
-    private ScratchWriter Scratch => _scratch ??= new ScratchWriter(_prefix);
+    private Utf8XmlText.ScratchWriter Scratch => _scratch ??= new Utf8XmlText.ScratchWriter(_prefix);
 
     private void AttributeStart(ReadOnlySpan<byte> name)
     {
@@ -241,29 +227,8 @@ internal sealed class Utf8SheetDataWriter : IDisposable
 
     private void AppendEscaped(ReadOnlySpan<char> text, SearchValues<char> escapes)
     {
-        while (true)
-        {
-            var i = text.IndexOfAny(escapes);
-            AppendUtf8(i < 0 ? text : text[..i]);
-            if (i < 0)
-                return;
-
-            Append(text[i] switch
-            {
-                '&' => "&amp;"u8,
-                '<' => "&lt;"u8,
-                '>' => "&gt;"u8,
-                _ => "&quot;"u8,
-            });
-            text = text[(i + 1)..];
-        }
-    }
-
-    private void AppendUtf8(ReadOnlySpan<char> text)
-    {
-        Reserve(text.Length * 3);
-        Utf8.FromUtf16(text, _buffer.AsSpan(_length), out _, out var written);
-        _length += written;
+        Reserve(text.Length * Utf8XmlText.MaxEscapedBytesPerChar);
+        _length += Utf8XmlText.WriteEscaped(text, escapes, _buffer.AsSpan(_length));
     }
 
     private void AppendNumber(int value)
@@ -326,56 +291,5 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     {
         _output.Write(_buffer, 0, _length);
         _length = 0;
-    }
-
-    private static string Surrogates()
-    {
-        var chars = new char[0xE000 - 0xD800];
-        for (var i = 0; i < chars.Length; i++)
-            chars[i] = (char)(0xD800 + i);
-
-        return new string(chars);
-    }
-
-    /// <summary>
-    /// An <see cref="XmlWriter"/> with the part's settings, writing into memory inside an element
-    /// that binds the main namespace to the part's prefix, so what it writes is what the part's
-    /// writer would write in its place.
-    /// </summary>
-    private sealed class ScratchWriter : IDisposable
-    {
-        private readonly MemoryStream _stream = new();
-        private readonly XmlWriter _xml;
-
-        internal ScratchWriter(string prefix)
-        {
-            _xml = PartXmlWriter.Create(_stream, closeOutput: false);
-            _xml.WriteStartElement(prefix, "_", Main2006SsNs);
-            _xml.WriteString(string.Empty);
-            _xml.Flush();
-            _stream.SetLength(0);
-        }
-
-        internal ReadOnlySpan<byte> Text(string text)
-        {
-            _xml.WriteString(text);
-            return Take();
-        }
-
-        internal ReadOnlySpan<byte> RichText(XLImmutableRichText richText, XLWorkbook.SaveContext context)
-        {
-            TextSerializer.WriteRichTextElements(_xml, richText, context);
-            return Take();
-        }
-
-        public void Dispose() => _xml.Dispose();
-
-        private ReadOnlySpan<byte> Take()
-        {
-            _xml.Flush();
-            var length = (int)_stream.Length;
-            _stream.SetLength(0);
-            return _stream.GetBuffer().AsSpan(0, length);
-        }
     }
 }
