@@ -915,7 +915,7 @@ internal static class WorksheetSheetDataReader
         while ((read = reader.ReadValueChunk(buffer, length, buffer.Length - length)) > 0)
         {
             length += read;
-            if (length < buffer.Length)
+            if (HasRoomForSurrogatePair(buffer, length))
                 continue;
 
             var builder = new StringBuilder(buffer.Length * 2).Append(buffer, 0, length);
@@ -958,7 +958,7 @@ internal static class WorksheetSheetDataReader
             while ((read = reader.ReadValueChunk(buffer, length, buffer.Length - length)) > 0)
             {
                 length += read;
-                if (length < buffer.Length)
+                if (HasRoomForSurrogatePair(buffer, length))
                     continue;
 
                 // Content longer than the scratch buffer: spill into a builder and keep going.
@@ -981,6 +981,13 @@ internal static class WorksheetSheetDataReader
         overflow = builder.ToString();
         return -1;
     }
+
+    /// <summary>
+    /// Whether <paramref name="buffer"/>, filled to <paramref name="length"/>, can take another
+    /// <see cref="XmlReader.ReadValueChunk"/>. The reader stops a chunk short rather than split a
+    /// surrogate pair, then refuses a request for one character when a pair comes next (#1077).
+    /// </summary>
+    private static bool HasRoomForSurrogatePair(char[] buffer, int length) => buffer.Length - length >= 2;
 
     /// <summary>
     /// Fast inherited style lookup using pre-cached row style. When the worksheet has no
