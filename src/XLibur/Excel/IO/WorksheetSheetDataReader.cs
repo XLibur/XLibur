@@ -714,6 +714,14 @@ internal static class WorksheetSheetDataReader
         return formula;
     }
 
+    /// <summary>
+    /// The deepest an element may sit below <c>&lt;is&gt;</c>. The SDK parses an inline string
+    /// recursively, so a string nested a few thousand deep overflowed the stack and killed the
+    /// process (#1073): about 2,000 levels on a 1 MB stack, 300 on a 256 KB one. Rich text nests
+    /// four.
+    /// </summary>
+    private const int MaxInlineStringDepth = 64;
+
     private static void LoadInlineStringXml(XmlReader reader, CellValues dataType,
         in CellSlices slices, Point cellAddress, XLWorksheet ws)
     {
@@ -733,9 +741,10 @@ internal static class WorksheetSheetDataReader
         }
 
         var isTag = StartTag.Read(reader);
+        var maxDepth = reader.Depth + MaxInlineStringDepth;
         reader.Read();
 
-        InlineString inlineString;
+        InlineString? inlineString;
         if (MoveToChildElement(reader) && IsMainElement(reader, "t"))
         {
             var tTag = StartTag.Read(reader);
@@ -749,12 +758,15 @@ internal static class WorksheetSheetDataReader
                 return;
             }
 
-            inlineString = ReadRestOfInlineString(reader, isTag, tTag, text);
+            inlineString = ReadRestOfInlineString(reader, isTag, tTag, text, maxDepth);
         }
         else
         {
-            inlineString = ReadRestOfInlineString(reader, isTag, tTag: null, tText: null);
+            inlineString = ReadRestOfInlineString(reader, isTag, tTag: null, tText: null, maxDepth);
         }
+
+        if (inlineString is null)
+            throw PartStructureException.InlineStringTooDeep($"'{ws.Name}'!{cellAddress}", MaxInlineStringDepth);
 
         if (inlineString.Text is not null)
         {
@@ -810,15 +822,16 @@ internal static class WorksheetSheetDataReader
     /// <summary>
     /// Writes the <c>&lt;is&gt;</c> the reader is in back out as XML, from the start tags and text
     /// already read and the rest of the reader, moves past <c>&lt;/is&gt;</c>, and parses the XML
-    /// with the SDK.
+    /// with the SDK. Returns null, with the reader inside the string, when an element sits deeper
+    /// than <paramref name="maxDepth"/>.
     /// </summary>
     /// <remarks>
     /// The SDK reads markup inside a <c>&lt;t&gt;</c> by rules no simpler than its own code, so
     /// every inline string other than plain text goes to it as before. The writer is the one
     /// <see cref="XmlReader.ReadOuterXml"/> uses, so the SDK gets the characters it always got.
     /// </remarks>
-    private static InlineString ReadRestOfInlineString(XmlReader reader, StartTag isTag, StartTag? tTag,
-        string? tText)
+    private static InlineString? ReadRestOfInlineString(XmlReader reader, StartTag isTag, StartTag? tTag,
+        string? tText, int maxDepth)
     {
         var xml = new StringWriter(CultureInfo.InvariantCulture);
         using (var writer = new XmlTextWriter(xml))
@@ -828,10 +841,12 @@ internal static class WorksheetSheetDataReader
             {
                 t.WriteTo(writer);
                 writer.WriteString(tText);
-                CopyToEndTag(reader, writer);
+                if (!CopyToEndTag(reader, writer, maxDepth))
+                    return null;
             }
 
-            CopyToEndTag(reader, writer);
+            if (!CopyToEndTag(reader, writer, maxDepth))
+                return null;
         }
 
         return new InlineString(xml.ToString());
@@ -839,15 +854,41 @@ internal static class WorksheetSheetDataReader
 
     /// <summary>
     /// Copies the nodes the reader is on, up to the end tag of the element they are in, then that
-    /// end tag, and moves past it.
+    /// end tag, and moves past it. Returns false, and stops, at an element deeper than
+    /// <paramref name="maxDepth"/>.
     /// </summary>
-    private static void CopyToEndTag(XmlReader reader, XmlWriter writer)
+    /// <remarks>
+    /// <see cref="XmlWriter.WriteNode(XmlReader, bool)"/> copies an element's whole subtree at
+    /// once, so an element with content is copied here a tag at a time, as WriteNode copies it,
+    /// to see each depth.
+    /// </remarks>
+    private static bool CopyToEndTag(XmlReader reader, XmlWriter writer, int maxDepth)
     {
-        while (reader.NodeType is not (XmlNodeType.EndElement or XmlNodeType.None))
-            writer.WriteNode(reader, true);
+        var open = 0;
+        while (true)
+        {
+            if (reader.NodeType == XmlNodeType.Element && reader.Depth > maxDepth)
+                return false;
 
-        writer.WriteFullEndElement();
-        reader.Read();
+            if (reader.NodeType is XmlNodeType.EndElement or XmlNodeType.None)
+            {
+                writer.WriteFullEndElement();
+                reader.Read();
+                if (open-- == 0)
+                    return true;
+            }
+            else if (reader is { NodeType: XmlNodeType.Element, IsEmptyElement: false })
+            {
+                writer.WriteStartElement(reader.Prefix, reader.LocalName, reader.NamespaceURI);
+                writer.WriteAttributes(reader, true);
+                reader.Read();
+                open++;
+            }
+            else
+            {
+                writer.WriteNode(reader, true);
+            }
+        }
     }
 
     /// <summary>A start tag, kept so it can be written again after the reader has moved on.</summary>

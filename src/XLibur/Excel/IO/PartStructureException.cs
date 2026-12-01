@@ -151,6 +151,17 @@ public sealed class PartStructureException : Exception
     }
 
     /// <summary>
+    /// Create a new exception for an inline string whose elements nest deeper than a load reads.
+    /// </summary>
+    /// <param name="cell">The cell, as <c>'Sheet'!A1</c>.</param>
+    /// <param name="maxDepth">The deepest an element may sit below <c>&lt;is&gt;</c>.</param>
+    internal static PartStructureException InlineStringTooDeep(string cell, int maxDepth)
+    {
+        return new PartStructureException(
+            $"The inline string of cell {cell} nests elements more than {maxDepth} levels deep.");
+    }
+
+    /// <summary>
     /// Create a new exception for a package that could not be opened as an OPC package at all —
     /// a malformed archive, or one whose content types are unusable.
     /// </summary>
