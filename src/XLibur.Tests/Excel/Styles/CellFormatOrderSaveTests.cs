@@ -108,10 +108,6 @@ public class CellFormatOrderSaveTests
         await Assert.That(CellXfCount(saved)).IsEqualTo(5);
     }
 
-    /// <summary>
-    /// The styles are read from the cells as they are at each save, so a style first used between
-    /// two saves of the same workbook gets its <c>cellXf</c> in the second.
-    /// </summary>
     [Test]
     public async Task A_style_first_used_after_a_save_gets_a_cell_format_on_the_next_save()
     {

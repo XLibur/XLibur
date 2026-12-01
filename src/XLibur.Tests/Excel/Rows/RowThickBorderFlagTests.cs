@@ -209,10 +209,6 @@ public class RowThickBorderFlagTests
         await Assert.That(Flags(saved, 3, sheet: 2)).IsEqualTo("thickTop");
     }
 
-    /// <summary>
-    /// The first save finds no heavy border anywhere. Whatever lets a save skip the walk must not
-    /// carry that answer into the next save of the same workbook.
-    /// </summary>
     [Test]
     public async Task A_thick_border_added_after_a_save_without_one_sets_the_flags_on_the_next_save()
     {
@@ -267,10 +263,6 @@ public class RowThickBorderFlagTests
         await Assert.That(Flags(saved, 5, sheet: 3)).IsEqualTo("thickTop");
     }
 
-    /// <summary>
-    /// The thick border flags the saved sheet gives a row, space separated; empty for a row the sheet
-    /// does not have.
-    /// </summary>
     private static string Flags(Stream xlsx, int rowNumber, int sheet = 1)
     {
         var xml = XDocument.Parse(xlsx.ReadPart($"xl/worksheets/sheet{sheet}.xml"));

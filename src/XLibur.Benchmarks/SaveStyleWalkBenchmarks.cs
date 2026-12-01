@@ -6,16 +6,6 @@ using XLibur.Fonts.PinataLabs;
 
 namespace XLibur.Benchmarks;
 
-/// <summary>
-/// The two save-time passes over a sheet's style records, each on its own, on the XLBench workbook of
-/// <see cref="WriteBaselineBenchmarks"/>: the styles part (<c>WorkbookStylesPartWriter.GenerateContent</c>,
-/// which collects every style in use) and the row thick-border flags (<c>RowThickBorders.Of</c>).
-/// </summary>
-/// <remarks>
-/// Each costs about 2 to 3 ms of a 46 ms save, inside the save benchmark's run-to-run spread, so a change
-/// to either is read here. Run with:
-/// <c>dotnet run -c Release -f net10.0 --project src/XLibur.Benchmarks -- --inProcess --filter "*SaveStyleWalkBenchmarks*"</c>
-/// </remarks>
 [MemoryDiagnoser]
 public class SaveStyleWalkBenchmarks
 {
@@ -42,7 +32,7 @@ public class SaveStyleWalkBenchmarks
     public int ThickBorders()
     {
         var count = 0;
-        foreach (var _ in RowThickBorders.Of(_worksheet, _context.SharedStyles.Keys).RowsWithFlags())
+        foreach (var _ in RowThickBorders.Of(_worksheet, _context).RowsWithFlags())
             count++;
 
         return count;

@@ -184,7 +184,7 @@ internal static class SheetDataWriter
     /// </summary>
     private static List<RowToWrite> GetSortedRows(XLWorksheet xlWorksheet, SaveContext context)
     {
-        var thickBorders = RowThickBorders.Of(xlWorksheet, context.SharedStyles.Keys);
+        var thickBorders = RowThickBorders.Of(xlWorksheet, context);
         var rowsCollection = xlWorksheet.Internals.RowsCollection;
         var numbers = new SortedSet<int>(rowsCollection.Keys);
         numbers.UnionWith(thickBorders.RowsWithFlags());

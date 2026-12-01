@@ -38,15 +38,10 @@ internal sealed class RowThickBorders
     {
     }
 
-    /// <param name="worksheet">The sheet whose rows get the flags.</param>
-    /// <param name="workbookStyles">
-    /// Every style the save writes, as the styles part collected them. It holds each style this reads,
-    /// so when none of them is heavy no row has a flag and the sheet is not walked.
-    /// </param>
-    internal static RowThickBorders Of(XLWorksheet worksheet, IEnumerable<XLStyleValue> workbookStyles)
+    internal static RowThickBorders Of(XLWorksheet worksheet, XLWorkbook.SaveContext context)
     {
         var borders = new RowThickBorders();
-        if (!workbookStyles.Any(IsHeavy))
+        if (!context.SharedStyles.Keys.Any(IsHeavy))
             return borders;
 
         // A cell without a style record, as a loaded cell in a styled column is, is written with its
