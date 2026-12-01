@@ -57,8 +57,8 @@ license suits you.
 With `XLibur.Bundle`, no code changes are needed — the [SkiaSharp](https://github.com/mono/SkiaSharp)
 engine (MIT) auto-registers the first time you create a workbook, and falls back to an embedded
 metric-only Calibri-compatible font so measurement works in headless environments. Installing the
-bare `XLibur` package with no font engine throws an `InvalidOperationException` on workbook creation
-telling you which package to add.
+bare `XLibur` package with no font engine throws an `InvalidOperationException` at the first text
+measurement or picture, telling you which package to add.
 
 To use a different engine — including SixLabors 1.x, which matches ClosedXML 0.105's behaviour
 exactly — see [docs/font-architecture.md](https://github.com/XLibur/XLibur/blob/main/docs/font-architecture.md) for the available packages,

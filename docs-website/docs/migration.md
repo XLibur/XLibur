@@ -44,8 +44,8 @@ What this means when migrating:
   The default resolves system fonts and falls back to an embedded, metric-only Calibri-compatible font,
   so text measurement works even in headless/serverless environments with no system fonts installed.
 
-- **If you install the bare `XLibur` package with no font engine**, creating a workbook throws an
-  `InvalidOperationException` telling you to add a font engine package. This is intentional — it's how
+- **If you install the bare `XLibur` package with no font engine**, the first text measurement or
+  picture throws an `InvalidOperationException` telling you to add a font engine package. This is intentional — it's how
   the core stays font-library-agnostic.
 
 - **To choose a different engine**, install its package and either register it at startup (it takes

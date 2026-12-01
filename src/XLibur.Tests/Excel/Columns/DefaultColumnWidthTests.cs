@@ -53,6 +53,38 @@ public class DefaultColumnWidthTests
     }
 
     [Test]
+    public async Task Saving_a_sheet_with_no_column_settings_measures_no_font()
+    {
+        using var probe = new XLWorkbook();
+        var engine = new CountingFontEngine(probe.FontEngine);
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook(new LoadOptions { FontEngine = engine }))
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            ws.Cell("A1").Value = "Name";
+            ws.Cell("B2").Value = 1.5;
+            wb.SaveAs(saved);
+        }
+
+        await Assert.That(engine.MaxDigitWidthCalls).IsEqualTo(0);
+        await Assert.That(saved.Sheet1Xml()).DoesNotContain("<x:cols");
+    }
+
+    [Test]
+    public async Task Saving_a_sheet_with_a_column_width_measures_the_font()
+    {
+        using var probe = new XLWorkbook();
+        var engine = new CountingFontEngine(probe.FontEngine);
+        using var wb = new XLWorkbook(new LoadOptions { FontEngine = engine });
+        var ws = wb.AddWorksheet("Sheet1");
+        ws.Cell("A1").Value = "Name";
+        ws.Column(2).Width = 20;
+        wb.SaveAs(new MemoryStream());
+
+        await Assert.That(engine.MaxDigitWidthCalls).IsEqualTo(1);
+    }
+
+    [Test]
     public async Task A_width_set_on_the_workbook_wins_over_the_default()
     {
         using var wb = new XLWorkbook(AtExcelDpi);
