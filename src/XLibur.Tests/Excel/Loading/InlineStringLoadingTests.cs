@@ -4,6 +4,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using XLibur.Excel;
+using XLibur.Excel.IO;
 using XLibur.Tests.Utils;
 
 namespace XLibur.Tests.Excel.Loading;
@@ -11,6 +12,8 @@ namespace XLibur.Tests.Excel.Loading;
 public class InlineStringLoadingTests
 {
     private const string MainNamespace = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+
+    private const int NestingLimit = 64;
 
     [Test]
     [Arguments("<x:is><x:t>plain</x:t></x:is>", "plain")]
@@ -208,6 +211,36 @@ public class InlineStringLoadingTests
     }
 
     [Test]
+    public async Task An_inline_string_nested_as_deep_as_the_limit_loads_its_text()
+    {
+        using var source = WithCellA1(NestedInlineString(NestingLimit));
+
+        using var wb = new XLWorkbook(source);
+
+        await Assert.That(wb.Worksheet("Sheet1").Cell("A1").GetText()).IsEqualTo("a");
+    }
+
+    [Test]
+    public async Task An_inline_string_nested_one_level_past_the_limit_fails_the_load()
+    {
+        using var source = WithCellA1(NestedInlineString(NestingLimit + 1));
+
+        using var wb = new XLWorkbook(source);
+
+        await Assert.That(() => wb.Worksheet("Sheet1")).Throws<PartStructureException>().WithMessageContaining("A1");
+    }
+
+    [Test]
+    public async Task An_inline_string_nested_thousands_deep_fails_the_load_instead_of_overflowing_the_stack()
+    {
+        using var source = WithCellA1(NestedInlineString(100_000));
+
+        using var wb = new XLWorkbook(source);
+
+        await Assert.That(() => wb.Worksheet("Sheet1")).Throws<PartStructureException>().WithMessageContaining("A1");
+    }
+
+    [Test]
     public async Task A_plain_inline_string_costs_little_to_load()
     {
         using var small = PlainInlineStrings(cells: 1_000);
@@ -231,6 +264,17 @@ public class InlineStringLoadingTests
         }
 
         return package.RewriteSheet1(xml => Regex.Replace(xml, "<x:c r=\"A1\"[^>]*>.*?</x:c>", _ => cellA1));
+    }
+
+    /// <summary>
+    /// A cell whose inline string has an element <paramref name="depth"/> levels below
+    /// <c>&lt;is&gt;</c>: the <c>&lt;t&gt;</c>, then one <c>&lt;b&gt;</c> inside another.
+    /// </summary>
+    private static string NestedInlineString(int depth)
+    {
+        var levels = depth - 1;
+        return "<x:c r=\"A1\" t=\"inlineStr\"><x:is><x:t>a" + string.Concat(Enumerable.Repeat("<x:b>", levels)) +
+               string.Concat(Enumerable.Repeat("</x:b>", levels)) + "</x:t></x:is></x:c>";
     }
 
     private static MemoryStream PlainInlineStrings(int cells)
