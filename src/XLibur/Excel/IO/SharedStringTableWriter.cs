@@ -4,8 +4,6 @@ using System.IO;
 using System.Xml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.RichText;
-using XLibur.Extensions;
-using XLibur.Utils;
 using static XLibur.Excel.XLWorkbook;
 using static XLibur.Excel.IO.OpenXmlConst;
 
