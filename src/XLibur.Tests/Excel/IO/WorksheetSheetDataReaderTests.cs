@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
@@ -203,6 +204,72 @@ public class WorksheetSheetDataReaderTests
         package.Position = 0;
 
         await Assert.That(() => _ = new XLWorkbook(package).Worksheets.Count).Throws<NotSupportedException>();
+    }
+
+    /// <summary>
+    /// #1077. The reader stops a chunk one character short when a surrogate pair would not fit in
+    /// it, so text with astral characters must load back whichever offset of the scratch buffer
+    /// they land on: as a formula's cached text, a shared string and an inline string.
+    /// </summary>
+    [Test]
+    public async Task Text_with_astral_characters_loads_back_at_every_offset_of_the_scratch_buffer()
+    {
+        var texts = Enumerable.Range(0, 3 * WorksheetSheetDataReader.ValueBufferLength)
+            .Select(length => new string('a', length) + "\U0001F600\U0001F600z")
+            .ToArray();
+        using var package = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            for (var row = 1; row <= texts.Length; row++)
+            {
+                ws.Cell(row, 1).Value = texts[row - 1];
+                ws.Cell(row, 2).FormulaA1 = $"A{row}&\"\"";
+                ws.Cell(row, 3).Value = texts[row - 1];
+                ws.Cell(row, 3).ShareString = false;
+            }
+
+            wb.SaveAs(package, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+        }
+
+        package.Position = 0;
+        using var loaded = new XLWorkbook(package);
+        var sheet = loaded.Worksheet("Sheet1");
+        for (var row = 1; row <= texts.Length; row++)
+        {
+            await Assert.That(sheet.Cell(row, 1).GetText()).IsEqualTo(texts[row - 1]);
+            await Assert.That(sheet.Cell(row, 2).CachedValue.GetText()).IsEqualTo(texts[row - 1]);
+            await Assert.That(sheet.Cell(row, 3).GetText()).IsEqualTo(texts[row - 1]);
+        }
+    }
+
+    /// <summary>
+    /// #1077. Attribute values go through the same scratch buffer. A row number that does not parse
+    /// falls back to the next row, and astral characters in it must not stop the load, whichever
+    /// offset of the buffer they land on.
+    /// </summary>
+    [Test]
+    public async Task A_row_number_with_astral_characters_falls_back_at_every_offset_of_the_scratch_buffer()
+    {
+        var rows = 2 * WorksheetSheetDataReader.ValueBufferLength;
+        var package = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            for (var row = 1; row <= rows; row++)
+                ws.Cell(row, 1).Value = row;
+
+            wb.SaveAs(package);
+        }
+
+        package.RewriteSheet1(xml => Regex.Replace(xml, "<x:row r=\"(\\d+)\"",
+            match => $"<x:row r=\"{new string('a', int.Parse(match.Groups[1].Value) - 1)}\U0001F600\U0001F600\""));
+
+        package.Position = 0;
+        using var loaded = new XLWorkbook(package);
+        var sheet = loaded.Worksheet("Sheet1");
+        for (var row = 1; row <= rows; row++)
+            await Assert.That(sheet.Cell(row, 1).GetDouble()).IsEqualTo(row);
     }
 
     /// <summary>
