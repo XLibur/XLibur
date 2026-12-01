@@ -45,8 +45,13 @@ internal static class SharedStringTableWriter
             written++;
         }
 
-        using (var items = new Utf8ItemWriter(xml, output))
+        if (written == 0)
         {
+            xml.WriteEndElement();
+        }
+        else
+        {
+            using var items = new Utf8ItemWriter(xml, output);
             foreach (var sharedStringId in idsInWriteOrder.AsSpan(0, written))
             {
                 var richText = sst.GetRichText(sharedStringId);
@@ -59,17 +64,10 @@ internal static class SharedStringTableWriter
             items.End();
         }
 
-        xml.WriteEndElement(); // SharedStringTable
         xml.Close();
     }
 
-    /// <summary>
-    /// Writes the <c>&lt;si&gt;</c> items as UTF-8 straight into the stream the part's
-    /// <see cref="XmlWriter"/> writes to, byte for byte what that writer would have written. The
-    /// <c>&lt;sst&gt;</c> start tag is closed only when the first item arrives, so an empty table
-    /// stays the writer's <c>&lt;x:sst ... /&gt;</c>.
-    /// </summary>
-    private sealed class Utf8ItemWriter(XmlWriter xml, Stream output) : IDisposable
+    private sealed class Utf8ItemWriter : IDisposable
     {
         private static ReadOnlySpan<byte> TextItemStart => "<x:si><x:t"u8;
         private static ReadOnlySpan<byte> PreserveSpace => " xml:space=\"preserve\""u8;
@@ -78,26 +76,35 @@ internal static class SharedStringTableWriter
         private static ReadOnlySpan<byte> ItemEnd => "</x:si>"u8;
         private static ReadOnlySpan<byte> EmptyItem => "<x:si />"u8;
 
+        private readonly XmlWriter _xml;
+        private readonly Stream _output;
         private byte[] _buffer = ArrayPool<byte>.Shared.Rent(Utf8SheetDataWriter.BufferSize);
         private int _length;
-        private bool _started;
         private Utf8XmlText.ScratchWriter? _scratch;
+
+        internal Utf8ItemWriter(XmlWriter xml, Stream output)
+        {
+            _xml = xml;
+            _output = output;
+
+            // Closes the <sst> start tag and hands what the writer holds to the stream, ahead of
+            // the items written here.
+            xml.WriteString(string.Empty);
+            xml.Flush();
+        }
 
         private Utf8XmlText.ScratchWriter Scratch => _scratch ??= new Utf8XmlText.ScratchWriter(Prefix);
 
-        /// <summary>
-        /// An item of plain text, written as <c>CellXmlWriter.WriteTextElement</c> writes it.
-        /// </summary>
         internal void Text(string text)
         {
-            var encoded = XmlEncoder.EncodeString(text);
+            var encoded = CellXmlWriter.EncodeText(text, out var preserveSpaces);
             var viaWriter = encoded.AsSpan().ContainsAny(Utf8XmlText.TextNeedsWriter);
             var content = viaWriter ? Scratch.Text(encoded) : default;
             var contentLength = viaWriter ? content.Length : encoded.Length * Utf8XmlText.MaxEscapedBytesPerChar;
 
             Reserve(TextItemStart.Length + PreserveSpace.Length + 1 + contentLength + TextItemEnd.Length);
             Append(TextItemStart);
-            if (text.PreserveSpaces())
+            if (preserveSpaces)
                 Append(PreserveSpace);
 
             _buffer[_length++] = (byte)'>';
@@ -125,11 +132,11 @@ internal static class SharedStringTableWriter
             Append(ItemEnd);
         }
 
-        /// <summary>Writes out the items, ahead of anything the part's writer writes next.</summary>
         internal void End()
         {
-            output.Write(_buffer, 0, _length);
+            _output.Write(_buffer, 0, _length);
             _length = 0;
+            _xml.WriteEndElement();
         }
 
         public void Dispose()
@@ -145,22 +152,12 @@ internal static class SharedStringTableWriter
             _length += bytes.Length;
         }
 
-        /// <summary>Makes room for <paramref name="count"/> more bytes in the buffer.</summary>
         private void Reserve(int count)
         {
-            if (!_started)
-            {
-                // Closes the <sst> start tag and hands what the writer holds to the stream, ahead
-                // of the first item written here.
-                xml.WriteString(string.Empty);
-                xml.Flush();
-                _started = true;
-            }
-
             if (_buffer.Length - _length >= count)
                 return;
 
-            output.Write(_buffer, 0, _length);
+            _output.Write(_buffer, 0, _length);
             _length = 0;
             if (_buffer.Length >= count)
                 return;

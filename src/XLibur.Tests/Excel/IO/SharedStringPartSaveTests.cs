@@ -4,22 +4,17 @@ using System.Linq;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using XLibur.Excel;
+using XLibur.Excel.IO;
 using XLibur.Tests.Utils;
 
 namespace XLibur.Tests.Excel.IO;
 
-/// <summary>
-/// The shared-string part is written as UTF-8 bytes for plain text and through an
-/// <see cref="System.Xml.XmlWriter"/> for rich text and text the fast path cannot encode. Both
-/// kinds share one part, in the order of the ids the cells refer to.
-/// </summary>
 public class SharedStringPartSaveTests
 {
     private static readonly XNamespace Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
     private static readonly string Emoji = char.ConvertFromUtf32(0x1F600);
 
-    // Loaded text has its line breaks normalised to the platform's, so use that form.
     private static readonly string[] PlainTexts =
     [
         "plain",
@@ -29,7 +24,7 @@ public class SharedStringPartSaveTests
         "  padded  ",
         " lead",
         "trail ",
-        "line1" + Environment.NewLine + "line2",
+        "line1\nline2",
         "a\u0001b",
         "_x0041_",
         "pre_x000D_post",
@@ -88,8 +83,7 @@ public class SharedStringPartSaveTests
     [Test]
     public async Task The_part_is_well_formed_with_one_item_per_distinct_text()
     {
-        // Enough text to fill the writer's buffer several times over.
-        const int count = 20_000;
+        var count = 4 * Utf8SheetDataWriter.BufferSize / "<x:si><x:t>Item 0</x:t></x:si>".Length;
         using var saved = Save(ws =>
         {
             for (var i = 0; i < count; i++)
