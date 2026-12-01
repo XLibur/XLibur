@@ -4,7 +4,6 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Xml.Linq;
-using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel;
 using XLibur.Tests.Utils;
 
@@ -194,17 +193,87 @@ public class RowThickBorderFlagTests
         return saved;
     }
 
-    /// <summary>
-    /// The thick border flags the saved first sheet gives a row, space separated; empty for a row the
-    /// sheet does not have.
-    /// </summary>
-    private static string Flags(Stream xlsx, int rowNumber)
+    [Test]
+    public async Task A_thick_border_on_another_sheet_flags_only_that_sheets_rows()
     {
-        xlsx.Position = 0;
-        using var doc = SpreadsheetDocument.Open(xlsx, isEditable: false);
-        var part = doc.WorkbookPart!.WorksheetParts.Single();
-        using var stream = part.GetStream();
-        var xml = XDocument.Load(stream);
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            wb.AddWorksheet().Cell("B2").Value = 1;
+            wb.AddWorksheet().Cell("B2").Style.Border.BottomBorder = XLBorderStyleValues.Thick;
+            wb.SaveAs(saved);
+        }
+
+        await Assert.That(Flags(saved, 2, sheet: 1)).IsEqualTo("");
+        await Assert.That(Flags(saved, 2, sheet: 2)).IsEqualTo("thickBot");
+        await Assert.That(Flags(saved, 3, sheet: 2)).IsEqualTo("thickTop");
+    }
+
+    /// <summary>
+    /// The first save finds no heavy border anywhere. Whatever lets a save skip the walk must not
+    /// carry that answer into the next save of the same workbook.
+    /// </summary>
+    [Test]
+    public async Task A_thick_border_added_after_a_save_without_one_sets_the_flags_on_the_next_save()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("B2").Value = 1;
+        using var first = new MemoryStream();
+        wb.SaveAs(first);
+        await Assert.That(Flags(first, 2)).IsEqualTo("");
+
+        ws.Cell("B2").Style.Border.BottomBorder = XLBorderStyleValues.Thick;
+        using var second = new MemoryStream();
+        wb.SaveAs(second);
+
+        await Assert.That(Flags(second, 2)).IsEqualTo("thickBot");
+        await Assert.That(Flags(second, 3)).IsEqualTo("thickTop");
+    }
+
+    [Test]
+    public async Task Flags_follow_a_thick_border_when_rows_are_inserted_and_deleted_above_it()
+    {
+        using var saved = SaveNew(ws =>
+        {
+            ws.Cell("B4").Style.Border.BottomBorder = XLBorderStyleValues.Thick;
+            ws.Row(2).InsertRowsAbove(3);
+            ws.Row(3).Delete();
+        });
+
+        await Assert.That(Flags(saved, 6)).IsEqualTo("thickBot");
+        await Assert.That(Flags(saved, 7)).IsEqualTo("thickTop");
+        await Assert.That(Flags(saved, 4)).IsEqualTo("");
+    }
+
+    [Test]
+    public async Task A_copied_sheet_and_a_copied_range_carry_the_flags_of_their_thick_borders()
+    {
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Source");
+            ws.Cell("B2").Style.Border.TopBorder = XLBorderStyleValues.Double;
+            ws.CopyTo("Copy");
+            ws.Range("B2:B2").CopyTo(wb.AddWorksheet("Range").Cell("D5"));
+            ws.Cell("B2").Clear(XLClearOptions.AllFormats);
+            wb.SaveAs(saved);
+        }
+
+        await Assert.That(Flags(saved, 2, sheet: 1)).IsEqualTo("");
+        await Assert.That(Flags(saved, 1, sheet: 2)).IsEqualTo("thickBot");
+        await Assert.That(Flags(saved, 2, sheet: 2)).IsEqualTo("thickTop");
+        await Assert.That(Flags(saved, 4, sheet: 3)).IsEqualTo("thickBot");
+        await Assert.That(Flags(saved, 5, sheet: 3)).IsEqualTo("thickTop");
+    }
+
+    /// <summary>
+    /// The thick border flags the saved sheet gives a row, space separated; empty for a row the sheet
+    /// does not have.
+    /// </summary>
+    private static string Flags(Stream xlsx, int rowNumber, int sheet = 1)
+    {
+        var xml = XDocument.Parse(xlsx.ReadPart($"xl/worksheets/sheet{sheet}.xml"));
         var ns = xml.Root!.Name.Namespace;
         var row = xml.Root.Element(ns + "sheetData")!
             .Elements(ns + "row")
