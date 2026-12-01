@@ -151,6 +151,23 @@ public class KeepExcelMarkupTests
     }
 
     [Test]
+    [Arguments("a comment", "<!-- kept -->", true)]
+    [Arguments("an extLst", "<extLst><ext uri=\"{00000000-0000-0000-0000-000000000000}\"/></extLst>", true)]
+    [Arguments("a foreign element", "<f:foo xmlns:f=\"urn:foo\" a=\"1\"/>", true)]
+    [Arguments("only whitespace", "  \n ", false)]
+    public async Task A_rewritten_sheet_with_cells_keeps_a_cols_without_col_while_it_holds_anything(
+        string holding, string content, bool kept)
+    {
+        using var source = Source(ExcelSheet.Replace("<sheetData>", "<cols>" + content + "</cols><sheetData>",
+            StringComparison.Ordinal));
+
+        using var saved = LoadAndSave(source, wb => wb.Worksheet("Data").Cell("F6").Value = "touched");
+
+        await Assert.That(Root(saved).Elements().Any(e => e.Name.LocalName == "cols")).IsEqualTo(kept)
+            .Because($"a <cols> with no <col> is kept while it holds a node; this one holds {holding}");
+    }
+
+    [Test]
     public async Task A_changed_width_is_written()
     {
         using var source = Source(ExcelSheet.Replace("<sheetData>", GappedColumns, StringComparison.Ordinal));

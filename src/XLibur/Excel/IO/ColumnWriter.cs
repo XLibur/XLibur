@@ -98,10 +98,14 @@ internal static class ColumnWriter
     /// Is the sheet sure to be saved with no <c>&lt;col&gt;</c>? Checked before the digit width is read, because
     /// the first read in a process loads the font engine's metrics.
     /// </summary>
+    /// <remarks>
+    /// A loaded <c>&lt;cols&gt;</c> that holds any node, such as a comment or an <c>&lt;extLst&gt;</c>,
+    /// goes on to the full write, which keeps it while the sheet has cells.
+    /// </remarks>
     private static bool WritesNoColumn(XLWorksheet xlWorksheet, uint worksheetStyleId, Columns? loadedColumns) =>
         xlWorksheet.Internals.ColumnsCollection.Count == 0
         && worksheetStyleId == 0
-        && (loadedColumns?.Elements<Column>().Any() != true
+        && (loadedColumns?.HasChildren != true
             || (xlWorksheet.Internals.CellsCollection.IsEmpty && !HoldsOnlyTheSheetWidth(loadedColumns)));
 
     /// <summary>
