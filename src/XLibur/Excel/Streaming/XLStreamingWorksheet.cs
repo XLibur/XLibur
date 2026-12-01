@@ -168,7 +168,7 @@ public sealed class XLStreamingWorksheet
         }
 
         BeginWrite();
-        CellXmlWriter.WriteRowStart(cells, rowNumber, 0);
+        cells.StartRow(rowNumber, 0);
 
         if (height is not null)
         {

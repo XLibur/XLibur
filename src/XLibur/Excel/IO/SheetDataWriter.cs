@@ -45,20 +45,17 @@ internal static class SheetDataWriter
             SharedFormulas = sharedFormulas,
             Use1904DateSystem = xlWorksheet.Workbook.Use1904DateSystem,
         };
-        XLStyleValue? lastCachedStyle = null;
-        uint lastCachedStyleId = 0;
-        var enumerator = new XLCellsCollection.SlicesEnumerator(Area.Full, cellCtx.CellsCollection);
-        while (enumerator.MoveNext())
+        var styleIds = new RecentStyleIds(context);
+        var values = cellCtx.CellsCollection.ValueSlice;
+        var cell = new UsedCellCursor(cellCtx.CellsCollection);
+        while (cell.MoveNext())
         {
-            var point = enumerator.Current;
+            var point = cell.Point;
             var currentRowNumber = point.Row;
 
             WriteIntermediateRows(w, rows, currentRowNumber, maxColumn, context, ref rowState);
 
-            // Resolve the value and its share-string flag once for both the blank-and-empty check
-            // and the value write below, avoiding a second ValueSlice traversal per cell.
-            var cellValue = cellCtx.CellsCollection.ValueSlice.GetCellValueAndShareString(point, out var shareString);
-            if (IsBlankAndEmpty(cellValue, cellCtx.CellsCollection, point))
+            if (cell.Value.Type == XLDataType.Blank && IsEmpty(cellCtx.CellsCollection, point))
                 continue;
 
             if (rowState.OpenedRowNumber != currentRowNumber)
@@ -73,9 +70,15 @@ internal static class SheetDataWriter
                 rowState.OpenedRowNumber = currentRowNumber;
             }
 
-            var cellStyleId =
-                ResolveCellStyleId(xlWorksheet, point, ref lastCachedStyle, ref lastCachedStyleId, context);
+            var cellStyleId = styleIds.IdOf(cell.Style ?? xlWorksheet.GetInheritedStyleValue(point.Row, point.Column));
 
+            if (IsPlainCell(cell, cachedResultFormulas))
+            {
+                WritePlainCell(w, ref cellCtx, in cell.Value, point, cellStyleId);
+                continue;
+            }
+
+            var cellValue = values.GetCellValueAndShareString(point, out var shareString);
             WriteCellAtPoint(w, ref cellCtx, point, cellStyleId, cellValue, shareString);
         }
 
@@ -235,11 +238,8 @@ internal static class SheetDataWriter
         return rows[rowPropIndex++];
     }
 
-    private static bool IsBlankAndEmpty(XLCellValue cellValue, XLCellsCollection cellsCollection, Point point)
+    private static bool IsEmpty(XLCellsCollection cellsCollection, Point point)
     {
-        if (cellValue.Type != XLDataType.Blank)
-            return false;
-
         var xlCell = cellsCollection.GetCell(point);
         return xlCell.IsEmpty(XLCellsUsedOptions.All
                               & ~XLCellsUsedOptions.ConditionalFormats
@@ -247,16 +247,49 @@ internal static class SheetDataWriter
                               & ~XLCellsUsedOptions.MergedRanges);
     }
 
-    private static uint ResolveCellStyleId(XLWorksheet xlWorksheet, Point point,
-        ref XLStyleValue? lastCachedStyle, ref uint lastCachedStyleId, SaveContext context)
+    /// <summary>
+    /// Is the cell one <see cref="WritePlainCell"/> writes whole from its stored entry? It holds a
+    /// number, a date, a duration, a boolean or a shared text, and nothing else the file records
+    /// in its <c>c</c> element: no formula, no cached result of another cell's formula, and no
+    /// <c>ph</c>, <c>cm</c> or <c>vm</c>. Every other cell takes <see cref="WriteCellAtPoint"/>.
+    /// </summary>
+    private static bool IsPlainCell(UsedCellCursor cell, List<XLCellFormula>? cachedResultFormulas)
     {
-        var cellStyleValue = xlWorksheet.GetStyleValue(point);
-        if (ReferenceEquals(cellStyleValue, lastCachedStyle))
-            return lastCachedStyleId;
+        ref readonly var entry = ref cell.Value;
+        var type = entry.Type;
+        if (type is XLDataType.Blank or XLDataType.Error || (type == XLDataType.Text && entry.Inline))
+            return false;
 
-        lastCachedStyle = cellStyleValue;
-        lastCachedStyleId = context.SharedStyles[cellStyleValue].StyleId;
-        return lastCachedStyleId;
+        if (cell.Formula is not null)
+            return false;
+
+        ref readonly var misc = ref cell.Misc;
+        if (misc.HasPhonetic || misc.CellMetaIndex is not null || misc.ValueMetaIndex is not null
+            || misc.CellImage is not null)
+            return false;
+
+        return !IsCachedResultCell(cachedResultFormulas, cell.Point);
+    }
+
+    private static void WritePlainCell(Utf8SheetDataWriter w, ref CellWriteContext ctx,
+        in ValueSlice.XLValueSliceContent entry, Point point, uint cellStyleId)
+    {
+        switch (entry.Type)
+        {
+            case XLDataType.Text:
+                w.SharedStringCell(point, cellStyleId, ctx.SaveContext.GetSharedStringId((int)entry.Value, point));
+                break;
+            case XLDataType.Boolean:
+                w.BooleanCell(point, cellStyleId, entry.Value != 0);
+                break;
+            case XLDataType.DateTime:
+                w.NumberCell(point, cellStyleId,
+                    CellXmlWriter.ToFileSerialDateTime(entry.Value, ctx.Use1904DateSystem));
+                break;
+            default:
+                w.NumberCell(point, cellStyleId, entry.Value);
+                break;
+        }
     }
 
     private static void WriteCellAtPoint(Utf8SheetDataWriter w, ref CellWriteContext ctx,
@@ -269,8 +302,6 @@ internal static class SheetDataWriter
             return;
         }
 
-        // Value and share-string flag were already resolved by the caller (and reused for the
-        // blank-and-empty check), so no second ValueSlice traversal is needed here.
         if (cellValue.Type != XLDataType.Blank)
         {
             if (IsCachedResultCell(ctx.CachedResultFormulas, point))
@@ -531,7 +562,7 @@ internal static class SheetDataWriter
     private static void WriteStartRow(Utf8SheetDataWriter w, RowToWrite? row, int rowNumber, int maxColumn,
         SaveContext context)
     {
-        CellXmlWriter.WriteRowStart(w, rowNumber, maxColumn);
+        w.StartRow(rowNumber, maxColumn);
 
         if (row is not { } props)
             return;
@@ -670,6 +701,35 @@ internal static class SheetDataWriter
         /// <summary>Is the row written even when it has no cells?</summary>
         public bool HasCustomProps => ThickTop || ThickBottom || Row is { } row
             && (row.HeightChanged || row.IsHidden || WritesRowStyle(row) || row.Collapsed || row.OutlineLevel > 0);
+    }
+
+    /// <summary>
+    /// The style ids of the last few styles the sheet's cells had. The rows of a table repeat the
+    /// same few styles, so a cell finds its id here by reference, without hashing the style.
+    /// </summary>
+    private struct RecentStyleIds(SaveContext context)
+    {
+        private const int Count = 8;
+
+        private readonly XLStyleValue?[] _styles = new XLStyleValue?[Count];
+        private readonly uint[] _ids = new uint[Count];
+        private int _next;
+
+        internal uint IdOf(XLStyleValue style)
+        {
+            var styles = _styles;
+            for (var i = 0; i < styles.Length; i++)
+            {
+                if (ReferenceEquals(styles[i], style))
+                    return _ids[i];
+            }
+
+            var id = context.SharedStyles[style].StyleId;
+            styles[_next] = style;
+            _ids[_next] = id;
+            _next = (_next + 1) % Count;
+            return id;
+        }
     }
 
     private struct RowWriterState

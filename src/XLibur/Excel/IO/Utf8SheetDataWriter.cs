@@ -21,11 +21,28 @@ internal sealed class Utf8SheetDataWriter : IDisposable
 
     private const int MaxNumberLength = 32;
 
+    /// <summary>The digits of the last row number, <c>1048576</c>.</summary>
+    private const int MaxRowDigits = 7;
+
+    /// <summary>Room for <c>" spans="1:16384"</c>, with the quote that closes the row number before it.</summary>
+    private const int MaxSpansLength = 20;
+
+    /// <summary>Room for the reference, <c>s</c> and <c>t</c> attributes of a cell, with their quotes.</summary>
+    private const int MaxCellAttributesLength = 40;
+
     private readonly XmlWriter _xml;
     private readonly Stream _output;
     private readonly string _prefix;
     private readonly byte[][] _startTags;
     private readonly byte[][] _endTags;
+    private readonly byte[] _rowStart;
+    private readonly byte[] _cellStart;
+    private readonly byte[] _valueStart;
+    private readonly byte[] _valueCellEnd;
+    private readonly int _maxValueCellLength;
+    private readonly byte[] _rowDigits = new byte[MaxRowDigits];
+    private int _rowDigitCount;
+    private int _rowOfDigits;
 
     private byte[] _buffer = ArrayPool<byte>.Shared.Rent(BufferSize);
     private int _length;
@@ -49,6 +66,12 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         var elements = Enum.GetValues<Element>();
         _startTags = Array.ConvertAll(elements, e => Encoding.ASCII.GetBytes("<" + qualifier + LocalName(e)));
         _endTags = Array.ConvertAll(elements, e => Encoding.ASCII.GetBytes("</" + qualifier + LocalName(e) + ">"));
+        _rowStart = Encoding.ASCII.GetBytes("<" + qualifier + "row r=\"");
+        _cellStart = Encoding.ASCII.GetBytes("<" + qualifier + "c r=\"");
+        _valueStart = Encoding.ASCII.GetBytes("><" + qualifier + "v>");
+        _valueCellEnd = Encoding.ASCII.GetBytes("</" + qualifier + "v></" + qualifier + "c>");
+        _maxValueCellLength = _cellStart.Length + MaxCellAttributesLength + _valueStart.Length + MaxNumberLength
+                              + _valueCellEnd.Length;
     }
 
     internal enum Element
@@ -78,6 +101,35 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         }
 
         Append(_endTags[(int)element]);
+    }
+
+    /// <summary>
+    /// Opens a <c>row</c> element with its <c>r</c> attribute, and its <c>spans</c> when
+    /// <paramref name="maxColumn"/> is known. The start tag is left open for more attributes.
+    /// </summary>
+    internal void StartRow(int rowNumber, int maxColumn)
+    {
+        CloseStartTag();
+        Reserve(_rowStart.Length + MaxRowDigits + MaxSpansLength);
+        var buffer = _buffer.AsSpan();
+        var at = _length;
+
+        _rowStart.CopyTo(buffer[at..]);
+        at += _rowStart.Length;
+        at += WriteRowDigits(buffer[at..], rowNumber);
+        buffer[at++] = (byte)'"';
+
+        if (maxColumn > 0)
+        {
+            " spans=\"1:"u8.CopyTo(buffer[at..]);
+            at += 10;
+            maxColumn.TryFormat(buffer[at..], out var written, provider: CultureInfo.InvariantCulture);
+            at += written;
+            buffer[at++] = (byte)'"';
+        }
+
+        _length = at;
+        _startTagOpen = true;
     }
 
     internal void Attribute(ReadOnlySpan<byte> name, int value)
@@ -118,21 +170,8 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     internal void ReferenceAttribute(Point point)
     {
         AttributeStart("r"u8);
-        Span<char> reference = stackalloc char[CellXmlWriter.CellRefBufferLength];
-        var length = point.Format(reference);
-        Reserve(length);
-        for (var i = 0; i < length; i++)
-            _buffer[_length + i] = (byte)reference[i];
-
-        _length += length;
-        Append((byte)'"');
-    }
-
-    internal void SpansAttribute(int maxColumn)
-    {
-        AttributeStart("spans"u8);
-        Append("1:"u8);
-        AppendNumber(maxColumn);
+        Reserve(CellXmlWriter.CellRefBufferLength);
+        _length += WriteReference(_buffer.AsSpan(_length), point);
         Append((byte)'"');
     }
 
@@ -158,10 +197,35 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         AppendNumber(value);
     }
 
-    internal void Number(double value, string format)
+    /// <summary>The text of a cell's number (<see cref="WriteCellNumber"/>).</summary>
+    internal void Number(double value)
     {
         CloseStartTag();
-        AppendNumber(value, format);
+        Reserve(MaxNumberLength);
+        _length += WriteCellNumber(_buffer.AsSpan(_length), value);
+    }
+
+    /// <summary>A whole cell that holds the index of a shared string.</summary>
+    internal void SharedStringCell(Point point, uint styleId, int sharedStringId)
+    {
+        var at = StartValueCell(point, styleId, " t=\"s\""u8);
+        sharedStringId.TryFormat(_buffer.AsSpan(at), out var written, provider: CultureInfo.InvariantCulture);
+        EndValueCell(at + written);
+    }
+
+    /// <summary>A whole cell that holds a number, or the serial of a date or a duration.</summary>
+    internal void NumberCell(Point point, uint styleId, double value)
+    {
+        var at = StartValueCell(point, styleId, default);
+        EndValueCell(at + WriteCellNumber(_buffer.AsSpan(at), value));
+    }
+
+    /// <summary>A whole cell that holds a boolean.</summary>
+    internal void BooleanCell(Point point, uint styleId, bool value)
+    {
+        var at = StartValueCell(point, styleId, " t=\"b\""u8);
+        _buffer[at] = value ? (byte)'1' : (byte)'0';
+        EndValueCell(at + 1);
     }
 
     internal void Text(string text)
@@ -208,6 +272,112 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     };
 
     private Utf8XmlText.ScratchWriter Scratch => _scratch ??= new Utf8XmlText.ScratchWriter(_prefix);
+
+    /// <summary>
+    /// Writes a cell up to the text of its <c>v</c> element, and reserves the rest of the cell.
+    /// </summary>
+    /// <returns>Where in the buffer the value goes. <see cref="EndValueCell"/> takes where it ends.</returns>
+    private int StartValueCell(Point point, uint styleId, ReadOnlySpan<byte> typeAttribute)
+    {
+        CloseStartTag();
+        Reserve(_maxValueCellLength);
+        var buffer = _buffer.AsSpan();
+        var at = _length;
+
+        _cellStart.CopyTo(buffer[at..]);
+        at += _cellStart.Length;
+
+        at += WriteReference(buffer[at..], point);
+        buffer[at++] = (byte)'"';
+
+        // Style 0 is what a missing s means, and Excel does not write it.
+        if (styleId != 0)
+        {
+            " s=\""u8.CopyTo(buffer[at..]);
+            at += 4;
+            styleId.TryFormat(buffer[at..], out var written, provider: CultureInfo.InvariantCulture);
+            at += written;
+            buffer[at++] = (byte)'"';
+        }
+
+        typeAttribute.CopyTo(buffer[at..]);
+        at += typeAttribute.Length;
+        _valueStart.CopyTo(buffer[at..]);
+        return at + _valueStart.Length;
+    }
+
+    /// <summary>
+    /// Writes the A1 reference of <paramref name="point"/>. The digits of a row are formatted once
+    /// for all its cells.
+    /// </summary>
+    private int WriteReference(Span<byte> destination, Point point)
+    {
+        var letters = WriteColumnLetters(destination, point.Column);
+        return letters + WriteRowDigits(destination[letters..], point.Row);
+    }
+
+    private int WriteRowDigits(Span<byte> destination, int rowNumber)
+    {
+        if (rowNumber != _rowOfDigits)
+        {
+            rowNumber.TryFormat(_rowDigits, out _rowDigitCount, provider: CultureInfo.InvariantCulture);
+            _rowOfDigits = rowNumber;
+        }
+
+        _rowDigits.AsSpan(0, _rowDigitCount).CopyTo(destination);
+        return _rowDigitCount;
+    }
+
+    private static int WriteColumnLetters(Span<byte> destination, int column)
+    {
+        const int Letters = 26;
+        const int FirstTwoLetterColumn = Letters + 1;
+        const int FirstThreeLetterColumn = FirstTwoLetterColumn + Letters * Letters;
+
+        if (column < FirstTwoLetterColumn)
+        {
+            destination[0] = (byte)('A' + column - 1);
+            return 1;
+        }
+
+        if (column < FirstThreeLetterColumn)
+        {
+            column -= FirstTwoLetterColumn;
+            destination[0] = (byte)('A' + column / Letters);
+            destination[1] = (byte)('A' + column % Letters);
+            return 2;
+        }
+
+        column -= FirstThreeLetterColumn;
+        destination[0] = (byte)('A' + column / (Letters * Letters));
+        destination[1] = (byte)('A' + column / Letters % Letters);
+        destination[2] = (byte)('A' + column % Letters);
+        return 3;
+    }
+
+    /// <summary>
+    /// Writes a number as a cell's <c>v</c> holds it, in <see cref="CellXmlWriter.NumberFormat"/>.
+    /// A whole number that an <see cref="int"/> holds is formatted as that <see cref="int"/>: the
+    /// text is the same, digit for digit, and it costs a fraction of the shortest round-trip search.
+    /// Negative zero is not such a number: its text is <c>-0</c>.
+    /// </summary>
+    internal static int WriteCellNumber(Span<byte> destination, double value)
+    {
+        var whole = (int)value;
+        int written;
+        if (whole == value && (whole != 0 || !double.IsNegative(value)))
+            whole.TryFormat(destination, out written, provider: CultureInfo.InvariantCulture);
+        else
+            value.TryFormat(destination, out written, CellXmlWriter.NumberFormat, CultureInfo.InvariantCulture);
+
+        return written;
+    }
+
+    private void EndValueCell(int at)
+    {
+        _valueCellEnd.CopyTo(_buffer.AsSpan(at));
+        _length = at + _valueCellEnd.Length;
+    }
 
     private void AttributeStart(ReadOnlySpan<byte> name)
     {

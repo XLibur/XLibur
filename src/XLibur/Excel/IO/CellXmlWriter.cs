@@ -95,19 +95,6 @@ internal static class CellXmlWriter
     }
 
     /// <summary>
-    /// Open a <c>&lt;row&gt;</c> element and write its <c>r</c> and (when known) <c>spans</c>
-    /// attributes. The element is left open so the caller can add its own attributes.
-    /// </summary>
-    internal static void WriteRowStart(Utf8SheetDataWriter w, int rowNumber, int maxColumn)
-    {
-        w.StartElement(Element.Row);
-        w.Attribute("r"u8, rowNumber);
-
-        if (maxColumn > 0)
-            w.SpansAttribute(maxColumn);
-    }
-
-    /// <summary>
     /// Open a <c>&lt;c&gt;</c> element with its reference, style (unless 0) and type attributes. The
     /// element is left open so the caller can add optional attributes and the value.
     /// </summary>
@@ -174,7 +161,7 @@ internal static class CellXmlWriter
     private static void WriteNumberValue(Utf8SheetDataWriter w, double value)
     {
         w.StartElement(Element.V);
-        w.Number(value, NumberFormat);
+        w.Number(value);
         w.EndElement(Element.V);
     }
 

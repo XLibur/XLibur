@@ -323,6 +323,14 @@ internal sealed class ValueSlice : ISlice
         };
     }
 
+    /// <summary>
+    /// The cell's stored entry, uninterpreted: a text holds its id in the shared string table and a
+    /// date its serial.
+    /// </summary>
+    internal ref readonly XLValueSliceContent GetEntry(Point point) => ref _values[point];
+
+    internal Slice<XLValueSliceContent>.Enumerator GetForwardEnumerator(Area range) => new(_values, range);
+
     internal bool GetShareString(Point point)
     {
         return !_values[point].Inline;
@@ -398,7 +406,7 @@ internal sealed class ValueSlice : ISlice
     /// Without <c>Pack = 1</c> the double's alignment pads each array element to 16 bytes.
     /// </remarks>
     [StructLayout(LayoutKind.Sequential, Pack = 1)]
-    private readonly record struct XLValueSliceContent
+    internal readonly record struct XLValueSliceContent
     {
         /// <summary>
         /// A cell value in a very compact representation. The value is interpreted depending on a type.
