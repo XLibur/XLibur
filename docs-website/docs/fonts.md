@@ -33,8 +33,8 @@ workbook.Worksheets.Add("Data").Columns().AdjustToContents();
 auto-registered by the core the first time you create a workbook — there is no startup call.
 
 :::warning
-If you install the bare `XLibur` package with **no** font engine, creating a workbook throws an
-`InvalidOperationException` telling you which package to add. This is deliberate: it is how the
+If you install the bare `XLibur` package with **no** font engine, the first text measurement or
+picture throws an `InvalidOperationException` telling you which package to add. This is deliberate: it is how the
 core stays font-library-agnostic.
 :::
 

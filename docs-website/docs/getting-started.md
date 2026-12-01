@@ -38,8 +38,8 @@ XLibur keeps its core assembly free of any font library, and ships the font engi
 swappable package. `XLibur.Bundle` = `XLibur` + `XLibur.Fonts.SkiaSharp` (MIT licensed),
 which is auto-registered the first time you create a workbook.
 
-If you install the bare `XLibur` package with no font engine, creating a workbook throws an
-`InvalidOperationException` telling you to add a font engine package. See the
+If you install the bare `XLibur` package with no font engine, the first text measurement or
+picture throws an `InvalidOperationException` telling you to add a font engine package. See the
 [Migration from ClosedXML](./migration.md#font-engine-configuration-different-from-closedxml) for
 the list of available engines.
 
