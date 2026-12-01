@@ -620,6 +620,33 @@ public class StreamingWriteTests
         }
     }
 
+    [Test]
+    public async Task StreamingWithNoLevelSetCompressesAsFastestDoesAndLessThanOptimal()
+    {
+        var byDefault = WriteSized(new XLStreamingOptions());
+        var fastest = WriteSized(new XLStreamingOptions { CompressionLevel = CompressionLevel.Fastest });
+        var optimal = WriteSized(new XLStreamingOptions { CompressionLevel = CompressionLevel.Optimal });
+
+        await Assert.That(new XLStreamingOptions().CompressionLevel).IsEqualTo(CompressionLevel.Fastest);
+        await Assert.That(byDefault).IsEqualTo(fastest);
+        await Assert.That(byDefault).IsGreaterThan(optimal);
+
+        static long WriteSized(XLStreamingOptions options)
+        {
+            using var ms = new MemoryStream();
+            using (var wb = XLStreamingWorkbook.Create(ms, options))
+            {
+                var sheet = wb.AddWorksheet("Data");
+                for (var r = 0; r < 5_000; r++)
+                    sheet.AppendRow($"row {r}", r, r * 1.5, $"note for row {r}");
+
+                wb.Finish();
+            }
+
+            return ms.Length;
+        }
+    }
+
     /// <summary>
     /// The same knob on the ordinary save path, which reaches it through the SDK's
     /// <c>OpenXmlPackage.CompressionOption</c> rather than by owning the zip.

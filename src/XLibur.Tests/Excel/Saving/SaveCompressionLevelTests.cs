@@ -115,9 +115,52 @@ public class SaveCompressionLevelTests
         }
     }
 
-    private static byte[] Save(SavePath path, CompressionLevel level, Action<XLWorkbook> edit)
+    [Test]
+    public async Task A_save_with_no_level_set_compresses_as_Fastest_does_and_less_than_Optimal()
     {
-        var options = new SaveOptions { CompressionLevel = level };
+        var byDefault = SizeOfNewWorkbook(new SaveOptions());
+        var fastest = SizeOfNewWorkbook(new SaveOptions { CompressionLevel = CompressionLevel.Fastest });
+        var optimal = SizeOfNewWorkbook(new SaveOptions { CompressionLevel = CompressionLevel.Optimal });
+
+        await Assert.That(new SaveOptions().CompressionLevel).IsEqualTo(CompressionLevel.Fastest);
+        await Assert.That(byDefault).IsEqualTo(fastest);
+        await Assert.That(byDefault).IsGreaterThan(optimal);
+
+        static long SizeOfNewWorkbook(SaveOptions options)
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.AddWorksheet("Data");
+            for (var r = 1; r <= 2_000; r++)
+            {
+                ws.Cell(r, 1).Value = $"row {r}";
+                ws.Cell(r, 2).Value = r * 1.5;
+                ws.Cell(r, 3).Value = $"note for row {r}";
+            }
+
+            using var output = new MemoryStream();
+            wb.SaveAs(output, options);
+            return output.Length;
+        }
+    }
+
+    [Test]
+    public async Task A_save_of_a_loaded_workbook_with_no_level_set_compresses_as_Fastest_does_and_less_than_Optimal()
+    {
+        var byDefault = Save(SavePath.SaveAsStream, new SaveOptions(), wb => wb.Worksheet("Data").Cell(1, 1).Value = 0.5);
+        var fastest = Save(SavePath.SaveAsStream, new SaveOptions { CompressionLevel = CompressionLevel.Fastest },
+            wb => wb.Worksheet("Data").Cell(1, 1).Value = 0.5);
+        var optimal = Save(SavePath.SaveAsStream, new SaveOptions { CompressionLevel = CompressionLevel.Optimal },
+            wb => wb.Worksheet("Data").Cell(1, 1).Value = 0.5);
+
+        await Assert.That(byDefault.Length).IsEqualTo(fastest.Length);
+        await Assert.That(byDefault.Length).IsGreaterThan(optimal.Length);
+    }
+
+    private static byte[] Save(SavePath path, CompressionLevel level, Action<XLWorkbook> edit) =>
+        Save(path, new SaveOptions { CompressionLevel = level }, edit);
+
+    private static byte[] Save(SavePath path, SaveOptions options, Action<XLWorkbook> edit)
+    {
         switch (path)
         {
             case SavePath.SaveAsStream:

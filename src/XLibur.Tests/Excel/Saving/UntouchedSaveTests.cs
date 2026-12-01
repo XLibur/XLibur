@@ -76,6 +76,25 @@ public class UntouchedSaveTests
     }
 
     [Test]
+    [Arguments(CompressionLevel.NoCompression)]
+    [Arguments(CompressionLevel.Fastest)]
+    [Arguments(CompressionLevel.Optimal)]
+    [Arguments(CompressionLevel.SmallestSize)]
+    public async Task A_save_with_no_change_at_any_compression_level_writes_the_package_as_it_was(CompressionLevel level)
+    {
+        using var source = TestHelper.OpenResource(@"Other\ExcelAuthored\ConditionalFormats.xlsx");
+
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook(source))
+        {
+            wb.SaveAs(saved, new SaveOptions { CompressionLevel = level });
+            await Assert.That(wb.UntouchedSaves).IsEqualTo(1);
+        }
+
+        await Assert.That(saved.ToArray().AsSpan().SequenceEqual(source.ToArray())).IsTrue();
+    }
+
+    [Test]
     public async Task The_core_properties_are_the_ones_a_save_of_the_model_writes()
     {
         using var source = NewWorkbook();
@@ -271,12 +290,12 @@ public class UntouchedSaveTests
 
     private static readonly Dictionary<string, Action<SaveOptions>> OptionsThatKeepThePackage = new()
     {
+        [nameof(SaveOptions.CompressionLevel)] = o => o.CompressionLevel = CompressionLevel.Optimal,
         [nameof(SaveOptions.DiscardVbaProject)] = o => o.DiscardVbaProject = true,
     };
 
     private static readonly Dictionary<string, Action<SaveOptions>> OptionsThatWriteTheModel = new()
     {
-        [nameof(SaveOptions.CompressionLevel)] = o => o.CompressionLevel = CompressionLevel.Fastest,
         [nameof(SaveOptions.ConsolidateConditionalFormatRanges)] = o => o.ConsolidateConditionalFormatRanges = false,
         [nameof(SaveOptions.ConsolidateDataValidationRanges)] = o => o.ConsolidateDataValidationRanges = false,
         [nameof(SaveOptions.EvaluateFormulasBeforeSaving)] = o => o.EvaluateFormulasBeforeSaving = true,

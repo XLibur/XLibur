@@ -5,6 +5,8 @@ namespace XLibur.Excel;
 
 public class SaveOptions
 {
+    internal const CompressionLevel DefaultCompressionLevel = CompressionLevel.Fastest;
+
     public SaveOptions()
     {
         ValidatePackage = false;
@@ -12,8 +14,8 @@ public class SaveOptions
 
     /// <summary>
     /// How hard to compress the parts the save writes. Defaults to
-    /// <see cref="CompressionLevel.Optimal"/>; <see cref="CompressionLevel.Fastest"/> trades a
-    /// larger file for a quicker save.
+    /// <see cref="CompressionLevel.Fastest"/>. <see cref="CompressionLevel.Optimal"/> makes a
+    /// smaller file and takes longer to save.
     /// </summary>
     /// <remarks>
     /// The level applies to every part the save writes, whether the workbook is new or was loaded
@@ -23,16 +25,20 @@ public class SaveOptions
     /// did not change. The package relationships (<c>_rels/.rels</c>) and the core properties are
     /// always stored uncompressed, as every save of a new workbook stores them. Set
     /// <see cref="RewriteUnchangedSheets"/> to <c>true</c> to have every sheet written at this level.
+    /// A loaded workbook with no change is copied as it was loaded, at any level.
     /// <para>
-    /// Use <see cref="CompressionLevel.Fastest"/> when save time matters more than file size. On a
-    /// workbook of 8,000 numbers, loading it, changing one cell and saving it takes about a quarter
-    /// less time than at <see cref="CompressionLevel.Optimal"/>; a part it writes comes out 65–90%
-    /// larger in XLibur's measurements. <see cref="CompressionLevel.SmallestSize"/> rarely pays: it
-    /// takes about twice the time for a few percent less, and some content comes out larger than at
+    /// Set <see cref="CompressionLevel.Optimal"/> when file size matters more than save time, for
+    /// example for a file that is stored or sent many times. On 50,000 rows of a string, a number
+    /// and a date, <see cref="CompressionLevel.Optimal"/> makes a file 36% smaller (1.40 MB against
+    /// 2.17 MB) and takes longer to save: 79 ms against 71 ms for a new workbook, and 241 ms against
+    /// 160 ms to load a file, change one cell and save it (medians of 5 alternated runs, Ryzen 9
+    /// 5950X, net10.0).
+    /// <see cref="CompressionLevel.SmallestSize"/> rarely pays: it takes about twice the time for a
+    /// few percent less, and some content comes out larger than at
     /// <see cref="CompressionLevel.Optimal"/>.
     /// </para>
     /// </remarks>
-    public CompressionLevel CompressionLevel { get; set; } = CompressionLevel.Optimal;
+    public CompressionLevel CompressionLevel { get; set; } = DefaultCompressionLevel;
 
     public bool ConsolidateConditionalFormatRanges { get; set; } = true;
 

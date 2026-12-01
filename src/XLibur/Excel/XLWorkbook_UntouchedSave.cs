@@ -139,11 +139,13 @@ public partial class XLWorkbook
     /// True when no option asks for anything but the parts as the model says them. Every option but
     /// <see cref="SaveOptions.DiscardVbaProject"/>, which only a change of document type reads, has to
     /// be at its default: an option set to anything else asks the save to write.
+    /// <see cref="SaveOptions.CompressionLevel"/> is not among them. It sets the level of the parts a
+    /// save writes, and a kept package writes none but the core properties, so a level asks for
+    /// nothing and an untouched workbook is copied as loaded at any level.
     /// </summary>
     private static bool KeepsUntouchedParts(SaveOptions options) =>
         options is
         {
-            CompressionLevel: CompressionLevel.Optimal,
             ConsolidateConditionalFormatRanges: true,
             ConsolidateDataValidationRanges: true,
             EvaluateFormulasBeforeSaving: false,
