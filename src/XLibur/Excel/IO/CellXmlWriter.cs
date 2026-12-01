@@ -190,28 +190,36 @@ internal static class CellXmlWriter
     }
 
     /// <summary>
-    /// Write a <c>&lt;t&gt;</c> element, preserving leading/trailing spaces when needed. This is
-    /// the seam of the <c>_xHHHH_</c> text codec: the caller passes the real text and it is
-    /// encoded here, so no write path can skip it and none can encode twice. The matching decode
-    /// is applied where cell text is read.
+    /// The content of a <c>&lt;t&gt;</c> element and whether it keeps its leading/trailing spaces.
+    /// This is the seam of the <c>_xHHHH_</c> text codec: every writer of a <c>&lt;t&gt;</c>
+    /// element passes the real text here, so no write path can skip it and none can encode twice.
+    /// The matching decode is applied where cell text is read.
     /// </summary>
+    internal static string EncodeText(string text, out bool preserveSpaces)
+    {
+        preserveSpaces = text.PreserveSpaces();
+        return XmlEncoder.EncodeString(text);
+    }
+
     private static void WriteTextElement(Utf8SheetDataWriter w, string text)
     {
+        var encoded = EncodeText(text, out var preserveSpaces);
         w.StartElement(Element.T);
-        if (text.PreserveSpaces())
+        if (preserveSpaces)
             w.XmlSpacePreserve();
 
-        w.Text(XmlEncoder.EncodeString(text));
+        w.Text(encoded);
         w.EndElement(Element.T);
     }
 
     internal static void WriteTextElement(XmlWriter w, string text)
     {
+        var encoded = EncodeText(text, out var preserveSpaces);
         w.WriteStartElement("t", Main2006SsNs);
-        if (text.PreserveSpaces())
+        if (preserveSpaces)
             w.WritePreserveSpaceAttr();
 
-        w.WriteString(XmlEncoder.EncodeString(text));
+        w.WriteString(encoded);
         w.WriteEndElement(); // t
     }
 
