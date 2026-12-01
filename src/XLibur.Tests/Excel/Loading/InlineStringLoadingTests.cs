@@ -24,11 +24,27 @@ public class InlineStringLoadingTests
     [Arguments("<x:is><!-- a comment --><x:t>after a comment</x:t></x:is>", "after a comment")]
     [Arguments("<x:is><x:t>a &amp; b &lt;c&gt; &#x41;</x:t></x:is>", "a & b <c> A")]
     [Arguments("<x:is><x:t><![CDATA[<cdata>]]></x:t></x:is>", "<cdata>")]
-    [Arguments("<x:is><x:t>a<![CDATA[b]]>c</x:t></x:is>", "abc")]
+    [Arguments("<x:is><x:t>a<![CDATA[b]]>c</x:t></x:is>", "a")]
     [Arguments("<x:is><x:t>a<x:b/>c</x:t></x:is>", "a")]
     [Arguments("<x:is><x:t>a<x:r><x:t>z</x:t></x:r>c</x:t></x:is>", "a")]
     [Arguments("<x:is><x:t>a<q:b xmlns:q=\"urn:q\">in</q:b>c</x:t></x:is>", "a")]
     [Arguments("<x:is><x:t><x:b/></x:t></x:is>", "")]
+    [Arguments("<x:is><x:t><x:b/>c</x:t></x:is>", "c")]
+    [Arguments("<x:is><x:t><!--c--><x:b/>c</x:t></x:is>", "c")]
+    [Arguments("<x:is><x:t>  <x:b/>c</x:t></x:is>", "c")]
+    [Arguments("<x:is><x:t><x:r><x:rPr><x:b/></x:rPr><x:t>z<x:i/></x:t></x:r>after</x:t></x:is>", "after")]
+    [Arguments("<x:is><x:t>_x00<!--c-->41_</x:t></x:is>", "A")]
+    [Arguments("<x:is><x:t>_x00<!--c-->41_<x:b/></x:t></x:is>", "A")]
+    [Arguments("<x:is><x:t xml:space=\"preserve\">  <x:b/>c</x:t></x:is>", "  ")]
+    [Arguments("<x:is><x:t xml:space=\"preserve\"><x:b/>  </x:t></x:is>", "  ")]
+    [Arguments("<x:is><x:t>a&#13;b<x:b/></x:t></x:is>", "a\nb")]
+    [Arguments("<x:is><x:t><x:b/>a&#13;b</x:t></x:is>", "a\nb")]
+    [Arguments("<x:is><x:t xmlns:q=\"urn:q\"><q:b/>c</x:t></x:is>", "c")]
+    [Arguments("<x:is><x:t>a<x:b/></x:t><x:rPh sb=\"0\" eb=\"1\"><x:t>p</x:t></x:rPh></x:is>", "a")]
+    [Arguments("<is xmlns=\"" + MainNamespace + "\"><t><b/>c</t></is>", "c")]
+    [Arguments("<is xmlns=\"" + MainNamespace + "\"><t xmlns=\"" + MainNamespace + "\"><b/>c</t></is>", "c")]
+    [Arguments("<x:is xml:space=\"preserve\"><x:t><x:b/>  </x:t></x:is>", "  ")]
+    [Arguments("<y:is xmlns:y=\"" + MainNamespace + "\"><y:t><y:b/>c</y:t></y:is>", "c")]
     [Arguments("<x:is><x:t>a_x000D_b_x0041_</x:t></x:is>", "a\rbA")]
     [Arguments("<is xmlns=\"" + MainNamespace + "\"><t>default namespace</t></is>", "default namespace")]
     [Arguments("<y:is xmlns:y=\"" + MainNamespace + "\"><y:t>other prefix</y:t></y:is>", "other prefix")]
@@ -71,6 +87,20 @@ public class InlineStringLoadingTests
         await Assert.That(sheet.Cell("A1").GetText()).IsEqualTo("ok");
         await Assert.That(sheet.Cell("B1").GetText()).IsEqualTo("a");
         await Assert.That(sheet.Cell("A2").GetDouble()).IsEqualTo(3);
+    }
+
+    [Test]
+    public async Task A_text_of_many_cdata_sections_loads_its_first_section()
+    {
+        var sections = string.Concat(Enumerable.Range(0, 10_000)
+            .Select(i => $"<![CDATA[{i:D5}{new string('x', 95)}]]>"));
+        using var source = WithCellA1($"<x:c r=\"A1\" t=\"inlineStr\"><x:is><x:t>{sections}</x:t></x:is></x:c>");
+
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet("Sheet1");
+
+        await Assert.That(ws.Cell("A1").GetText()).IsEqualTo("00000" + new string('x', 95));
+        await Assert.That(ws.Cell("B1").GetDouble()).IsEqualTo(2);
     }
 
     [Test]
@@ -153,6 +183,27 @@ public class InlineStringLoadingTests
         await Assert.That(ws.Cell("A4").GetText()).IsEqualTo("strict plain");
         await Assert.That(ws.Cell("B4").GetText()).IsEqualTo("strict rich");
         await Assert.That(ws.Cell("B4").GetRichText().Last().Bold).IsTrue();
+        await Assert.That(ws.Cell("C4").FormulaA1).IsEqualTo("C1+C2");
+    }
+
+    [Test]
+    public async Task An_inline_string_with_markup_in_its_text_in_a_strict_workbook_loads_its_text()
+    {
+        using var source = new MemoryStream();
+        using (var fixture = TestHelper.GetStreamFromResource(
+                   TestHelper.GetResourcePath(@"TryToLoad\LO\xlsx\universal-content-strict.xlsx")))
+            fixture.CopyTo(source);
+
+        source.RewriteSheet1(xml => xml.Replace("<c r=\"C4\">",
+            "<c r=\"A4\" t=\"inlineStr\"><is><t>strict<b/>after</t></is></c>" +
+            "<c r=\"B4\" t=\"inlineStr\"><is><t><b/>after</t></is></c>" +
+            "<c r=\"C4\">", StringComparison.Ordinal));
+
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet(1);
+
+        await Assert.That(ws.Cell("A4").GetText()).IsEqualTo("strict");
+        await Assert.That(ws.Cell("B4").GetText()).IsEqualTo("after");
         await Assert.That(ws.Cell("C4").FormulaA1).IsEqualTo("C1+C2");
     }
 

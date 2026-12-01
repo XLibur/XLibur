@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Text;
 using System.Xml;
@@ -731,27 +732,30 @@ internal static class WorksheetSheetDataReader
             return;
         }
 
-        var isNamespace = reader.NamespaceURI;
+        var isTag = StartTag.Read(reader);
         reader.Read();
 
+        InlineString inlineString;
         if (MoveToChildElement(reader) && IsMainElement(reader, "t"))
         {
-            var text = ReadTextBeforeFirstChildElement(reader);
-            while (MoveToChildElement(reader))
-                reader.Skip();
+            var tTag = StartTag.Read(reader);
+            if (TryReadText(reader, out var text))
+            {
+                while (MoveToChildElement(reader))
+                    reader.Skip();
 
-            reader.Read();
-            slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(text));
-            return;
+                reader.Read();
+                slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(text));
+                return;
+            }
+
+            inlineString = ReadRestOfInlineString(reader, isTag, tTag, text);
+        }
+        else
+        {
+            inlineString = ReadRestOfInlineString(reader, isTag, tTag: null, tText: null);
         }
 
-        // ReadOuterXml declares each child's namespace on it.
-        var children = new StringBuilder();
-        while (MoveToChildElement(reader))
-            children.Append(reader.ReadOuterXml());
-
-        reader.Read();
-        var inlineString = new InlineString($"<is xmlns=\"{isNamespace}\">{children}</is>");
         if (inlineString.Text is not null)
         {
             slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(inlineString.Text.Text));
@@ -768,45 +772,109 @@ internal static class WorksheetSheetDataReader
     }
 
     /// <summary>
-    /// Reads the text of the element the reader is on, up to its first child element, and moves
-    /// past its end tag. A child element is schema-invalid in a <c>&lt;t&gt;</c>, but the SDK read
-    /// only the text before it, so files with one still load.
+    /// Reads the element the reader is on when it holds nothing but text, and moves past its end
+    /// tag. Returns false when it holds anything else, such as CDATA or an element, with the text
+    /// read so far and the reader on the first node that is not text.
     /// </summary>
-    private static string ReadTextBeforeFirstChildElement(XmlReader reader)
+    private static bool TryReadText(XmlReader reader, out string text)
     {
+        text = string.Empty;
         if (reader.IsEmptyElement)
         {
             reader.Read();
-            return string.Empty;
+            return true;
         }
 
-        var depth = reader.Depth;
         reader.Read();
-
-        var text = string.Empty;
         StringBuilder? builder = null;
-        var reading = true;
-        while (reader.Depth > depth)
+        while (reader.NodeType is XmlNodeType.Text or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
         {
-            if (reader.NodeType == XmlNodeType.Element)
-            {
-                reading = false;
-            }
-            else if (reading && reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA
-                         or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
-            {
-                if (text.Length == 0)
-                    text = reader.Value;
-                else
-                    (builder ??= new StringBuilder(text)).Append(reader.Value);
-            }
+            if (text.Length == 0)
+                text = reader.Value;
+            else
+                (builder ??= new StringBuilder(text)).Append(reader.Value);
 
-            reader.Skip();
+            reader.Read();
         }
 
+        if (builder is not null)
+            text = builder.ToString();
+
+        if (reader.NodeType != XmlNodeType.EndElement)
+            return false;
+
         reader.Read();
-        return builder?.ToString() ?? text;
+        return true;
     }
+
+    /// <summary>
+    /// Writes the <c>&lt;is&gt;</c> the reader is in back out as XML, from the start tags and text
+    /// already read and the rest of the reader, moves past <c>&lt;/is&gt;</c>, and parses the XML
+    /// with the SDK.
+    /// </summary>
+    /// <remarks>
+    /// The SDK reads markup inside a <c>&lt;t&gt;</c> by rules no simpler than its own code, so
+    /// every inline string other than plain text goes to it as before. The writer is the one
+    /// <see cref="XmlReader.ReadOuterXml"/> uses, so the SDK gets the characters it always got.
+    /// </remarks>
+    private static InlineString ReadRestOfInlineString(XmlReader reader, StartTag isTag, StartTag? tTag,
+        string? tText)
+    {
+        var xml = new StringWriter(CultureInfo.InvariantCulture);
+        using (var writer = new XmlTextWriter(xml))
+        {
+            isTag.WriteTo(writer);
+            if (tTag is { } t)
+            {
+                t.WriteTo(writer);
+                writer.WriteString(tText);
+                CopyToEndTag(reader, writer);
+            }
+
+            CopyToEndTag(reader, writer);
+        }
+
+        return new InlineString(xml.ToString());
+    }
+
+    /// <summary>
+    /// Copies the nodes the reader is on, up to the end tag of the element they are in, then that
+    /// end tag, and moves past it.
+    /// </summary>
+    private static void CopyToEndTag(XmlReader reader, XmlWriter writer)
+    {
+        while (reader.NodeType is not (XmlNodeType.EndElement or XmlNodeType.None))
+            writer.WriteNode(reader, true);
+
+        writer.WriteFullEndElement();
+        reader.Read();
+    }
+
+    /// <summary>A start tag, kept so it can be written again after the reader has moved on.</summary>
+    private readonly record struct StartTag(string Prefix, string LocalName, string NamespaceUri, TagAttribute[] Attributes)
+    {
+        public static StartTag Read(XmlReader reader)
+        {
+            var attributes = reader.HasAttributes ? new TagAttribute[reader.AttributeCount] : [];
+            for (var i = 0; i < attributes.Length; i++)
+            {
+                reader.MoveToAttribute(i);
+                attributes[i] = new TagAttribute(reader.Prefix, reader.LocalName, reader.NamespaceURI, reader.Value);
+            }
+
+            reader.MoveToElement();
+            return new StartTag(reader.Prefix, reader.LocalName, reader.NamespaceURI, attributes);
+        }
+
+        public void WriteTo(XmlWriter writer)
+        {
+            writer.WriteStartElement(Prefix, LocalName, NamespaceUri);
+            foreach (var attribute in Attributes)
+                writer.WriteAttributeString(attribute.Prefix, attribute.LocalName, attribute.NamespaceUri, attribute.Value);
+        }
+    }
+
+    private readonly record struct TagAttribute(string Prefix, string LocalName, string NamespaceUri, string Value);
 
     private static bool ParseXmlBool(ReadOnlySpan<char> value)
         => value.SequenceEqual("1") || value.Equals("true", StringComparison.OrdinalIgnoreCase);
