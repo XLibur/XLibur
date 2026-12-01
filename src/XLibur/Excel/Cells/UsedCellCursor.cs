@@ -25,7 +25,7 @@ internal sealed class UsedCellCursor
     private readonly Slice<XLCellFormula>.Enumerator _formulas;
     private readonly Slice<XLStyleValue?>.Enumerator _styles;
     private readonly Slice<XLMiscSliceContent>.Enumerator _misc;
-    private readonly int _version;
+    private readonly int _versionWhenMade;
 
     private ulong _nextValue;
     private ulong _nextFormula;
@@ -46,7 +46,7 @@ internal sealed class UsedCellCursor
         _formulas = _formulaSlice.GetForwardEnumerator(Area.Full);
         _styles = new Slice<XLStyleValue?>.Enumerator(_styleSlice, Area.Full);
         _misc = new Slice<XLMiscSliceContent>.Enumerator(_miscSlice, Area.Full);
-        _version = Version;
+        _versionWhenMade = SlicesVersion;
 
         _nextValue = Next(_values);
         _nextFormula = Next(_formulas);
@@ -118,7 +118,7 @@ internal sealed class UsedCellCursor
             _hasMisc = false;
         }
 
-        if (Version != _version)
+        if (SlicesVersion != _versionWhenMade)
             ReadByPoint();
 
         return true;
@@ -136,5 +136,6 @@ internal sealed class UsedCellCursor
     private static ulong Next<T>(Slice<T>.Enumerator enumerator)
         => enumerator.MoveNext() ? enumerator.Point.PackedValue : End;
 
-    private int Version => _valueSlice.Version + _formulaSlice.Version + _styleSlice.Version + _miscSlice.Version;
+    private int SlicesVersion
+        => _valueSlice.Version + _formulaSlice.Version + _styleSlice.Version + _miscSlice.Version;
 }

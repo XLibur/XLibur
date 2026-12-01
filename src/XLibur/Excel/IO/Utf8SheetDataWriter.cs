@@ -355,13 +355,13 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     /// Writes a number as a cell's <c>v</c> holds it, in <see cref="CellXmlWriter.NumberFormat"/>.
     /// A whole number that an <see cref="int"/> holds is formatted as that <see cref="int"/>: the
     /// text is the same, digit for digit, and it costs a fraction of the shortest round-trip search.
-    /// Negative zero is not such a number: its text is <c>-0</c>.
+    /// The bits are compared, so negative zero is not such a number: its text is <c>-0</c>.
     /// </summary>
     internal static int WriteCellNumber(Span<byte> destination, double value)
     {
         var whole = (int)value;
         int written;
-        if (whole == value && (whole != 0 || !double.IsNegative(value)))
+        if (BitConverter.DoubleToInt64Bits(whole) == BitConverter.DoubleToInt64Bits(value))
             whole.TryFormat(destination, out written, provider: CultureInfo.InvariantCulture);
         else
             value.TryFormat(destination, out written, CellXmlWriter.NumberFormat, CultureInfo.InvariantCulture);
