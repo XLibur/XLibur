@@ -30,6 +30,14 @@ internal sealed class ZipEntryWriter
     private const ushort MethodStored = 0;
     private const ushort MethodDeflate = 8;
 
+    private const int LocalHeaderLength = 30;
+    private const int LocalZip64ExtraLength = 20;
+    private const int CentralHeaderLength = 46;
+    private const int CentralZip64ExtraLength = 28;
+    private const int Zip64EndLength = 56;
+    private const int Zip64LocatorLength = 20;
+    private const int EndLength = 22;
+
     private readonly Stream _output;
 
     private readonly bool _forceZip64;
@@ -75,7 +83,7 @@ internal sealed class ZipEntryWriter
 
         var zip64 = _forceZip64 || compressedLength >= uint.MaxValue || length >= uint.MaxValue;
 
-        Span<byte> header = stackalloc byte[30 + 20];
+        Span<byte> header = stackalloc byte[LocalHeaderLength + LocalZip64ExtraLength];
         BinaryPrimitives.WriteUInt32LittleEndian(header, LocalHeaderSignature);
         BinaryPrimitives.WriteUInt16LittleEndian(header[4..], zip64 ? VersionZip64 : VersionDeflate);
         BinaryPrimitives.WriteUInt16LittleEndian(header[6..], flags);
@@ -104,12 +112,18 @@ internal sealed class ZipEntryWriter
 
     internal void Write(ReadOnlySpan<byte> data) => Put(data);
 
+    internal static long MaxHeadersLength(string name) =>
+        LocalHeaderLength + LocalZip64ExtraLength + CentralHeaderLength + CentralZip64ExtraLength
+        + 2L * Encoding.UTF8.GetByteCount(name);
+
+    internal const int MaxEndLength = Zip64EndLength + Zip64LocatorLength + EndLength;
+
     internal void Finish()
     {
         CheckEntryComplete();
 
         var directoryStart = _position;
-        Span<byte> header = stackalloc byte[46 + 28];
+        Span<byte> header = stackalloc byte[CentralHeaderLength + CentralZip64ExtraLength];
         foreach (var entry in _entries)
         {
             var zip64Lengths = _forceZip64 || entry.CompressedLength >= uint.MaxValue || entry.Length >= uint.MaxValue;
@@ -162,7 +176,7 @@ internal sealed class ZipEntryWriter
         if (zip64End)
             WriteZip64End(directoryStart, directoryLength);
 
-        Span<byte> end = stackalloc byte[22];
+        Span<byte> end = stackalloc byte[EndLength];
         var count = zip64End ? ushort.MaxValue : (ushort)_entries.Count;
         BinaryPrimitives.WriteUInt32LittleEndian(end, EndOfCentralDirectorySignature);
         BinaryPrimitives.WriteUInt16LittleEndian(end[8..], count);
@@ -176,7 +190,7 @@ internal sealed class ZipEntryWriter
     {
         var recordStart = _position;
 
-        Span<byte> record = stackalloc byte[56];
+        Span<byte> record = stackalloc byte[Zip64EndLength];
         BinaryPrimitives.WriteUInt32LittleEndian(record, Zip64EndOfCentralDirectorySignature);
         BinaryPrimitives.WriteInt64LittleEndian(record[4..], 44);
         BinaryPrimitives.WriteUInt16LittleEndian(record[12..], VersionZip64);
@@ -187,7 +201,7 @@ internal sealed class ZipEntryWriter
         BinaryPrimitives.WriteInt64LittleEndian(record[48..], directoryStart);
         Put(record);
 
-        Span<byte> locator = stackalloc byte[20];
+        Span<byte> locator = stackalloc byte[Zip64LocatorLength];
         BinaryPrimitives.WriteUInt32LittleEndian(locator, Zip64LocatorSignature);
         BinaryPrimitives.WriteInt64LittleEndian(locator[8..], recordStart);
         BinaryPrimitives.WriteUInt32LittleEndian(locator[16..], 1);

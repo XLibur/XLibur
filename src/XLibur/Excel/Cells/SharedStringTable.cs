@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Numerics;
 using XLibur.Excel.RichText;
 
 namespace XLibur.Excel;
@@ -22,10 +23,11 @@ internal sealed class SharedStringTable
     /// </summary>
     private readonly List<int> _freeIds = new();
 
-    /// <summary>
-    /// text -&gt; id
-    /// </summary>
-    private readonly Dictionary<Text, int> _reverseDict = new();
+    private int[] _buckets = [];
+
+    private Link[] _links = [];
+
+    private int _bucketShift;
 
     /// <summary>
     /// Set when a cell was loaded from the file's shared string table without its text recording
@@ -53,7 +55,8 @@ internal sealed class SharedStringTable
     {
         _table.Clear();
         _freeIds.Clear();
-        _reverseDict.Clear();
+        _buckets = [];
+        _links = [];
     }
 
     /// <summary>
@@ -64,7 +67,8 @@ internal sealed class SharedStringTable
     internal void BeginLoad(int fileTextCount)
     {
         _table.EnsureCapacity(fileTextCount);
-        _reverseDict.EnsureCapacity(fileTextCount);
+        if (fileTextCount > _links.Length)
+            ResizeIndex(fileTextCount);
         _idsByFileIndex = new int[fileTextCount];
     }
 
@@ -75,7 +79,7 @@ internal sealed class SharedStringTable
     {
         _idsByFileIndex = null;
         _table.TrimExcess();
-        _reverseDict.TrimExcess();
+        ResizeIndex(_table.Count);
         _freeIds.TrimExcess();
     }
 
@@ -134,10 +138,11 @@ internal sealed class SharedStringTable
             return;
         }
 
+        UnlinkId(id);
+
         // A freed entry forgets its file index with its text: the id may be reused for another text.
         _table[id] = new Entry(Text.Empty, 0);
         _freeIds.Add(id);
-        _reverseDict.Remove(entry.Text);
     }
 
     /// <summary>
@@ -328,10 +333,12 @@ internal sealed class SharedStringTable
 
     private int IncreaseTextRef(Text text)
     {
-        if (!_reverseDict.TryGetValue(text, out var id))
+        var hash = text.GetHashCode();
+        var id = FindId(text, hash);
+        if (id < 0)
         {
             id = AddText(text);
-            _reverseDict.Add(text, id);
+            LinkId(id, hash);
             return id;
         }
 
@@ -339,6 +346,81 @@ internal sealed class SharedStringTable
         _table[id] = new Entry(entry.Text, entry.RefCount + 1, entry.FileIndex);
         return id;
     }
+
+    private int FindId(Text text, int hash)
+    {
+        if (_buckets.Length == 0)
+            return -1;
+
+        var walked = 0;
+        for (var id = _buckets[BucketOf(hash)] - 1; id >= 0; id = _links[id].NextPlusOne - 1)
+        {
+            if (_links[id].Hash == hash && _table[id].Text.Equals(text))
+                return id;
+
+            if (++walked > _links.Length)
+                throw ChainLoops();
+        }
+
+        return -1;
+    }
+
+    /// <summary>
+    /// A chain that walks past every id has looped. Every walk of a chain throws this rather than
+    /// loop forever, as <see cref="Dictionary{TKey,TValue}"/> does when concurrent writes corrupt it.
+    /// </summary>
+    private static InvalidOperationException ChainLoops() =>
+        new("The shared string index has a loop. A workbook must not be changed from two threads at once.");
+
+    private void LinkId(int id, int hash)
+    {
+        if (id >= _links.Length)
+            ResizeIndex(Math.Max(4, _links.Length * 2));
+
+        ref var head = ref _buckets[BucketOf(hash)];
+        _links[id] = new Link { Hash = hash, NextPlusOne = head };
+        head = id + 1;
+    }
+
+    private void UnlinkId(int id)
+    {
+        ref var next = ref _buckets[BucketOf(_links[id].Hash)];
+        var walked = 0;
+        while (next - 1 != id)
+        {
+            next = ref _links[next - 1].NextPlusOne;
+            if (++walked > _links.Length)
+                throw ChainLoops();
+        }
+
+        next = _links[id].NextPlusOne;
+    }
+
+    private void ResizeIndex(int capacity)
+    {
+        var oldBuckets = _buckets;
+        var oldLinks = _links;
+        var bucketCount = (int)BitOperations.RoundUpToPowerOf2((uint)Math.Max(capacity, 2));
+        _buckets = new int[bucketCount];
+        _links = new Link[capacity];
+        _bucketShift = 32 - BitOperations.Log2((uint)bucketCount);
+
+        var walked = 0;
+        foreach (var head in oldBuckets)
+        {
+            for (var id = head - 1; id >= 0; id = oldLinks[id].NextPlusOne - 1)
+            {
+                if (++walked > oldLinks.Length)
+                    throw ChainLoops();
+
+                LinkId(id, oldLinks[id].Hash);
+            }
+        }
+    }
+
+    private const uint FibonacciMultiplier = 2654435769u;
+
+    private int BucketOf(int hash) => (int)(((uint)hash * FibonacciMultiplier) >> _bucketShift);
 
     private int AddText(Text text)
     {
@@ -394,6 +476,13 @@ internal sealed class SharedStringTable
                 return ((Value is not null ? Value.GetHashCode() : 0) * 397) ^ Inline.GetHashCode();
             }
         }
+    }
+
+    private struct Link
+    {
+        internal int Hash;
+
+        internal int NextPlusOne;
     }
 
     [DebuggerDisplay("{Text.Value}:{RefCount} (Shared:{!Text.Inline})")]
