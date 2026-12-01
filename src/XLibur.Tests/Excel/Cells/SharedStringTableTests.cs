@@ -138,6 +138,66 @@ public class SharedStringTableTests
     }
 
     [Test]
+    public async Task Two_texts_with_the_same_hash_get_an_id_each()
+    {
+        var (first, second) = FindTwoTextsWithTheSameHash();
+        await Assert.That(second.GetHashCode()).IsEqualTo(first.GetHashCode());
+        await Assert.That(second).IsNotEqualTo(first);
+
+        var sst = new SharedStringTable();
+        var firstId = sst.IncreaseRef(first, false);
+        var secondId = sst.IncreaseRef(second, false);
+
+        await Assert.That(secondId).IsNotEqualTo(firstId);
+        await Assert.That(sst.IncreaseRef(first, false)).IsEqualTo(firstId);
+        await Assert.That(sst.IncreaseRef(second, false)).IsEqualTo(secondId);
+        await Assert.That(sst[firstId]).IsEqualTo(first);
+        await Assert.That(sst[secondId]).IsEqualTo(second);
+    }
+
+    /// <summary>
+    /// String hashes are randomized per process, so no pair can be hardcoded. Among 2,000,000
+    /// texts the first shared hash turns up after about 80,000 on average.
+    /// </summary>
+    private static (string First, string Second) FindTwoTextsWithTheSameHash()
+    {
+        var textByHash = new System.Collections.Generic.Dictionary<int, string>();
+        for (var i = 0; i < 2_000_000; i++)
+        {
+            var text = $"c{i}";
+            if (!textByHash.TryAdd(text.GetHashCode(), text))
+                return (textByHash[text.GetHashCode()], text);
+        }
+
+        throw new InvalidOperationException("No two of the texts searched share a hash.");
+    }
+
+    [Test]
+    public async Task Texts_added_after_a_trim_that_follows_many_frees_keep_one_id_each()
+    {
+        var sst = new SharedStringTable();
+        var kept = Enumerable.Range(0, 1_000).Select(i => sst.IncreaseRef($"t{i}", false)).ToArray();
+        for (var i = 0; i < 990; i++)
+            sst.DecreaseRef(kept[i]);
+
+        sst.TrimExcess();
+        var added = Enumerable.Range(0, 2_000).Select(i => sst.IncreaseRef($"n{i}", false)).ToArray();
+
+        await Assert.That(sst.Count).IsEqualTo(2_010);
+        for (var i = 990; i < kept.Length; i++)
+        {
+            await Assert.That(sst.IncreaseRef($"t{i}", false)).IsEqualTo(kept[i]);
+            await Assert.That(sst[kept[i]]).IsEqualTo($"t{i}");
+        }
+
+        for (var i = 0; i < added.Length; i++)
+        {
+            await Assert.That(sst.IncreaseRef($"n{i}", false)).IsEqualTo(added[i]);
+            await Assert.That(sst[added[i]]).IsEqualTo($"n{i}");
+        }
+    }
+
+    [Test]
     public async Task Adding_many_texts_allocates_the_table_and_its_index_once_per_text()
     {
         const int textCount = 20_000;

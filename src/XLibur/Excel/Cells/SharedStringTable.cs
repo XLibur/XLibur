@@ -352,14 +352,25 @@ internal sealed class SharedStringTable
         if (_buckets.Length == 0)
             return -1;
 
+        var walked = 0;
         for (var id = _buckets[BucketOf(hash)] - 1; id >= 0; id = _links[id].NextPlusOne - 1)
         {
             if (_links[id].Hash == hash && _table[id].Text.Equals(text))
                 return id;
+
+            if (++walked > _links.Length)
+                throw ChainLoops();
         }
 
         return -1;
     }
+
+    /// <summary>
+    /// A chain that walks past every id has looped. Every walk of a chain throws this rather than
+    /// loop forever, as <see cref="Dictionary{TKey,TValue}"/> does when concurrent writes corrupt it.
+    /// </summary>
+    private static InvalidOperationException ChainLoops() =>
+        new("The shared string index has a loop. A workbook must not be changed from two threads at once.");
 
     private void LinkId(int id, int hash)
     {
@@ -374,8 +385,13 @@ internal sealed class SharedStringTable
     private void UnlinkId(int id)
     {
         ref var next = ref _buckets[BucketOf(_links[id].Hash)];
+        var walked = 0;
         while (next - 1 != id)
+        {
             next = ref _links[next - 1].NextPlusOne;
+            if (++walked > _links.Length)
+                throw ChainLoops();
+        }
 
         next = _links[id].NextPlusOne;
     }
@@ -389,10 +405,16 @@ internal sealed class SharedStringTable
         _links = new Link[capacity];
         _bucketShift = 32 - BitOperations.Log2((uint)bucketCount);
 
+        var walked = 0;
         foreach (var head in oldBuckets)
         {
             for (var id = head - 1; id >= 0; id = oldLinks[id].NextPlusOne - 1)
+            {
+                if (++walked > oldLinks.Length)
+                    throw ChainLoops();
+
                 LinkId(id, oldLinks[id].Hash);
+            }
         }
     }
 
