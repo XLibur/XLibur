@@ -736,7 +736,7 @@ internal static class WorksheetSheetDataReader
 
         if (MoveToChildElement(reader) && IsMainElement(reader, "t"))
         {
-            var text = reader.ReadElementContentAsString();
+            var text = ReadTextBeforeFirstChildElement(reader);
             while (MoveToChildElement(reader))
                 reader.Skip();
 
@@ -765,6 +765,47 @@ internal static class WorksheetSheetDataReader
         {
             slices.ValueSlice.SetCellValue(cellAddress, string.Empty);
         }
+    }
+
+    /// <summary>
+    /// Reads the text of the element the reader is on, up to its first child element, and moves
+    /// past its end tag. A child element is schema-invalid in a <c>&lt;t&gt;</c>, but the SDK read
+    /// only the text before it, so files with one still load.
+    /// </summary>
+    private static string ReadTextBeforeFirstChildElement(XmlReader reader)
+    {
+        if (reader.IsEmptyElement)
+        {
+            reader.Read();
+            return string.Empty;
+        }
+
+        var depth = reader.Depth;
+        reader.Read();
+
+        var text = string.Empty;
+        StringBuilder? builder = null;
+        var reading = true;
+        while (reader.Depth > depth)
+        {
+            if (reader.NodeType == XmlNodeType.Element)
+            {
+                reading = false;
+            }
+            else if (reading && reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA
+                         or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
+            {
+                if (text.Length == 0)
+                    text = reader.Value;
+                else
+                    (builder ??= new StringBuilder(text)).Append(reader.Value);
+            }
+
+            reader.Skip();
+        }
+
+        reader.Read();
+        return builder?.ToString() ?? text;
     }
 
     private static bool ParseXmlBool(ReadOnlySpan<char> value)

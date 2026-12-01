@@ -24,6 +24,11 @@ public class InlineStringLoadingTests
     [Arguments("<x:is><!-- a comment --><x:t>after a comment</x:t></x:is>", "after a comment")]
     [Arguments("<x:is><x:t>a &amp; b &lt;c&gt; &#x41;</x:t></x:is>", "a & b <c> A")]
     [Arguments("<x:is><x:t><![CDATA[<cdata>]]></x:t></x:is>", "<cdata>")]
+    [Arguments("<x:is><x:t>a<![CDATA[b]]>c</x:t></x:is>", "abc")]
+    [Arguments("<x:is><x:t>a<x:b/>c</x:t></x:is>", "a")]
+    [Arguments("<x:is><x:t>a<x:r><x:t>z</x:t></x:r>c</x:t></x:is>", "a")]
+    [Arguments("<x:is><x:t>a<q:b xmlns:q=\"urn:q\">in</q:b>c</x:t></x:is>", "a")]
+    [Arguments("<x:is><x:t><x:b/></x:t></x:is>", "")]
     [Arguments("<x:is><x:t>a_x000D_b_x0041_</x:t></x:is>", "a\rbA")]
     [Arguments("<is xmlns=\"" + MainNamespace + "\"><t>default namespace</t></is>", "default namespace")]
     [Arguments("<y:is xmlns:y=\"" + MainNamespace + "\"><y:t>other prefix</y:t></y:is>", "other prefix")]
@@ -40,6 +45,32 @@ public class InlineStringLoadingTests
         await Assert.That(Visible(ws.Cell("A1").GetText())).IsEqualTo(Visible(expected));
         await Assert.That(ws.Cell("A1").HasRichText).IsFalse();
         await Assert.That(ws.Cell("B1").GetDouble()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task An_element_inside_the_last_inline_string_of_a_row_does_not_stop_the_rows_after_it()
+    {
+        var package = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            ws.Cell("A1").Value = 1;
+            ws.Cell("B1").Value = 2;
+            ws.Cell("A2").Value = 3;
+            wb.SaveAs(package);
+        }
+
+        using var source = package.RewriteSheet1(xml => Regex.Replace(xml, "<x:c r=\"(A1|B1)\"[^>]*>.*?</x:c>",
+            m => m.Groups[1].Value == "A1"
+                ? "<x:c r=\"A1\" t=\"inlineStr\"><x:is><x:t>ok</x:t></x:is></x:c>"
+                : "<x:c r=\"B1\" t=\"inlineStr\"><x:is><x:t>a<x:b/>c</x:t></x:is></x:c>"));
+
+        using var loaded = new XLWorkbook(source);
+        var sheet = loaded.Worksheet("Sheet1");
+
+        await Assert.That(sheet.Cell("A1").GetText()).IsEqualTo("ok");
+        await Assert.That(sheet.Cell("B1").GetText()).IsEqualTo("a");
+        await Assert.That(sheet.Cell("A2").GetDouble()).IsEqualTo(3);
     }
 
     [Test]
