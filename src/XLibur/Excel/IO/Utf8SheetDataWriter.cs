@@ -197,7 +197,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         AppendNumber(value);
     }
 
-    /// <summary>The text of a cell's number (<see cref="WriteCellNumber"/>).</summary>
     internal void Number(double value)
     {
         CloseStartTag();
@@ -205,7 +204,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         _length += WriteCellNumber(_buffer.AsSpan(_length), value);
     }
 
-    /// <summary>A whole cell that holds the index of a shared string.</summary>
     internal void SharedStringCell(Point point, uint styleId, int sharedStringId)
     {
         var at = StartValueCell(point, styleId, " t=\"s\""u8);
@@ -213,14 +211,12 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         EndValueCell(at + written);
     }
 
-    /// <summary>A whole cell that holds a number, or the serial of a date or a duration.</summary>
     internal void NumberCell(Point point, uint styleId, double value)
     {
         var at = StartValueCell(point, styleId, default);
         EndValueCell(at + WriteCellNumber(_buffer.AsSpan(at), value));
     }
 
-    /// <summary>A whole cell that holds a boolean.</summary>
     internal void BooleanCell(Point point, uint styleId, bool value)
     {
         var at = StartValueCell(point, styleId, " t=\"b\""u8);

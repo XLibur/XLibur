@@ -208,6 +208,36 @@ public class PlainCellWriteTests
     }
 
     [Test]
+    public async Task A_shared_text_inside_a_spill_range_is_written_as_a_formula_result()
+    {
+        const string spilled = "<x:c r=\"A2\" t=\"str\"><x:v>two</x:v></x:c>";
+        using var ms = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("S");
+            ws.Cell("A1").SetDynamicFormulaA1("{\"one\";\"two\"}");
+            ws.Cell("B1").Value = "shared";
+            wb.SaveAs(ms, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+        }
+
+        // A file can hold a spilled text as a shared string, which Excel reads as a cell in the way
+        // of the spill.
+        await Assert.That(ms.Sheet1Xml()).Contains(spilled);
+        ms.RewriteSheet1(xml => xml.Replace(spilled, "<x:c r=\"A2\" t=\"s\"><x:v>0</x:v></x:c>"));
+
+        using var resaved = new MemoryStream();
+        using (var loaded = new XLWorkbook(ms))
+        {
+            await Assert.That(loaded.Worksheet("S").Cell("A2").ShareString).IsTrue();
+            loaded.SaveAs(resaved, new SaveOptions { RewriteUnchangedSheets = true });
+        }
+
+        var cells = SavedCells(resaved);
+        await Assert.That(TypeAndValue(cells["A2"])).IsEqualTo(("str", "shared"));
+        await Assert.That(TypeAndValue(cells["B1"])).IsEqualTo(("s", "0"));
+    }
+
+    [Test]
     public async Task An_inline_text_an_error_and_a_phonetic_text_are_written_as_their_kind()
     {
         using var ms = new MemoryStream();
