@@ -52,13 +52,16 @@ internal static class ColumnWriter
         bool partIsEmpty)
     {
         var worksheetStyleId = sharedStyles[xlWorksheet.StyleValue].StyleId;
-        // A loaded <cols> that holds only ranges to the last column is written back even here: the
-        // load took such a range as the sheet's width rather than as columns, and that width is not
-        // written as a defaultColWidth (#709).
-        if (xlWorksheet.Internals.CellsCollection.IsEmpty &&
-            xlWorksheet.Internals.ColumnsCollection.Count == 0
+        // With no column, no sheet style and no loaded <col>, nothing below writes a <col>, so this
+        // returns before the digit width loads the font's metrics.
+        // A loaded <cols> that holds only ranges to the last column is written back even on a sheet
+        // with no cells: the load took such a range as the sheet's width rather than as columns, and
+        // that width is not written as a defaultColWidth (#709).
+        var loadedColumns = worksheet.Elements<Columns>().FirstOrDefault();
+        if (xlWorksheet.Internals.ColumnsCollection.Count == 0
             && worksheetStyleId == 0
-            && !HoldsOnlyTheSheetWidth(worksheet.Elements<Columns>().FirstOrDefault()))
+            && (loadedColumns?.Elements<Column>().Any() != true
+                || (xlWorksheet.Internals.CellsCollection.IsEmpty && !HoldsOnlyTheSheetWidth(loadedColumns))))
         {
             worksheet.RemoveAllChildren<Columns>();
             cm.SetElement(XLWorksheetContents.Columns, null);
