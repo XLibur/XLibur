@@ -35,7 +35,7 @@ internal static class SheetDataWriter
 
         // A rather complicated state machine, so rows and cells can be written in a single loop
         var rowState = new RowWriterState();
-        var rows = GetSortedRows(xlWorksheet);
+        var rows = GetSortedRows(xlWorksheet, context);
         var cellCtx = new CellWriteContext
         {
             CellsCollection = xlWorksheet.Internals.CellsCollection,
@@ -182,9 +182,9 @@ internal static class SheetDataWriter
     /// The rows that can have attributes, in order: every row of the model, and every row the thick
     /// border flags are set on (<see cref="RowThickBorders"/>), which need not be in the model.
     /// </summary>
-    private static List<RowToWrite> GetSortedRows(XLWorksheet xlWorksheet)
+    private static List<RowToWrite> GetSortedRows(XLWorksheet xlWorksheet, SaveContext context)
     {
-        var thickBorders = RowThickBorders.Of(xlWorksheet);
+        var thickBorders = RowThickBorders.Of(xlWorksheet, context);
         var rowsCollection = xlWorksheet.Internals.RowsCollection;
         var numbers = new SortedSet<int>(rowsCollection.Keys);
         numbers.UnionWith(thickBorders.RowsWithFlags());

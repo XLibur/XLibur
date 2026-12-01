@@ -77,6 +77,61 @@ public class CellFormatOrderSaveTests
         await Assert.That(reloaded.Worksheet(1).Cell("C5").Style.Font.Italic).IsFalse();
     }
 
+    [Test]
+    public async Task A_style_repeated_in_a_run_and_used_again_later_keeps_its_first_place()
+    {
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Range("A1:C1").Style.Font.Italic = true;
+            ws.Range("D1:E1").Style.Font.Bold = true;
+            ws.Cell("F1").Style.Font.Italic = true;
+            ws.Range("A2:B2").Style.Font.FontSize = 14;
+            ws.Cell("C2").Style.Font.Bold = true;
+            var second = wb.AddWorksheet();
+            second.Cell("A1").Style.Font.FontSize = 14;
+            second.Cell("A2").Style.Font.Strikethrough = true;
+            wb.SaveAs(saved);
+        }
+
+        var sheet = XDocument.Parse(saved.Sheet1Xml());
+        await Assert.That(StyleIndex(sheet, "C1")).IsEqualTo(1);
+        await Assert.That(StyleIndex(sheet, "D1")).IsEqualTo(2);
+        await Assert.That(StyleIndex(sheet, "F1")).IsEqualTo(1);
+        await Assert.That(StyleIndex(sheet, "B2")).IsEqualTo(3);
+        await Assert.That(StyleIndex(sheet, "C2")).IsEqualTo(2);
+
+        var secondSheet = XDocument.Parse(saved.ReadPart("xl/worksheets/sheet2.xml"));
+        await Assert.That(StyleIndex(secondSheet, "A1")).IsEqualTo(3);
+        await Assert.That(StyleIndex(secondSheet, "A2")).IsEqualTo(4);
+        await Assert.That(CellXfCount(saved)).IsEqualTo(5);
+    }
+
+    [Test]
+    public async Task A_style_first_used_after_a_save_gets_a_cell_format_on_the_next_save()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("B2").Style.Font.Bold = true;
+        using var first = new MemoryStream();
+        wb.SaveAs(first);
+        await Assert.That(CellXfCount(first)).IsEqualTo(2);
+
+        ws.Row(1).InsertRowsAbove(2);
+        ws.Cell("B9").Style.Font.Italic = true;
+        using var second = new MemoryStream();
+        wb.SaveAs(second);
+
+        var sheet = XDocument.Parse(second.Sheet1Xml());
+        await Assert.That(StyleIndex(sheet, "B4")).IsEqualTo(1);
+        await Assert.That(StyleIndex(sheet, "B9")).IsEqualTo(2);
+        await Assert.That(CellXfCount(second)).IsEqualTo(3);
+    }
+
+    private static int CellXfCount(Stream saved) =>
+        XDocument.Parse(saved.ReadPart("xl/styles.xml")).Root!.Element(Main + "cellXfs")!.Elements(Main + "xf").Count();
+
     private static int StyleIndex(XDocument sheet, string cellReference)
     {
         var cell = sheet.Descendants(Main + "c").Single(c => (string?)c.Attribute("r") == cellReference);

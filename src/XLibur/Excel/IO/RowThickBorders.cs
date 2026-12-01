@@ -38,9 +38,11 @@ internal sealed class RowThickBorders
     {
     }
 
-    internal static RowThickBorders Of(XLWorksheet worksheet)
+    internal static RowThickBorders Of(XLWorksheet worksheet, XLWorkbook.SaveContext context)
     {
         var borders = new RowThickBorders();
+        if (!context.SharedStyles.Keys.Any(IsHeavy))
+            return borders;
 
         // A cell without a style record, as a loaded cell in a styled column is, is written with its
         // formatted row's style, which the row loop below adds, or its column's or the sheet's. Only
