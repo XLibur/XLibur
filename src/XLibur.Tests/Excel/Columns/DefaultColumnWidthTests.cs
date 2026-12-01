@@ -55,7 +55,6 @@ public class DefaultColumnWidthTests
     [Test]
     public async Task Saving_a_sheet_with_no_column_settings_measures_no_font()
     {
-        // The first measurement in a process loads the font's metrics, and no <col> uses them here.
         using var probe = new XLWorkbook();
         var engine = new CountingFontEngine(probe.FontEngine);
         using var saved = new MemoryStream();

@@ -52,16 +52,7 @@ internal static class ColumnWriter
         bool partIsEmpty)
     {
         var worksheetStyleId = sharedStyles[xlWorksheet.StyleValue].StyleId;
-        // With no column, no sheet style and no loaded <col>, nothing below writes a <col>, so this
-        // returns before the digit width loads the font's metrics.
-        // A loaded <cols> that holds only ranges to the last column is written back even on a sheet
-        // with no cells: the load took such a range as the sheet's width rather than as columns, and
-        // that width is not written as a defaultColWidth (#709).
-        var loadedColumns = worksheet.Elements<Columns>().FirstOrDefault();
-        if (xlWorksheet.Internals.ColumnsCollection.Count == 0
-            && worksheetStyleId == 0
-            && (loadedColumns?.Elements<Column>().Any() != true
-                || (xlWorksheet.Internals.CellsCollection.IsEmpty && !HoldsOnlyTheSheetWidth(loadedColumns))))
+        if (WritesNoColumn(xlWorksheet, worksheetStyleId, worksheet.Elements<Columns>().FirstOrDefault()))
         {
             worksheet.RemoveAllChildren<Columns>();
             cm.SetElement(XLWorksheetContents.Columns, null);
@@ -102,6 +93,16 @@ internal static class ColumnWriter
             cm.SetElement(XLWorksheetContents.Columns, null);
         }
     }
+
+    /// <summary>
+    /// Is the sheet sure to be saved with no <c>&lt;col&gt;</c>? Checked before the digit width is read, because
+    /// the first read in a process loads the font engine's metrics.
+    /// </summary>
+    private static bool WritesNoColumn(XLWorksheet xlWorksheet, uint worksheetStyleId, Columns? loadedColumns) =>
+        xlWorksheet.Internals.ColumnsCollection.Count == 0
+        && worksheetStyleId == 0
+        && (loadedColumns?.Elements<Column>().Any() != true
+            || (xlWorksheet.Internals.CellsCollection.IsEmpty && !HoldsOnlyTheSheetWidth(loadedColumns)));
 
     /// <summary>
     /// Does the loaded <c>&lt;cols&gt;</c> hold only ranges that run to the last column with nothing
