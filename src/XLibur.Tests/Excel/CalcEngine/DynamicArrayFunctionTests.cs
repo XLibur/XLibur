@@ -154,6 +154,108 @@ public class DynamicArrayFunctionTests
     }
 
     [Test]
+    public async Task SortBy_OneRowWithACyclicKey_ThrowsTheCycle()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("B1").Value = 1;
+            ws.Cell("C1").FormulaA1 = "C1+1";
+            ws.Cell("H1").FormulaA1 = "SORTBY(B1,C1)";
+
+            var ex = await Assert.That(() => _ = ws.Cell("H1").Value).Throws<XLCircularReferenceException>();
+            await Assert.That(ex!.Message).Contains("!$C1 ");
+        }
+    }
+
+    [Test]
+    public async Task SortBy_OneRowWithACyclicKey_SavesWithTheFormulaKept()
+    {
+        var ws = NewSheet(out var wb);
+        using var stream = new MemoryStream();
+        using (wb)
+        {
+            ws.Cell("B1").Value = 1;
+            ws.Cell("C1").FormulaA1 = "C1+1";
+            ws.Cell("H1").FormulaA1 = "SORTBY(B1,C1)";
+
+            wb.SaveAs(stream, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+        }
+
+        using var reloaded = new XLWorkbook(stream);
+        await Assert.That(reloaded.Worksheet("Sheet1").Cell("H1").FormulaA1).EndsWith("SORTBY(B1,C1)");
+    }
+
+    [Test]
+    public async Task SortBy_CyclicLaterKeyWithoutTies_ThrowsTheCycle()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            FillCyclicLaterKey(ws);
+
+            var ex = await Assert.That(() => _ = ws.Cell("H1").Value).Throws<XLCircularReferenceException>();
+            await Assert.That(ex!.Message).Contains("!$D1 ");
+        }
+    }
+
+    [Test]
+    public async Task SortBy_CyclicLaterKeyWithoutTies_SavesWithTheFormulaKept()
+    {
+        var ws = NewSheet(out var wb);
+        using var stream = new MemoryStream();
+        using (wb)
+        {
+            FillCyclicLaterKey(ws);
+
+            wb.SaveAs(stream, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+        }
+
+        using var reloaded = new XLWorkbook(stream);
+        await Assert.That(reloaded.Worksheet("Sheet1").Cell("H1").FormulaA1)
+            .EndsWith("SORTBY(B1:B3,C1:C3,1,D1:D3,1)");
+    }
+
+    [Test]
+    [Arguments("SORT(B1:B4)")]
+    [Arguments("SORTBY(B1:B4,B1:B4)")]
+    public async Task Sort_OverKeysNotYetCalculated_RecalculateAllFormulasReturnsTheSortedKeys(string formula)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("B1").FormulaA1 = "D1*2";
+            ws.Cell("B2").FormulaA1 = "B1+D2";
+            ws.Cell("B3").Value = 2;
+            ws.Cell("B4").Value = 1;
+            ws.Cell("D1").Value = 4;
+            ws.Cell("D2").Value = 3;
+            ws.Range("H1:H4").FormulaArrayA1 = formula;
+
+            wb.RecalculateAllFormulas();
+
+            await Assert.That(ws.Cell("H1").Value).IsEqualTo(1);
+            await Assert.That(ws.Cell("H2").Value).IsEqualTo(2);
+            await Assert.That(ws.Cell("H3").Value).IsEqualTo(8);
+            await Assert.That(ws.Cell("H4").Value).IsEqualTo(11);
+        }
+    }
+
+    private static void FillCyclicLaterKey(IXLWorksheet ws)
+    {
+        ws.Cell("B1").Value = "x";
+        ws.Cell("B2").Value = "y";
+        ws.Cell("B3").Value = "z";
+        ws.Cell("C1").Value = 3;
+        ws.Cell("C2").Value = 1;
+        ws.Cell("C3").Value = 2;
+        ws.Cell("D1").FormulaA1 = "D1+1";
+        ws.Cell("D2").Value = 1;
+        ws.Cell("D3").Value = 1;
+        ws.Cell("H1").FormulaA1 = "SORTBY(B1:B3,C1:C3,1,D1:D3,1)";
+    }
+
+    [Test]
     public async Task SortBy_OrdersBySeparateKey()
     {
         var ws = NewSheet(out var wb);
