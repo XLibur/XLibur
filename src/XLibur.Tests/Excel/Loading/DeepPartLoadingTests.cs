@@ -206,17 +206,13 @@ public class DeepPartLoadingTests
     /// <summary>
     /// The cells are read by a reader that does not recurse, so the limit does not apply inside
     /// them, and the load does not pay to count them. An element nested deep inside a cell loaded
-    /// before the limit, and still does.
+    /// before the limit, and still does, whichever way the package is opened.
     /// </summary>
     [Test]
-    [Arguments(OpenPath.Deferred)]
-    [Arguments(OpenPath.Eager)]
-    [Arguments(OpenPath.File)]
+    [MethodDataSource(nameof(OpenPaths))]
     public async Task An_element_nested_deep_inside_a_cell_still_loads(OpenPath path)
     {
-        var package = WithSheet1(Base.Value, xml => xml.Replace("</x:sheetData>",
-            $"<x:row r=\"100\"><x:c r=\"A100\"><x:v>5</x:v>{Nest("x:deep", 200)}</x:c></x:row></x:sheetData>",
-            StringComparison.Ordinal));
+        var package = OnPath(path, WithSheet1(Base.Value, DeepInsideACell));
 
         using var file = new TemporaryFile();
         using var wb = Open(package, path, file.Path);
@@ -227,6 +223,87 @@ public class DeepPartLoadingTests
         await Assert.That(wb.Worksheet("Sheet1").Cell("A100").GetDouble()).IsEqualTo(5);
         await Assert.That(reloaded.Worksheet("Sheet1").Cell("A100").GetDouble()).IsEqualTo(5);
     }
+
+    /// <summary>
+    /// A worksheet whose cells cannot be cut out of it, here for a comment ahead of them, is read
+    /// whole by the SDK's reader. So it is checked whole, cells included, on every open path.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(DeepPlacesOnEveryOpenPath))]
+    public async Task A_worksheet_read_whole_is_checked_whole(bool insideACell, OpenPath path)
+    {
+        var unsplit = WithSheet1(Base.Value,
+            xml => xml.Replace("<x:sheetData", "<!-- ahead of the cells --><x:sheetData", StringComparison.Ordinal));
+        var package = OnPath(path, WithSheet1(unsplit, insideACell
+            ? DeepInsideACell
+            : xml => InsertNest(xml, xml.LastIndexOf("</", StringComparison.Ordinal), "x:deep", 200)));
+
+        var (atOpen, atFirstUse) = OpenAndUse(package, path);
+
+        var thrown = atOpen ?? atFirstUse;
+        await Assert.That(thrown).IsTypeOf<PartStructureException>();
+        await Assert.That(thrown!.Message).Contains($"'/{Sheet1}'");
+    }
+
+    /// <summary>
+    /// No reader opens an entry that no part relates to, so the check does not either: it would
+    /// inflate whatever the entry holds.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(OpenPaths))]
+    public async Task An_entry_no_part_relates_to_is_not_read(OpenPath path)
+    {
+        var stream = new MemoryStream();
+        stream.Write(Base.Value);
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+        using (var writer = new StreamWriter(archive.CreateEntry("xl/unrelated.xml").Open()))
+            writer.Write(Nest("deep", 200));
+
+        var (atOpen, atFirstUse) = OpenAndUse(OnPath(path, stream.ToArray()), path);
+
+        await Assert.That(atOpen).IsNull();
+        await Assert.That(atFirstUse).IsNull();
+    }
+
+    /// <summary>
+    /// The SDK turns a template file into a workbook by copying its workbook part. That part is
+    /// checked like any other.
+    /// </summary>
+    [Test]
+    public async Task A_template_file_has_its_parts_checked()
+    {
+        var atLimit = AsTemplateFile(DeepPackage("workbook (#1088)", Limit, out _));
+        var pastLimit = AsTemplateFile(DeepPackage("workbook (#1088)", Limit + 1, out var partName));
+        using var file = new TemporaryFile(
+            Path.ChangeExtension(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), "xltx"));
+
+        File.WriteAllBytes(file.Path, atLimit);
+        using (var wb = XLWorkbook.OpenFromTemplate(file.Path))
+            await Assert.That(wb.Worksheets.Count).IsEqualTo(2);
+
+        File.WriteAllBytes(file.Path, pastLimit);
+        await Assert.That(() => XLWorkbook.OpenFromTemplate(file.Path))
+            .Throws<PartStructureException>().WithMessageContaining($"'{partName}'");
+    }
+
+    private static byte[] AsTemplateFile(byte[] package) =>
+        Rewrite(package, "[Content_Types].xml", out _, encoding: null,
+            xml => xml.Replace("spreadsheetml.sheet.main+xml", "spreadsheetml.template.main+xml", StringComparison.Ordinal));
+
+    public static IEnumerable<OpenPath> OpenPaths() => Enum.GetValues<OpenPath>();
+
+    public static IEnumerable<(bool InsideACell, OpenPath Path)> DeepPlacesOnEveryOpenPath() =>
+        from insideACell in new[] { false, true }
+        from path in Enum.GetValues<OpenPath>()
+        select (insideACell, path);
+
+    private static string DeepInsideACell(string sheet) => sheet.Replace("</x:sheetData>",
+        $"<x:row r=\"100\"><x:c r=\"A100\"><x:v>5</x:v>{Nest("x:deep", 200)}</x:c></x:row></x:sheetData>",
+        StringComparison.Ordinal);
+
+    /// <summary>The package as <paramref name="path"/> needs it: with a target that is no URI, or as it is.</summary>
+    private static byte[] OnPath(OpenPath path, byte[] package) =>
+        path == OpenPath.MalformedUri ? WithMalformedUri(package) : package;
 
     [Test]
     public async Task An_inline_string_nested_past_the_limit_of_a_part_is_refused_by_the_name_of_its_cell()
