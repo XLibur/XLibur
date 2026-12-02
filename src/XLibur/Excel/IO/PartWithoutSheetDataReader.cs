@@ -90,7 +90,7 @@ internal sealed class PartWithoutSheetDataReader : Stream
     /// closed after it: a reader on an element parses on past it, and would fail where the markup ends.
     /// Still there when the copy is refused later.
     /// </summary>
-    internal MemoryStream OpenMarkupBeforeCells() => new(_markupBeforeCells, writable: false);
+    internal byte[] MarkupBeforeCells => _markupBeforeCells;
 
     /// <summary>
     /// Returns <paramref name="markup"/> followed by the end tag of the root element that opens

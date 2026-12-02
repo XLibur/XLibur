@@ -162,6 +162,17 @@ public sealed class PartStructureException : Exception
     }
 
     /// <summary>
+    /// Create a new exception for a part whose elements nest deeper than a load reads.
+    /// </summary>
+    /// <param name="partName">The part as the package names it, such as <c>/xl/styles.xml</c>.</param>
+    /// <param name="maxDepth">The deepest an element may sit, counting the root as 1.</param>
+    internal static PartStructureException PartTooDeep(string partName, int maxDepth)
+    {
+        return new PartStructureException(
+            $"The part '{partName}' nests elements more than {maxDepth} levels deep.");
+    }
+
+    /// <summary>
     /// Create a new exception for a package that could not be opened as an OPC package at all —
     /// a malformed archive, or one whose content types are unusable.
     /// </summary>

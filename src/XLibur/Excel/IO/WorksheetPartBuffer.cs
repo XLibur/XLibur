@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.IO;
 using DocumentFormat.OpenXml.Packaging;
+using XLibur.Excel.IO.Packaging;
 
 namespace XLibur.Excel.IO;
 
@@ -57,7 +58,9 @@ internal sealed class WorksheetPartBuffer : IDisposable
     /// </summary>
     internal static WorksheetPartBuffer? TryRead(WorksheetPart worksheetPart)
     {
-        using var stream = worksheetPart.GetStream(FileMode.Open, FileAccess.Read);
+        // Unchecked: the cells go to readers that do not recurse, and the markup around them to the
+        // SDK only as CheckedMarkup, or as bytes a save copies.
+        using var stream = PartDepthGuard.OpenUnchecked(worksheetPart);
 
         long declaredLength;
         try
