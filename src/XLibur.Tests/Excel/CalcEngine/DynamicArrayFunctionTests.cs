@@ -1,4 +1,6 @@
 using XLibur.Excel;
+using XLibur.Excel.CalcEngine.Exceptions;
+using System.IO;
 using System.Threading.Tasks;
 
 namespace XLibur.Tests.Excel.CalcEngine;
@@ -106,6 +108,49 @@ public class DynamicArrayFunctionTests
             await Assert.That(ws.Cell("D3").Value).IsEqualTo(1);
             await Assert.That(ws.Cell("D4").Value).IsEqualTo(1);
         }
+    }
+
+    [Test]
+    [Arguments("SORT(B1:B3)")]
+    [Arguments("SORTBY(B1:B3, B1:B3)")]
+    public async Task Sort_OverACycle_ThrowsTheCycle(string formula)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("A1").FormulaA1 = formula;
+            ws.Cell("B1").FormulaA1 = "B1+1";
+            ws.Cell("B2").Value = 2;
+            ws.Cell("B3").Value = 1;
+
+            await Assert.That(() => _ = ws.Cell("A1").Value).Throws<XLCircularReferenceException>();
+        }
+    }
+
+    [Test]
+    [Arguments("SORT(B1:B3)")]
+    [Arguments("SORTBY(B1:B3, B1:B3)")]
+    public async Task Sort_OverACycle_SavesWithTheSortLeftForExcel(string formula)
+    {
+        var ws = NewSheet(out var wb);
+        using var stream = new MemoryStream();
+        using (wb)
+        {
+            ws.Cell("A1").FormulaA1 = formula;
+            ws.Cell("B1").FormulaA1 = "B1+1";
+            ws.Cell("B2").Value = 2;
+            ws.Cell("B3").Value = 1;
+            ws.Cell("D1").FormulaA1 = "2+2";
+
+            wb.SaveAs(stream, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+        }
+
+        using var reloaded = new XLWorkbook(stream);
+        var sheet = reloaded.Worksheet("Sheet1");
+        await Assert.That(sheet.Cell("A1").FormulaA1).EndsWith(formula);
+        await Assert.That(sheet.Cell("A1").CachedValue).IsEqualTo(Blank.Value);
+        await Assert.That(sheet.Cell("B2").Value).IsEqualTo(2);
+        await Assert.That(sheet.Cell("D1").CachedValue).IsEqualTo(4);
     }
 
     [Test]
