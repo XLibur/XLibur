@@ -9,6 +9,7 @@ using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using System.Xml;
+using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel;
 using XLibur.Excel.IO;
 using XLibur.Excel.IO.Encryption;
@@ -263,6 +264,66 @@ public class DeepPartLoadingTests
 
         await Assert.That(atOpen).IsNull();
         await Assert.That(atFirstUse).IsNull();
+    }
+
+    /// <summary>
+    /// An open the SDK owns checks every part it relates to, and the load never reads some of
+    /// them. One of those that cannot be inflated does not fail the open: it did not before.
+    /// </summary>
+    [Test]
+    public async Task A_part_that_is_never_read_and_cannot_be_inflated_does_not_fail_the_open()
+    {
+        const string entryName = "customXml/item1.xml";
+        var stream = new MemoryStream();
+        stream.Write(Base.Value);
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true))
+        using (var entry = archive.CreateEntry(entryName, CompressionLevel.NoCompression).Open())
+            entry.Write(Enumerable.Repeat((byte)0xFF, 2 * PartDepthGuard.ShortestDeepPart).ToArray());
+
+        var package = WithMalformedUri(Rewrite(stream.ToArray(), "xl/_rels/workbook.xml.rels", out _, encoding: null,
+            xml => xml.Replace("</Relationships>",
+                "<Relationship Id=\"rIdCustom\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/customXml\" " +
+                "Target=\"../customXml/item1.xml\"/></Relationships>", StringComparison.Ordinal)));
+        DeclareDeflated(package, entryName);
+
+        var (atOpen, atFirstUse) = OpenAndUse(package, OpenPath.MalformedUri);
+
+        await Assert.That(atOpen).IsNull();
+        await Assert.That(atFirstUse).IsNull();
+    }
+
+    /// <summary>
+    /// Marks an entry that is stored as it is as deflated, in its local header and in the central
+    /// directory. Its bytes are then no deflate stream, and reading it fails.
+    /// </summary>
+    private static void DeclareDeflated(byte[] package, string entryName)
+    {
+        const int nameInLocalHeader = 30, methodInLocalHeader = 8;
+        const int nameInCentralHeader = 46, methodInCentralHeader = 10;
+        const byte deflate = 8;
+
+        var name = Encoding.ASCII.GetBytes(entryName);
+        var local = package.AsSpan().IndexOf(name) - nameInLocalHeader;
+        var central = package.AsSpan().LastIndexOf(name) - nameInCentralHeader;
+        package[local + methodInLocalHeader] = deflate;
+        package[central + methodInCentralHeader] = deflate;
+    }
+
+    /// <summary>
+    /// A reader takes a part without the check only when the check of a whole document leaves that
+    /// part out too. One definition serves both, so a reader of another part cannot skip the check.
+    /// </summary>
+    [Test]
+    public async Task Only_a_part_that_no_open_checks_is_opened_unchecked()
+    {
+        using var document = SpreadsheetDocument.Open(new MemoryStream(Base.Value), false);
+        var workbookPart = document.WorkbookPart!;
+
+        using (var sheet = PartDepthGuard.OpenUnchecked(workbookPart.WorksheetParts.First()))
+            await Assert.That(sheet.CanRead).IsTrue();
+
+        await Assert.That(() => PartDepthGuard.OpenUnchecked(workbookPart.WorkbookStylesPart!))
+            .Throws<ArgumentException>();
     }
 
     /// <summary>
