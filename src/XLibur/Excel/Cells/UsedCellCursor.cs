@@ -72,6 +72,13 @@ internal sealed class UsedCellCursor
         if (next == End)
             return false;
 
+        if (SlicesVersion != _versionWhenMade)
+        {
+            AdvanceAfterWrite(next);
+            ReadByPoint();
+            return true;
+        }
+
         if (_nextValue == next)
         {
             Point = _values.Point;
@@ -118,10 +125,39 @@ internal sealed class UsedCellCursor
             _hasMisc = false;
         }
 
-        if (SlicesVersion != _versionWhenMade)
-            ReadByPoint();
-
         return true;
+    }
+
+    /// <summary>
+    /// Moves the enumerators at <paramref name="next"/> on without reading their Current: a write can
+    /// empty the bucket an enumerator has moved to, and its Current then throws. Its Point is its
+    /// position, which a write does not change.
+    /// </summary>
+    private void AdvanceAfterWrite(ulong next)
+    {
+        if (_nextValue == next)
+        {
+            Point = _values.Point;
+            _nextValue = Next(_values);
+        }
+
+        if (_nextFormula == next)
+        {
+            Point = _formulas.Point;
+            _nextFormula = Next(_formulas);
+        }
+
+        if (_nextStyle == next)
+        {
+            Point = _styles.Point;
+            _nextStyle = Next(_styles);
+        }
+
+        if (_nextMisc == next)
+        {
+            Point = _misc.Point;
+            _nextMisc = Next(_misc);
+        }
     }
 
     private void ReadByPoint()

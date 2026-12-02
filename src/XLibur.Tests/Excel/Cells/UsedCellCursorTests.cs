@@ -73,6 +73,44 @@ public class UsedCellCursorTests
         await Assert.That(different).IsEmpty();
     }
 
+    /// <summary>
+    /// A cell at column 33 or beyond stores its row in buckets. Clearing it empties the bucket the
+    /// slices' enumerators have moved to.
+    /// </summary>
+    [Test]
+    public async Task After_a_write_empties_the_bucket_ahead_it_visits_the_points_the_slices_enumerator_visits()
+    {
+        using var wb = new XLWorkbook();
+        var ws = (XLWorksheet)wb.AddWorksheet("S");
+        ws.Cell(1, 1).Value = 1;
+        ws.Cell(1, 40).Value = 2;
+        ws.Cell(2, 1).Value = 3;
+        var cells = ws.Internals.CellsCollection;
+
+        var enumerator = new XLCellsCollection.SlicesEnumerator(Area.Full, cells);
+        var cursor = new UsedCellCursor(cells);
+        enumerator.MoveNext();
+        cursor.MoveNext();
+        cells.ValueSlice.SetCellValue(new Point(1, 40), Blank.Value);
+
+        var expected = new List<Point>();
+        while (enumerator.MoveNext())
+            expected.Add(enumerator.Current);
+
+        var visited = new List<Point>();
+        var different = new List<Point>();
+        while (cursor.MoveNext())
+        {
+            visited.Add(cursor.Point);
+            if (!HoldsWhatALookupReturns(cursor, cells))
+                different.Add(cursor.Point);
+        }
+
+        await Assert.That(visited).IsEquivalentTo(expected);
+        await Assert.That(visited).IsEquivalentTo([new Point(1, 40), new Point(2, 1)]);
+        await Assert.That(different).IsEmpty();
+    }
+
     private static bool HoldsWhatALookupReturns(UsedCellCursor cursor, XLCellsCollection cells)
     {
         var point = cursor.Point;
