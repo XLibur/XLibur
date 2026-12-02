@@ -134,8 +134,7 @@ public class PartWithoutSheetDataReaderTests
         var xml = Part(prefix, $"<sheetData>{Rows}</sheetData><mergeCells/>", 3);
 
         using var reader = PartWithoutSheetDataReader.TryOpen(new MemoryStream(xml), windowLength: 16, out _);
-        using var markup = reader!.OpenMarkupBeforeCells();
-        var text = Encoding.UTF8.GetString(markup.ToArray());
+        var text = Encoding.UTF8.GetString(reader!.MarkupBeforeCells);
 
         var cellsStart = Encoding.UTF8.GetString(xml).IndexOf($"<{qualify}sheetData>", StringComparison.Ordinal);
         await Assert.That(text).IsEqualTo(Encoding.UTF8.GetString(xml, 0, cellsStart)

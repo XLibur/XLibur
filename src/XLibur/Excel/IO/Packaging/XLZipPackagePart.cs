@@ -31,6 +31,9 @@ internal sealed class XLZipPackagePart : PackagePart
     /// <summary>Was the entry, still as the file had it, opened to be read?</summary>
     private bool _wasRead;
 
+    /// <summary>Has what the entry holds passed <see cref="PartDepthGuard"/>, or been written by this save?</summary>
+    private bool _depthPassed;
+
     internal XLZipPackagePart(XLZipPackage package, ZipArchiveEntry entry, Uri partUri, string contentType,
         CompressionLevel level, bool isAtLevel)
         : base(package, partUri, contentType, XLZipPackage.ToCompressionOption(level))
@@ -45,6 +48,10 @@ internal sealed class XLZipPackagePart : PackagePart
     {
         if (_entry is null)
             return null;
+
+        // Created afresh, the part holds only what this save writes.
+        if (mode == FileMode.Create)
+            _depthPassed = true;
 
         var write = mode == FileMode.Create || access != FileAccess.Read;
         if (!_isAtLevel && write)
@@ -62,7 +69,7 @@ internal sealed class XLZipPackagePart : PackagePart
         else if (!_isAtLevel)
         {
             if (_package.ReadAsLoaded(_entry) is { } asLoaded)
-                return asLoaded;
+                return CheckDepthOnFirstRead(asLoaded);
 
             // Read where it is. A part that is later written is replaced then, without its content
             // read twice; one that is only read is stored at the level when the package closes.
@@ -71,8 +78,18 @@ internal sealed class XLZipPackagePart : PackagePart
 
         var canRead = access != FileAccess.Write;
         var canWrite = access != FileAccess.Read;
-        return new ZipWrappingStream(_entry.Open(), canRead, canWrite);
+        var entryStream = new ZipWrappingStream(_entry.Open(), canRead, canWrite);
+        return canRead ? CheckDepthOnFirstRead(entryStream) : entryStream;
     }
+
+    /// <summary>
+    /// The SDK loads a part the load never read when a save first needs it, such as the calculation
+    /// chain of a workbook that lost a sheet. Both streams this part gives out can seek.
+    /// </summary>
+    private Stream CheckDepthOnFirstRead(Stream stream) =>
+        _depthPassed
+            ? stream
+            : new DepthCheckedStream(stream, Uri.OriginalString, openAgain: null, () => _depthPassed = true);
 
     /// <summary>Stores the part at the level of the save if it was only read.</summary>
     internal void StoreAtLevelIfRead()

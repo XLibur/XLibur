@@ -57,7 +57,9 @@ internal static class SharedStringReader
 {
     internal static SharedStringEntry[] Read(SharedStringTablePart part)
     {
-        using var stream = part.GetStream(FileMode.Open, FileAccess.Read);
+        // Unchecked: nothing else reads the part, and what is built from it here is never deeper
+        // than a run, its properties and one of them, however deep the markup nests.
+        using var stream = Packaging.PartDepthGuard.TakeUnchecked(part.GetStream(FileMode.Open, FileAccess.Read));
         // Whitespace must NOT be ignored: a <t> holding only spaces is legitimate text content.
         using var reader = PartXmlReader.Create(stream, ignoreWhitespace: false);
 

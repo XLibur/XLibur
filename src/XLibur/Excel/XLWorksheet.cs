@@ -222,7 +222,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     /// Keeps the loaded part minus its cells, so the first save can rebuild the part's DOM without
     /// reading the part and skipping over every cell again.
     /// </summary>
-    internal void KeepPartWithoutSheetData(byte[] markup) => _partWithoutSheetData = (markup, RelId);
+    internal void KeepPartWithoutSheetData(IO.Packaging.CheckedMarkup markup) => _partWithoutSheetData = (markup.Bytes, RelId);
 
     /// <summary>
     /// Returns the part kept by <see cref="KeepPartWithoutSheetData"/> and forgets it.

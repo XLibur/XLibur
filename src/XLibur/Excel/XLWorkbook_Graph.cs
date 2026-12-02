@@ -193,7 +193,7 @@ public partial class XLWorkbook
             {
                 _calcEngine ??= new XLCalcEngine(deferred.Culture) { Workbook = this };
                 var package = deferred.Opened!;
-                LoadPackage(() => SpreadsheetDocument.Open(package), readsDocumentProperties: false);
+                LoadPackage(() => OpenGuarded(package), readsDocumentProperties: false);
                 graph.SharedStringTable.TrimExcess();
             }
             catch (Exception e)

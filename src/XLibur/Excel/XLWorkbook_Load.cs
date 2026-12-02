@@ -12,6 +12,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using DocumentFormat.OpenXml.VariantTypes;
 using XLibur.Excel.Drawings;
 using XLibur.Excel.IO;
+using XLibur.Excel.IO.Packaging;
 using XLibur.Excel.RichText;
 using XLibur.Excel.Tables;
 using XLibur.Extensions;
@@ -44,6 +45,7 @@ public partial class XLWorkbook
                 return;
         }
 
+        PartDepthGuard.CheckArchive(fileName);
         LoadPackage(() => SpreadsheetDocument.Open(fileName, false));
     }
 
@@ -52,6 +54,7 @@ public partial class XLWorkbook
         if (TryLoadFromReadOnlyPackage(stream))
             return;
 
+        PartDepthGuard.CheckArchive(stream);
         LoadPackage(() => SpreadsheetDocument.Open(stream, false));
     }
 
@@ -69,9 +72,18 @@ public partial class XLWorkbook
         if (BinaryWorkbook.IsBinaryWorkbook(package))
             throw BinaryWorkbook.NotSupported();
 
-        LoadPackage(() => SpreadsheetDocument.Open(package));
+        LoadPackage(() => OpenGuarded(package));
         return true;
     }
+
+    /// <summary>
+    /// Opens the document of a package XLibur opened to read. From here on the SDK reads the
+    /// package, so each part is checked before its first read (<see cref="PartDepthGuard"/>). Until
+    /// here only readers that do not recurse have read it: the package's own, of the relationships
+    /// and the core properties, and <see cref="DocumentPropertiesReader"/>.
+    /// </summary>
+    private static SpreadsheetDocument OpenGuarded(System.IO.Packaging.Package package) =>
+        SpreadsheetDocument.Open(new DepthGuardedPackage(package));
 
     /// <summary>
     /// Open a package and load it, converting the package reader's own exception types into
@@ -121,6 +133,7 @@ public partial class XLWorkbook
 
     private static SpreadsheetDocument CreateFromTemplate(string fileName)
     {
+        PartDepthGuard.CheckArchive(fileName);
         try
         {
             return SpreadsheetDocument.CreateFromTemplate(fileName);
@@ -649,9 +662,9 @@ public partial class XLWorkbook
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, partBuffer.SheetData.Prefix))
             return false;
 
-        var withoutSheetData = partBuffer.CopyWithoutSheetData();
-        LoadWorksheetFromSplitPart(cellReader, new MemoryStream(withoutSheetData, writable: false),
-            () => withoutSheetData, in elementContext, cells, partBuffer);
+        var withoutSheetData = CheckedMarkup.Check(partBuffer.CopyWithoutSheetData(), PartName(in elementContext));
+        LoadWorksheetFromSplitPart(cellReader, withoutSheetData, () => withoutSheetData, in elementContext, cells,
+            partBuffer);
         return true;
     }
 
@@ -677,7 +690,9 @@ public partial class XLWorkbook
         if (!IsTooLargeToBuffer(stream))
             return false;
 
-        using var part = PartWithoutSheetDataReader.TryOpen(stream, out var prefix);
+        // Unchecked: the cells go to a reader that does not recurse, and the markup around them to
+        // the SDK as CheckedMarkup.
+        using var part = PartWithoutSheetDataReader.TryOpen(PartDepthGuard.TakeUnchecked(stream), out var prefix);
         if (part is null)
             return false;
 
@@ -685,10 +700,14 @@ public partial class XLWorkbook
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, prefix))
             return false;
 
-        LoadWorksheetFromSplitPart(cellReader, part.OpenMarkupBeforeCells(), part.ReadToEndAndTakeCopy,
+        var partName = PartName(in elementContext);
+        LoadWorksheetFromSplitPart(cellReader, CheckedMarkup.Check(part.MarkupBeforeCells, partName),
+            () => part.ReadToEndAndTakeCopy() is { } copy ? CheckedMarkup.Check(copy, partName) : null,
             in elementContext, cells, buffered: null);
         return true;
     }
+
+    private static string PartName(in WorksheetElementContext elementContext) => elementContext.Part.Uri.OriginalString;
 
     /// <summary>
     /// Is the part longer than <see cref="WorksheetPartBuffer"/> buffers? False also when its stream
@@ -732,8 +751,8 @@ public partial class XLWorkbook
     /// </param>
     private static void LoadWorksheetFromSplitPart(
         XmlReader cellReader,
-        MemoryStream markupBeforeCells,
-        Func<byte[]?> readWithoutSheetData,
+        CheckedMarkup markupBeforeCells,
+        Func<CheckedMarkup?> readWithoutSheetData,
         in WorksheetElementContext elementContext,
         LoadedCellContext cells,
         WorksheetPartBuffer? buffered)
@@ -764,19 +783,19 @@ public partial class XLWorkbook
         }
 
         var withoutSheetData = readWithoutSheetData();
-        using (var reader = withoutSheetData is null
-                   ? new OpenXmlPartReader(worksheetPart)
-                   : OpenMarkupReader(new MemoryStream(withoutSheetData, writable: false), worksheetPart))
+        using (var reader = withoutSheetData is { } markupAfterCells
+                   ? OpenMarkupReader(markupAfterCells, worksheetPart)
+                   : new OpenXmlPartReader(worksheetPart))
         {
             LoadStructuralElements(reader, in elementContext, ref elementState, StructuralElements.AfterCells);
         }
 
-        if (withoutSheetData is not null)
-            elementContext.Worksheet.KeepPartWithoutSheetData(withoutSheetData);
+        if (withoutSheetData is { } kept)
+            elementContext.Worksheet.KeepPartWithoutSheetData(kept);
     }
 
-    private static OpenXmlPartReader OpenMarkupReader(MemoryStream markup, WorksheetPart worksheetPart) =>
-        new(markup, worksheetPart.Features, new OpenXmlPartReaderOptions { CloseStream = true });
+    private static OpenXmlPartReader OpenMarkupReader(CheckedMarkup markup, WorksheetPart worksheetPart) =>
+        new(markup.OpenRead(), worksheetPart.Features, new OpenXmlPartReaderOptions { CloseStream = true });
 
     /// <summary>Which of a worksheet's structural elements <see cref="LoadStructuralElements"/> loads.</summary>
     private enum StructuralElements

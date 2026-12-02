@@ -4,6 +4,7 @@ using System.IO.Packaging;
 using System.Linq;
 using System.Xml;
 using DocumentFormat.OpenXml;
+using XLibur.Excel.IO.Packaging;
 
 namespace XLibur.Excel.IO;
 
@@ -102,14 +103,13 @@ internal static class DocumentPropertiesReader
                 if (reader.NodeType != XmlNodeType.Element)
                     return false;
 
-                if (reader.NamespaceURI != ExtendedPropertiesNamespace)
-                    reader.Skip();
-                else if (reader.LocalName == "Company" && company is null)
+                var isExtendedProperty = reader.NamespaceURI == ExtendedPropertiesNamespace;
+                if (isExtendedProperty && reader.LocalName == "Company" && company is null)
                     company = reader.ReadElementContentAsString();
-                else if (reader.LocalName == "Manager" && manager is null)
+                else if (isExtendedProperty && reader.LocalName == "Manager" && manager is null)
                     manager = reader.ReadElementContentAsString();
-                else
-                    reader.Skip();
+                else if (!TrySkip(reader))
+                    return false;
             }
         }
 
@@ -122,6 +122,30 @@ internal static class DocumentPropertiesReader
             properties.Company = company;
         if (manager is not null)
             properties.Manager = manager;
+        return true;
+    }
+
+    /// <summary>
+    /// Skips the element the reader is on, as <see cref="XmlReader.Skip"/> does. Returns false when
+    /// an element inside it nests deeper than a part may (<see cref="PartDepthGuard"/>).
+    /// </summary>
+    /// <remarks>
+    /// Every save of the model loads this part through the SDK. Refused here, the part goes to the
+    /// load that reads it through the SDK now, which says what is wrong with it, and not to a save.
+    /// </remarks>
+    private static bool TrySkip(XmlReader reader)
+    {
+        var depth = reader.Depth;
+        if (!reader.IsEmptyElement)
+        {
+            while (reader.Read() && reader.Depth > depth)
+            {
+                if (PartDepthGuard.IsTooDeep(reader))
+                    return false;
+            }
+        }
+
+        reader.Read();
         return true;
     }
 

@@ -12,6 +12,7 @@ using System.Xml;
 using XLibur.Excel;
 using XLibur.Excel.IO;
 using XLibur.Excel.IO.Encryption;
+using XLibur.Excel.IO.Packaging;
 using XLibur.Tests.Utils;
 
 namespace XLibur.Tests.Excel.Loading;
@@ -145,6 +146,21 @@ public class DeepPartLoadingTests
 
         await Assert.That(loaded.Worksheets.Count).IsEqualTo(2);
         await Assert.That(() => new XLWorkbook(new ForwardOnlyStream(pastLimit))).Throws<PartStructureException>();
+    }
+
+    /// <summary>
+    /// The check does not read a part shorter than the shortest that can nest past the limit. That
+    /// length is safe only while no shorter part does.
+    /// </summary>
+    [Test]
+    public async Task No_part_nested_past_the_limit_is_shorter_than_the_check_takes_it_to_be()
+    {
+        var shortest = Encoding.UTF8.GetBytes(
+            string.Concat(Enumerable.Repeat("<a>", Limit)) + "<a/>" + string.Concat(Enumerable.Repeat("</a>", Limit)));
+
+        await Assert.That(shortest.Length).IsEqualTo(PartDepthGuard.ShortestDeepPart);
+        await Assert.That(() => PartDepthGuard.Check(new MemoryStream(shortest), "/part.xml"))
+            .Throws<PartStructureException>();
     }
 
     /// <summary>
