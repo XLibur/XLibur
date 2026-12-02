@@ -42,6 +42,14 @@ public partial class XLWorkbook
         LoadSheets(file);
     }
 
+    private void LoadSheets(Stream stream)
+    {
+        if (TryLoadFromReadOnlyPackage(stream))
+            return;
+
+        LoadPackage(() => Checked(SpreadsheetDocument.Open(stream, false)));
+    }
+
     /// <summary>
     /// Opens a file as the SDK opens one to read it, so a caller sees the same sharing rules. The
     /// SDK is given this stream, never the path: from a path it rewrites a relationship target that
@@ -50,14 +58,6 @@ public partial class XLWorkbook
     /// </summary>
     private static FileStream OpenToRead(string fileName) =>
         File.Open(fileName, FileMode.Open, FileAccess.Read, FileShare.Read);
-
-    private void LoadSheets(Stream stream)
-    {
-        if (TryLoadFromReadOnlyPackage(stream))
-            return;
-
-        LoadPackage(() => Checked(SpreadsheetDocument.Open(stream, false)));
-    }
 
     /// <summary>
     /// Loads from a package opened directly rather than through the SDK's read-only open, which
