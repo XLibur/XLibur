@@ -34,8 +34,9 @@ internal static class PartDepthGuard
     /// The deepest an element may sit, counting the root of the part as 1.
     /// </summary>
     /// <remarks>
-    /// A thread with a 256 KB stack overflows at about 300 levels, and 128 use about a quarter of
-    /// it. The deepest part in 1,462 real workbooks nests 16 levels.
+    /// A thread with a 256 KB stack overflows at about 274 levels on .NET 8 and about 300 on
+    /// .NET 10, measured with a part that closes no element. The deepest part in 1,462 real
+    /// workbooks nests 16 levels.
     /// </remarks>
     internal const int MaxDepth = 128;
 
@@ -44,12 +45,12 @@ internal static class PartDepthGuard
     /// shorter part needs no check.
     /// </summary>
     /// <remarks>
-    /// An element around another takes a start tag and an end tag, seven bytes at the least in any
-    /// encoding (<c>&lt;a&gt;&lt;/a&gt;</c>), and the innermost takes four (<c>&lt;a/&gt;</c>). The
-    /// package relationships and the core properties are usually shorter. A save that writes only
-    /// the core properties reads both, and a reader over each added 12 KB to it.
+    /// A part nests deeper than <see cref="MaxDepth"/> only when one more element than that is
+    /// open at once, and no element opens in fewer than three bytes in any encoding
+    /// (<c>&lt;a&gt;</c>). End tags do not count: a reader that recurses goes down a level at each
+    /// start tag, before it finds that the part ends without them.
     /// </remarks>
-    internal const int ShortestDeepPart = (7 * MaxDepth) + 4;
+    internal const int ShortestDeepPart = 3 * (MaxDepth + 1);
 
     /// <summary>
     /// Reads <paramref name="xml"/> to its end and throws <see cref="PartStructureException"/> when
