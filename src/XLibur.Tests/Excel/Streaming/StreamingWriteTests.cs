@@ -7,6 +7,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Validation;
 using XLibur.Excel;
 using XLibur.Excel.Streaming;
+using XLibur.Tests.Utils;
 
 namespace XLibur.Tests.Excel.Streaming;
 
@@ -315,6 +316,28 @@ public class StreamingWriteTests
         await Assert.That(ws.Cell("B5").IsEmpty()).IsTrue();
         await Assert.That(ws.Cell("D5").GetString()).IsEqualTo("d");
         await Assert.That(ws.Cell("J5").GetString()).IsEqualTo("j");
+    }
+
+    /// <summary>
+    /// A row past the sheet's last row is not refused yet (#1094), and is written as it always was:
+    /// the row with all its digits, its cells' references with only the last seven.
+    /// </summary>
+    [Test]
+    public async Task ARowNumberOfMoreThanSevenDigitsIsWrittenAsItAlwaysWas()
+    {
+        using var ms = new MemoryStream();
+        using (var wb = XLStreamingWorkbook.Create(ms))
+        {
+            var sheet = wb.AddWorksheet("Far");
+            sheet.AppendRow(1);
+            sheet.SkipRows(12_345_676);
+            sheet.AppendRow(2, 3);
+            wb.Finish();
+        }
+
+        await Assert.That(ms.Sheet1Xml()).Contains(
+            "<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
+            + "<row r=\"12345678\"><c r=\"A2345678\"><v>2</v></c><c r=\"B2345678\"><v>3</v></c></row></sheetData>");
     }
 
     [Test]
