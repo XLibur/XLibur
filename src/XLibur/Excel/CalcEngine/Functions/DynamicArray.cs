@@ -583,14 +583,28 @@ internal static class DynamicArray
         if (sortIndex < 1 || sortIndex > width)
             return XLError.IncompatibleValue;
 
-        var key = sortIndex - 1;
+        var keys = ReadColumn(source, sortIndex - 1);
         var comparer = ScalarValueComparer.SortIgnoreCase;
         // OrderBy is a stable sort, so equal keys keep their original order (Excel behaviour).
         var order = Enumerable.Range(0, source.Height)
-            .OrderBy(r => r, Comparer<int>.Create((a, b) => sortOrder * comparer.Compare(source[a, key], source[b, key])))
+            .OrderBy(r => r, Comparer<int>.Create((a, b) => sortOrder * comparer.Compare(keys[a], keys[b])))
             .ToList();
 
         return Orient(BuildRows(source, order), byColumn);
+    }
+
+    /// <summary>
+    /// The values of one column, read before a sort compares them. Reading a cell can calculate it
+    /// and fail with a cycle, and a sort wraps an exception from its comparer in an
+    /// <see cref="InvalidOperationException"/> that no entry point recognises (#1096).
+    /// </summary>
+    private static ScalarValue[] ReadColumn(Array source, int column)
+    {
+        var values = new ScalarValue[source.Height];
+        for (var row = 0; row < values.Length; row++)
+            values[row] = source[row, column];
+
+        return values;
     }
 
     /// <summary>
@@ -628,9 +642,10 @@ internal static class DynamicArray
         if (!TryParseSortKeys(ctx, args, height, out var keys, out var keysError))
             return keysError;
 
+        var columns = keys.ConvertAll(k => (Values: ReadColumn(k.By, 0), k.Order));
         var comparer = ScalarValueComparer.SortIgnoreCase;
         var indices = Enumerable.Range(0, height)
-            .OrderBy(r => r, Comparer<int>.Create((a, b) => CompareBySortKeys(keys, comparer, a, b)))
+            .OrderBy(r => r, Comparer<int>.Create((a, b) => CompareBySortKeys(columns, comparer, a, b)))
             .ToList();
 
         return BuildRows(array, indices);
@@ -695,11 +710,11 @@ internal static class DynamicArray
     }
 
     /// <summary>Compare two rows by each SORTBY key in turn; the first key that differs decides.</summary>
-    private static int CompareBySortKeys(List<(Array By, int Order)> keys, ScalarValueComparer comparer, int a, int b)
+    private static int CompareBySortKeys(List<(ScalarValue[] Values, int Order)> keys, ScalarValueComparer comparer, int a, int b)
     {
-        foreach (var (by, order) in keys)
+        foreach (var (values, order) in keys)
         {
-            var cmp = order * comparer.Compare(by[a, 0], by[b, 0]);
+            var cmp = order * comparer.Compare(values[a], values[b]);
             if (cmp != 0)
                 return cmp;
         }
