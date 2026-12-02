@@ -58,9 +58,8 @@ internal static class CalculationChainPartWriter
 
     private static void AppendArrayFormulaCell(CalculationChain calculationChain, XLCell c, XLWorksheet worksheet)
     {
-        c.FormulaReference ??= c.AsRange().RangeAddress;
-
-        if (!c.FormulaReference.FirstAddress.Equals(c.Address))
+        var reference = c.FormulaReference!;
+        if (!reference.FirstAddress.Equals(c.Address))
             return;
 
         calculationChain.AppendChild(new CalculationCell
@@ -70,7 +69,7 @@ internal static class CalculationChainPartWriter
             Array = true
         });
 
-        foreach (var childCell in worksheet.Range(c.FormulaReference).Cells())
+        foreach (var childCell in worksheet.Range(reference).Cells())
         {
             calculationChain.AppendChild(new CalculationCell
             {

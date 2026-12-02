@@ -502,4 +502,43 @@ public class ArrayFormulaTests
 
         await Assert.That(() => wb.SaveAs(ms, validate: false)).ThrowsNothing();
     }
+
+    [Test]
+    public async Task OneCellArrayFormulaAtA1SurvivesSaveAndReload()
+    {
+        using var ms = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("S");
+            ws.Cell("B1").Value = 3;
+            ws.Range("A1:A1").FormulaArrayA1 = "B1*2";
+
+            await Assert.That(ws.Cell("A1").Value).IsEqualTo(6);
+
+            wb.SaveAs(ms);
+        }
+
+        ms.Position = 0;
+        using (var wb = new XLWorkbook(ms))
+        {
+            var a1 = wb.Worksheet("S").Cell("A1");
+            await Assert.That(a1.HasArrayFormula).IsTrue();
+            await Assert.That(a1.FormulaA1).IsEqualTo("B1*2");
+            await Assert.That(a1.FormulaReference?.ToStringRelative()).IsEqualTo("A1:A1");
+            await Assert.That(a1.Value).IsEqualTo(6);
+        }
+    }
+
+    [Test]
+    public async Task ArrayFormulaCanCoverOneCellArrayFormulaAtA1()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("S");
+        ws.Range("A1:A1").FormulaArrayA1 = "1";
+
+        ws.Range("A1:B2").FormulaArrayA1 = "2";
+
+        await Assert.That(ws.Cell("A1").FormulaReference?.ToStringRelative()).IsEqualTo("A1:B2");
+        await Assert.That(ws.Cell("B2").Value).IsEqualTo(2);
+    }
 }
