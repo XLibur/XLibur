@@ -4,12 +4,12 @@ using System.IO;
 namespace XLibur.Excel.IO.Packaging;
 
 /// <summary>
-/// The stream of a part, which checks the whole part with <see cref="PartDepthGuard.Check"/>
-/// before the first read from it.
+/// The stream of a part, which checks the whole part with
+/// <see cref="PartDepthGuard.Check(Stream, string)"/> before the first read from it.
 /// </summary>
 /// <remarks>
 /// The check waits for the first read so that a reader that does not recurse can decline it
-/// (<see cref="PartDepthGuard.TakeUnchecked"/>), and so that a stream opened only to be asked its
+/// (<see cref="PartDepthGuard.OpenUnchecked"/>), and so that a stream opened only to be asked its
 /// length costs nothing.
 /// </remarks>
 internal sealed class DepthCheckedStream : Stream
@@ -37,7 +37,8 @@ internal sealed class DepthCheckedStream : Stream
 
     internal void SkipCheck() => _pending = false;
 
-    private void CheckOnce()
+    /// <summary>Checks the part, unless it is checked already or the check was declined.</summary>
+    internal void CheckNow()
     {
         if (!_pending)
             return;
@@ -63,15 +64,10 @@ internal sealed class DepthCheckedStream : Stream
         _passed();
     }
 
-    /// <summary>
-    /// Is the part shorter than <see cref="PartDepthGuard.ShortestDeepPart"/>? Read to find out:
-    /// the length a zip archive declares for an entry is not the length its stream runs to.
-    /// </summary>
     private static bool EndsBeforeItCanBeDeep(Func<Stream> open)
     {
         using var part = open();
-        Span<byte> start = stackalloc byte[PartDepthGuard.ShortestDeepPart];
-        return part.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) < start.Length;
+        return PartDepthGuard.EndsBeforeItCanBeDeep(part);
     }
 
     public override bool CanRead => _inner.CanRead;
@@ -90,13 +86,13 @@ internal sealed class DepthCheckedStream : Stream
 
     public override int Read(byte[] buffer, int offset, int count)
     {
-        CheckOnce();
+        CheckNow();
         return _inner.Read(buffer, offset, count);
     }
 
     public override int Read(Span<byte> buffer)
     {
-        CheckOnce();
+        CheckNow();
         return _inner.Read(buffer);
     }
 

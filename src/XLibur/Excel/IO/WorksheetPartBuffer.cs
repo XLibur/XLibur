@@ -60,7 +60,7 @@ internal sealed class WorksheetPartBuffer : IDisposable
     {
         // Unchecked: the cells go to readers that do not recurse, and the markup around them to the
         // SDK only as CheckedMarkup, or as bytes a save copies.
-        using var stream = PartDepthGuard.TakeUnchecked(worksheetPart.GetStream(FileMode.Open, FileAccess.Read));
+        using var stream = PartDepthGuard.OpenUnchecked(worksheetPart);
 
         long declaredLength;
         try

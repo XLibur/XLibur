@@ -266,14 +266,14 @@ public class DeepPartLoadingTests
     }
 
     /// <summary>
-    /// The SDK turns a template file into a workbook by copying its workbook part. That part is
-    /// checked like any other.
+    /// The SDK turns a template file into a workbook by copying its workbook part, under a name of
+    /// its own (<c>/xl/workbook2.xml</c>). The copy is checked like any other part.
     /// </summary>
     [Test]
     public async Task A_template_file_has_its_parts_checked()
     {
         var atLimit = AsTemplateFile(DeepPackage("workbook (#1088)", Limit, out _));
-        var pastLimit = AsTemplateFile(DeepPackage("workbook (#1088)", Limit + 1, out var partName));
+        var pastLimit = AsTemplateFile(DeepPackage("workbook (#1088)", Limit + 1, out _));
         using var file = new TemporaryFile(
             Path.ChangeExtension(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), "xltx"));
 
@@ -283,7 +283,7 @@ public class DeepPartLoadingTests
 
         File.WriteAllBytes(file.Path, pastLimit);
         await Assert.That(() => XLWorkbook.OpenFromTemplate(file.Path))
-            .Throws<PartStructureException>().WithMessageContaining($"'{partName}'");
+            .Throws<PartStructureException>().WithMessageContaining("'/xl/workbook");
     }
 
     private static byte[] AsTemplateFile(byte[] package) =>

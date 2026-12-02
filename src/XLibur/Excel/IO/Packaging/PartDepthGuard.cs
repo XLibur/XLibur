@@ -1,6 +1,8 @@
+using System;
+using System.Collections.Generic;
 using System.IO;
-using System.IO.Compression;
 using System.Xml;
+using DocumentFormat.OpenXml.Packaging;
 
 namespace XLibur.Excel.IO.Packaging;
 
@@ -16,13 +18,14 @@ namespace XLibur.Excel.IO.Packaging;
 /// <item>A package XLibur opens to read: <see cref="DepthGuardedPackage"/>, from the moment the
 /// package is given to the SDK.</item>
 /// <item>The package a save edits: <see cref="XLZipPackagePart"/>.</item>
-/// <item>A package the SDK opens itself, which gives no stream to check: <see cref="CheckArchive(Stream)"/>,
-/// before it is opened.</item>
+/// <item>A package the SDK opens itself, which gives no stream to guard: <see cref="CheckAllParts"/>,
+/// once it is open and before anything is read from it.</item>
 /// </list>
 /// <para>
-/// The check costs a pass over the part, so a reader that does not recurse may take a part
-/// unchecked (<see cref="TakeUnchecked"/>). Markup such a reader cuts out of the part and hands
-/// to the SDK is checked on the way: <see cref="CheckedMarkup"/>.
+/// The check costs a pass over the part, so the parts that only readers which do not recurse read
+/// are left to those readers (<see cref="IsLeftToItsReader"/>), however the package was opened.
+/// Markup such a reader hands to the SDK is checked on the way: <see cref="CheckedMarkup"/> for
+/// what it cuts out of the part, <see cref="Check(OpenXmlPart)"/> for the whole of it.
 /// </para>
 /// </remarks>
 internal static class PartDepthGuard
@@ -81,69 +84,106 @@ internal static class PartDepthGuard
         reader.Depth >= MaxDepth && reader.NodeType == XmlNodeType.Element;
 
     /// <summary>
-    /// Lets the reader of <paramref name="part"/> have the part without the check. Only for a
-    /// reader that does not recurse, and that hands no markup of the part to one that does unless
-    /// it is <see cref="CheckedMarkup"/>.
+    /// Is <paramref name="part"/> one that only readers which do not recurse read? No open checks
+    /// such a part: its reader takes it with <see cref="OpenUnchecked"/>.
     /// </summary>
     /// <remarks>
-    /// Called by the two readers that split a worksheet part around its cells
-    /// (<see cref="WorksheetPartBuffer"/> and <see cref="PartWithoutSheetDataReader"/>) and by
-    /// <see cref="SharedStringReader"/>. The cells and the shared strings are most of the bytes of
-    /// a workbook: a check of every part, cells included, cost a load 47%, and a check of the
-    /// shared strings 6%.
+    /// The cells of a worksheet and the shared strings are most of the bytes of a workbook: a check
+    /// of every part, cells included, cost a load 47%, and a check of the shared strings 6%.
+    /// <list type="bullet">
+    /// <item>A worksheet is read by the load of its cells, which hands the SDK the markup around
+    /// them as <see cref="CheckedMarkup"/>, or the whole part after <see cref="Check(OpenXmlPart)"/>.</item>
+    /// <item>The shared strings are read by <see cref="SharedStringReader"/>, which builds nothing
+    /// deeper than a run, its properties and one of them.</item>
+    /// </list>
     /// </remarks>
-    /// <param name="part">The stream of a part, not yet read from.</param>
-    /// <returns><paramref name="part"/>.</returns>
-    internal static Stream TakeUnchecked(Stream part)
+    internal static bool IsLeftToItsReader(OpenXmlPart part) => part is WorksheetPart or SharedStringTablePart;
+
+    /// <summary>
+    /// Opens <paramref name="part"/> for its reader without the check. Only for a part that
+    /// <see cref="IsLeftToItsReader"/>.
+    /// </summary>
+    internal static Stream OpenUnchecked(OpenXmlPart part)
     {
-        (part as DepthCheckedStream)?.SkipCheck();
-        return part;
+        if (!IsLeftToItsReader(part))
+            throw new ArgumentException($"The part '{part.Uri}' is not one that is left unchecked.", nameof(part));
+
+        var stream = OpenRead(part);
+        (stream as DepthCheckedStream)?.SkipCheck();
+        return stream;
     }
 
     /// <summary>
-    /// Checks every entry of the zip archive in <paramref name="package"/>, and leaves the stream
-    /// where it was. For a package the SDK is about to open itself.
+    /// Checks the whole of <paramref name="part"/> now, whichever way its package was opened.
     /// </summary>
-    internal static void CheckArchive(Stream package)
+    internal static void Check(OpenXmlPart part)
     {
-        // A stream that cannot seek was read to its end by the open that came before this one.
-        if (!package.CanSeek)
-            return;
-
-        var position = package.Position;
-        try
+        using var stream = OpenRead(part);
+        if (stream is DepthCheckedStream guarded)
         {
-            using var archive = new ZipArchive(package, ZipArchiveMode.Read, leaveOpen: true);
-            foreach (var entry in archive.Entries)
-                CheckEntry(entry);
+            guarded.CheckNow();
         }
-        catch (InvalidDataException)
+        else if (stream.CanSeek)
         {
-            // Not a zip archive: the SDK says so when it opens it.
+            if (stream.Length >= ShortestDeepPart)
+                Check(stream, part.Uri.OriginalString);
         }
-        finally
+        else if (!EndsBeforeItCanBeDeep(stream))
         {
-            package.Position = position;
+            using var again = OpenRead(part);
+            Check(again, part.Uri.OriginalString);
         }
     }
 
-    /// <summary>As <see cref="CheckArchive(Stream)"/>, for a package in a file.</summary>
-    internal static void CheckArchive(string file)
+    /// <summary>
+    /// Checks every part of <paramref name="document"/> that a reader can reach, but those that
+    /// <see cref="IsLeftToItsReader"/>. For a package the SDK opened itself.
+    /// </summary>
+    /// <remarks>
+    /// The parts are those the SDK reached by a relationship, so they are the ones a reader can
+    /// ask it for, each of the type that decides who reads it. An entry of the archive that no
+    /// part relates to is not opened, here or by any reader.
+    /// </remarks>
+    internal static void CheckAllParts(OpenXmlPackage document)
     {
-        using var stream = File.Open(file, FileMode.Open, FileAccess.Read, FileShare.Read);
-        CheckArchive(stream);
+        // Not by recursion: a package decides how long its chain of parts is.
+        var seen = new HashSet<OpenXmlPart>();
+        var containers = new Stack<OpenXmlPartContainer>();
+        containers.Push(document);
+        while (containers.TryPop(out var container))
+        {
+            foreach (var related in container.Parts)
+            {
+                var part = related.OpenXmlPart;
+                if (!seen.Add(part))
+                    continue;
+
+                containers.Push(part);
+                if (IsLeftToItsReader(part))
+                    continue;
+
+                try
+                {
+                    Check(part);
+                }
+                catch (InvalidDataException)
+                {
+                    // A part that cannot be inflated: whoever reads it gets the same error.
+                }
+            }
+        }
     }
 
-    private static void CheckEntry(ZipArchiveEntry entry)
+    /// <summary>
+    /// Is the part shorter than <see cref="ShortestDeepPart"/>? Read to find out: the length a zip
+    /// archive declares for an entry is not the length its stream runs to.
+    /// </summary>
+    /// <param name="part">A stream of the part, at its start. Read from.</param>
+    internal static bool EndsBeforeItCanBeDeep(Stream part)
     {
-        try
-        {
-            using var stream = entry.Open();
-            Check(stream, "/" + entry.FullName);
-        }
-        catch (InvalidDataException)
-        {
-            // An entry that cannot be inflated: whoever reads it gets the same error.
-        }
+        Span<byte> start = stackalloc byte[ShortestDeepPart];
+        return part.ReadAtLeast(start, start.Length, throwOnEndOfStream: false) < start.Length;
     }
+
+    private static Stream OpenRead(OpenXmlPart part) => part.GetStream(FileMode.Open, FileAccess.Read);
 }

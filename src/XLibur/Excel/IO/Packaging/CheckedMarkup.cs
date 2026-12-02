@@ -3,9 +3,9 @@ using System.IO;
 namespace XLibur.Excel.IO.Packaging;
 
 /// <summary>
-/// Markup cut out of a part that was taken unchecked (<see cref="PartDepthGuard.TakeUnchecked"/>),
-/// and has passed <see cref="PartDepthGuard.Check"/> since. The only form in which such markup
-/// reaches a reader of the SDK.
+/// Markup cut out of a part that was taken unchecked (<see cref="PartDepthGuard.OpenUnchecked"/>),
+/// and has passed <see cref="PartDepthGuard.Check(Stream, string)"/> since. The only form in which
+/// such markup reaches a reader of the SDK.
 /// </summary>
 internal sealed class CheckedMarkup
 {

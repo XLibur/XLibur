@@ -45,8 +45,7 @@ public partial class XLWorkbook
                 return;
         }
 
-        PartDepthGuard.CheckArchive(fileName);
-        LoadPackage(() => SpreadsheetDocument.Open(fileName, false));
+        LoadPackage(() => Checked(SpreadsheetDocument.Open(fileName, false)));
     }
 
     private void LoadSheets(Stream stream)
@@ -54,8 +53,7 @@ public partial class XLWorkbook
         if (TryLoadFromReadOnlyPackage(stream))
             return;
 
-        PartDepthGuard.CheckArchive(stream);
-        LoadPackage(() => SpreadsheetDocument.Open(stream, false));
+        LoadPackage(() => Checked(SpreadsheetDocument.Open(stream, false)));
     }
 
     /// <summary>
@@ -84,6 +82,26 @@ public partial class XLWorkbook
     /// </summary>
     private static SpreadsheetDocument OpenGuarded(System.IO.Packaging.Package package) =>
         SpreadsheetDocument.Open(new DepthGuardedPackage(package));
+
+    /// <summary>
+    /// Checks a document the SDK opened from a package of its own, which gives no stream to guard:
+    /// every part a reader can reach, now, but those left to their readers
+    /// (<see cref="PartDepthGuard.CheckAllParts"/>). Until here the SDK has read the relationships
+    /// and copied parts as bytes, and has loaded none.
+    /// </summary>
+    private static SpreadsheetDocument Checked(SpreadsheetDocument document)
+    {
+        try
+        {
+            PartDepthGuard.CheckAllParts(document);
+            return document;
+        }
+        catch
+        {
+            document.Dispose();
+            throw;
+        }
+    }
 
     /// <summary>
     /// Open a package and load it, converting the package reader's own exception types into
@@ -133,10 +151,9 @@ public partial class XLWorkbook
 
     private static SpreadsheetDocument CreateFromTemplate(string fileName)
     {
-        PartDepthGuard.CheckArchive(fileName);
         try
         {
-            return SpreadsheetDocument.CreateFromTemplate(fileName);
+            return Checked(SpreadsheetDocument.CreateFromTemplate(fileName));
         }
         catch (OpenXmlPackageException) when (BinaryWorkbook.IsBinaryWorkbook(fileName))
         {
@@ -632,7 +649,7 @@ public partial class XLWorkbook
         // is ~4x faster and allocates ~5x less than materializing every cell through the SDK
         // reader's object model. Structural elements such as <cols> are parsed here (before pass 2
         // runs), so column styles are already available when cells resolve their inherited style.
-        using (var reader = new OpenXmlPartReader(worksheetPart))
+        using (var reader = OpenWholePartReader(worksheetPart))
         {
             var elementState = default(WorksheetElementState);
             LoadStructuralElements(reader, in elementContext, ref elementState, StructuralElements.All);
@@ -686,13 +703,13 @@ public partial class XLWorkbook
         in WorksheetElementContext elementContext,
         LoadedCellContext cells)
     {
-        using var stream = elementContext.Part.GetStream(FileMode.Open, FileAccess.Read);
+        // Unchecked: the cells go to a reader that does not recurse, and the markup around them to
+        // the SDK as CheckedMarkup.
+        using var stream = PartDepthGuard.OpenUnchecked(elementContext.Part);
         if (!IsTooLargeToBuffer(stream))
             return false;
 
-        // Unchecked: the cells go to a reader that does not recurse, and the markup around them to
-        // the SDK as CheckedMarkup.
-        using var part = PartWithoutSheetDataReader.TryOpen(PartDepthGuard.TakeUnchecked(stream), out var prefix);
+        using var part = PartWithoutSheetDataReader.TryOpen(stream, out var prefix);
         if (part is null)
             return false;
 
@@ -785,7 +802,7 @@ public partial class XLWorkbook
         var withoutSheetData = readWithoutSheetData();
         using (var reader = withoutSheetData is { } markupAfterCells
                    ? OpenMarkupReader(markupAfterCells, worksheetPart)
-                   : new OpenXmlPartReader(worksheetPart))
+                   : OpenWholePartReader(worksheetPart))
         {
             LoadStructuralElements(reader, in elementContext, ref elementState, StructuralElements.AfterCells);
         }
@@ -796,6 +813,16 @@ public partial class XLWorkbook
 
     private static OpenXmlPartReader OpenMarkupReader(CheckedMarkup markup, WorksheetPart worksheetPart) =>
         new(markup.OpenRead(), worksheetPart.Features, new OpenXmlPartReaderOptions { CloseStream = true });
+
+    /// <summary>
+    /// Opens the SDK's reader over a worksheet part whose cells could not be cut out of it. The SDK
+    /// loads the elements around the cells from the part itself, so the whole part is checked first.
+    /// </summary>
+    private static OpenXmlPartReader OpenWholePartReader(WorksheetPart worksheetPart)
+    {
+        PartDepthGuard.Check(worksheetPart);
+        return new OpenXmlPartReader(worksheetPart);
+    }
 
     /// <summary>Which of a worksheet's structural elements <see cref="LoadStructuralElements"/> loads.</summary>
     private enum StructuralElements
