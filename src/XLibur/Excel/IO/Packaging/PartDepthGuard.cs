@@ -79,6 +79,28 @@ internal static class PartDepthGuard
         }
     }
 
+    /// <summary>
+    /// Checks the whole of <paramref name="part"/> now, whichever way its package was opened.
+    /// </summary>
+    internal static void Check(OpenXmlPart part)
+    {
+        using var stream = OpenRead(part);
+        if (stream is DepthCheckedStream guarded)
+        {
+            guarded.CheckNow();
+        }
+        else if (stream.CanSeek)
+        {
+            if (stream.Length >= ShortestDeepPart)
+                Check(stream, part.Uri.OriginalString);
+        }
+        else if (!EndsBeforeItCanBeDeep(stream))
+        {
+            using var again = OpenRead(part);
+            Check(again, part.Uri.OriginalString);
+        }
+    }
+
     /// <summary>Is the reader on an element deeper than <see cref="MaxDepth"/>?</summary>
     internal static bool IsTooDeep(XmlReader reader) =>
         reader.Depth >= MaxDepth && reader.NodeType == XmlNodeType.Element;
@@ -111,28 +133,6 @@ internal static class PartDepthGuard
         var stream = OpenRead(part);
         (stream as DepthCheckedStream)?.SkipCheck();
         return stream;
-    }
-
-    /// <summary>
-    /// Checks the whole of <paramref name="part"/> now, whichever way its package was opened.
-    /// </summary>
-    internal static void Check(OpenXmlPart part)
-    {
-        using var stream = OpenRead(part);
-        if (stream is DepthCheckedStream guarded)
-        {
-            guarded.CheckNow();
-        }
-        else if (stream.CanSeek)
-        {
-            if (stream.Length >= ShortestDeepPart)
-                Check(stream, part.Uri.OriginalString);
-        }
-        else if (!EndsBeforeItCanBeDeep(stream))
-        {
-            using var again = OpenRead(part);
-            Check(again, part.Uri.OriginalString);
-        }
     }
 
     /// <summary>
