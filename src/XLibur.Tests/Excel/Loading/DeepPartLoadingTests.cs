@@ -156,13 +156,94 @@ public class DeepPartLoadingTests
     [Test]
     public async Task No_part_nested_past_the_limit_is_shorter_than_the_check_takes_it_to_be()
     {
-        var shortest = Encoding.UTF8.GetBytes(
-            string.Concat(Enumerable.Repeat("<a>", Limit)) + "<a/>" + string.Concat(Enumerable.Repeat("</a>", Limit)));
+        var shortest = Encoding.UTF8.GetBytes(string.Concat(Enumerable.Repeat("<a>", Limit + 1)));
 
         await Assert.That(shortest.Length).IsEqualTo(PartDepthGuard.ShortestDeepPart);
         await Assert.That(() => PartDepthGuard.Check(new MemoryStream(shortest), "/part.xml"))
             .Throws<PartStructureException>();
     }
+
+    /// <summary>
+    /// A level that is never closed takes three bytes, not the seven of one with an end tag. A
+    /// recursive reader goes down every level before it finds that the part ends early, so a part
+    /// of a few hundred bytes takes it past the limit.
+    /// </summary>
+    [Test]
+    [MethodDataSource(nameof(ShortSitesOnEveryOpenPath))]
+    public async Task A_short_part_that_closes_no_element_is_refused_past_the_limit(string site, OpenPath path)
+    {
+        var package = OnPath(path, WithUnclosedLevels(Base.Value, Sites[site].Entry, Limit + 1, out var partName));
+
+        var (atOpen, atFirstUse) = OpenAndUse(package, path);
+
+        var thrown = atOpen ?? atFirstUse;
+        await Assert.That(thrown).IsTypeOf<PartStructureException>();
+        await Assert.That(thrown!.Message).Contains($"'{partName}'");
+    }
+
+    public static IEnumerable<(string Site, OpenPath Path)> ShortSitesOnEveryOpenPath() =>
+        from site in new[] { "styles (#1087)", "comments (#1080)", "extended properties (#1103)" }
+        from path in Enum.GetValues<OpenPath>()
+        select (site, path);
+
+    [Test]
+    public async Task A_short_part_that_closes_no_element_is_refused_in_a_Strict_workbook()
+    {
+        using var fixture = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(StrictWorkbook));
+        using var strict = new MemoryStream();
+        fixture.CopyTo(strict);
+        var package = WithUnclosedLevels(strict.ToArray(), "xl/styles.xml", Limit + 1, out _);
+
+        var (atOpen, atFirstUse) = OpenAndUse(package, OpenPath.Deferred);
+
+        await Assert.That(atOpen ?? atFirstUse).IsTypeOf<PartStructureException>();
+        await Assert.That((atOpen ?? atFirstUse)!.Message).Contains("'/xl/styles.xml'");
+    }
+
+    private const string StrictWorkbook = @"TryToLoad\LO\xlsx\universal-content-strict.xlsx";
+
+    [Test]
+    public async Task A_short_part_that_closes_no_element_is_refused_by_the_save_that_first_reads_it()
+    {
+        var package = WithUnclosedLevels(Base.Value, CalculationChain.Entry, Limit + 1, out var partName);
+        using var wb = new XLWorkbook(new MemoryStream(package));
+        wb.Worksheet("Pivot").Delete();
+
+        await Assert.That(() => wb.SaveAs(new MemoryStream()))
+            .Throws<PartStructureException>().WithMessageContaining($"'{partName}'");
+    }
+
+    /// <summary>
+    /// At the limit the part goes to its reader, which fails it for ending early. It gets there
+    /// on a small stack.
+    /// </summary>
+    [Test]
+    public async Task A_part_that_closes_no_element_at_the_limit_is_left_to_its_reader_on_a_small_stack()
+    {
+        var package = WithUnclosedLevels(Base.Value, "xl/styles.xml", Limit, out _);
+
+        var (atOpen, atFirstUse) = OnSmallStack(() => OpenAndUse(package, OpenPath.Deferred));
+
+        await Assert.That(atOpen).IsNull();
+        await Assert.That(atFirstUse).IsNotNull();
+        await Assert.That(atFirstUse).IsNotTypeOf<PartStructureException>();
+    }
+
+    /// <summary>
+    /// The package with a part cut down to the start tag of its root and elements that open after
+    /// it and never close, as many as put the innermost <paramref name="depth"/> levels down. The
+    /// part is shorter than any that closes that many levels.
+    /// </summary>
+    private static byte[] WithUnclosedLevels(byte[] package, string entryPrefix, int depth, out string partName) =>
+        Rewrite(package, entryPrefix, out partName, encoding: null, xml =>
+        {
+            var root = Regex.Match(xml, @"<\w[^>]*>").Value;
+            var part = root + string.Concat(Enumerable.Repeat("<a>", depth - 1));
+            if (part.Length >= (7 * Limit) + 4)
+                throw new InvalidOperationException($"The part is {part.Length} bytes long, which is not short.");
+
+            return part;
+        });
 
     /// <summary>
     /// Markup that holds an end tag, or the close of an empty element, where a reader takes it for
