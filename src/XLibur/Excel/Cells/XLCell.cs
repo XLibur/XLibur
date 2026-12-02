@@ -1509,8 +1509,10 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             if (Formula is null)
                 return null;
 
+            // A default area is A1:A1. Only a normal formula uses it for "no range": array and data
+            // table formulas always have a range.
             var range = Formula.Range;
-            if (range == default)
+            if (range == default && Formula.Type == FormulaType.Normal)
                 return null;
 
             return XLRangeAddress.FromSheetRange(Worksheet, range);
