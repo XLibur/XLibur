@@ -87,6 +87,35 @@ public class FailedSaveTests
     }
 
     /// <summary>
+    /// A Strict package is written back once, unchanged, before the save edits it. A save that throws
+    /// after that leaves the file as it was all the same.
+    /// </summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_save_of_a_Strict_package_that_throws_leaves_the_destination_as_it_was(bool fromStream)
+    {
+        using var resource = TestHelper.GetStreamFromResource(
+            TestHelper.GetResourcePath(@"TryToLoad\LO\xlsx\universal-content-strict.xlsx"));
+        using var sourceStream = new MemoryStream();
+        resource.CopyTo(sourceStream);
+        var bytes = sourceStream.ToArray();
+        using var source = new TemporaryFile();
+        File.WriteAllBytes(source.Path, bytes);
+
+        using (var wb = fromStream ? new XLWorkbook(sourceStream) : new XLWorkbook(source.Path))
+        {
+            wb.Worksheets.First().Cell("A1").Style.Alignment.Indent = 999;
+            await Assert.That(() => wb.Save(new SaveOptions { ValidatePackage = true }))
+                .ThrowsExactly<InvalidOperationException>();
+        }
+
+        var written = fromStream ? sourceStream.ToArray() : File.ReadAllBytes(source.Path);
+        await Assert.That(written.Length).IsEqualTo(bytes.Length);
+        await Assert.That(written.AsSpan().SequenceEqual(bytes)).IsTrue();
+    }
+
+    /// <summary>
     /// The workbook whose save failed saves once the cause is gone, to the same file or stream: the
     /// failed save may have given the model ids of parts that were never written.
     /// </summary>
