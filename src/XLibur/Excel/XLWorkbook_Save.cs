@@ -222,7 +222,8 @@ public partial class XLWorkbook
     /// <para>
     /// The check costs a package that is not Strict nothing: the SDK asks the same question of every
     /// part when it closes the package, and the parts it loads to answer it stay loaded. A Strict
-    /// package is rewritten one more time, which the SDK already does in full on every close of one.
+    /// package is copied, opened once more, and rewritten one more time, which the SDK already does in
+    /// full on every close of one.
     /// </para>
     /// </remarks>
     private static (XLZipPackage Zip, SpreadsheetDocument Package, MemoryStream? Converted) OpenForEdit(Stream stream,

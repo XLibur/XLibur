@@ -29,7 +29,9 @@ public class FailedSaveTests
         FileAsSamePath,
         FileAsOtherPath,
         FileAsStream,
+        FileAsEmptyStream,
         StreamAsOtherStream,
+        StreamAsEmptyStream,
         StreamAsSameStream,
     }
 
@@ -47,9 +49,10 @@ public class FailedSaveTests
         using var otherStream = new MemoryStream();
         otherStream.Write(CallerBytes);
         otherStream.Position = 0;
+        using var emptyStream = new MemoryStream();
 
         var loadedFromFile = destination is Destination.FileInPlace or Destination.FileAsSamePath
-            or Destination.FileAsOtherPath or Destination.FileAsStream;
+            or Destination.FileAsOtherPath or Destination.FileAsStream or Destination.FileAsEmptyStream;
         using (var wb = loadedFromFile ? new XLWorkbook(source.Path) : new XLWorkbook(sourceStream))
         {
             var options = new SaveOptions { ValidatePackage = failure == Failure.Validation };
@@ -65,6 +68,7 @@ public class FailedSaveTests
                 Destination.FileAsSamePath => () => wb.SaveAs(source.Path, options),
                 Destination.FileAsOtherPath => () => wb.SaveAs(other.Path, options),
                 Destination.StreamAsSameStream => () => wb.SaveAs(sourceStream, options),
+                Destination.FileAsEmptyStream or Destination.StreamAsEmptyStream => () => wb.SaveAs(emptyStream, options),
                 _ => () => wb.SaveAs(otherStream, options),
             };
 
@@ -79,6 +83,7 @@ public class FailedSaveTests
             Destination.FileInPlace or Destination.FileAsSamePath => (File.ReadAllBytes(source.Path), bytes),
             Destination.StreamInPlace or Destination.StreamAsSameStream => (sourceStream.ToArray(), bytes),
             Destination.FileAsOtherPath => (File.ReadAllBytes(other.Path), CallerBytes),
+            Destination.FileAsEmptyStream or Destination.StreamAsEmptyStream => (emptyStream.ToArray(), Array.Empty<byte>()),
             _ => (otherStream.ToArray(), CallerBytes),
         };
 
