@@ -63,7 +63,7 @@ internal static class ReadOnlyPackageOpener
 
     /// <summary>
     /// Whether any relationship part holds an external target the SDK would rewrite: one that is
-    /// empty or does not parse as a relative or absolute URI.
+    /// not <see cref="IsUri"/>.
     /// </summary>
     /// <remarks>
     /// Mirrors <c>PackageUriHandlingExtensions.Update</c> in the SDK, including its lenient reading
@@ -100,11 +100,14 @@ internal static class ReadOnlyPackageOpener
                 continue;
             }
 
-            var target = reader.GetAttribute(TargetAttribute) ?? string.Empty;
-            if (target.Length == 0 || !Uri.TryCreate(target, UriKind.RelativeOrAbsolute, out _))
+            if (!IsUri(reader.GetAttribute(TargetAttribute) ?? string.Empty))
                 return true;
         }
 
         return false;
     }
+
+    /// <summary>Whether the SDK reads an external target as it is, rather than through a stand-in.</summary>
+    internal static bool IsUri(string target) =>
+        target.Length > 0 && Uri.TryCreate(target, UriKind.RelativeOrAbsolute, out _);
 }

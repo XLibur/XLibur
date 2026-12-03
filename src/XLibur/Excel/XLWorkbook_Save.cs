@@ -154,6 +154,7 @@ public partial class XLWorkbook
                 package.CompressionOption = ToCompressionOption(level);
                 CreateParts(package, options);
                 if (options.ValidatePackage) Validate(package);
+                zip.RestoreTargetsOf(package);
             }
         }
         finally
@@ -204,6 +205,7 @@ public partial class XLWorkbook
             return opened;
 
         ConvertStrictDrawingPercentages(opened.Package);
+        opened.Zip.RestoreTargetsOf(opened.Package);
         opened.Package.Dispose();
         opened.Zip.Close();
         return Open(stream, level);

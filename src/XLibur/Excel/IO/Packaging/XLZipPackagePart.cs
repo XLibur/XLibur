@@ -6,9 +6,11 @@
 // and changed for XLibur as the remarks on XLZipPackage describe. See THIRD-PARTY-NOTICES.md.
 
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.IO.Packaging;
+using System.Xml.Linq;
 
 namespace XLibur.Excel.IO.Packaging;
 
@@ -34,6 +36,9 @@ internal sealed class XLZipPackagePart : PackagePart
     /// <summary>Has what the entry holds passed <see cref="PartDepthGuard"/>, or been written by this save?</summary>
     private bool _depthPassed;
 
+    /// <summary>Kept apart from <see cref="PackagePart.Uri"/>, which a closed package refuses.</summary>
+    private readonly bool _isRelationshipPart;
+
     internal XLZipPackagePart(XLZipPackage package, ZipArchiveEntry entry, Uri partUri, string contentType,
         CompressionLevel level, bool isAtLevel)
         : base(package, partUri, contentType, XLZipPackage.ToCompressionOption(level))
@@ -42,6 +47,7 @@ internal sealed class XLZipPackagePart : PackagePart
         _entry = entry;
         _level = level;
         _isAtLevel = isAtLevel;
+        _isRelationshipPart = PackUriHelper.IsRelationshipPartUri(partUri);
     }
 
     protected override Stream? GetStreamCore(FileMode mode, FileAccess access)
@@ -90,6 +96,39 @@ internal sealed class XLZipPackagePart : PackagePart
         _depthPassed
             ? stream
             : new DepthCheckedStream(stream, Uri.OriginalString, openAgain: null, () => _depthPassed = true);
+
+    /// <summary>
+    /// Puts back each external target of a relationship part this save wrote that holds a stand-in
+    /// in <paramref name="targetsByStandIn"/> (<see cref="XLZipPackage.RestoreTargetsOf"/>).
+    /// </summary>
+    internal void RestoreTargets(Dictionary<string, string> targetsByStandIn)
+    {
+        if (_entry is null || !_isAtLevel || !_isRelationshipPart)
+            return;
+
+        XDocument relationships;
+        using (var stream = _entry.Open())
+        using (var reader = PartXmlReader.Create(stream))
+            relationships = XDocument.Load(reader);
+
+        var restored = false;
+        foreach (var relationship in relationships.Root!.Elements())
+        {
+            if (relationship.Attribute("Target") is { } target &&
+                targetsByStandIn.TryGetValue(target.Value, out var original))
+            {
+                target.Value = original;
+                restored = true;
+            }
+        }
+
+        if (!restored)
+            return;
+
+        using var write = _entry.Open();
+        write.SetLength(0);
+        relationships.Save(write, System.Xml.Linq.SaveOptions.DisableFormatting);
+    }
 
     /// <summary>Stores the part at the level of the save if it was only read.</summary>
     internal void StoreAtLevelIfRead()
