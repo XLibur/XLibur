@@ -169,7 +169,7 @@ public partial class XLWorkbook
                 throw new OpenXmlPackageException("Encrypted packages are not supported.");
 
             using var template = SpreadsheetDocument.Open(file, false);
-            var document = template.Clone();
+            var document = template.StrictRelationshipFound ? TransitionalClone(template, file) : template.Clone();
             if (document.DocumentType != SpreadsheetDocumentType.Workbook)
                 document.ChangeDocumentType(SpreadsheetDocumentType.Workbook);
 
@@ -178,6 +178,36 @@ public partial class XLWorkbook
         catch (OpenXmlPackageException) when (BinaryWorkbook.IsBinaryWorkbook(fileName))
         {
             throw BinaryWorkbook.NotSupported();
+        }
+    }
+
+    /// <summary>
+    /// The clone of a Strict template, with its parts written in the Transitional form a save
+    /// writes them in (see <see cref="OpenForEdit"/>).
+    /// </summary>
+    /// <remarks>
+    /// The SDK reads a Strict part in Transitional namespaces only in a package where it found a
+    /// Strict relationship. Its clone has the Transitional relationship types and the parts as the
+    /// file had them, so the SDK refused the clone's workbook part (#1117). Each part is checked
+    /// for depth before the conversion loads it.
+    /// </remarks>
+    private static SpreadsheetDocument TransitionalClone(SpreadsheetDocument template, Stream file)
+    {
+        PartDepthGuard.CheckAllParts(template);
+
+        using var copy = new MemoryStream();
+        file.Position = 0;
+        file.CopyTo(copy);
+
+        var (zip, transitional) = OpenForEdit(copy, System.IO.Compression.CompressionLevel.NoCompression);
+        try
+        {
+            using (transitional)
+                return transitional.Clone();
+        }
+        finally
+        {
+            zip.Close();
         }
     }
 
