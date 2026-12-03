@@ -68,7 +68,11 @@ internal static class PageSetupWriter
             hyperlink = new Hyperlink { Reference = hl.Cell!.Address.ToString(), Id = rId };
             if (hl.Display is not null)
                 hyperlink.Display = hl.Display;
-            worksheetPart.AddHyperlinkRelationship(hl.ExternalAddress!, true, rId);
+            var address = hl.ExternalAddress!;
+            if (address.GetType() != typeof(Uri))
+                context.WroteStandIn = true;
+
+            worksheetPart.AddHyperlinkRelationship(address, true, rId);
             hl.RelId = rId;
         }
         else
