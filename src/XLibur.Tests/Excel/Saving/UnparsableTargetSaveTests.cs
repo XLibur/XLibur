@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using XLibur.Excel;
+using XLibur.Excel.Exceptions;
 using XLibur.Tests.Utils;
 
 namespace XLibur.Tests.Excel.Saving;
@@ -102,6 +103,76 @@ public class UnparsableTargetSaveTests
         }
 
         await Assert.That(ExternalTargets(File.ReadAllBytes(source.Path))).IsEquivalentTo([Unparsable]);
+    }
+
+    public enum Failure
+    {
+        Validation,
+        EmptyTable,
+    }
+
+    /// <summary>
+    /// A save that fails after it opened the package still writes it. The targets must be as read
+    /// all the same: a target written as its stand-in is a URI the next load reads as one, and so lost.
+    /// </summary>
+    [Test]
+    [MatrixDataSource]
+    public async Task A_save_that_fails_writes_the_target_as_it_was_read(Failure failure, Open open)
+    {
+        var bytes = WithHyperlinkAndUnknownRelationship();
+        using var source = new TemporaryFile(TempPath(".xlsx"));
+        File.WriteAllBytes(source.Path, bytes);
+        using var sourceStream = new MemoryStream();
+        sourceStream.Write(bytes);
+
+        using (var wb = open switch
+               {
+                   Open.Lazy => new XLWorkbook(source.Path),
+                   Open.Eager => new XLWorkbook(source.Path, new LoadOptions { EagerLoad = true }),
+                   _ => new XLWorkbook(sourceStream),
+               })
+        {
+            if (failure == Failure.Validation)
+            {
+                wb.Worksheet("S1").Cell("A1").Style.Alignment.Indent = 999;
+                await Assert.That(() => wb.Save(new SaveOptions { ValidatePackage = true }))
+                    .Throws<InvalidOperationException>();
+            }
+            else
+            {
+                wb.Worksheet("S1").Cell("C3").Value = 3;
+                wb.Worksheet("S2").Row(2).Delete();
+                await Assert.That(() => wb.Save()).Throws<EmptyTableException>();
+            }
+        }
+
+        var saved = open == Open.Stream ? sourceStream.ToArray() : File.ReadAllBytes(source.Path);
+
+        await Assert.That(string.Join(" ", ExternalTargets(saved))).IsEqualTo($"{Unparsable} {Unparsable}");
+    }
+
+    /// <summary>
+    /// S1 holds a cell hyperlink and a relationship of a type XLibur does not know, both to
+    /// <see cref="Unparsable"/>; S2 holds a table of one data row.
+    /// </summary>
+    private static byte[] WithHyperlinkAndUnknownRelationship()
+    {
+        const string placeholder = "http://example.com/placeholder";
+        var package = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("S1");
+            ws.Cell("A1").Value = "link";
+            ws.Cell("A1").SetHyperlink(new XLHyperlink(new Uri(placeholder)));
+            wb.AddWorksheet("S2").Cell("A1").InsertTable(new[] { new { Name = "a" } });
+            wb.SaveAs(package);
+        }
+
+        return package.RewritePart("xl/worksheets/_rels/sheet1.xml.rels", xml => xml
+            .Replace(placeholder, Unparsable, StringComparison.Ordinal)
+            .Replace("</Relationships>",
+                $"<Relationship Id=\"rIdUnknown\" Type=\"http://example.com/unknown\" Target=\"{Unparsable}\" TargetMode=\"External\"/></Relationships>",
+                StringComparison.Ordinal)).ToArray();
     }
 
     private static string TempPath(string extension) =>
