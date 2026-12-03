@@ -355,6 +355,34 @@ public class LoadingTests
         workbook.SaveAs(tf2.Path);
     }
 
+    /// <summary>A Strict workbook opens as a template as it opens as a workbook (#1117).</summary>
+    [Test]
+    public async Task CanLoadStrictWorkbookFromTemplate()
+    {
+        using var template = new TemporaryFile();
+        using var saved = new TemporaryFile();
+        using (var resource = TestHelper.GetStreamFromResource(
+                   TestHelper.GetResourcePath(@"TryToLoad\LO\xlsx\universal-content-strict.xlsx")))
+        using (var file = File.Create(template.Path))
+            resource.CopyTo(file);
+
+        using var loaded = new XLWorkbook(template.Path);
+        using (var fromTemplate = XLWorkbook.OpenFromTemplate(template.Path))
+        {
+            await Assert.That(fromTemplate.Worksheets.Select(ws => ws.Name))
+                .IsEquivalentTo(loaded.Worksheets.Select(ws => ws.Name));
+            await Assert.That(CellTexts(fromTemplate)).IsEquivalentTo(CellTexts(loaded));
+            fromTemplate.SaveAs(saved.Path);
+        }
+
+        using var reopened = new XLWorkbook(saved.Path);
+        await Assert.That(CellTexts(reopened)).IsEquivalentTo(CellTexts(loaded));
+
+        static List<string> CellTexts(XLWorkbook wb) => wb.Worksheets
+            .SelectMany(ws => ws.CellsUsed().Select(c => $"{ws.Name}!{c.Address}={c.Value}"))
+            .ToList();
+    }
+
     /// <summary>
     /// Excel escapes symbol ' in worksheet title so we have to process this correctly.
     /// </summary>
