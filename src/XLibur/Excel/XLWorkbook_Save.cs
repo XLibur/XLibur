@@ -150,7 +150,8 @@ public partial class XLWorkbook
     private void EditPackage(Stream stream, SpreadsheetDocumentType? spreadsheetDocumentType, SaveOptions options)
     {
         var level = options.CompressionLevel;
-        var (zip, package) = OpenForEdit(stream, level);
+        var (zip, package, converted) = OpenForEdit(stream, level);
+        using var _ = converted;
         try
         {
             if (spreadsheetDocumentType is { } type && package.DocumentType != type)
@@ -175,6 +176,16 @@ public partial class XLWorkbook
         }
 
         zip.Close();
+        if (converted is not null)
+            Overwrite(stream, converted);
+    }
+
+    /// <summary>Replaces what <paramref name="destination"/> holds with <paramref name="package"/>.</summary>
+    private static void Overwrite(Stream destination, MemoryStream package)
+    {
+        destination.Position = 0;
+        package.WriteTo(destination);
+        destination.SetLength(destination.Position);
     }
 
     private static void RemoveVbaProjectOrRefuse(WorkbookPart workbookPart, SaveOptions options)
@@ -197,7 +208,9 @@ public partial class XLWorkbook
 
     /// <summary>
     /// Opens the copy of the loaded package that the save edits. A Strict package is first written
-    /// back once unchanged, so the save edits a package whose relationships are transitional.
+    /// once unchanged, to a copy in memory, so the save edits a package whose relationships are
+    /// transitional. That copy is returned, and the save writes it to <paramref name="stream"/> once
+    /// it succeeded; until then the stream keeps what it held.
     /// </summary>
     /// <remarks>
     /// The SDK reads a Strict relationship type as its transitional counterpart, and remembers each
@@ -212,17 +225,23 @@ public partial class XLWorkbook
     /// package is rewritten one more time, which the SDK already does in full on every close of one.
     /// </para>
     /// </remarks>
-    private static (XLZipPackage Zip, SpreadsheetDocument Package) OpenForEdit(Stream stream, CompressionLevel level)
+    private static (XLZipPackage Zip, SpreadsheetDocument Package, MemoryStream? Converted) OpenForEdit(Stream stream,
+        CompressionLevel level)
     {
         var opened = Open(stream, level);
         if (!opened.Package.StrictRelationshipFound)
-            return opened;
+            return (opened.Zip, opened.Package, null);
 
-        ConvertStrictDrawingPercentages(opened.Package);
-        opened.Zip.RestoreTargetsOf(opened.Package);
-        opened.Package.Dispose();
-        opened.Zip.Close();
-        return Open(stream, level);
+        opened.Zip.Discard();
+        var converted = new MemoryStream();
+        CopyStream(stream, converted);
+        var strict = Open(converted, level);
+        ConvertStrictDrawingPercentages(strict.Package);
+        strict.Zip.RestoreTargetsOf(strict.Package);
+        strict.Package.Dispose();
+        strict.Zip.Close();
+        var (zip, package) = Open(converted, level);
+        return (zip, package, converted);
 
         static (XLZipPackage Zip, SpreadsheetDocument Package) Open(Stream stream, CompressionLevel level)
         {

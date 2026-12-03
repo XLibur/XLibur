@@ -830,9 +830,7 @@ public partial class XLWorkbook : IXLWorkbook
             // Built apart and written only once it is whole, so a save that throws leaves the
             // stream as it was (#1121).
             using var package = BuildPackageInMemory(options, documentType: null);
-            stream.Position = 0;
-            package.WriteTo(stream);
-            stream.SetLength(stream.Position);
+            Overwrite(stream, package);
         }
 
         AdoptOrigin(stream);
