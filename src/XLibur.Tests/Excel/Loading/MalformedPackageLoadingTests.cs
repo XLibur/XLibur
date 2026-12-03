@@ -116,6 +116,21 @@ public class MalformedPackageLoadingTests
         await Assert.That(exception!.InnerException).IsTypeOf<DocumentFormat.OpenXml.Packaging.OpenXmlPackageException>();
     }
 
+    [Test]
+    public async Task An_encrypted_template_is_rejected_rather_than_faulting()
+    {
+        using var file = new TemporaryFile();
+        using (var workbook = new XLWorkbook())
+        {
+            workbook.AddWorksheet().Cell("A1").Value = 1;
+            workbook.SaveAs(file.Path, new SaveOptions { Password = "secret" });
+        }
+
+        var exception = await Assert.That(() => XLWorkbook.OpenFromTemplate(file.Path)).Throws<PartStructureException>();
+
+        await Assert.That(exception!.InnerException).IsTypeOf<DocumentFormat.OpenXml.Packaging.OpenXmlPackageException>();
+    }
+
     private static MemoryStream BuildPackageWithStylesContentTypeOnSheet()
     {
         var package = new MemoryStream();

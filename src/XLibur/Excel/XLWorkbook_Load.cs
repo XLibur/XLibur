@@ -38,14 +38,8 @@ public partial class XLWorkbook
 
     private void LoadSheets(string fileName)
     {
-        // Opened as the SDK would open it for reading, so a caller sees the same sharing rules.
-        using (var file = File.Open(fileName, FileMode.Open, FileAccess.Read, FileShare.Read))
-        {
-            if (TryLoadFromReadOnlyPackage(file))
-                return;
-        }
-
-        LoadPackage(() => Checked(SpreadsheetDocument.Open(fileName, false)));
+        using var file = OpenToRead(fileName);
+        LoadSheets(file);
     }
 
     private void LoadSheets(Stream stream)
@@ -55,6 +49,15 @@ public partial class XLWorkbook
 
         LoadPackage(() => Checked(SpreadsheetDocument.Open(stream, false)));
     }
+
+    /// <summary>
+    /// Opens a file as the SDK opens one to read it, so a caller sees the same sharing rules. The
+    /// SDK is given this stream, never the path: from a path it rewrites a relationship target that
+    /// is no URI in the file itself, which it then holds open for writing (#1110). From a stream it
+    /// cannot write, it rewrites a copy of its own.
+    /// </summary>
+    private static FileStream OpenToRead(string fileName) =>
+        File.Open(fileName, FileMode.Open, FileAccess.Read, FileShare.Read);
 
     /// <summary>
     /// Loads from a package opened directly rather than through the SDK's read-only open, which
@@ -149,11 +152,28 @@ public partial class XLWorkbook
         ResetAllRelIds();
     }
 
+    /// <summary>
+    /// Does what <see cref="SpreadsheetDocument.CreateFromTemplate"/> does, from a stream. That
+    /// method opens the template from its path (see <see cref="OpenToRead"/>), and never disposes
+    /// it, so a file the SDK had rewritten stayed open after the workbook was disposed.
+    /// </summary>
     private static SpreadsheetDocument CreateFromTemplate(string fileName)
     {
         try
         {
-            return Checked(SpreadsheetDocument.CreateFromTemplate(fileName));
+            using var file = OpenToRead(fileName);
+
+            // The SDK refuses an encrypted file it opens from a path with this exception, and one
+            // it is given as a stream with whatever the zip reader makes of it.
+            if (IO.Encryption.EncryptedPackageContainer.IsCompoundFile(file))
+                throw new OpenXmlPackageException("Encrypted packages are not supported.");
+
+            using var template = SpreadsheetDocument.Open(file, false);
+            var document = template.Clone();
+            if (document.DocumentType != SpreadsheetDocumentType.Workbook)
+                document.ChangeDocumentType(SpreadsheetDocumentType.Workbook);
+
+            return Checked(document);
         }
         catch (OpenXmlPackageException) when (BinaryWorkbook.IsBinaryWorkbook(fileName))
         {
