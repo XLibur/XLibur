@@ -99,35 +99,22 @@ internal sealed class XLZipPackagePart : PackagePart
 
     /// <summary>
     /// Puts back each external target of a relationship part this save wrote that holds a stand-in
-    /// in <paramref name="targetsByStandIn"/> (<see cref="XLZipPackage.RestoreTargetsOf"/>).
+    /// in <paramref name="targetsByStandIn"/> (<see cref="StandInTargets"/>).
     /// </summary>
     internal void RestoreTargets(Dictionary<string, string> targetsByStandIn)
     {
         if (_entry is null || !_isAtLevel || !_isRelationshipPart)
             return;
 
-        XDocument relationships;
+        XDocument? restored;
         using (var stream = _entry.Open())
-        using (var reader = PartXmlReader.Create(stream))
-            relationships = XDocument.Load(reader);
+            restored = StandInTargets.Restored(stream, targetsByStandIn);
 
-        var restored = false;
-        foreach (var relationship in relationships.Root!.Elements())
-        {
-            if (relationship.Attribute("Target") is { } target &&
-                targetsByStandIn.TryGetValue(target.Value, out var original))
-            {
-                target.Value = original;
-                restored = true;
-            }
-        }
-
-        if (!restored)
+        if (restored is null)
             return;
 
         using var write = _entry.Open();
-        write.SetLength(0);
-        relationships.Save(write, System.Xml.Linq.SaveOptions.DisableFormatting);
+        StandInTargets.Write(restored, write);
     }
 
     /// <summary>Stores the part at the level of the save if it was only read.</summary>
