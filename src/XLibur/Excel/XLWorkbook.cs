@@ -646,8 +646,11 @@ public partial class XLWorkbook : IXLWorkbook
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
 
+        // Refused before anything touches the file at that path (#1116).
+        var documentType = GetSpreadsheetDocumentType(file);
+
         // As in Save: decided before anything reads the workbook.
-        var loaded = IsGraphLoaded ? null : PackageToKeep(GetSpreadsheetDocumentType(file), options);
+        var loaded = IsGraphLoaded ? null : PackageToKeep(documentType, options);
         if (loaded is null)
             CheckForWorksheetsPresent();
 
@@ -666,7 +669,7 @@ public partial class XLWorkbook : IXLWorkbook
         // with Save is the point — Save puts a file back as it was, SaveAs describes a new one.
         if (!string.IsNullOrEmpty(options.Password))
         {
-            var package = BuildPackageInMemory(options, GetSpreadsheetDocumentType(file));
+            var package = BuildPackageInMemory(options, documentType);
             using (var container = EncryptToBuffer(package, options.Password))
             using (var destination = File.Create(file))
                 container.WriteTo(destination);
@@ -680,12 +683,12 @@ public partial class XLWorkbook : IXLWorkbook
             if (File.Exists(file))
                 File.Delete(file);
 
-            CreatePackage(file, GetSpreadsheetDocumentType(file), options);
+            CreatePackage(file, documentType, options);
         }
         else if (_loadSource == XLLoadSource.File &&
                  string.Compare(_originalFile!.Trim(), file.Trim(), StringComparison.OrdinalIgnoreCase) == 0)
         {
-            CreatePackage(file, GetSpreadsheetDocumentType(file), options);
+            CreatePackage(file, documentType, options);
         }
         else
         {
@@ -818,22 +821,18 @@ public partial class XLWorkbook : IXLWorkbook
                 CopyStream(ms, stream);
             }
         }
-        else if (_loadSource == XLLoadSource.File)
+        else if (_loadSource == XLLoadSource.Stream && _originalStream == stream)
         {
-            using (var fileStream = new FileStream(_originalFile!, FileMode.Open, FileAccess.Read))
-            {
-                CopyStream(fileStream, stream);
-            }
-
             CreatePackage(stream, false, _spreadsheetDocumentType, options);
         }
-        else if (_loadSource == XLLoadSource.Stream)
+        else
         {
-            _originalStream!.Position = 0;
-            if (_originalStream != stream)
-                CopyStream(_originalStream, stream);
-
-            CreatePackage(stream, false, _spreadsheetDocumentType, options);
+            // Built apart and written only once it is whole, so a save that throws leaves the
+            // stream as it was (#1121).
+            using var package = BuildPackageInMemory(options, documentType: null);
+            stream.Position = 0;
+            package.WriteTo(stream);
+            stream.SetLength(stream.Position);
         }
 
         AdoptOrigin(stream);

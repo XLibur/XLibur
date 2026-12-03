@@ -212,6 +212,20 @@ internal sealed class XLZipPackage : Package
     }
 
     /// <summary>
+    /// Lets go of the package without writing anything to the stream, for a save that threw: the
+    /// stream keeps what it held.
+    /// </summary>
+    /// <remarks>
+    /// An archive in <see cref="ZipArchiveMode.Update"/> holds every change in memory and writes the
+    /// stream only when it is disposed, so the archive is left undisposed. Closing the package would
+    /// write it, and could throw an exception of its own over the one the save threw.
+    /// </remarks>
+    internal void Discard()
+    {
+        _asLoaded?.Dispose();
+    }
+
+    /// <summary>
     /// Has the package write back, as it closes, each external target that
     /// <paramref name="document"/> holds through a stand-in (<see cref="StandInTargets"/>). Called
     /// before the document closes.

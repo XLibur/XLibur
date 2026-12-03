@@ -144,7 +144,8 @@ public partial class XLWorkbook
     /// The package is opened through <see cref="XLZipPackage"/> rather than the SDK's own, so that each
     /// part the save writes is stored at <see cref="SaveOptions.CompressionLevel"/>. The SDK's package
     /// applies the level only to parts it creates (#688). The SDK does not close a package it was
-    /// given, so the package is closed here, after the document.
+    /// given, so the package is closed here, after the document. A save that throws closes neither,
+    /// so the stream keeps what it held (#1121).
     /// </remarks>
     private void EditPackage(Stream stream, SpreadsheetDocumentType? spreadsheetDocumentType, SaveOptions options)
     {
@@ -152,33 +153,28 @@ public partial class XLWorkbook
         var (zip, package) = OpenForEdit(stream, level);
         try
         {
-            using (package)
+            if (spreadsheetDocumentType is { } type && package.DocumentType != type)
             {
-                try
-                {
-                    if (spreadsheetDocumentType is { } type && package.DocumentType != type)
-                    {
-                        if (type is SpreadsheetDocumentType.Workbook or SpreadsheetDocumentType.Template)
-                            RemoveVbaProjectOrRefuse(package.WorkbookPart!, options);
+                if (type is SpreadsheetDocumentType.Workbook or SpreadsheetDocumentType.Template)
+                    RemoveVbaProjectOrRefuse(package.WorkbookPart!, options);
 
-                        package.ChangeDocumentType(type);
-                    }
-
-                    package.CompressionOption = ToCompressionOption(level);
-                    CreateParts(package, options, new SaveContext());
-                    if (options.ValidatePackage) Validate(package);
-                }
-                finally
-                {
-                    // A save that throws still writes the package as it closes.
-                    zip.RestoreTargetsOf(package);
-                }
+                package.ChangeDocumentType(type);
             }
+
+            package.CompressionOption = ToCompressionOption(level);
+            CreateParts(package, options, new SaveContext());
+            if (options.ValidatePackage) Validate(package);
+
+            zip.RestoreTargetsOf(package);
+            package.Dispose();
         }
-        finally
+        catch
         {
-            zip.Close();
+            zip.Discard();
+            throw;
         }
+
+        zip.Close();
     }
 
     private static void RemoveVbaProjectOrRefuse(WorkbookPart workbookPart, SaveOptions options)
