@@ -10,6 +10,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.IO.Packaging;
+using System.Linq;
+using DocumentFormat.OpenXml.Packaging;
 
 namespace XLibur.Excel.IO.Packaging;
 
@@ -63,6 +65,9 @@ internal sealed class XLZipPackage : Package
 
     /// <summary>Every part this package created an object for, to store the ones only read.</summary>
     private readonly List<XLZipPackagePart> _parts = [];
+
+    /// <summary>Each external target the SDK read through a stand-in, by the stand-in.</summary>
+    private Dictionary<string, string>? _targetsByStandIn;
 
     /// <summary>
     /// Opens the package in <paramref name="stream"/> for reading and writing. Each part the save
@@ -185,6 +190,12 @@ internal sealed class XLZipPackage : Package
         {
             if (disposing)
             {
+                if (_targetsByStandIn is not null)
+                {
+                    foreach (var part in _parts)
+                        part.RestoreTargets(_targetsByStandIn);
+                }
+
                 // A part the save only read is written again by the archive all the same; it goes
                 // in at the requested level like the rest. Every part stream is closed by now.
                 foreach (var part in _parts)
@@ -198,6 +209,32 @@ internal sealed class XLZipPackage : Package
         finally
         {
             base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>
+    /// Has the package write back, as it closes, each external target that
+    /// <paramref name="document"/> read through a stand-in. Called before the document closes.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="System.IO.Packaging"/> cannot hold a target that is not a URI, so the SDK reads one
+    /// through a stand-in, <c>rewritten://</c> and a GUID, in a <see cref="Uri"/> of its own whose
+    /// <see cref="Uri.ToString"/> is the target. The SDK puts the target back when the document
+    /// closes, but only in the relationship part it read it from, and before the package writes the
+    /// relationships the save changed. So the stand-in stayed in the file in a part whose
+    /// relationships the save changed, in a part the SDK created, such as the workbook part of a
+    /// changed document type, and in a hyperlink, which holds the stand-in of the load (#1114).
+    /// </remarks>
+    internal void RestoreTargetsOf(OpenXmlPackage document)
+    {
+        foreach (var container in document.GetAllParts().Prepend<OpenXmlPartContainer>(document))
+        {
+            foreach (var relationship in container.ExternalRelationships.Concat<ReferenceRelationship>(container.HyperlinkRelationships))
+            {
+                var uri = relationship.Uri;
+                if (uri.GetType() != typeof(Uri) && uri.ToString() is var target && !ReadOnlyPackageOpener.IsUri(target))
+                    (_targetsByStandIn ??= new(StringComparer.Ordinal))[uri.OriginalString] = target;
+            }
         }
     }
 

@@ -143,17 +143,25 @@ public partial class XLWorkbook
         {
             using (package)
             {
-                if (spreadsheetDocumentType is { } type && package.DocumentType != type)
+                try
                 {
-                    if (type is SpreadsheetDocumentType.Workbook or SpreadsheetDocumentType.Template)
-                        RemoveVbaProjectOrRefuse(package.WorkbookPart!, options);
+                    if (spreadsheetDocumentType is { } type && package.DocumentType != type)
+                    {
+                        if (type is SpreadsheetDocumentType.Workbook or SpreadsheetDocumentType.Template)
+                            RemoveVbaProjectOrRefuse(package.WorkbookPart!, options);
 
-                    package.ChangeDocumentType(type);
+                        package.ChangeDocumentType(type);
+                    }
+
+                    package.CompressionOption = ToCompressionOption(level);
+                    CreateParts(package, options);
+                    if (options.ValidatePackage) Validate(package);
                 }
-
-                package.CompressionOption = ToCompressionOption(level);
-                CreateParts(package, options);
-                if (options.ValidatePackage) Validate(package);
+                finally
+                {
+                    // A save that throws still writes the package as it closes.
+                    zip.RestoreTargetsOf(package);
+                }
             }
         }
         finally
@@ -204,6 +212,7 @@ public partial class XLWorkbook
             return opened;
 
         ConvertStrictDrawingPercentages(opened.Package);
+        opened.Zip.RestoreTargetsOf(opened.Package);
         opened.Package.Dispose();
         opened.Zip.Close();
         return Open(stream, level);
