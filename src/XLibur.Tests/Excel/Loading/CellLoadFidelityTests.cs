@@ -94,6 +94,9 @@ public class CellLoadFidelityTests
     [Arguments("2024-01-31T13:45:10Z", 2024, 1, 31, 13, 45, 10)]
     [Arguments("2024-01-31T13:45", 2024, 1, 31, 13, 45, 0)]
     [Arguments("2024-01-31", 2024, 1, 31, 0, 0, 0)]
+    [Arguments("2026-11-06T12:00:00.000Z", 2026, 11, 6, 12, 0, 0)]
+    [Arguments("2026-11-06T12:00:00.123456Z", 2026, 11, 6, 12, 0, 0)]
+    [Arguments("2026-11-06T12:00:00.123456789", 2026, 11, 6, 12, 0, 0)]
     public async Task A_date_cell_with_an_iso_8601_value_loads_as_that_date(string iso, int year, int month,
         int day, int hour, int minute, int second)
     {
@@ -107,6 +110,37 @@ public class CellLoadFidelityTests
     }
 
     [Test]
+    [Arguments("12:00:00", 0.5)]
+    [Arguments("12:00", 0.5)]
+    [Arguments("08:30", 8.5 / 24)]
+    [Arguments("18:00:00.5", (18 * 3600 + 0.5) / 86400)]
+    [Arguments("00:00", 0.0)]
+    public async Task A_date_cell_with_a_time_alone_loads_as_that_serial_like_excel(string time, double serial)
+    {
+        using var source = WithCellA1($"<x:c r=\"A1\" t=\"d\"><x:v>{time}</x:v></x:c>");
+
+        using var wb = new XLWorkbook(source);
+        var value = wb.Worksheet("Sheet1").Cell("A1").Value;
+
+        await Assert.That(value.Type).IsEqualTo(XLDataType.DateTime);
+        await Assert.That(value.GetUnifiedNumber()).IsEqualTo(serial).Within(1e-9);
+    }
+
+    [Test]
+    public async Task A_date_cell_keeps_the_first_seven_digits_of_a_longer_fraction()
+    {
+        using var source = WithCellA1("<x:c r=\"A1\" t=\"d\"><x:v>2026-11-06T12:00:00.123456789</x:v></x:c>");
+
+        using var wb = new XLWorkbook(source);
+
+        await Assert.That(wb.Worksheet("Sheet1").Cell("A1").GetDateTime())
+            .IsEqualTo(new DateTime(2026, 11, 6, 12, 0, 0, DateTimeKind.Unspecified).AddTicks(1234567));
+    }
+
+    [Test]
+    [Arguments("24:00")]
+    [Arguments("12:60")]
+    [Arguments("12:00Z")]
     [Arguments("not a date")]
     [Arguments("2024-01-31T13:45:10+02:00")]
     [Arguments("0050-01-31")]
