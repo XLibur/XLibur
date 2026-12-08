@@ -83,6 +83,36 @@ public class InflationLimitLoadingTests
             .WithMessageContaining("'customXml/item9.xml'");
     }
 
+    /// <summary>
+    /// The limit trusts the sizes the archive declares, because the zip reader inflates no entry
+    /// past its declared size. Should a runtime stop doing that, this fails.
+    /// </summary>
+    [Test]
+    public async Task The_zip_reader_inflates_no_entry_past_its_declared_size()
+    {
+        var stream = new MemoryStream();
+        using (var archive = new ZipArchive(stream, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            using var entry = archive.CreateEntry("big.xml", CompressionLevel.Optimal).Open();
+            entry.Write(new byte[1 << 20]);
+        }
+
+        var bytes = stream.ToArray();
+        var name = Encoding.UTF8.GetBytes("big.xml");
+        Patch(bytes, 0x04034b50, nameLengthAt: 26, nameAt: 30, sizeAt: 22, name, 1000);
+        Patch(bytes, 0x02014b50, nameLengthAt: 28, nameAt: 46, sizeAt: 24, name, 1000);
+
+        using var read = new ZipArchive(new MemoryStream(bytes), ZipArchiveMode.Read);
+        using var inflated = read.GetEntry("big.xml")!.Open();
+        var total = 0L;
+        var buffer = new byte[64 * 1024];
+        int count;
+        while ((count = inflated.Read(buffer)) > 0)
+            total += count;
+
+        await Assert.That(total).IsEqualTo(1000);
+    }
+
     [Test]
     [Arguments(0L)]
     [Arguments(-1L)]

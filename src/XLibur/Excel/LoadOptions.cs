@@ -82,7 +82,8 @@ public class LoadOptions
     /// <see cref="IO.PartStructureException"/>, naming the largest entry, for a package over the
     /// limit. The default is far above what real workbooks hold. Lower it to bound the memory and
     /// time an open of an untrusted file can take, or set <see cref="long.MaxValue"/> to open a
-    /// package of any size.
+    /// package of any size. <see cref="XLWorkbook.OpenFromTemplate"/> takes no options, and opens a
+    /// template under the default.
     /// </remarks>
     /// <exception cref="ArgumentOutOfRangeException">The value is not positive.</exception>
     public long MaxUncompressedSize
