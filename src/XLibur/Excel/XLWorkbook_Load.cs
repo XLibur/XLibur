@@ -126,6 +126,7 @@ public partial class XLWorkbook
         try
         {
             using var dSpreadsheet = open();
+            PartChainGuard.Check(dSpreadsheet);
             try
             {
                 LoadSpreadsheetDocument(dSpreadsheet, readsDocumentProperties);
@@ -219,6 +220,10 @@ public partial class XLWorkbook
             // is checked before anything reads it.
             using var package = ReadOnlyPackageOpener.TryOpen(file);
             using var template = package is null ? SpreadsheetDocument.Open(file, false) : SpreadsheetDocument.Open(package);
+
+            // The clone walks the template's parts by recursion.
+            PartChainGuard.Check(template);
+
             var document = template.StrictRelationshipFound ? TransitionalClone(template, file) : template.Clone();
             if (document.DocumentType != SpreadsheetDocumentType.Workbook)
                 document.ChangeDocumentType(SpreadsheetDocumentType.Workbook);
