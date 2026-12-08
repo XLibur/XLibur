@@ -72,6 +72,8 @@ public interface IXLCell
     /// An indication that the value of this cell is calculated by an array formula
     /// that calculates values for cells in the referenced address. Null if not part of such a formula.
     /// </summary>
+    /// <exception cref="ArgumentException">Set to <c>null</c>, or to a range that does not start at the
+    /// formula's first cell, on an array or data table formula.</exception>
     IXLRangeAddress? FormulaReference { get; set; }
 
     bool HasArrayFormula { get; }

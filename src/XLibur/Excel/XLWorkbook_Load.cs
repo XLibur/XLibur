@@ -138,13 +138,57 @@ public partial class XLWorkbook
         try
         {
             using var dSpreadsheet = open();
-            LoadSpreadsheetDocument(dSpreadsheet, readsDocumentProperties);
-            afterLoad?.Invoke(dSpreadsheet);
+            try
+            {
+                LoadSpreadsheetDocument(dSpreadsheet, readsDocumentProperties);
+                afterLoad?.Invoke(dSpreadsheet);
+            }
+            catch (InvalidDataException e)
+            {
+                // The part is looked for here, not in a filter: that runs before the SDK has
+                // closed the stream of the part it refused.
+                if (PartWithUnexpectedRoot(dSpreadsheet, e) is not { } partName)
+                    throw;
+
+                throw PartStructureException.UnexpectedRootElement(partName, e);
+            }
         }
         catch (OpenXmlPackageException e)
         {
             throw PartStructureException.PackageCannotBeOpened(e);
         }
+    }
+
+    /// <summary>
+    /// The first part whose root element the SDK refuses as it did in <paramref name="refusal"/>, or
+    /// null. The SDK refuses a root with an <see cref="InvalidDataException"/> that does not name the
+    /// part (#1128), so each part not yet loaded is loaded, and let go of again, until one fails with
+    /// the same message. Any other <see cref="InvalidDataException"/>, such as a damaged zip entry,
+    /// matches no part.
+    /// </summary>
+    private static string? PartWithUnexpectedRoot(SpreadsheetDocument dSpreadsheet, InvalidDataException refusal)
+    {
+        foreach (var part in dSpreadsheet.GetAllParts())
+        {
+            if (part.IsRootElementLoaded)
+                continue;
+
+            try
+            {
+                _ = part.RootElement;
+                part.UnloadRootElement();
+            }
+            catch (InvalidDataException e) when (e.Message == refusal.Message)
+            {
+                return part.Uri.OriginalString;
+            }
+            catch (Exception e) when (e is InvalidDataException or XmlException or OpenXmlPackageException or IOException or InvalidOperationException)
+            {
+                // Some other fault, which is not the one the SDK refused.
+            }
+        }
+
+        return null;
     }
 
     private void LoadSheetsFromTemplate(string fileName)
@@ -181,6 +225,9 @@ public partial class XLWorkbook
                 throw new OpenXmlPackageException("Encrypted packages are not supported.");
 
             InflationLimit.Check(file, LoadOptions.DefaultMaxUncompressedSize);
+            // Refuses a package whose relationships or core properties the SDK cannot read.
+            ReadOnlyPackageOpener.TryOpen(file)?.Close();
+
             using var template = SpreadsheetDocument.Open(file, false);
             var document = template.StrictRelationshipFound ? TransitionalClone(template, file) : template.Clone();
             if (document.DocumentType != SpreadsheetDocumentType.Workbook)
@@ -212,7 +259,8 @@ public partial class XLWorkbook
         file.Position = 0;
         file.CopyTo(copy);
 
-        var (zip, transitional) = OpenForEdit(copy, System.IO.Compression.CompressionLevel.NoCompression);
+        var (zip, transitional, converted) = OpenForEdit(copy, System.IO.Compression.CompressionLevel.NoCompression);
+        using var _ = converted;
         try
         {
             using (transitional)
@@ -737,7 +785,7 @@ public partial class XLWorkbook
         LoadedCellContext cells)
     {
         using var cellStream = partBuffer.OpenRead();
-        using var cellReader = PartXmlReader.Create(cellStream);
+        using var cellReader = WorksheetSheetDataReader.CreateReader(cellStream);
 
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, partBuffer.SheetData.Prefix))
             return false;
@@ -776,7 +824,7 @@ public partial class XLWorkbook
         if (part is null)
             return false;
 
-        using var cellReader = PartXmlReader.Create(part);
+        using var cellReader = WorksheetSheetDataReader.CreateReader(part);
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, prefix))
             return false;
 
@@ -943,7 +991,7 @@ public partial class XLWorkbook
     private static void LoadSheetDataRaw(WorksheetPart worksheetPart, LoadedCellContext cells, XLWorksheet ws)
     {
         using var stream = worksheetPart.GetStream(FileMode.Open, FileAccess.Read);
-        using var reader = PartXmlReader.Create(stream);
+        using var reader = WorksheetSheetDataReader.CreateReader(stream);
 
         while (reader.Read())
         {

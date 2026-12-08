@@ -162,6 +162,40 @@ public sealed class PartStructureException : Exception
     }
 
     /// <summary>
+    /// Create a new exception for a cell whose <c>&lt;v&gt;</c> holds an element, where the format
+    /// allows only text.
+    /// </summary>
+    /// <param name="cell">The cell, as <c>'Sheet'!A1</c>.</param>
+    internal static PartStructureException ElementInCellValue(string cell)
+    {
+        return new PartStructureException(
+            $"The value of cell {cell} contains an element, where the format allows only text.");
+    }
+
+    /// <summary>
+    /// Create a new exception for a date cell (<c>t="d"</c>) whose value is not an ISO 8601 date a
+    /// workbook can hold.
+    /// </summary>
+    /// <param name="cell">The cell, as <c>'Sheet'!A1</c>.</param>
+    /// <param name="value">The value as it appeared in the file.</param>
+    internal static PartStructureException InvalidCellDate(string cell, string value)
+    {
+        return new PartStructureException(
+            $"The date '{value}' of cell {cell} is not an ISO 8601 date a workbook can hold.");
+    }
+
+    /// <summary>
+    /// Create a new exception for the text of a cell, shared or inline, that breaks a rule of the
+    /// format, such as a run without text or a phonetic run outside the text.
+    /// </summary>
+    /// <param name="cell">The cell, as <c>'Sheet'!A1</c>.</param>
+    /// <param name="problem">What is wrong, as a sentence.</param>
+    internal static PartStructureException MalformedCellText(string cell, string problem)
+    {
+        return new PartStructureException($"The text of cell {cell} is malformed. {problem}");
+    }
+
+    /// <summary>
     /// Create a new exception for a part whose elements nest deeper than a load reads.
     /// </summary>
     /// <param name="partName">The part as the package names it, such as <c>/xl/styles.xml</c>.</param>
@@ -184,6 +218,42 @@ public sealed class PartStructureException : Exception
         return new PartStructureException(
             $"The package holds more than {maxBytes} bytes once inflated, the most LoadOptions.MaxUncompressedSize allows; " +
             $"its largest entry, '{largestEntry}', holds {largestEntryBytes}.");
+    }
+
+    /// <summary>
+    /// Create a new exception for a relationships part the package reader cannot read.
+    /// </summary>
+    /// <param name="partName">The relationships part, such as <c>/_rels/.rels</c>.</param>
+    /// <param name="innerException">The exception raised by the package reader.</param>
+    internal static PartStructureException UnreadableRelationships(string partName, Exception innerException)
+    {
+        return new PartStructureException(
+            $"The relationships part '{partName}' holds a relationship that is not valid: {innerException.Message}",
+            innerException);
+    }
+
+    /// <summary>
+    /// Create a new exception for a core properties part the package reader cannot read.
+    /// </summary>
+    /// <param name="partName">The core properties part, such as <c>/docProps/core.xml</c>.</param>
+    /// <param name="innerException">The exception raised by the package reader.</param>
+    internal static PartStructureException UnreadableCoreProperties(string partName, Exception innerException)
+    {
+        return new PartStructureException(
+            $"The core properties part '{partName}' could not be read.",
+            innerException);
+    }
+
+    /// <summary>
+    /// Create a new exception for a part whose root element is not the one its type requires.
+    /// </summary>
+    /// <param name="partName">The part as the package names it, such as <c>/xl/workbook.xml</c>.</param>
+    /// <param name="innerException">The exception raised by the SDK.</param>
+    internal static PartStructureException UnexpectedRootElement(string partName, Exception innerException)
+    {
+        return new PartStructureException(
+            $"The part '{partName}' has a root element that its type does not allow.",
+            innerException);
     }
 
     /// <summary>

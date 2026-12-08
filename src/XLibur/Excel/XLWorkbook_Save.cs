@@ -144,41 +144,48 @@ public partial class XLWorkbook
     /// The package is opened through <see cref="XLZipPackage"/> rather than the SDK's own, so that each
     /// part the save writes is stored at <see cref="SaveOptions.CompressionLevel"/>. The SDK's package
     /// applies the level only to parts it creates (#688). The SDK does not close a package it was
-    /// given, so the package is closed here, after the document.
+    /// given, so the package is closed here, after the document. A save that throws closes neither,
+    /// so the stream keeps what it held (#1121).
     /// </remarks>
     private void EditPackage(Stream stream, SpreadsheetDocumentType? spreadsheetDocumentType, SaveOptions options)
     {
         var level = options.CompressionLevel;
-        var (zip, package) = OpenForEdit(stream, level);
+        var (zip, package, converted) = OpenForEdit(stream, level);
+        using var _ = converted;
         try
         {
-            using (package)
+            if (spreadsheetDocumentType is { } type && package.DocumentType != type)
             {
-                try
-                {
-                    if (spreadsheetDocumentType is { } type && package.DocumentType != type)
-                    {
-                        if (type is SpreadsheetDocumentType.Workbook or SpreadsheetDocumentType.Template)
-                            RemoveVbaProjectOrRefuse(package.WorkbookPart!, options);
+                if (type is SpreadsheetDocumentType.Workbook or SpreadsheetDocumentType.Template)
+                    RemoveVbaProjectOrRefuse(package.WorkbookPart!, options);
 
-                        package.ChangeDocumentType(type);
-                    }
-
-                    package.CompressionOption = ToCompressionOption(level);
-                    CreateParts(package, options, new SaveContext());
-                    if (options.ValidatePackage) Validate(package);
-                }
-                finally
-                {
-                    // A save that throws still writes the package as it closes.
-                    zip.RestoreTargetsOf(package);
-                }
+                package.ChangeDocumentType(type);
             }
+
+            package.CompressionOption = ToCompressionOption(level);
+            CreateParts(package, options, new SaveContext());
+            if (options.ValidatePackage) Validate(package);
+
+            zip.RestoreTargetsOf(package);
+            package.Dispose();
         }
-        finally
+        catch
         {
-            zip.Close();
+            zip.Discard();
+            throw;
         }
+
+        zip.Close();
+        if (converted is not null)
+            Overwrite(stream, converted);
+    }
+
+    /// <summary>Replaces what <paramref name="destination"/> holds with <paramref name="package"/>.</summary>
+    private static void Overwrite(Stream destination, MemoryStream package)
+    {
+        destination.Position = 0;
+        package.WriteTo(destination);
+        destination.SetLength(destination.Position);
     }
 
     private static void RemoveVbaProjectOrRefuse(WorkbookPart workbookPart, SaveOptions options)
@@ -201,7 +208,9 @@ public partial class XLWorkbook
 
     /// <summary>
     /// Opens the copy of the loaded package that the save edits. A Strict package is first written
-    /// back once unchanged, so the save edits a package whose relationships are transitional.
+    /// once unchanged, to a copy in memory, so the save edits a package whose relationships are
+    /// transitional. That copy is returned, and the save writes it to <paramref name="stream"/> once
+    /// it succeeded; until then the stream keeps what it held.
     /// </summary>
     /// <remarks>
     /// The SDK reads a Strict relationship type as its transitional counterpart, and remembers each
@@ -213,20 +222,27 @@ public partial class XLWorkbook
     /// <para>
     /// The check costs a package that is not Strict nothing: the SDK asks the same question of every
     /// part when it closes the package, and the parts it loads to answer it stay loaded. A Strict
-    /// package is rewritten one more time, which the SDK already does in full on every close of one.
+    /// package is copied, opened once more, and rewritten one more time, which the SDK already does in
+    /// full on every close of one.
     /// </para>
     /// </remarks>
-    private static (XLZipPackage Zip, SpreadsheetDocument Package) OpenForEdit(Stream stream, CompressionLevel level)
+    private static (XLZipPackage Zip, SpreadsheetDocument Package, MemoryStream? Converted) OpenForEdit(Stream stream,
+        CompressionLevel level)
     {
         var opened = Open(stream, level);
         if (!opened.Package.StrictRelationshipFound)
-            return opened;
+            return (opened.Zip, opened.Package, null);
 
-        ConvertStrictDrawingPercentages(opened.Package);
-        opened.Zip.RestoreTargetsOf(opened.Package);
-        opened.Package.Dispose();
-        opened.Zip.Close();
-        return Open(stream, level);
+        opened.Zip.Discard();
+        var converted = new MemoryStream();
+        CopyStream(stream, converted);
+        var strict = Open(converted, level);
+        ConvertStrictDrawingPercentages(strict.Package);
+        strict.Zip.RestoreTargetsOf(strict.Package);
+        strict.Package.Dispose();
+        strict.Zip.Close();
+        var (zip, package) = Open(converted, level);
+        return (zip, package, converted);
 
         static (XLZipPackage Zip, SpreadsheetDocument Package) Open(Stream stream, CompressionLevel level)
         {

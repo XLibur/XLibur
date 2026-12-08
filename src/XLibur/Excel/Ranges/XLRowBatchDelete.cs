@@ -32,6 +32,8 @@ internal static class XLRowBatchDelete
         var batched = CanBatch(worksheet.Workbook);
         if (batched)
             ShiftAllFormulas(worksheet.Workbook, worksheet.Name, map);
+        else
+            EnsureNoArrayFormulaSplit(worksheet, map);
 
         // One purge for the whole deletion instead of one per run. Each run's delete asks the calc
         // engine to drop its dependency tree and mark every formula dirty, and that walk allocates
@@ -54,6 +56,18 @@ internal static class XLRowBatchDelete
         // moves whole rows.
         if (batched)
             worksheet.Internals.CellsCollection.DeleteRowsAndCompact(map);
+    }
+
+    /// <summary>
+    /// Checks every run before the first is deleted, so a run that would split an array formula
+    /// refuses the whole deletion rather than leaving the runs below it deleted. An array that the
+    /// deletion removes whole lies in one run, so checking each run on its own is enough.
+    /// </summary>
+    private static void EnsureNoArrayFormulaSplit(XLWorksheet worksheet, XLRowDeletionMap map)
+    {
+        foreach (var (firstRow, lastRow) in map.GetRunsBottomUp())
+            XLArrayFormulaSplitGuard.EnsureNotSplit(worksheet,
+                new Area(firstRow, 1, lastRow, XLHelper.MaxColumnNumber), shiftsRows: true, deletes: true);
     }
 
     /// <summary>

@@ -101,7 +101,7 @@ internal sealed class PendingSheetData
     private void ReadRows(ByteSegments part, XLWorksheet worksheet)
     {
         using var stream = part.OpenRead();
-        using var reader = PartXmlReader.Create(stream);
+        using var reader = WorksheetSheetDataReader.CreateReader(stream);
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(reader, _prefix))
             throw new UnreachableException("The kept part has no <sheetData> where the load found one.");
 

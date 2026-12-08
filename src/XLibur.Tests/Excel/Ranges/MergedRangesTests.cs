@@ -22,6 +22,45 @@ public class MergedRangesTests
     }
 
     [Test]
+    public async Task RowInsertAfterMergedRangeShiftsDoesNotThrow()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        for (var row = 1; row <= 12; row++)
+        for (var column = 1; column <= 12; column++)
+            ws.Cell(row, column).Value = row * 100 + column;
+
+        ws.Range("B2:C3").Merge();
+        ws.Range("E5:G5").Merge();
+        ws.Range("I8:I10").Merge();
+
+        ws.Range("B8:D8").Delete(XLShiftDeletedCells.ShiftCellsUp);
+        ws.Column(4).InsertColumnsBefore(2);
+        ws.Column(6).InsertColumnsBefore(2);
+        ws.Range("C2:E3").Delete(XLShiftDeletedCells.ShiftCellsLeft);
+        ws.Row(6).InsertRowsAbove(3);
+
+        await Assert.That(ws.MergedRanges.Select(r => r.RangeAddress.ToStringRelative()))
+            .IsEquivalentTo(["B2:B3", "I5:K5", "M11:M13"]);
+    }
+
+    [Test]
+    [Arguments("B2:D3", "C2:E3", "B2:B3")]
+    [Arguments("B2:C3", "C2:E3", "B2:B3")]
+    [Arguments("B2:G3", "C2:E3", "B2:D3")]
+    [Arguments("C2:D3", "B2:D3", null)]
+    public async Task DeleteShiftingLeftCutsTheTrailingEdgeOfARange(string rangeAddress, string deleted, string? expected)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var range = ws.Range(rangeAddress);
+
+        ws.Range(deleted).Delete(XLShiftDeletedCells.ShiftCellsLeft);
+
+        await Assert.That(range.RangeAddress.IsValid ? range.RangeAddress.ToStringRelative() : null).IsEqualTo(expected);
+    }
+
+    [Test]
     [Arguments("A1:A2", "A1:A2")]
     [Arguments("A2:B2", "A2:B2")]
     [Arguments("A3:C3", "A3:E3")]
