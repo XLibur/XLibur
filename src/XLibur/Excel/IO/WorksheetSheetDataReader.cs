@@ -1698,7 +1698,7 @@ internal static class WorksheetSheetDataReader
 
     /// <summary>
     /// Drops the fraction digits past the seventh, which .NET cannot parse. ECMA-376 says a fraction
-    /// should have at most three, and Excel shows a longer one cut to milliseconds (#1154).
+    /// should have at most three, and the cell's serial holds about a millisecond anyway (#1154).
     /// </summary>
     private static string TruncateFraction(string value)
     {
