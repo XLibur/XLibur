@@ -146,9 +146,13 @@ public sealed class XLStreamingWorksheet
     /// Open a row for cell-by-cell writing, with row-level formatting. <paramref name="style"/>
     /// applies to cells in the row that carry no style of their own.
     /// </summary>
+    /// <exception cref="InvalidOperationException">The last row of the sheet is written.</exception>
     public XLStreamingRow AddRow(IXLStyle? style, double? height = null, bool hidden = false)
     {
         ThrowIfCompleted();
+        if (_nextRowNumber > XLHelper.MaxRowNumber)
+            throw new InvalidOperationException($"The worksheet has no row after row {XLHelper.MaxRowNumber}.");
+
         EnsureStarted();
         CloseRow();
 
@@ -217,10 +221,14 @@ public sealed class XLStreamingWorksheet
     /// <summary>
     /// Leave <paramref name="count"/> rows empty. Skipped rows take no space in the file.
     /// </summary>
+    /// <exception cref="ArgumentOutOfRangeException">
+    /// <paramref name="count"/> is negative, or skips past row <see cref="XLHelper.MaxRowNumber"/>.
+    /// </exception>
     public void SkipRows(int count)
     {
         ThrowIfCompleted();
         ArgumentOutOfRangeException.ThrowIfNegative(count);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(count, XLHelper.MaxRowNumber + 1 - _nextRowNumber);
 
         CloseRow();
         _nextRowNumber += count;
