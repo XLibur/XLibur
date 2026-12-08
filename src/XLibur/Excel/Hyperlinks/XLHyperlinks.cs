@@ -1,4 +1,5 @@
 using System;
+using System.Buffers;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
@@ -70,19 +71,34 @@ internal sealed class XLHyperlinks : IXLHyperlinks, ISheetListener
         if (sheet != _worksheet)
             return;
 
-        var hyperlinkAreas = _hyperlinks.Keys.ToArray();
-        foreach (var hyperlinkArea in hyperlinkAreas)
+        if (_hyperlinks.Count == 0)
+            return;
+
+        var moves = ArrayPool<(Area From, Area? To, XLHyperlink Hyperlink)>.Shared.Rent(_hyperlinks.Count);
+        try
         {
-            var (success, newHlArea) = reposition(hyperlinkArea);
-            if (!success)
-                continue; // Partial cover, don't move.
+            var count = 0;
+            foreach (var (hyperlinkArea, hyperlink) in _hyperlinks)
+            {
+                var (success, newHlArea) = reposition(hyperlinkArea);
+                if (success && hyperlinkArea != newHlArea)
+                    moves[count++] = (hyperlinkArea, newHlArea, hyperlink);
+            }
 
-            if (hyperlinkArea == newHlArea)
-                continue; // Nothing changed
+            // A link can land on a cell whose own link is moving away, so every moved link leaves
+            // before any arrives.
+            for (var i = 0; i < count; i++)
+                _hyperlinks.Remove(moves[i].From);
 
-            _hyperlinks.Remove(hyperlinkArea, out var hyperlink);
-            if (newHlArea is not null)
-                _hyperlinks.Add(newHlArea.Value, hyperlink!);
+            for (var i = 0; i < count; i++)
+            {
+                if (moves[i].To is { } to)
+                    _hyperlinks.Add(to, moves[i].Hyperlink);
+            }
+        }
+        finally
+        {
+            ArrayPool<(Area From, Area? To, XLHyperlink Hyperlink)>.Shared.Return(moves, clearArray: true);
         }
     }
 
