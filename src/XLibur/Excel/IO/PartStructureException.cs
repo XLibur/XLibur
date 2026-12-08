@@ -173,6 +173,42 @@ public sealed class PartStructureException : Exception
     }
 
     /// <summary>
+    /// Create a new exception for a relationships part the package reader cannot read.
+    /// </summary>
+    /// <param name="partName">The relationships part, such as <c>/_rels/.rels</c>.</param>
+    /// <param name="innerException">The exception raised by the package reader.</param>
+    internal static PartStructureException UnreadableRelationships(string partName, Exception innerException)
+    {
+        return new PartStructureException(
+            $"The relationships part '{partName}' holds a relationship that is not valid: {innerException.Message}",
+            innerException);
+    }
+
+    /// <summary>
+    /// Create a new exception for a core properties part the package reader cannot read.
+    /// </summary>
+    /// <param name="partName">The core properties part, such as <c>/docProps/core.xml</c>.</param>
+    /// <param name="innerException">The exception raised by the package reader.</param>
+    internal static PartStructureException UnreadableCoreProperties(string partName, Exception innerException)
+    {
+        return new PartStructureException(
+            $"The core properties part '{partName}' could not be read.",
+            innerException);
+    }
+
+    /// <summary>
+    /// Create a new exception for a part whose root element is not the one its type requires.
+    /// </summary>
+    /// <param name="partName">The part as the package names it, such as <c>/xl/workbook.xml</c>.</param>
+    /// <param name="innerException">The exception raised by the SDK.</param>
+    internal static PartStructureException UnexpectedRootElement(string partName, Exception innerException)
+    {
+        return new PartStructureException(
+            $"The part '{partName}' has a root element that its type does not allow.",
+            innerException);
+    }
+
+    /// <summary>
     /// Create a new exception for a package that could not be opened as an OPC package at all —
     /// a malformed archive, or one whose content types are unusable.
     /// </summary>
