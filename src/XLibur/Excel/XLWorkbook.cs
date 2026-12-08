@@ -678,12 +678,19 @@ public partial class XLWorkbook : IXLWorkbook
             return;
         }
 
-        if (_loadSource == XLLoadSource.New)
+        if (_loadSource == XLLoadSource.New && !File.Exists(file))
         {
-            if (File.Exists(file))
+            // Nothing at that path to keep: the package is written there, and a save that throws
+            // removes it again (#1123).
+            try
+            {
+                CreatePackage(file, documentType, options);
+            }
+            catch
+            {
                 File.Delete(file);
-
-            CreatePackage(file, documentType, options);
+                throw;
+            }
         }
         else if (_loadSource == XLLoadSource.File &&
                  string.Compare(_originalFile!.Trim(), file.Trim(), StringComparison.OrdinalIgnoreCase) == 0)
@@ -692,7 +699,7 @@ public partial class XLWorkbook : IXLWorkbook
         }
         else
         {
-            SaveCopyThenReplace(file, options);
+            SaveCopyThenReplace(file, documentType, options);
         }
 
         AdoptOrigin(file);
@@ -721,13 +728,14 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     /// <summary>
-    /// Saves a copy of the loaded package in the temp folder and copies it onto <paramref name="file"/>
-    /// only once the save succeeded, so a save that fails, such as one refused for its VBA project,
-    /// leaves a file already at that path as it was. Copying onto the target, rather than moving the
-    /// copy over it, writes through a symlink, keeps the target's attributes and ACL, and throws
-    /// <see cref="IOException"/> when another process (Excel) holds the target open.
+    /// Saves the workbook to a file in the temp folder, a copy of the loaded package or a new one,
+    /// and copies it onto <paramref name="file"/> only once the save succeeded, so a save that fails,
+    /// such as one refused for its VBA project, leaves a file already at that path as it was. Copying
+    /// onto the target, rather than moving the copy over it, writes through a symlink, keeps the
+    /// target's attributes and ACL, and throws <see cref="IOException"/> when another process (Excel)
+    /// holds the target open.
     /// </summary>
-    private void SaveCopyThenReplace(string file, SaveOptions options)
+    private void SaveCopyThenReplace(string file, SpreadsheetDocumentType documentType, SaveOptions options)
     {
         var copy = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         try
@@ -737,14 +745,14 @@ public partial class XLWorkbook : IXLWorkbook
                 File.Copy(_originalFile!, copy);
                 File.SetAttributes(copy, FileAttributes.Normal);
             }
-            else
+            else if (_loadSource == XLLoadSource.Stream)
             {
                 _originalStream!.Position = 0;
                 using var copyStream = File.Create(copy);
                 CopyStream(_originalStream, copyStream);
             }
 
-            CreatePackage(copy, GetSpreadsheetDocumentType(file), options);
+            CreatePackage(copy, documentType, options);
             File.Copy(copy, file, overwrite: true);
         }
         finally
@@ -799,40 +807,25 @@ public partial class XLWorkbook : IXLWorkbook
             return;
         }
 
-        if (_loadSource == XLLoadSource.New)
-        {
-            // This method or better the method SpreadsheetDocument.Create which is called
-            // inside 'CreatePackage' need a stream which CanSeek & CanRead
-            // and an ordinary Response stream of a webserver can't do this,
-            // so we have to ask and provide a way around this
-            if (stream is { CanRead: true, CanSeek: true, CanWrite: true })
-            {
-                // all is fine the package can be created directly
-                CreatePackage(stream, true, _spreadsheetDocumentType, options);
-            }
-            else
-            {
-                // the harder way
-                using var ms = new MemoryStream();
-                CreatePackage(ms, true, _spreadsheetDocumentType, options);
-                // not really necessary, because I changed CopyStream too.
-                // For better understanding and if somebody in the future provides a changed version of CopyStream
-                ms.Position = 0;
-                CopyStream(ms, stream);
-            }
-        }
-        else if (_loadSource == XLLoadSource.Stream && _originalStream == stream)
+        if (_loadSource == XLLoadSource.Stream && _originalStream == stream)
         {
             CreatePackage(stream, false, _spreadsheetDocumentType, options);
         }
-        else if (stream is { CanSeek: true, Length: 0 })
+        else if (stream is { CanRead: true, CanSeek: true, CanWrite: true, Length: 0 })
         {
-            // Nothing in the stream to keep: the package is edited in it, and a save that throws
-            // empties it again (#1121).
-            CopyOriginTo(stream);
+            // Nothing in the stream to keep: the package is written in it, and a save that throws
+            // empties it again (#1121, #1123).
             try
             {
-                CreatePackage(stream, false, _spreadsheetDocumentType, options);
+                if (_loadSource == XLLoadSource.New)
+                {
+                    CreatePackage(stream, true, _spreadsheetDocumentType, options);
+                }
+                else
+                {
+                    CopyOriginTo(stream);
+                    CreatePackage(stream, false, _spreadsheetDocumentType, options);
+                }
             }
             catch
             {
@@ -843,9 +836,13 @@ public partial class XLWorkbook : IXLWorkbook
         else
         {
             // Built apart and written only once it is whole, so a save that throws leaves the
-            // stream as it was.
+            // stream as it was. The package needs a stream it can seek and read, which a
+            // response stream of a web server is not.
             using var package = BuildPackageInMemory(options, documentType: null);
-            Overwrite(stream, package);
+            if (stream.CanSeek)
+                Overwrite(stream, package);
+            else
+                package.WriteTo(stream);
         }
 
         AdoptOrigin(stream);
