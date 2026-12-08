@@ -31,6 +31,9 @@ internal sealed class PartWithoutSheetDataReader : Stream
 
     private const int DefaultWindowLength = 64 * 1024;
 
+    /// <summary>The bytes that end an element name in a tag.</summary>
+    private static readonly SearchValues<byte> NameEnd = SearchValues.Create(" \t\r\n/>"u8);
+
     private readonly Stream _part;
     private readonly int _windowLength;
     private readonly byte[] _endTag;
@@ -112,7 +115,7 @@ internal sealed class PartWithoutSheetDataReader : Stream
         }
 
         var name = part[at..];
-        name = name[..name.IndexOfAny(" \t\r\n/>"u8)];
+        name = name[..name.IndexOfAny(NameEnd)];
 
         var closed = new byte[markup.Length + name.Length + 3];
         markup.CopyTo(closed);
@@ -162,6 +165,7 @@ internal sealed class PartWithoutSheetDataReader : Stream
         {
             while (Read(scratch, 0, scratch.Length) > 0)
             {
+                // The bytes are not wanted: reading them is what passes the rest of the part into the copy.
             }
         }
         finally

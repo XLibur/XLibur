@@ -102,18 +102,7 @@ public partial class XLWorkbook
     /// <param name="file">The file the package is in, opened as the SDK opens one to read it.</param>
     private bool TryDeferGraph(LoadOptions options, Stream? stream, string? file)
     {
-        if (!LoadBehaviour.DefersGraph)
-            return false;
-
-        if (options.EagerLoad)
-            return false;
-
-        // The recalculation reads every sheet as soon as the load ends.
-        if (options.RecalculateAllFormulas)
-            return false;
-
-        // A save of a workbook loaded from an encrypted file writes the model: it encrypts it again.
-        if (_encryptedFile is not null || _encryptedStream is not null)
+        if (!MayDeferGraph(options))
             return false;
 
         using var opened = stream is null ? File.Open(file!, FileMode.Open, FileAccess.Read, FileShare.Read) : null;
@@ -169,6 +158,20 @@ public partial class XLWorkbook
             if (deferred is null)
                 package.Close();
         }
+    }
+
+    /// <summary>Whether the options and the source of the load leave the workbook free to be read later.</summary>
+    private bool MayDeferGraph(LoadOptions options)
+    {
+        if (!LoadBehaviour.DefersGraph || options.EagerLoad)
+            return false;
+
+        // The recalculation reads every sheet as soon as the load ends.
+        if (options.RecalculateAllFormulas)
+            return false;
+
+        // A save of a workbook loaded from an encrypted file writes the model: it encrypts it again.
+        return _encryptedFile is null && _encryptedStream is null;
     }
 
     /// <summary>

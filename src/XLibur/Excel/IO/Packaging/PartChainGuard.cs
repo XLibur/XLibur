@@ -40,7 +40,7 @@ internal static class PartChainGuard
         int longest;
         try
         {
-            longest = LongestChain(document);
+            longest = new Walk().LongestChain(document);
         }
         catch (InvalidOperationException e)
         {
@@ -51,18 +51,6 @@ internal static class PartChainGuard
         if (longest > MaxLength)
             throw PartStructureException.PartChainTooLong(MaxLength);
     }
-
-    /// <summary>
-    /// The most parts a chain of relationships from <paramref name="document"/> passes through,
-    /// counting each part of a cycle it enters, so never fewer than the longest chain that passes
-    /// through no part twice.
-    /// </summary>
-    /// <remarks>
-    /// Tarjan's algorithm, without recursion, finds the parts that relate to one another in a
-    /// cycle, each such group after every group it reaches. So when a group is found, the longest
-    /// chain beyond each part it relates to outside it is already known.
-    /// </remarks>
-    private static int LongestChain(OpenXmlPackage document) => new Walk().LongestChain(document);
 
     /// <summary>One run of Tarjan's algorithm over the parts of a document.</summary>
     private sealed class Walk
@@ -75,6 +63,16 @@ internal static class PartChainGuard
         /// <summary>The parts from a root to the part the walk is at.</summary>
         private readonly Stack<Node> _path = new();
 
+        /// <summary>
+        /// The most parts a chain of relationships from <paramref name="document"/> passes through,
+        /// counting each part of a cycle it enters, so never fewer than the longest chain that passes
+        /// through no part twice.
+        /// </summary>
+        /// <remarks>
+        /// Tarjan's algorithm, without recursion, finds the parts that relate to one another in a
+        /// cycle, each such group after every group it reaches. So when a group is found, the longest
+        /// chain beyond each part it relates to outside it is already known.
+        /// </remarks>
         internal int LongestChain(OpenXmlPackage document)
         {
             var longest = 0;

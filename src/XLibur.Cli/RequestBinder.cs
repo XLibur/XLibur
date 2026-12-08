@@ -172,8 +172,7 @@ internal static class RequestBinder
 
         foreach (var p in properties)
         {
-            var spelling = p.GetCustomAttribute<ArgumentAttribute>() is not null ? $"<{Kebab(p.Name)}>" : "--" + Kebab(p.Name);
-            text.Append("  ").Append(spelling.PadRight(18)).Append(' ')
+            text.Append("  ").Append(Spelling(p).PadRight(18)).Append(' ')
                 .Append(p.GetCustomAttribute<DescriptionAttribute>()?.Description).Append('\n');
         }
 

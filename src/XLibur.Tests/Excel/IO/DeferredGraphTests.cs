@@ -617,7 +617,7 @@ public class DeferredGraphTests
     {
         var description = new StringBuilder();
         description.AppendLine(string.Create(CultureInfo.InvariantCulture,
-            $"workbook 1904={wb.Use1904DateSystem} calculate={wb.CalculateMode} onSave={wb.CalculationOnSave} force={wb.ForceFullCalculation} fullOnLoad={wb.FullCalculationOnLoad} precision={wb.FullPrecision} reference={wb.ReferenceStyle} protected={wb.IsProtected} passwordProtected={wb.IsPasswordProtected} rowHeight={wb.RowHeight} columnWidth={wb.ColumnWidth} font={wb.Style.Font.FontName} {wb.Style.Font.FontSize} readOnlyRecommended={wb.FileSharing.ReadOnlyRecommended} pivotCaches={wb.PivotCaches.Count()} persons={wb.Persons.Count()} unsupportedSheets={wb.UnsupportedSheets.Count}"));
+            $"workbook 1904={wb.Use1904DateSystem} calculate={wb.CalculateMode} onSave={wb.CalculationOnSave} force={wb.ForceFullCalculation} fullOnLoad={wb.FullCalculationOnLoad} precision={wb.FullPrecision} reference={wb.ReferenceStyle} protected={wb.IsProtected} passwordProtected={wb.IsPasswordProtected} rowHeight={wb.RowHeight} columnWidth={wb.ColumnWidth} font={wb.Style.Font.FontName} {wb.Style.Font.FontSize} readOnlyRecommended={wb.FileSharing.ReadOnlyRecommended} pivotCaches={wb.PivotCaches.Count()} persons={wb.Persons.Count} unsupportedSheets={wb.UnsupportedSheets.Count}"));
 
         foreach (var sheet in wb.Worksheets.OrderBy(ws => ws.Position))
             description.AppendLine($"sheet {sheet.Position} [{sheet.Name}] {sheet.Visibility} tables={sheet.Tables.Count()} pictures={sheet.Pictures.Count} pivots={sheet.PivotTables.Count()}");

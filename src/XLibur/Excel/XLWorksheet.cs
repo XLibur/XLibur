@@ -1411,16 +1411,16 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         return rngColumn != null ? Column(rngColumn.RangeAddress.LastAddress.ColumnNumber) : null;
     }
 
-    public XLRow Row(int row)
-    {
-        return Row(row, true);
-    }
-
     internal static void ThrowIfNotRowNumber(int rowNumber)
     {
         if (rowNumber is <= 0 or > XLHelper.MaxRowNumber)
             throw new ArgumentOutOfRangeException(nameof(rowNumber),
                 $"Row number must be between 1 and {XLHelper.MaxRowNumber}");
+    }
+
+    public XLRow Row(int row)
+    {
+        return Row(row, true);
     }
 
     public XLRow Row(int rowNumber, bool pingCells)
