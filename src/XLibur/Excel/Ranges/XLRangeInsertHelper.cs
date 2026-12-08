@@ -119,6 +119,9 @@ internal static class XLRangeInsertHelper
             throw new InvalidOperationException(
                 $"Cannot insert {count} {axis.LineNoun} because it would push non-empty cells "
                 + "off the end of the worksheet.");
+
+        XLArrayFormulaSplitGuard.EnsureNotSplit(range.Worksheet, Area.FromRangeAddress(range.RangeAddress),
+            axis.ShiftsRows, deletes: false);
     }
 
     private static bool HasContentToPushOff(XLRange pushedOff)

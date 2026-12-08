@@ -70,9 +70,34 @@ internal sealed class XLColumns : XLStyleHolderBase, IXLColumns, IXLStylized
 
         foreach (var kp in GroupColumnNumbersBySheet())
         {
-            foreach (var c in kp.Value.OrderByDescending(c => c))
-                kp.Key.Column(c).Delete();
+            var worksheet = (XLWorksheet)kp.Key;
+            foreach (var (first, last) in RunsRightToLeft(kp.Value))
+            {
+                // One delete per run of adjacent columns, so an array formula the run removes whole
+                // is not first split by the delete of one of its columns (#1101).
+                worksheet.Range(1, first, XLHelper.MaxRowNumber, last).Delete(XLShiftDeletedCells.ShiftCellsLeft);
+                for (var c = last; c >= first; c--)
+                    worksheet.DeleteColumn(c);
+            }
         }
+    }
+
+    private static List<(int First, int Last)> RunsRightToLeft(List<int> columnNumbers)
+    {
+        var columns = columnNumbers.OrderByDescending(c => c).ToList();
+        var runs = new List<(int, int)>();
+        var i = 0;
+        while (i < columns.Count)
+        {
+            var last = columns[i];
+            while (i + 1 < columns.Count && columns[i + 1] == columns[i] - 1)
+                i++;
+
+            runs.Add((columns[i], last));
+            i++;
+        }
+
+        return runs;
     }
 
     private Dictionary<IXLWorksheet, List<int>> GroupColumnNumbersBySheet()

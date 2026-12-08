@@ -460,47 +460,48 @@ public class ArrayFormulaTests
     }
 
     [Test]
-    public async Task DeletingRowsThroughArrayDoesNotCorruptRange()
+    public async Task DeletingRowsThroughArrayIsRefusedAndKeepsTheRange()
     {
-        // Deleting rows that overlap an array used to push the stored range past row 1, producing
-        // an out-of-bounds coordinate (e.g. A0:A2) via the unchecked Point constructor.
-        // Excel forbids editing part of an array; XLibur must at least keep a valid range and a
-        // saveable workbook rather than silently corrupting it.
+        // Deleting rows that overlap an array used to push the stored range past row 1 (A0:A2).
+        // Excel refuses to change part of an array, and so does XLibur (#1101).
         using var ms = new MemoryStream();
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet("S");
         ws.Range("A2:A4").FormulaArrayA1 = "TRANSPOSE({1,2,3})";
 
-        await Assert.That(() => ws.Rows(1, 2).Delete()).ThrowsNothing();
+        await Assert.That(() => ws.Rows(1, 2).Delete()).Throws<InvalidOperationException>();
 
-        foreach (var cell in ws.CellsUsed(c => c.HasArrayFormula))
-        {
-            var reference = cell.FormulaReference!;
-            await Assert.That(reference.FirstAddress.RowNumber).IsGreaterThanOrEqualTo(1).Because($"{cell.Address} array range has an out-of-bounds row: {reference.ToStringRelative()}");
-            await Assert.That(reference.FirstAddress.ColumnNumber).IsGreaterThanOrEqualTo(1).Because($"{cell.Address} array range has an out-of-bounds column: {reference.ToStringRelative()}");
-        }
-
+        await Assert.That(ws.Cell("A2").FormulaReference!.ToStringRelative()).IsEqualTo("A2:A4");
         await Assert.That(() => wb.SaveAs(ms, validate: false)).ThrowsNothing();
     }
 
     [Test]
-    public async Task DeletingColumnsThroughArrayDoesNotCorruptRange()
+    public async Task DeletingColumnsThroughArrayIsRefusedAndKeepsTheRange()
     {
         using var ms = new MemoryStream();
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet("S");
         ws.Range("B1:D1").FormulaArrayA1 = "{1,2,3}";
 
-        await Assert.That(() => ws.Columns(1, 2).Delete()).ThrowsNothing(); // delete A:B, overlaps the array's left edge
+        // Deleting A:B overlaps the array's left edge.
+        await Assert.That(() => ws.Columns(1, 2).Delete()).Throws<InvalidOperationException>();
 
-        foreach (var cell in ws.CellsUsed(c => c.HasArrayFormula))
-        {
-            var reference = cell.FormulaReference!;
-            await Assert.That(reference.FirstAddress.ColumnNumber).IsGreaterThanOrEqualTo(1).Because($"{cell.Address} array range has an out-of-bounds column: {reference.ToStringRelative()}");
-            await Assert.That(reference.FirstAddress.RowNumber).IsGreaterThanOrEqualTo(1).Because($"{cell.Address} array range has an out-of-bounds row: {reference.ToStringRelative()}");
-        }
-
+        await Assert.That(ws.Cell("B1").FormulaReference!.ToStringRelative()).IsEqualTo("B1:D1");
         await Assert.That(() => wb.SaveAs(ms, validate: false)).ThrowsNothing();
+    }
+
+    [Test]
+    public async Task DeletingColumnsThatHoldAWholeArrayRemovesIt()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("S");
+        ws.Range("B1:C1").FormulaArrayA1 = "{1,2}";
+        ws.Cell("D1").Value = "right";
+
+        ws.Columns(2, 3).Delete();
+
+        await Assert.That(ws.CellsUsed(c => c.HasFormula).Any()).IsFalse();
+        await Assert.That(ws.Cell("B1").GetString()).IsEqualTo("right");
     }
 
     [Test]

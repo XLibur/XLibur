@@ -86,6 +86,20 @@ public class ArrayFormulaEditGuardTests
     }
 
     [Test]
+    public async Task ScatteredRowDeleteThatSplitsAnArrayFormulaChangesNothing()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Range("A2:B3").FormulaArrayA1 = "1+2";
+        ws.Cell("A7").Value = "below";
+
+        // The runs are deleted bottom-up, so row 6 would go before row 2 is found to split the array.
+        await Assert.That(() => ws.Rows("2:2,6:6").Delete()).Throws<InvalidOperationException>();
+        await Assert.That(ws.Cell("A7").GetString()).IsEqualTo("below");
+        await Assert.That(ws.Cell("A2").FormulaReference!.ToStringRelative()).IsEqualTo("A2:B3");
+    }
+
+    [Test]
     public async Task ShiftsThatMoveOrRemoveTheWholeArrayAreAllowed()
     {
         using var wb = new XLWorkbook();
