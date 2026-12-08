@@ -114,6 +114,64 @@ public class ArrayFormulaEditGuardTests
     }
 
     [Test]
+    public async Task RangeRowsDeleteRemovesAWholeMultiRowArray()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Range("A1:A2").FormulaArrayA1 = "1+2";
+        ws.Cell("A3").Value = "below";
+
+        ws.Range("A1:B2").Rows().Delete();
+
+        await Assert.That(ws.CellsUsed(c => c.HasFormula).Any()).IsFalse();
+        await Assert.That(ws.Cell("A1").GetString()).IsEqualTo("below");
+    }
+
+    [Test]
+    public async Task RangeColumnsDeleteRemovesAWholeMultiColumnArray()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Range("A1:B1").FormulaArrayA1 = "1+2";
+        ws.Cell("C1").Value = "right";
+
+        ws.Range("A1:B2").Columns().Delete();
+
+        await Assert.That(ws.CellsUsed(c => c.HasFormula).Any()).IsFalse();
+        await Assert.That(ws.Cell("A1").GetString()).IsEqualTo("right");
+    }
+
+    [Test]
+    public async Task ScatteredRangeRowsDeleteThatSplitsAnArrayFormulaChangesNothing()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Range("A2:B3").FormulaArrayA1 = "1+2";
+        ws.Cell("A7").Value = "below";
+
+        // Bottom-up, row 6 would go before row 2 is found to split the array.
+        await Assert.That(() => ws.Range("A1:B6").Rows(r => r.RowNumber() is 2 or 6).Delete())
+            .Throws<InvalidOperationException>();
+        await Assert.That(ws.Cell("A7").GetString()).IsEqualTo("below");
+        await Assert.That(ws.Cell("A2").FormulaReference!.ToStringRelative()).IsEqualTo("A2:B3");
+    }
+
+    [Test]
+    public async Task ScatteredRangeColumnsDeleteThatSplitsAnArrayFormulaChangesNothing()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Range("A1:B2").FormulaArrayA1 = "1+2";
+        ws.Cell("E1").Value = "right";
+
+        // Right to left, column D would go before column A is found to split the array.
+        await Assert.That(() => ws.Range("A1:D2").Columns(c => c.ColumnNumber() is 1 or 4).Delete())
+            .Throws<InvalidOperationException>();
+        await Assert.That(ws.Cell("E1").GetString()).IsEqualTo("right");
+        await Assert.That(ws.Cell("A1").FormulaReference!.ToStringRelative()).IsEqualTo("A1:B2");
+    }
+
+    [Test]
     public async Task ShiftsThatMoveOrRemoveTheWholeArrayAreAllowed()
     {
         using var wb = new XLWorkbook();
