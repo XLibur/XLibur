@@ -100,6 +100,22 @@ public class SharedStringPartSaveTests
     }
 
     [Test]
+    public async Task Line_breaks_are_written_as_crlf_on_every_os()
+    {
+        using var saved = Save(ws =>
+        {
+            ws.Cell("A1").Value = "lf\nend";
+            ws.Cell("A2").Value = "cr\rend";
+            ws.Cell("A3").Value = "crlf\r\nend";
+        });
+
+        var sst = saved.ReadPart("xl/sharedStrings.xml");
+        await Assert.That(sst).Contains("lf\r\nend");
+        await Assert.That(sst).Contains("cr\r\nend");
+        await Assert.That(sst).Contains("crlf\r\nend");
+    }
+
+    [Test]
     public async Task A_workbook_without_text_saves_and_loads()
     {
         using var saved = Save(ws => ws.Cell("A1").Value = 1);

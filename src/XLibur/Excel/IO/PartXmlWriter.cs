@@ -36,5 +36,9 @@ internal static class PartXmlWriter
             // reaches the writer with a forbidden character fails loudly rather than corrupt a part.
             CheckCharacters = true,
             Encoding = XLHelper.NoBomUTF8,
+            // NewLineHandling.Replace (the default) rewrites every line break in text to
+            // NewLineChars, which defaults to Environment.NewLine. Fixed to CRLF so the same workbook
+            // saves to the same bytes on every OS (ClosedXML#2913).
+            NewLineChars = "\r\n",
         });
 }
