@@ -646,8 +646,11 @@ public partial class XLWorkbook : IXLWorkbook
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
 
+        // Refused before anything touches the file at that path (#1116).
+        var documentType = GetSpreadsheetDocumentType(file);
+
         // As in Save: decided before anything reads the workbook.
-        var loaded = IsGraphLoaded ? null : PackageToKeep(GetSpreadsheetDocumentType(file), options);
+        var loaded = IsGraphLoaded ? null : PackageToKeep(documentType, options);
         if (loaded is null)
             CheckForWorksheetsPresent();
 
@@ -666,7 +669,7 @@ public partial class XLWorkbook : IXLWorkbook
         // with Save is the point — Save puts a file back as it was, SaveAs describes a new one.
         if (!string.IsNullOrEmpty(options.Password))
         {
-            var package = BuildPackageInMemory(options, GetSpreadsheetDocumentType(file));
+            var package = BuildPackageInMemory(options, documentType);
             using (var container = EncryptToBuffer(package, options.Password))
             using (var destination = File.Create(file))
                 container.WriteTo(destination);
@@ -675,21 +678,32 @@ public partial class XLWorkbook : IXLWorkbook
             return;
         }
 
-        if (_loadSource == XLLoadSource.New)
+        if (_loadSource == XLLoadSource.New && !File.Exists(file))
         {
-            if (File.Exists(file))
-                File.Delete(file);
+            // Nothing at that path to keep: the package is written there, and a save that throws
+            // removes it again (#1123).
+            try
+            {
+                CreatePackage(file, documentType, options);
+            }
+            catch
+            {
+                // Checked first: a path that names a directory would throw from Delete over the
+                // exception the save threw.
+                if (File.Exists(file))
+                    File.Delete(file);
 
-            CreatePackage(file, GetSpreadsheetDocumentType(file), options);
+                throw;
+            }
         }
         else if (_loadSource == XLLoadSource.File &&
                  string.Compare(_originalFile!.Trim(), file.Trim(), StringComparison.OrdinalIgnoreCase) == 0)
         {
-            CreatePackage(file, GetSpreadsheetDocumentType(file), options);
+            CreatePackage(file, documentType, options);
         }
         else
         {
-            SaveCopyThenReplace(file, options);
+            SaveCopyThenReplace(file, documentType, options);
         }
 
         AdoptOrigin(file);
@@ -718,13 +732,14 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
     /// <summary>
-    /// Saves a copy of the loaded package in the temp folder and copies it onto <paramref name="file"/>
-    /// only once the save succeeded, so a save that fails, such as one refused for its VBA project,
-    /// leaves a file already at that path as it was. Copying onto the target, rather than moving the
-    /// copy over it, writes through a symlink, keeps the target's attributes and ACL, and throws
-    /// <see cref="IOException"/> when another process (Excel) holds the target open.
+    /// Saves the workbook to a file in the temp folder, a copy of the loaded package or a new one,
+    /// and copies it onto <paramref name="file"/> only once the save succeeded, so a save that fails,
+    /// such as one refused for its VBA project, leaves a file already at that path as it was. Copying
+    /// onto the target, rather than moving the copy over it, writes through a symlink, keeps the
+    /// target's attributes and ACL, and throws <see cref="IOException"/> when another process (Excel)
+    /// holds the target open.
     /// </summary>
-    private void SaveCopyThenReplace(string file, SaveOptions options)
+    private void SaveCopyThenReplace(string file, SpreadsheetDocumentType documentType, SaveOptions options)
     {
         var copy = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
         try
@@ -734,14 +749,14 @@ public partial class XLWorkbook : IXLWorkbook
                 File.Copy(_originalFile!, copy);
                 File.SetAttributes(copy, FileAttributes.Normal);
             }
-            else
+            else if (_loadSource == XLLoadSource.Stream)
             {
                 _originalStream!.Position = 0;
                 using var copyStream = File.Create(copy);
                 CopyStream(_originalStream, copyStream);
             }
 
-            CreatePackage(copy, GetSpreadsheetDocumentType(file), options);
+            CreatePackage(copy, documentType, options);
             File.Copy(copy, file, overwrite: true);
         }
         finally
@@ -796,55 +811,45 @@ public partial class XLWorkbook : IXLWorkbook
             return;
         }
 
-        if (_loadSource == XLLoadSource.New)
+        if (_loadSource == XLLoadSource.Stream && _originalStream == stream)
         {
-            // This method or better the method SpreadsheetDocument.Create which is called
-            // inside 'CreatePackage' need a stream which CanSeek & CanRead
-            // and an ordinary Response stream of a webserver can't do this,
-            // so we have to ask and provide a way around this
-            if (stream is { CanRead: true, CanSeek: true, CanWrite: true })
+            CreatePackage(stream, false, _spreadsheetDocumentType, options);
+        }
+        else if (stream is { CanRead: true, CanSeek: true, CanWrite: true, Length: 0 })
+        {
+            // Nothing in the stream to keep: the package is written in it, and a save that throws
+            // empties it again (#1121, #1123).
+            try
             {
-                // all is fine the package can be created directly
-                CreatePackage(stream, true, _spreadsheetDocumentType, options);
+                WritePackage(stream, documentType: null, options);
             }
+            catch
+            {
+                stream.SetLength(0);
+                throw;
+            }
+        }
+        else
+        {
+            // Built apart and written only once it is whole, so a save that throws leaves the
+            // stream as it was. The package needs a stream it can seek and read, which a
+            // response stream of a web server is not.
+            using var package = BuildPackageInMemory(options, documentType: null);
+            if (stream.CanSeek)
+                Overwrite(stream, package);
             else
-            {
-                // the harder way
-                using var ms = new MemoryStream();
-                CreatePackage(ms, true, _spreadsheetDocumentType, options);
-                // not really necessary, because I changed CopyStream too.
-                // For better understanding and if somebody in the future provides a changed version of CopyStream
-                ms.Position = 0;
-                CopyStream(ms, stream);
-            }
-        }
-        else if (_loadSource == XLLoadSource.File)
-        {
-            using (var fileStream = new FileStream(_originalFile!, FileMode.Open, FileAccess.Read))
-            {
-                CopyStream(fileStream, stream);
-            }
-
-            CreatePackage(stream, false, _spreadsheetDocumentType, options);
-        }
-        else if (_loadSource == XLLoadSource.Stream)
-        {
-            _originalStream!.Position = 0;
-            if (_originalStream != stream)
-                CopyStream(_originalStream, stream);
-
-            CreatePackage(stream, false, _spreadsheetDocumentType, options);
+                package.WriteTo(stream);
         }
 
         AdoptOrigin(stream);
     }
 
     /// <summary>
-    /// Builds the complete unencrypted package in memory so it can be encrypted as a whole. Mirrors
-    /// what the stream overload of <see cref="SaveAs(Stream, SaveOptions)"/> does per load source,
-    /// but into a buffer, because a compound file has to be written in one go rather than patched
-    /// in place. The returned stream is positioned at the start and owned by the caller, which
-    /// keeps it as the workbook's new package base — see <see cref="AdoptEncryptedOrigin"/>.
+    /// Builds the complete unencrypted package in memory: to be encrypted as a whole, because a
+    /// compound file has to be written in one go rather than patched in place, or to be written to
+    /// a stream only once the save succeeded. The returned stream is positioned at the start and
+    /// owned by the caller; an encrypted save keeps it as the workbook's new package base — see
+    /// <see cref="AdoptEncryptedOrigin"/>.
     /// </summary>
     /// <param name="options">The save options.</param>
     /// <param name="documentType">
@@ -855,27 +860,40 @@ public partial class XLWorkbook : IXLWorkbook
     private MemoryStream BuildPackageInMemory(SaveOptions options, SpreadsheetDocumentType? documentType)
     {
         var package = new MemoryStream();
-
-        if (_loadSource == XLLoadSource.New)
-        {
-            CreatePackage(package, true, documentType ?? _spreadsheetDocumentType, options);
-        }
-        else if (_loadSource == XLLoadSource.File)
-        {
-            using (var fileStream = new FileStream(_originalFile!, FileMode.Open, FileAccess.Read))
-                CopyStream(fileStream, package);
-
-            EditPackage(package, documentType, options);
-        }
-        else if (_loadSource == XLLoadSource.Stream)
-        {
-            _originalStream!.Position = 0;
-            CopyStream(_originalStream, package);
-            EditPackage(package, documentType, options);
-        }
-
+        WritePackage(package, documentType, options);
         package.Position = 0;
         return package;
+    }
+
+    /// <summary>
+    /// Writes the whole package into <paramref name="destination"/>, an empty stream: a new package,
+    /// or a copy of the loaded one with the save's edits.
+    /// </summary>
+    private void WritePackage(Stream destination, SpreadsheetDocumentType? documentType, SaveOptions options)
+    {
+        if (_loadSource == XLLoadSource.New)
+        {
+            CreatePackage(destination, true, documentType ?? _spreadsheetDocumentType, options);
+        }
+        else
+        {
+            CopyOriginTo(destination);
+            EditPackage(destination, documentType, options);
+        }
+    }
+
+    /// <summary>Copies the package the workbook was loaded from into <paramref name="destination"/>.</summary>
+    private void CopyOriginTo(Stream destination)
+    {
+        if (_loadSource == XLLoadSource.File)
+        {
+            using var fileStream = new FileStream(_originalFile!, FileMode.Open, FileAccess.Read);
+            CopyStream(fileStream, destination);
+        }
+        else
+        {
+            CopyStream(_originalStream!, destination);
+        }
     }
 
     private static SpreadsheetDocumentType GetSpreadsheetDocumentType(string filePath)
