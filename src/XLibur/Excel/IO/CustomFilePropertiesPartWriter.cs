@@ -60,7 +60,7 @@ internal static class CustomFilePropertiesPartWriter
             properties.AppendChild(customDocumentProperty);
         }
 
-        customFilePropertiesPart.Properties = properties;
+        PartXmlWriter.Save(customFilePropertiesPart, properties);
     }
 
     private static OpenXmlLeafTextElement CreateNumber(IXLCustomProperty property)

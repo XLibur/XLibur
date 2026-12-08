@@ -2285,7 +2285,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         // Reading the style out of the slice is the expensive part, so skip it entirely for the
         // overwhelmingly common text value that needs no adjustment at all.
         if ((text.Length == 0 || text[0] != '\'') &&
-            !text.AsSpan().Contains(Environment.NewLine.AsSpan(), StringComparison.Ordinal))
+            text.AsSpan().IndexOfAny('\n', '\r') < 0)
         {
             return null;
         }

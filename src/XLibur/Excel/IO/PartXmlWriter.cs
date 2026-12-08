@@ -1,5 +1,6 @@
 using System.IO;
 using System.Xml;
+using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 
 namespace XLibur.Excel.IO;
@@ -23,6 +24,20 @@ internal static class PartXmlWriter
         Create(part.GetStream(FileMode.Create), closeOutput: true);
 
     /// <summary>
+    /// Writes <paramref name="root"/> as the content of <paramref name="part"/>. The SDK would save it
+    /// with a writer of its own, whose line breaks in text follow the OS (#1156).
+    /// </summary>
+    internal static void Save(OpenXmlPart part, OpenXmlPartRootElement root)
+    {
+        // A root still loaded would be saved again by the SDK over what is written here.
+        if (part.IsRootElementLoaded)
+            part.UnloadRootElement();
+
+        using var xml = Create(part);
+        root.WriteTo(xml);
+    }
+
+    /// <summary>
     /// A writer over an arbitrary stream, such as a zip entry or an in-memory buffer.
     /// </summary>
     /// <param name="stream">The stream to write to.</param>
@@ -36,9 +51,11 @@ internal static class PartXmlWriter
             // reaches the writer with a forbidden character fails loudly rather than corrupt a part.
             CheckCharacters = true,
             Encoding = XLHelper.NoBomUTF8,
-            // NewLineHandling.Replace (the default) rewrites every line break in text to
+            // NewLineHandling.Replace (the default) rewrites every line break in element text to
             // NewLineChars, which defaults to Environment.NewLine. Fixed to CRLF so the same workbook
-            // saves to the same bytes on every OS (ClosedXML#2913).
+            // saves to the same bytes on every OS (ClosedXML#2913). A line break in an attribute is
+            // written as a character reference on every OS. A reader turns CRLF back into LF, so a
+            // line break of any kind loads as LF, as it does from a part Excel wrote.
             NewLineChars = "\r\n",
         });
 }
