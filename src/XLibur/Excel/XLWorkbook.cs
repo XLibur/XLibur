@@ -1077,7 +1077,14 @@ public partial class XLWorkbook : IXLWorkbook
     /// The first save that succeeds clears it: the workbook's package then holds those sheets, so
     /// later saves copy them from there.
     /// </summary>
-    private byte[]? _templateSheetSource;
+    private TemplateSheetSource? _templateSheetSource;
+
+    /// <summary>
+    /// A clone of the template's package, and each external target it holds through a stand-in, by
+    /// the stand-in, or null when it holds none. The clone was written from a document the SDK
+    /// read the targets into, so it holds the stand-ins themselves (<see cref="IO.Packaging.StandInTargets"/>).
+    /// </summary>
+    private sealed record TemplateSheetSource(byte[] Package, Dictionary<string, string>? TargetsByStandIn);
 
     /// <summary>
     /// The password this workbook was opened with, or last saved under. Non-null exactly when the

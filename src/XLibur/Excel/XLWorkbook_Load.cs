@@ -143,7 +143,7 @@ public partial class XLWorkbook
         LoadPackage(() => CreateFromTemplate(fileName), dSpreadsheet =>
         {
             if (UnsupportedSheets.Count > 0)
-                _templateSheetSource = ClonePackage(dSpreadsheet);
+                _templateSheetSource = new(ClonePackage(dSpreadsheet), StandInTargets.Of(dSpreadsheet));
         });
 
         // If we load a workbook as a template, we have to treat it as a "new" workbook.
