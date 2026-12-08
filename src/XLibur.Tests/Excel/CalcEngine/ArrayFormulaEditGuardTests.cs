@@ -100,6 +100,20 @@ public class ArrayFormulaEditGuardTests
     }
 
     [Test]
+    public async Task ScatteredColumnDeleteThatSplitsAnArrayFormulaChangesNothing()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Range("A1:B2").FormulaArrayA1 = "1+2";
+        ws.Cell("E1").Value = "right";
+
+        // The runs are deleted right to left, so column D would go before column A is found to split the array.
+        await Assert.That(() => ws.Columns("A:A,D:D").Delete()).Throws<InvalidOperationException>();
+        await Assert.That(ws.Cell("E1").GetString()).IsEqualTo("right");
+        await Assert.That(ws.Cell("A1").FormulaReference!.ToStringRelative()).IsEqualTo("A1:B2");
+    }
+
+    [Test]
     public async Task ShiftsThatMoveOrRemoveTheWholeArrayAreAllowed()
     {
         using var wb = new XLWorkbook();
