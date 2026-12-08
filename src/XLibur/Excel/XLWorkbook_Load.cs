@@ -930,7 +930,7 @@ public partial class XLWorkbook
     private static void LoadSheetDataRaw(WorksheetPart worksheetPart, LoadedCellContext cells, XLWorksheet ws)
     {
         using var stream = worksheetPart.GetStream(FileMode.Open, FileAccess.Read);
-        using var reader = PartXmlReader.Create(stream);
+        using var reader = WorksheetSheetDataReader.CreateReader(stream);
 
         while (reader.Read())
         {
