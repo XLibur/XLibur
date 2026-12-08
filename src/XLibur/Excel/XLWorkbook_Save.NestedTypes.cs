@@ -80,6 +80,12 @@ public partial class XLWorkbook
         public bool WroteStandIn { get; set; }
 
         /// <summary>
+        /// The targets that parts copied from a template hold through a stand-in, by the stand-in,
+        /// or null when the save copied none (<see cref="TemplateSheetSource"/>).
+        /// </summary>
+        public Dictionary<string, string>? CopiedTargetsByStandIn { get; set; }
+
+        /// <summary>
         /// A map of shared string ids. The index is the actual index from sharedStringId, and
         /// the value is a mapped stringId to write to a file. The mapped stringId has no gaps
         /// between ids.

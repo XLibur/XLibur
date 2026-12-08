@@ -121,10 +121,11 @@ public partial class XLWorkbook
             }
             finally
             {
-                // A hyperlink is the only external target XLibur writes into a new package, so the
-                // walk over every part is left to a save that wrote a stand-in.
-                if (context.WroteStandIn)
-                    zip.RestoreTargetsOf(package);
+                // A hyperlink and a part copied from a template are the only external targets XLibur
+                // writes into a new package, so the walk over every part is left to a save that
+                // wrote a stand-in.
+                if (context.WroteStandIn || context.CopiedTargetsByStandIn is not null)
+                    zip.RestoreTargetsOf(package, context.CopiedTargetsByStandIn);
             }
         }
         finally
@@ -508,14 +509,16 @@ public partial class XLWorkbook
     /// already holds these sheets. A save out of a template starts from an empty one, so without this
     /// the chartsheet was lost, and the writer threw when it looked for its <c>&lt;sheet&gt;</c>
     /// element (#527). A sheet whose relationship names no part is copied as the template declares
-    /// it, without a part.
+    /// it, without a part. A target the copied parts hold through a stand-in is put back as the
+    /// package is written (#1142).
     /// </remarks>
     private void CopyUnsupportedSheetsFromTemplate(WorkbookPart workbookPart, SaveContext context)
     {
         if (_loadSource != XLLoadSource.New || _templateSheetSource is null)
             return;
 
-        using var buffer = new MemoryStream(_templateSheetSource, writable: false);
+        context.CopiedTargetsByStandIn = _templateSheetSource.TargetsByStandIn;
+        using var buffer = new MemoryStream(_templateSheetSource.Package, writable: false);
         using var template = SpreadsheetDocument.Open(buffer, false);
         var templateWorkbookPart = template.WorkbookPart!;
         var templateSheets = templateWorkbookPart.Workbook!.Sheets!.Elements<Sheet>().ToList();
