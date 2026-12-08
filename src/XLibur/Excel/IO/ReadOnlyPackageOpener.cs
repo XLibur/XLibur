@@ -145,7 +145,10 @@ internal static class ReadOnlyPackageOpener
 
     private static string CorePropertiesPartName(Package package)
     {
-        var core = package.GetRelationshipsByType(CorePropertiesRelationship).First();
+        var core = package.GetRelationshipsByType(CorePropertiesRelationship).FirstOrDefault();
+        if (core is null)
+            return "(no core properties relationship)";
+
         return core.TargetMode == TargetMode.Internal
             ? PackUriHelper.ResolvePartUri(PackageRoot, core.TargetUri).OriginalString
             : core.TargetUri.OriginalString;

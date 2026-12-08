@@ -133,8 +133,9 @@ public partial class XLWorkbook
             }
             catch (InvalidDataException e)
             {
-                // Not in a filter: that runs before the SDK has closed the stream of the part it refused.
-                if (PartWithUnexpectedRoot(dSpreadsheet) is not { } partName)
+                // The part is looked for here, not in a filter: that runs before the SDK has
+                // closed the stream of the part it refused.
+                if (PartWithUnexpectedRoot(dSpreadsheet, e) is not { } partName)
                     throw;
 
                 throw PartStructureException.UnexpectedRootElement(partName, e);
@@ -147,25 +148,31 @@ public partial class XLWorkbook
     }
 
     /// <summary>
-    /// The first part whose root element the SDK refuses, or null. The SDK says it refused a root
-    /// with an <see cref="InvalidDataException"/> that does not name the part (#1128), so on that
-    /// exception each part is loaded until one fails the same way.
+    /// The first part whose root element the SDK refuses as it did in <paramref name="refusal"/>, or
+    /// null. The SDK refuses a root with an <see cref="InvalidDataException"/> that does not name the
+    /// part (#1128), so each part not yet loaded is loaded, and let go of again, until one fails with
+    /// the same message. Any other <see cref="InvalidDataException"/>, such as a damaged zip entry,
+    /// matches no part.
     /// </summary>
-    private static string? PartWithUnexpectedRoot(SpreadsheetDocument dSpreadsheet)
+    private static string? PartWithUnexpectedRoot(SpreadsheetDocument dSpreadsheet, InvalidDataException refusal)
     {
         foreach (var part in dSpreadsheet.GetAllParts())
         {
+            if (part.IsRootElementLoaded)
+                continue;
+
             try
             {
                 _ = part.RootElement;
+                part.UnloadRootElement();
             }
-            catch (InvalidDataException)
+            catch (InvalidDataException e) when (e.Message == refusal.Message)
             {
                 return part.Uri.OriginalString;
             }
-            catch (XmlException)
+            catch (Exception e) when (e is InvalidDataException or XmlException or OpenXmlPackageException or IOException or InvalidOperationException)
             {
-                // Not well formed, which is not what the SDK refused.
+                // Some other fault, which is not the one the SDK refused.
             }
         }
 
