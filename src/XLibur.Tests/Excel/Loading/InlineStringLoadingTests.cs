@@ -43,7 +43,6 @@ public class InlineStringLoadingTests
     [Arguments("<x:is><x:t>a&#13;b<x:b/></x:t></x:is>", "a\nb")]
     [Arguments("<x:is><x:t><x:b/>a&#13;b</x:t></x:is>", "a\nb")]
     [Arguments("<x:is><x:t xmlns:q=\"urn:q\"><q:b/>c</x:t></x:is>", "c")]
-    [Arguments("<x:is><x:t>a<x:b/></x:t><x:rPh sb=\"0\" eb=\"1\"><x:t>p</x:t></x:rPh></x:is>", "a")]
     [Arguments("<is xmlns=\"" + MainNamespace + "\"><t><b/>c</t></is>", "c")]
     [Arguments("<is xmlns=\"" + MainNamespace + "\"><t xmlns=\"" + MainNamespace + "\"><b/>c</t></is>", "c")]
     [Arguments("<x:is xml:space=\"preserve\"><x:t><x:b/>  </x:t></x:is>", "  ")]
@@ -51,7 +50,6 @@ public class InlineStringLoadingTests
     [Arguments("<x:is><x:t>a_x000D_b_x0041_</x:t></x:is>", "a\rbA")]
     [Arguments("<is xmlns=\"" + MainNamespace + "\"><t>default namespace</t></is>", "default namespace")]
     [Arguments("<y:is xmlns:y=\"" + MainNamespace + "\"><y:t>other prefix</y:t></y:is>", "other prefix")]
-    [Arguments("<x:is><x:t>漢字</x:t><x:rPh sb=\"0\" eb=\"2\"><x:t>かんじ</x:t></x:rPh><x:phoneticPr fontId=\"0\"/></x:is>", "漢字")]
     [Arguments("<x:is><x:t>text</x:t><x:phoneticPr fontId=\"0\"/></x:is>", "text")]
     public async Task An_inline_string_loads_its_text(string inlineString, string expected)
     {

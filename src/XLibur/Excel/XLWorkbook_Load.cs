@@ -724,7 +724,7 @@ public partial class XLWorkbook
         LoadedCellContext cells)
     {
         using var cellStream = partBuffer.OpenRead();
-        using var cellReader = PartXmlReader.Create(cellStream);
+        using var cellReader = WorksheetSheetDataReader.CreateReader(cellStream);
 
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, partBuffer.SheetData.Prefix))
             return false;
@@ -763,7 +763,7 @@ public partial class XLWorkbook
         if (part is null)
             return false;
 
-        using var cellReader = PartXmlReader.Create(part);
+        using var cellReader = WorksheetSheetDataReader.CreateReader(part);
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, prefix))
             return false;
 

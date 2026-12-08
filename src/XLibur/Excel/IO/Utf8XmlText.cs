@@ -18,8 +18,7 @@ internal static class Utf8XmlText
 
     /// <summary>
     /// The characters element text cannot be encoded here for: everything below U+0020 but the tab
-    /// (line breaks go to the writer, which entitizes a CR; the rest are invalid), surrogates, and
-    /// U+FFFE and U+FFFF.
+    /// (line breaks are converted, the rest are invalid), surrogates, and U+FFFE and U+FFFF.
     /// </summary>
     internal static readonly SearchValues<char> TextNeedsWriter = SearchValues.Create(
         "\u0000\u0001\u0002\u0003\u0004\u0005\u0006\u0007\u0008\u000A\u000B\u000C\u000D\u000E\u000F" +

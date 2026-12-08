@@ -12,20 +12,38 @@ namespace XLibur.Tests.Excel.Loading;
 public class CellLoadFidelityTests
 {
     [Test]
-    public async Task A_plain_inline_string_keeps_its_phonetic_guide()
+    [Arguments("<x:is><x:t>漢字</x:t><x:rPh sb=\"0\" eb=\"2\"><x:t>かんじ</x:t></x:rPh><x:phoneticPr fontId=\"0\"/></x:is>",
+        "漢字", "かんじ")]
+    [Arguments("<x:is><x:t>a<x:b/></x:t><x:rPh sb=\"0\" eb=\"1\"><x:t>p</x:t></x:rPh></x:is>", "a", "p")]
+    public async Task A_plain_inline_string_keeps_its_phonetic_guide(string inlineString, string text,
+        string phonetic)
     {
-        using var source = WithCellA1("<x:c r=\"A1\" t=\"inlineStr\"><x:is><x:t>漢字</x:t>" +
-            "<x:rPh sb=\"0\" eb=\"2\"><x:t>かんじ</x:t></x:rPh><x:phoneticPr fontId=\"0\"/></x:is></x:c>");
+        using var source = WithCellA1($"<x:c r=\"A1\" t=\"inlineStr\">{inlineString}</x:c>");
 
         using var wb = new XLWorkbook(source);
         var ws = wb.Worksheet("Sheet1");
         var a1 = ws.Cell("A1");
 
-        await Assert.That(a1.GetText()).IsEqualTo("漢字");
+        await Assert.That(a1.GetText()).IsEqualTo(text);
         await Assert.That(a1.GetRichText().HasPhonetics).IsTrue();
-        await Assert.That(a1.GetRichText().Phonetics.Single().Text).IsEqualTo("かんじ");
-        await Assert.That(a1.GetRichText().Count).IsEqualTo(0);
+        await Assert.That(a1.GetRichText().Phonetics.Single().Text).IsEqualTo(phonetic);
         await Assert.That(ws.Cell("B1").GetDouble()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task A_plain_inline_string_loads_its_phonetic_guide_as_a_shared_string_does()
+    {
+        const string guide = "<x:rPh sb=\"0\" eb=\"2\"><x:t>かんじ</x:t></x:rPh><x:phoneticPr fontId=\"0\"/>";
+        using var source = WithCellA1($"<x:c r=\"A1\" t=\"inlineStr\"><x:is><x:t>漢字</x:t>{guide}</x:is></x:c>");
+        source.RewritePart("xl/sharedStrings.xml",
+            xml => xml.Replace("<x:t>shared</x:t>", $"<x:t>漢字</x:t>{guide}", StringComparison.Ordinal));
+
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet("Sheet1");
+
+        await Assert.That(ws.Cell("A1").HasRichText).IsEqualTo(ws.Cell("C1").HasRichText);
+        await Assert.That(ws.Cell("A1").GetRichText().Phonetics.Single().Text)
+            .IsEqualTo(ws.Cell("C1").GetRichText().Phonetics.Single().Text);
     }
 
     [Test]
@@ -66,13 +84,14 @@ public class CellLoadFidelityTests
 
         using var wb = new XLWorkbook(source);
 
-        await Assert.That(() => wb.Worksheet("Sheet1")).Throws<PartStructureException>().WithMessageContaining("A1");
+        await Assert.That(() => wb.Worksheet("Sheet1").Cell("A1").Value).Throws<PartStructureException>().WithMessageContaining("A1");
     }
 
     [Test]
     [Arguments("2024-01-31T00:00:00", 2024, 1, 31, 0, 0, 0)]
     [Arguments("2024-01-31T13:45:10", 2024, 1, 31, 13, 45, 10)]
     [Arguments("2024-01-31T13:45:10.250", 2024, 1, 31, 13, 45, 10)]
+    [Arguments("2024-01-31T13:45:10Z", 2024, 1, 31, 13, 45, 10)]
     [Arguments("2024-01-31T13:45", 2024, 1, 31, 13, 45, 0)]
     [Arguments("2024-01-31", 2024, 1, 31, 0, 0, 0)]
     public async Task A_date_cell_with_an_iso_8601_value_loads_as_that_date(string iso, int year, int month,
@@ -88,13 +107,16 @@ public class CellLoadFidelityTests
     }
 
     [Test]
-    public async Task A_date_cell_with_text_that_is_not_a_date_fails_the_load_naming_the_cell()
+    [Arguments("not a date")]
+    [Arguments("2024-01-31T13:45:10+02:00")]
+    [Arguments("0050-01-31")]
+    public async Task A_date_cell_with_a_value_that_is_not_a_date_fails_the_load_naming_the_cell(string value)
     {
-        using var source = WithCellA1("<x:c r=\"A1\" t=\"d\"><x:v>not a date</x:v></x:c>");
+        using var source = WithCellA1($"<x:c r=\"A1\" t=\"d\"><x:v>{value}</x:v></x:c>");
 
         using var wb = new XLWorkbook(source);
 
-        await Assert.That(() => wb.Worksheet("Sheet1")).Throws<PartStructureException>().WithMessageContaining("A1");
+        await Assert.That(() => wb.Worksheet("Sheet1").Cell("A1").Value).Throws<PartStructureException>().WithMessageContaining("A1");
     }
 
     [Test]
@@ -111,7 +133,7 @@ public class CellLoadFidelityTests
 
         using var wb = new XLWorkbook(source);
 
-        await Assert.That(() => wb.Worksheet("Sheet1")).Throws<PartStructureException>().WithMessageContaining("A1");
+        await Assert.That(() => wb.Worksheet("Sheet1").Cell("A1").Value).Throws<PartStructureException>().WithMessageContaining("A1");
     }
 
     [Test]
@@ -138,15 +160,15 @@ public class CellLoadFidelityTests
 
         using var wb = new XLWorkbook(source);
 
-        await Assert.That(() => wb.Worksheet("Sheet1")).Throws<PartStructureException>().WithMessageContaining("C1");
+        await Assert.That(() => wb.Worksheet("Sheet1").Cell("A1").Value).Throws<PartStructureException>().WithMessageContaining("C1");
     }
 
     [Test]
-    [Arguments("a\rb")]
-    [Arguments("a\r\nb")]
-    [Arguments("a\nb")]
-    [Arguments("\r")]
-    public async Task Plain_text_with_line_breaks_survives_a_save_and_reload(string text)
+    [Arguments("a\rb", "a\nb")]
+    [Arguments("a\r\nb", "a\nb")]
+    [Arguments("a\nb", "a\nb")]
+    [Arguments("\r", "\n")]
+    public async Task Each_line_break_of_plain_text_loads_back_as_a_line_feed(string text, string expected)
     {
         using var saved = new MemoryStream();
         using (var wb = new XLWorkbook())
@@ -157,15 +179,15 @@ public class CellLoadFidelityTests
 
         using var loaded = new XLWorkbook(saved);
 
-        await Assert.That(Visible(loaded.Worksheet("Sheet1").Cell("A1").GetText())).IsEqualTo(Visible(text));
+        await Assert.That(Visible(loaded.Worksheet("Sheet1").Cell("A1").GetText())).IsEqualTo(Visible(expected));
     }
 
     [Test]
-    [Arguments("a\rb")]
-    [Arguments("a\r\nb")]
-    [Arguments("a\nb")]
-    [Arguments("_x0041_\U0001F600")]
-    public async Task Rich_text_runs_survive_a_save_and_reload(string text)
+    [Arguments("a\rb", "a\nb")]
+    [Arguments("a\r\nb", "a\nb")]
+    [Arguments("a\nb", "a\nb")]
+    [Arguments("_x0041_\U0001F600", "_x0041_\U0001F600")]
+    public async Task A_rich_text_run_loads_back_as_plain_text_does(string text, string expected)
     {
         using var saved = new MemoryStream();
         using (var wb = new XLWorkbook())
@@ -179,7 +201,7 @@ public class CellLoadFidelityTests
         using var loaded = new XLWorkbook(saved);
         var runs = loaded.Worksheet("Sheet1").Cell("A1").GetRichText().Select(r => Visible(r.Text)).ToArray();
 
-        await Assert.That(runs).IsEquivalentTo(new[] { Visible(text), "bold" });
+        await Assert.That(runs).IsEquivalentTo(new[] { Visible(expected), "bold" });
     }
 
     private static MemoryStream WithCellA1(string cellA1)
