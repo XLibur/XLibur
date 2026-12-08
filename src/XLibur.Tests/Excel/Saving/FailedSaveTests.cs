@@ -188,6 +188,75 @@ public class FailedSaveTests
         }
     }
 
+    public enum NewDestination
+    {
+        ExistingFile,
+        MissingFile,
+        StreamWithContent,
+        EmptyStream,
+    }
+
+    /// <summary>
+    /// A new workbook, or one opened from a template, has no package to edit: the save writes a
+    /// whole new one. A save of it that throws leaves the caller's file or stream as it was (#1123).
+    /// </summary>
+    [Test]
+    [MatrixDataSource]
+    public async Task A_save_of_a_new_workbook_that_throws_leaves_the_destination_as_it_was(
+        Failure failure, NewDestination destination, bool fromTemplate)
+    {
+        using var template = new TemporaryFile();
+        File.WriteAllBytes(template.Path, TwoSheetsWithTable());
+        using var file = new TemporaryFile();
+        if (destination == NewDestination.ExistingFile)
+            File.WriteAllBytes(file.Path, CallerBytes);
+        using var stream = new MemoryStream();
+        if (destination == NewDestination.StreamWithContent)
+            stream.Write(CallerBytes);
+
+        using (var wb = fromTemplate ? XLWorkbook.OpenFromTemplate(template.Path) : NewTwoSheetsWithTable())
+        {
+            var options = new SaveOptions { ValidatePackage = failure == Failure.Validation };
+            if (failure == Failure.Validation)
+                wb.Worksheet("S1").Cell("A1").Style.Alignment.Indent = 999;
+            else
+                wb.Worksheet("S2").Row(2).Delete();
+
+            Action save = destination is NewDestination.ExistingFile or NewDestination.MissingFile
+                ? () => wb.SaveAs(file.Path, options)
+                : () => wb.SaveAs(stream, options);
+
+            if (failure == Failure.Validation)
+                await Assert.That(save).ThrowsExactly<InvalidOperationException>();
+            else
+                await Assert.That(save).ThrowsExactly<EmptyTableException>();
+        }
+
+        switch (destination)
+        {
+            case NewDestination.ExistingFile:
+                await Assert.That(File.ReadAllBytes(file.Path).AsSpan().SequenceEqual(CallerBytes)).IsTrue();
+                break;
+            case NewDestination.MissingFile:
+                await Assert.That(File.Exists(file.Path)).IsFalse();
+                break;
+            case NewDestination.StreamWithContent:
+                await Assert.That(stream.ToArray().AsSpan().SequenceEqual(CallerBytes)).IsTrue();
+                break;
+            default:
+                await Assert.That(stream.Length).IsEqualTo(0);
+                break;
+        }
+
+        static XLWorkbook NewTwoSheetsWithTable()
+        {
+            var wb = new XLWorkbook();
+            wb.AddWorksheet("S1").Cell("A1").Value = 1;
+            wb.AddWorksheet("S2").Cell("A1").InsertTable(new[] { new { Name = "a" } });
+            return wb;
+        }
+    }
+
     /// <summary>S1 holds a number in A1; S2 holds a table of one data row.</summary>
     private static byte[] TwoSheetsWithTable()
     {
