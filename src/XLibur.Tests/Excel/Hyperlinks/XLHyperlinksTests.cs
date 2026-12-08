@@ -84,4 +84,121 @@ public class XLHyperlinksTests
             ws.Row(1).InsertRowsAbove(2);
         }, ["A5", "A7"]);
     }
+
+    [Test]
+    public async Task Hyperlink_attached_to_one_cell_cannot_be_set_on_another_cell_of_the_same_sheet()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var hyperlink = new XLHyperlink("https://example.com");
+        ws.Cell("A1").SetHyperlink(hyperlink);
+
+        await Assert.That(() => ws.Cell("B1").SetHyperlink(hyperlink)).Throws<InvalidOperationException>();
+
+        await Assert.That(ws.Cell("B1").HasHyperlink).IsFalse();
+        await Assert.That(ws.Hyperlinks.Count()).IsEqualTo(1);
+        await Assert.That(hyperlink.Cell!.Address.ToString()).IsEqualTo("A1");
+        await Assert.That(ws.Hyperlinks.Delete(hyperlink)).IsTrue();
+    }
+
+    [Test]
+    public async Task Hyperlink_can_be_set_again_on_its_own_cell()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var hyperlink = new XLHyperlink("https://example.com");
+        ws.Cell("A1").SetHyperlink(hyperlink);
+
+        ws.Cell("A1").SetHyperlink(hyperlink);
+
+        await Assert.That(ws.Hyperlinks.Count()).IsEqualTo(1);
+        await Assert.That(hyperlink.Cell!.Address.ToString()).IsEqualTo("A1");
+    }
+
+    [Test]
+    [MethodDataSource(nameof(RemovesLinkCellCases))]
+    public async Task Hyperlink_whose_cell_is_removed_can_be_set_on_another_sheet(Action<IXLWorksheet> removeA3)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("First");
+        var other = wb.AddWorksheet("Second");
+        var hyperlink = new XLHyperlink("https://example.com/a");
+        ws.Cell("A3").SetHyperlink(hyperlink);
+
+        removeA3(ws);
+        other.Cell("A1").SetHyperlink(hyperlink);
+
+        await Assert.That(ws.Hyperlinks.Count()).IsEqualTo(0);
+        await Assert.That(other.Cell("A1").GetHyperlink()).IsSameReferenceAs(hyperlink);
+        await Assert.That(hyperlink.Cell!.Worksheet.Name).IsEqualTo("Second");
+    }
+
+    public static IEnumerable<Func<Action<IXLWorksheet>>> RemovesLinkCellCases()
+    {
+        yield return () => ws => ws.Row(3).Delete();
+        yield return () => ws => ws.Column(1).Delete();
+        yield return () => ws => ws.Range("A3:B3").Delete(XLShiftDeletedCells.ShiftCellsUp);
+        yield return () => ws => ws.Range("A3:A4").Delete(XLShiftDeletedCells.ShiftCellsLeft);
+    }
+
+    [Test]
+    public async Task Sorting_rows_moves_hyperlinks_with_their_cells()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var links = new XLHyperlink[4];
+        for (var i = 0; i < 4; i++)
+        {
+            ws.Cell(i + 1, 1).Value = i + 1;
+            links[i] = new XLHyperlink($"https://example.com/{i + 1}");
+            ws.Cell(i + 1, 1).SetHyperlink(links[i]);
+        }
+
+        ws.Range("A1:A4").Sort(1, XLSortOrder.Descending);
+
+        for (var row = 1; row <= 4; row++)
+        {
+            var cell = ws.Cell(row, 1);
+            await Assert.That(cell.GetHyperlink()).IsSameReferenceAs(links[cell.GetValue<int>() - 1]);
+        }
+
+        await Assert.That(ws.Hyperlinks.Count()).IsEqualTo(4);
+    }
+
+    [Test]
+    public async Task Sorting_columns_moves_hyperlinks_with_their_cells()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var links = new XLHyperlink[3];
+        for (var i = 0; i < 3; i++)
+        {
+            ws.Cell(1, i + 1).Value = i + 1;
+            links[i] = new XLHyperlink($"https://example.com/{i + 1}");
+            ws.Cell(1, i + 1).SetHyperlink(links[i]);
+        }
+
+        ws.Range("A1:C1").SortLeftToRight(XLSortOrder.Descending);
+
+        for (var column = 1; column <= 3; column++)
+        {
+            var cell = ws.Cell(1, column);
+            await Assert.That(cell.GetHyperlink()).IsSameReferenceAs(links[cell.GetValue<int>() - 1]);
+        }
+    }
+
+    [Test]
+    public async Task Sorting_leaves_hyperlinks_outside_the_sorted_range_in_place()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = 1;
+        ws.Cell("A2").Value = 2;
+        var outside = new XLHyperlink("https://example.com/outside");
+        ws.Cell("B1").SetHyperlink(outside);
+
+        ws.Range("A1:A2").Sort(1, XLSortOrder.Descending);
+
+        await Assert.That(ws.Cell("B1").GetHyperlink()).IsSameReferenceAs(outside);
+    }
 }
