@@ -7,6 +7,7 @@ using System.Linq;
 using XLibur.Excel;
 using XLibur.Excel.Coordinates;
 using XLibur.Fonts.PinataLabs;
+using Sample = (double Ms, double AllocB, double RetainedB);
 
 namespace XLibur.Benchmarks;
 
@@ -32,73 +33,26 @@ public static class RecalcOnReadProfile
     public static void Run(string[] args)
     {
         PinataLabsFontBootstrap.Register();
-        if (args.Length > 2 && args[2] == "save")
-        {
-            SaveCost(args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 5);
+        if (TryRunSubcommand(args))
             return;
-        }
-
-        if (args.Length > 2 && args[2] == "evalloop")
-        {
-            EvalLoop(args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 20);
-            return;
-        }
-
-        if (args.Length > 2 && args[2] == "parseloop")
-        {
-            ParseLoop(args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : 20);
-            return;
-        }
 
         var iterations = args.Length > 2 && int.TryParse(args[2], out var n) ? n : 7;
         var bytes = args.Length > 3 ? File.ReadAllBytes(args[3]) : ReadAllBenchmarks.BuildFixture(ReadAllBenchmarks.FormulaValues.Uncached);
 
         var passes = new[] { "parse", "evaluate", "format", "value cold" };
-        var samples = passes.ToDictionary(p => p, _ => new List<(double Ms, double AllocB, double RetainedB)>());
+        var samples = passes.ToDictionary(p => p, _ => new List<Sample>());
         double checksum = 0;
         for (var i = 0; i <= iterations; i++)
         {
-            using (var wb = new XLWorkbook(new MemoryStream(bytes)))
+            var (parse, evaluate, format, splitChecksum) = SplitPasses(bytes);
+            var (cold, coldChecksum) = ColdPass(bytes);
+            checksum += splitChecksum + coldChecksum;
+            if (i > 0)
             {
-                var ws = (XLWorksheet)wb.Worksheet(1);
-                var formulas = ws.Internals.CellsCollection.FormulaSlice;
-                var engine = wb.CalcEngine;
-                var parse = Pass(() =>
-                {
-                    for (var row = 1; row <= Rows; row++)
-                    {
-                        var point = new Point(row, FormulaColumn);
-                        formulas.Get(point)!.GetAst(engine, point);
-                    }
-                });
-                var evaluate = Pass(() =>
-                {
-                    for (var row = 1; row <= Rows; row++)
-                        checksum += ws.Cell(row, FormulaColumn).Value.GetNumber();
-                });
-                var format = Pass(() =>
-                {
-                    for (var row = 1; row <= Rows; row++)
-                        checksum += ws.Cell(row, FormulaColumn).GetString().Length;
-                });
-                if (i > 0)
-                {
-                    samples["parse"].Add(parse);
-                    samples["evaluate"].Add(evaluate);
-                    samples["format"].Add(format);
-                }
-            }
-
-            using (var wb = new XLWorkbook(new MemoryStream(bytes)))
-            {
-                var ws = wb.Worksheet(1);
-                var cold = Pass(() =>
-                {
-                    for (var row = 1; row <= Rows; row++)
-                        checksum += ws.Cell(row, FormulaColumn).Value.GetNumber();
-                });
-                if (i > 0)
-                    samples["value cold"].Add(cold);
+                samples["parse"].Add(parse);
+                samples["evaluate"].Add(evaluate);
+                samples["format"].Add(format);
+                samples["value cold"].Add(cold);
             }
         }
 
@@ -111,6 +65,72 @@ public static class RecalcOnReadProfile
         }
 
         GC.KeepAlive(checksum);
+    }
+
+    /// <summary>Runs the <c>save</c>, <c>evalloop</c> or <c>parseloop</c> profile when the arguments name one.</summary>
+    private static bool TryRunSubcommand(string[] args)
+    {
+        if (args.Length <= 2)
+            return false;
+
+        int Count(int fallback) => args.Length > 3 ? int.Parse(args[3], CultureInfo.InvariantCulture) : fallback;
+        switch (args[2])
+        {
+            case "save":
+                SaveCost(Count(5));
+                return true;
+            case "evalloop":
+                EvalLoop(Count(20));
+                return true;
+            case "parseloop":
+                ParseLoop(Count(20));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>The parse, evaluate and format passes on one fresh load of the fixture.</summary>
+    private static (Sample Parse, Sample Evaluate, Sample Format, double Checksum) SplitPasses(byte[] bytes)
+    {
+        double checksum = 0;
+        using var wb = new XLWorkbook(new MemoryStream(bytes));
+        var ws = (XLWorksheet)wb.Worksheet(1);
+        var formulas = ws.Internals.CellsCollection.FormulaSlice;
+        var engine = wb.CalcEngine;
+        var parse = Pass(() =>
+        {
+            for (var row = 1; row <= Rows; row++)
+            {
+                var point = new Point(row, FormulaColumn);
+                formulas.Get(point)!.GetAst(engine, point);
+            }
+        });
+        var evaluate = Pass(() =>
+        {
+            for (var row = 1; row <= Rows; row++)
+                checksum += ws.Cell(row, FormulaColumn).Value.GetNumber();
+        });
+        var format = Pass(() =>
+        {
+            for (var row = 1; row <= Rows; row++)
+                checksum += ws.Cell(row, FormulaColumn).GetString().Length;
+        });
+        return (parse, evaluate, format, checksum);
+    }
+
+    /// <summary>Reads <c>Value</c> on a fresh load of the fixture without parsing first.</summary>
+    private static (Sample Cold, double Checksum) ColdPass(byte[] bytes)
+    {
+        double checksum = 0;
+        using var wb = new XLWorkbook(new MemoryStream(bytes));
+        var ws = wb.Worksheet(1);
+        var cold = Pass(() =>
+        {
+            for (var row = 1; row <= Rows; row++)
+                checksum += ws.Cell(row, FormulaColumn).Value.GetNumber();
+        });
+        return (cold, checksum);
     }
 
     /// <summary>
@@ -203,7 +223,7 @@ public static class RecalcOnReadProfile
             Console.WriteLine($"  EvaluateFormulasBeforeSaving={evaluate,-5} {Span(s.Select(x => x.Ms), "F1")} ms | alloc {Span(s.Select(x => x.AllocMb), "F1")} MB | {s[0].Bytes:N0} bytes");
     }
 
-    private static (double Ms, double AllocB, double RetainedB) Pass(Action pass)
+    private static Sample Pass(Action pass)
     {
         var heap0 = GC.GetTotalMemory(forceFullCollection: true);
         var alloc0 = GC.GetAllocatedBytesForCurrentThread();

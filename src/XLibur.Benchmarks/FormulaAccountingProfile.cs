@@ -93,64 +93,101 @@ public static class FormulaAccountingProfile
 
     private static long Align(long n) => (n + 7) & ~7L;
 
+    private sealed class RowArrayStats
+    {
+        public long TopBytes { get; init; }
+        public long BucketArrays { get; set; }
+        public long RowArrays { get; set; }
+        public long RowArraySlots { get; set; }
+        public long RowsWithStorage { get; set; }
+        public long UsedSlots { get; set; }
+        public Dictionary<int, int> Lengths { get; } = [];
+    }
+
+    private sealed class FormulaStats
+    {
+        public long Count { get; set; }
+        public long TextBytes { get; set; }
+        public long Asts { get; set; }
+        public long Shared { get; set; }
+        public HashSet<string> DistinctText { get; } = new(ReferenceEqualityComparer.Instance);
+        public HashSet<string> DistinctValue { get; } = [];
+    }
+
     private static void Account(XLWorkbook wb, string label)
     {
         var ws = (XLWorksheet)wb.Worksheets.First();
         var fslice = ws.Internals.CellsCollection.FormulaSlice;
+        var rows = ScanRowArrays(fslice);
+        var formulas = ScanFormulas(fslice);
+        var count = formulas.Count;
+
+        var inst = InstanceSize();
+        Console.WriteLine($"  {label}: {count:N0} formulas, {formulas.DistinctText.Count:N0} distinct A1 string objects ({formulas.DistinctValue.Count:N0} distinct texts), {formulas.Asts:N0} with a kept tree, {formulas.Shared:N0} shared");
+        Console.WriteLine($"    row arrays: {rows.RowsWithStorage:N0} rows, {rows.RowArraySlots:N0} slots for {rows.UsedSlots:N0} formulas, lengths {string.Join(", ", rows.Lengths.Select(kv => kv.Key + "x" + kv.Value))}");
+        void Line(string what, double bytes) => Console.WriteLine($"    {what,-34} {bytes / 1048576.0,6:F2} MB  {bytes / count,6:F1} B/formula");
+        Line("XLCellFormula objects", inst * count);
+        Line("A1 strings", formulas.TextBytes);
+        Line("row arrays (XLCellFormula?[])", rows.RowArrays);
+        Line("RowData buckets + top level", rows.BucketArrays + rows.TopBytes);
+        Line("total", inst * count + formulas.TextBytes + rows.RowArrays + rows.BucketArrays + rows.TopBytes);
+    }
+
+    /// <summary>Sizes the slice's lookup table: its top level, its buckets and each row's array.</summary>
+    private static RowArrayStats ScanRowArrays(FormulaSlice fslice)
+    {
         var slice = Field(fslice, "_formulas")!;
         var lut = Field(slice, "_data")!;
         var buckets = (Array)Field(lut, "_buckets")!;
 
-        long topBytes = 24 + buckets.Length * 16L;
-        long bucketArrays = 0, rowArrays = 0, rowArraySlots = 0, rowsWithStorage = 0, usedSlots = 0;
-        var lengths = new Dictionary<int, int>();
+        var stats = new RowArrayStats { TopBytes = 24 + buckets.Length * 16L };
         foreach (var bucket in buckets)
         {
-            var nodes = (Array?)Field(bucket!, "Nodes");
-            if (nodes is null)
+            if (Field(bucket, "Nodes") is not Array nodes)
                 continue;
-            bucketArrays += 24 + nodes.Length * 16L;
+            stats.BucketArrays += 24 + nodes.Length * 16L;
             foreach (var rowData in nodes)
             {
-                var storage = Field(rowData!, "_storage");
-                if (storage is Array arr)
-                {
-                    rowsWithStorage++;
-                    rowArrays += 24 + arr.Length * 8L;
-                    rowArraySlots += arr.Length;
-                    lengths[arr.Length] = lengths.GetValueOrDefault(arr.Length) + 1;
-                    foreach (var x in arr)
-                        if (x is not null) usedSlots++;
-                }
+                if (Field(rowData, "_storage") is Array arr)
+                    AddRowArray(stats, arr);
             }
         }
 
-        long count = 0, textBytes = 0, asts = 0, shared = 0;
-        var distinctText = new HashSet<string>(ReferenceEqualityComparer.Instance);
-        var distinctValue = new HashSet<string>();
-        using (var e = fslice.GetForwardEnumerator(XLibur.Excel.Coordinates.Area.Full))
+        return stats;
+    }
+
+    private static void AddRowArray(RowArrayStats stats, Array arr)
+    {
+        stats.RowsWithStorage++;
+        stats.RowArrays += 24 + arr.Length * 8L;
+        stats.RowArraySlots += arr.Length;
+        stats.Lengths[arr.Length] = stats.Lengths.GetValueOrDefault(arr.Length) + 1;
+        foreach (var x in arr)
         {
-            while (e.MoveNext())
-            {
-                var f = e.Current;
-                count++;
-                if (distinctText.Add(f.A1))
-                    textBytes += StringSize(f.A1);
-                distinctValue.Add(f.A1);
-                if (f.HasAst) asts++;
-                if (Field(f, "_shared") is not null) shared++;
-            }
+            if (x is not null)
+                stats.UsedSlots++;
+        }
+    }
+
+    /// <summary>Counts the formulas of the slice and the A1 strings they hold.</summary>
+    private static FormulaStats ScanFormulas(FormulaSlice fslice)
+    {
+        var stats = new FormulaStats();
+        using var e = fslice.GetForwardEnumerator(XLibur.Excel.Coordinates.Area.Full);
+        while (e.MoveNext())
+        {
+            var f = e.Current;
+            stats.Count++;
+            if (stats.DistinctText.Add(f.A1))
+                stats.TextBytes += StringSize(f.A1);
+            stats.DistinctValue.Add(f.A1);
+            if (f.HasAst)
+                stats.Asts++;
+            if (Field(f, "_shared") is not null)
+                stats.Shared++;
         }
 
-        var inst = InstanceSize();
-        Console.WriteLine($"  {label}: {count:N0} formulas, {distinctText.Count:N0} distinct A1 string objects ({distinctValue.Count:N0} distinct texts), {asts:N0} with a kept tree, {shared:N0} shared");
-        Console.WriteLine($"    row arrays: {rowsWithStorage:N0} rows, {rowArraySlots:N0} slots for {usedSlots:N0} formulas, lengths {string.Join(", ", lengths.Select(kv => kv.Key + "x" + kv.Value))}");
-        void Line(string what, double bytes) => Console.WriteLine($"    {what,-34} {bytes / 1048576.0,6:F2} MB  {bytes / count,6:F1} B/formula");
-        Line("XLCellFormula objects", inst * count);
-        Line("A1 strings", textBytes);
-        Line("row arrays (XLCellFormula?[])", rowArrays);
-        Line("RowData buckets + top level", bucketArrays + topBytes);
-        Line("total", inst * count + textBytes + rowArrays + bucketArrays + topBytes);
+        return stats;
     }
 
     private static object? Field(object o, string name)
@@ -158,7 +195,8 @@ public static class FormulaAccountingProfile
         var t = o.GetType();
         while (t is not null)
         {
-            var f = t.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
+            // The fields read are private to the library: InternalsVisibleTo does not reach them.
+            var f = t.GetField(name, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public); // NOSONAR
             if (f is not null)
                 return f.GetValue(o);
             t = t.BaseType;
@@ -170,11 +208,9 @@ public static class FormulaAccountingProfile
     private static void Hold(string which)
     {
         var shape = which[0] switch { 'A' => ColumnO.Formula, 'B' => ColumnO.Number, 'C' => ColumnO.Absent, _ => ColumnO.FormulaCached };
-        var bytes = Build(shape);
-        using var wb = new XLWorkbook(new MemoryStream(bytes));
+        using var wb = new XLWorkbook(new MemoryStream(Build(shape)));
         if (which.EndsWith("-read", StringComparison.Ordinal))
             ReadAllBenchmarks.Read(wb, ReadAllBenchmarks.Rung.OpenAndReadAll);
-        bytes = null!;
         GC.Collect();
         File.WriteAllText("pid.txt", Environment.ProcessId.ToString());
         Console.WriteLine($"holding {which}, pid {Environment.ProcessId}");

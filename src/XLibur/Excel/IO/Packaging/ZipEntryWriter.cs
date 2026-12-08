@@ -125,52 +125,63 @@ internal sealed class ZipEntryWriter
         var directoryStart = _position;
         Span<byte> header = stackalloc byte[CentralHeaderLength + CentralZip64ExtraLength];
         foreach (var entry in _entries)
+            WriteCentralHeader(entry, header);
+
+        WriteEnd(directoryStart, _position - directoryStart);
+    }
+
+    /// <summary>Writes the central directory header of <paramref name="entry"/>, using <paramref name="header"/> as scratch.</summary>
+    private void WriteCentralHeader(in Entry entry, Span<byte> header)
+    {
+        var zip64Lengths = _forceZip64 || entry.CompressedLength >= uint.MaxValue || entry.Length >= uint.MaxValue;
+        var zip64Offset = _forceZip64 || entry.Offset >= uint.MaxValue;
+        var extraLength = (zip64Lengths ? 16 : 0) + (zip64Offset ? 8 : 0);
+        if (extraLength > 0)
+            extraLength += 4;
+
+        var version = extraLength > 0 ? VersionZip64 : VersionDeflate;
+
+        header.Clear();
+        BinaryPrimitives.WriteUInt32LittleEndian(header, CentralHeaderSignature);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[4..], version);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[6..], version);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[8..], entry.Flags);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[10..], entry.Method);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[12..], _dosTime);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[16..], entry.Crc);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[20..], zip64Lengths ? uint.MaxValue : (uint)entry.CompressedLength);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[24..], zip64Lengths ? uint.MaxValue : (uint)entry.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[28..], (ushort)entry.Name.Length);
+        BinaryPrimitives.WriteUInt16LittleEndian(header[30..], (ushort)extraLength);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[42..], zip64Offset ? uint.MaxValue : (uint)entry.Offset);
+        if (extraLength > 0)
+            WriteZip64Extra(entry, header[46..], extraLength, zip64Lengths, zip64Offset);
+
+        Put(header[..46]);
+        Put(entry.Name);
+        Put(header.Slice(46, extraLength));
+    }
+
+    private static void WriteZip64Extra(in Entry entry, Span<byte> extra, int extraLength, bool zip64Lengths,
+        bool zip64Offset)
+    {
+        BinaryPrimitives.WriteUInt16LittleEndian(extra, Zip64ExtraFieldId);
+        BinaryPrimitives.WriteUInt16LittleEndian(extra[2..], (ushort)(extraLength - 4));
+        extra = extra[4..];
+        if (zip64Lengths)
         {
-            var zip64Lengths = _forceZip64 || entry.CompressedLength >= uint.MaxValue || entry.Length >= uint.MaxValue;
-            var zip64Offset = _forceZip64 || entry.Offset >= uint.MaxValue;
-            var extraLength = (zip64Lengths ? 16 : 0) + (zip64Offset ? 8 : 0);
-            if (extraLength > 0)
-                extraLength += 4;
-
-            var version = extraLength > 0 ? VersionZip64 : VersionDeflate;
-
-            header.Clear();
-            BinaryPrimitives.WriteUInt32LittleEndian(header, CentralHeaderSignature);
-            BinaryPrimitives.WriteUInt16LittleEndian(header[4..], version);
-            BinaryPrimitives.WriteUInt16LittleEndian(header[6..], version);
-            BinaryPrimitives.WriteUInt16LittleEndian(header[8..], entry.Flags);
-            BinaryPrimitives.WriteUInt16LittleEndian(header[10..], entry.Method);
-            BinaryPrimitives.WriteUInt32LittleEndian(header[12..], _dosTime);
-            BinaryPrimitives.WriteUInt32LittleEndian(header[16..], entry.Crc);
-            BinaryPrimitives.WriteUInt32LittleEndian(header[20..], zip64Lengths ? uint.MaxValue : (uint)entry.CompressedLength);
-            BinaryPrimitives.WriteUInt32LittleEndian(header[24..], zip64Lengths ? uint.MaxValue : (uint)entry.Length);
-            BinaryPrimitives.WriteUInt16LittleEndian(header[28..], (ushort)entry.Name.Length);
-            BinaryPrimitives.WriteUInt16LittleEndian(header[30..], (ushort)extraLength);
-            BinaryPrimitives.WriteUInt32LittleEndian(header[42..], zip64Offset ? uint.MaxValue : (uint)entry.Offset);
-
-            var extra = header[46..];
-            if (extraLength > 0)
-            {
-                BinaryPrimitives.WriteUInt16LittleEndian(extra, Zip64ExtraFieldId);
-                BinaryPrimitives.WriteUInt16LittleEndian(extra[2..], (ushort)(extraLength - 4));
-                extra = extra[4..];
-                if (zip64Lengths)
-                {
-                    BinaryPrimitives.WriteInt64LittleEndian(extra, entry.Length);
-                    BinaryPrimitives.WriteInt64LittleEndian(extra[8..], entry.CompressedLength);
-                    extra = extra[16..];
-                }
-
-                if (zip64Offset)
-                    BinaryPrimitives.WriteInt64LittleEndian(extra, entry.Offset);
-            }
-
-            Put(header[..46]);
-            Put(entry.Name);
-            Put(header.Slice(46, extraLength));
+            BinaryPrimitives.WriteInt64LittleEndian(extra, entry.Length);
+            BinaryPrimitives.WriteInt64LittleEndian(extra[8..], entry.CompressedLength);
+            extra = extra[16..];
         }
 
-        var directoryLength = _position - directoryStart;
+        if (zip64Offset)
+            BinaryPrimitives.WriteInt64LittleEndian(extra, entry.Offset);
+    }
+
+    /// <summary>Writes the end of central directory record, after the Zip64 ones when the archive needs them.</summary>
+    private void WriteEnd(long directoryStart, long directoryLength)
+    {
         var zip64End = _forceZip64 || _entries.Count >= ushort.MaxValue || directoryStart >= uint.MaxValue
                        || directoryLength >= uint.MaxValue;
         if (zip64End)

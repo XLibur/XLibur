@@ -128,9 +128,7 @@ public static class LoadDecompositionProfile
         var stream = new MemoryStream(fileBytes, writable: false);
 
         // Untimed warm-up load, so the pool buffer the part needs already exists (see remarks).
-        using (new XLWorkbook(new MemoryStream(fileBytes, writable: false)))
-        {
-        }
+        new XLWorkbook(new MemoryStream(fileBytes, writable: false)).Dispose();
 
         Collect();
 #pragma warning disable S1215 // Intentionally forcing GC: retained bytes are only meaningful after one

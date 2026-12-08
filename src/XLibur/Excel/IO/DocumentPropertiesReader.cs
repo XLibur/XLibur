@@ -93,35 +93,47 @@ internal static class DocumentPropertiesReader
             || reader.NamespaceURI != ExtendedPropertiesNamespace)
             return false;
 
-        string? company = null;
-        string? manager = null;
-        if (!reader.IsEmptyElement)
-        {
-            reader.Read();
-            while (reader.NodeType != XmlNodeType.EndElement)
-            {
-                if (reader.NodeType != XmlNodeType.Element)
-                    return false;
+        if (!TryReadChildren(reader, out var company, out var manager))
+            return false;
 
-                var isExtendedProperty = reader.NamespaceURI == ExtendedPropertiesNamespace;
-                if (isExtendedProperty && reader.LocalName == "Company" && company is null)
-                    company = reader.ReadElementContentAsString();
-                else if (isExtendedProperty && reader.LocalName == "Manager" && manager is null)
-                    manager = reader.ReadElementContentAsString();
-                else if (!TrySkip(reader))
-                    return false;
-            }
-        }
-
-        // To the end of the part: a part that is not well formed is refused by the load that reads it, not later.
         while (reader.Read())
         {
+            // To the end of the part: a part that is not well formed is refused by the load that reads it, not later.
         }
 
         if (company is not null)
             properties.Company = company;
         if (manager is not null)
             properties.Manager = manager;
+        return true;
+    }
+
+    /// <summary>
+    /// Reads the children of the <c>Properties</c> element the reader is on, keeping the first
+    /// company and the first manager. Returns false on content this does not read as the SDK does.
+    /// </summary>
+    private static bool TryReadChildren(XmlReader reader, out string? company, out string? manager)
+    {
+        company = null;
+        manager = null;
+        if (reader.IsEmptyElement)
+            return true;
+
+        reader.Read();
+        while (reader.NodeType != XmlNodeType.EndElement)
+        {
+            if (reader.NodeType != XmlNodeType.Element)
+                return false;
+
+            var isExtendedProperty = reader.NamespaceURI == ExtendedPropertiesNamespace;
+            if (isExtendedProperty && reader.LocalName == "Company" && company is null)
+                company = reader.ReadElementContentAsString();
+            else if (isExtendedProperty && reader.LocalName == "Manager" && manager is null)
+                manager = reader.ReadElementContentAsString();
+            else if (!TrySkip(reader))
+                return false;
+        }
+
         return true;
     }
 
