@@ -220,23 +220,7 @@ internal sealed class XLSparklineGroups : IXLSparklineGroups, ISheetListener
     /// <param name="shiftedRange">Range before which will the columns be inserted. Has same worksheet.</param>
     /// <param name="numberOfColumns">How many columns, can be positive or negative number.</param>
     internal void ShiftColumns(Area shiftedRange, int numberOfColumns)
-    {
-        foreach (var group in _sparklineGroups)
-        {
-            foreach (var sparkline in group.ToList())
-            {
-                var originalAddress = Point.FromAddress(sparkline.Location.Address);
-                if (!originalAddress.InRangeOrToLeft(shiftedRange))
-                    continue;
-
-                var newAddressColumn = originalAddress.Column + numberOfColumns;
-                if (newAddressColumn is >= 1 and <= XLHelper.MaxColumnNumber)
-                    sparkline.Location = new XLCell(_worksheet, originalAddress.Row, newAddressColumn);
-                else
-                    group.Remove(sparkline);
-            }
-        }
-    }
+        => Shift(point => point.InRangeOrToLeft(shiftedRange), 0, numberOfColumns);
 
     /// <summary>
     /// Shift address of all sparklines to reflect inserted rows before a range.
@@ -244,21 +228,34 @@ internal sealed class XLSparklineGroups : IXLSparklineGroups, ISheetListener
     /// <param name="shiftedRange">Range before which will the rows be inserted. Has same worksheet.</param>
     /// <param name="numberOfRows">How many rows, can be positive or negative number.</param>
     internal void ShiftRows(Area shiftedRange, int numberOfRows)
+        => Shift(point => point.InRangeOrBelow(shiftedRange), numberOfRows, 0);
+
+    /// <summary>
+    /// Moves every sparkline whose location <paramref name="isShifted"/> accepts, and removes those
+    /// moved off the sheet. Every shifted sparkline leaves its cell before any is placed, because the
+    /// groups key sparklines by cell: moving them one at a time let a sparkline land on a cell another
+    /// had not yet left, and placing it there removed the other (#1125).
+    /// </summary>
+    private void Shift(Func<Point, bool> isShifted, int rows, int columns)
     {
+        var moves = new List<(XLSparkline Sparkline, int Row, int Column)>();
         foreach (var group in _sparklineGroups)
         {
-            foreach (var sparkline in group.ToList())
+            foreach (var sparkline in group)
             {
-                var originalAddress = Point.FromAddress(sparkline.Location.Address);
-                if (!originalAddress.InRangeOrBelow(shiftedRange))
-                    continue;
-
-                var newAddressRow = originalAddress.Row + numberOfRows;
-                if (newAddressRow is >= 1 and <= XLHelper.MaxRowNumber)
-                    sparkline.Location = new XLCell(_worksheet, newAddressRow, originalAddress.Column);
-                else
-                    group.Remove(sparkline);
+                var location = Point.FromAddress(sparkline.Location.Address);
+                if (isShifted(location))
+                    moves.Add(((XLSparkline)sparkline, location.Row + rows, location.Column + columns));
             }
+        }
+
+        foreach (var move in moves)
+            move.Sparkline.SparklineGroup.Remove(move.Sparkline);
+
+        foreach (var (sparkline, row, column) in moves)
+        {
+            if (row is >= 1 and <= XLHelper.MaxRowNumber && column is >= 1 and <= XLHelper.MaxColumnNumber)
+                sparkline.MoveTo(new XLCell(_worksheet, row, column));
         }
     }
 }
