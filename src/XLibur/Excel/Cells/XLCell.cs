@@ -1535,6 +1535,14 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
                 throw new ArgumentException("The reference worksheet must be same as worksheet of the cell or null.");
 
             var newRange = value is null ? default : Area.FromRangeAddress(value);
+
+            // default is the real range A1:A1, so it cannot mean "no range" for an array or data
+            // table. Moving the anchor would orphan the master cell, which the save identifies by it.
+            if (Formula.Type != FormulaType.Normal && (value is null || newRange.FirstPoint != Formula.Range.FirstPoint))
+                throw new ArgumentException(
+                    $"The reference of an array or data table formula must start at its first cell {Formula.Range.FirstPoint}.",
+                    nameof(value));
+
             if (MoveFormulaRange(Formula, newRange))
                 _cellsCollection.FormulaSlice.RecordInPlaceEdit();
         }

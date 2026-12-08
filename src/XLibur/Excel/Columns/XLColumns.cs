@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
+using XLibur.Excel.Coordinates;
 using XLibur.Extensions;
 
 namespace XLibur.Excel;
@@ -68,11 +69,48 @@ internal sealed class XLColumns : XLStyleHolderBase, IXLColumns, IXLStylized
             return;
         }
 
-        foreach (var kp in GroupColumnNumbersBySheet())
+        var runsBySheet = GroupColumnNumbersBySheet()
+            .Select(kp => ((XLWorksheet)kp.Key, RunsRightToLeft(kp.Value)))
+            .ToList();
+
+        // Every run is checked before the first is deleted, so a run that would split an array
+        // formula refuses the whole deletion rather than leaving the runs to its right deleted.
+        foreach (var (worksheet, runs) in runsBySheet)
         {
-            foreach (var c in kp.Value.OrderByDescending(c => c))
-                kp.Key.Column(c).Delete();
+            foreach (var (first, last) in runs)
+                XLArrayFormulaSplitGuard.EnsureNotSplit(worksheet,
+                    new Area(1, first, XLHelper.MaxRowNumber, last), shiftsRows: false, deletes: true);
         }
+
+        foreach (var (worksheet, runs) in runsBySheet)
+        {
+            foreach (var (first, last) in runs)
+            {
+                // One delete per run of adjacent columns, so an array formula the run removes whole
+                // is not first split by the delete of one of its columns (#1101).
+                worksheet.Range(1, first, XLHelper.MaxRowNumber, last).Delete(XLShiftDeletedCells.ShiftCellsLeft);
+                for (var c = last; c >= first; c--)
+                    worksheet.DeleteColumn(c);
+            }
+        }
+    }
+
+    private static List<(int First, int Last)> RunsRightToLeft(List<int> columnNumbers)
+    {
+        var columns = columnNumbers.OrderByDescending(c => c).ToList();
+        var runs = new List<(int, int)>();
+        var i = 0;
+        while (i < columns.Count)
+        {
+            var last = columns[i];
+            while (i + 1 < columns.Count && columns[i + 1] == columns[i] - 1)
+                i++;
+
+            runs.Add((columns[i], last));
+            i++;
+        }
+
+        return runs;
     }
 
     private Dictionary<IXLWorksheet, List<int>> GroupColumnNumbersBySheet()

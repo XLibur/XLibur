@@ -74,6 +74,15 @@ internal sealed class XLSparkline : IXLSparkline
         return this;
     }
 
+    /// <summary>
+    /// Places a sparkline that has already left its old cell, for a shift that moves several at once.
+    /// </summary>
+    internal void MoveTo(IXLCell value)
+    {
+        _location = value;
+        ((XLSparklineGroup)SparklineGroup).Add(this);
+    }
+
     public IXLSparkline SetSourceData(IXLRange? value)
     {
         if (value is not null && value.RowCount() != 1 && value.ColumnCount() != 1)
