@@ -73,6 +73,32 @@ public class LoadOptions
     public string? Password { get; set; }
 
     /// <summary>
+    /// The most bytes the entries of a package may hold once inflated, all together. Default value
+    /// is 1 GiB.
+    /// </summary>
+    /// <remarks>
+    /// A package is a zip archive, and a small one can inflate to gigabytes. The constructor checks
+    /// the sizes the archive declares before it inflates anything, and throws
+    /// <see cref="IO.PartStructureException"/>, naming the largest entry, for a package over the
+    /// limit. The default is far above what real workbooks hold. Lower it to bound the memory and
+    /// time an open of an untrusted file can take, or set <see cref="long.MaxValue"/> to open a
+    /// package of any size.
+    /// </remarks>
+    /// <exception cref="ArgumentOutOfRangeException">The value is not positive.</exception>
+    public long MaxUncompressedSize
+    {
+        get;
+        set
+        {
+            ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value);
+            field = value;
+        }
+    } = DefaultMaxUncompressedSize;
+
+    /// <summary>The default of <see cref="MaxUncompressedSize"/>.</summary>
+    internal const long DefaultMaxUncompressedSize = 1L << 30;
+
+    /// <summary>
     /// Graphic engine used by the workbook.
     /// </summary>
     public IXLGraphicEngine? GraphicEngine { get; set; }

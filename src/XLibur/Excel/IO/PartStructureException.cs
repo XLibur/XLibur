@@ -173,6 +173,20 @@ public sealed class PartStructureException : Exception
     }
 
     /// <summary>
+    /// Create a new exception for a package whose entries hold more bytes once inflated than a load
+    /// may inflate.
+    /// </summary>
+    /// <param name="maxBytes">The limit, <see cref="LoadOptions.MaxUncompressedSize"/>.</param>
+    /// <param name="largestEntry">The entry of the archive that holds the most.</param>
+    /// <param name="largestEntryBytes">What that entry holds once inflated.</param>
+    internal static PartStructureException PackageTooLarge(long maxBytes, string largestEntry, long largestEntryBytes)
+    {
+        return new PartStructureException(
+            $"The package holds more than {maxBytes} bytes once inflated, the most LoadOptions.MaxUncompressedSize allows; " +
+            $"its largest entry, '{largestEntry}', holds {largestEntryBytes}.");
+    }
+
+    /// <summary>
     /// Create a new exception for a package that could not be opened as an OPC package at all —
     /// a malformed archive, or one whose content types are unusable.
     /// </summary>

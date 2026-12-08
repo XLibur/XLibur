@@ -1097,6 +1097,9 @@ public partial class XLWorkbook : IXLWorkbook
 
     private readonly bool _eagerLoad;
 
+    /// <summary><see cref="LoadOptions.MaxUncompressedSize"/>.</summary>
+    private readonly long _maxUncompressedSize;
+
     #endregion Fields
 
     #region Constructor
@@ -1232,6 +1235,7 @@ public partial class XLWorkbook : IXLWorkbook
         _loadSource = loadSource;
         _recalculatesAtLoad = loadOptions.RecalculateAllFormulas;
         _eagerLoad = loadOptions.EagerLoad;
+        _maxUncompressedSize = loadOptions.MaxUncompressedSize;
         DpiX = loadOptions.Dpi.X;
         DpiY = loadOptions.Dpi.Y;
         var explicitGraphic = loadOptions.GraphicEngine;

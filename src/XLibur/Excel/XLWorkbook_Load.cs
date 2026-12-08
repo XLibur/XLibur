@@ -44,6 +44,18 @@ public partial class XLWorkbook
 
     private void LoadSheets(Stream stream)
     {
+        if (!stream.CanSeek)
+        {
+            // The sizes of the entries are at the end of the archive. The zip reader copies a stream
+            // that cannot seek all the same.
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            copy.Position = 0;
+            LoadSheets(copy);
+            return;
+        }
+
+        InflationLimit.Check(stream, _maxUncompressedSize);
         if (TryLoadFromReadOnlyPackage(stream))
             return;
 
@@ -168,6 +180,7 @@ public partial class XLWorkbook
             if (IO.Encryption.EncryptedPackageContainer.IsCompoundFile(file))
                 throw new OpenXmlPackageException("Encrypted packages are not supported.");
 
+            InflationLimit.Check(file, LoadOptions.DefaultMaxUncompressedSize);
             using var template = SpreadsheetDocument.Open(file, false);
             var document = template.StrictRelationshipFound ? TransitionalClone(template, file) : template.Clone();
             if (document.DocumentType != SpreadsheetDocumentType.Workbook)
