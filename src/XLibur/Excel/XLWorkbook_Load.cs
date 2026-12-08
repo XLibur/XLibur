@@ -199,7 +199,9 @@ public partial class XLWorkbook
     /// <summary>
     /// Does what <see cref="SpreadsheetDocument.CreateFromTemplate"/> does, from a stream. That
     /// method opens the template from its path (see <see cref="OpenToRead"/>), and never disposes
-    /// it, so a file the SDK had rewritten stayed open after the workbook was disposed.
+    /// it, so a file the SDK had rewritten stayed open after the workbook was disposed. The template
+    /// is read as a plain open reads a file, without the SDK's copy of it unless it needs that copy
+    /// (<see cref="ReadOnlyPackageOpener"/>, #1124).
     /// </summary>
     private static SpreadsheetDocument CreateFromTemplate(string fileName)
     {
@@ -212,10 +214,11 @@ public partial class XLWorkbook
             if (IO.Encryption.EncryptedPackageContainer.IsCompoundFile(file))
                 throw new OpenXmlPackageException("Encrypted packages are not supported.");
 
-            // Refuses a package whose relationships or core properties the SDK cannot read.
-            ReadOnlyPackageOpener.TryOpen(file)?.Close();
-
-            using var template = SpreadsheetDocument.Open(file, false);
+            // Refuses a package whose relationships or core properties the SDK cannot read. The
+            // package it opens is given to the SDK unguarded, as the SDK's own open is: the clone
+            // is checked before anything reads it.
+            using var package = ReadOnlyPackageOpener.TryOpen(file);
+            using var template = package is null ? SpreadsheetDocument.Open(file, false) : SpreadsheetDocument.Open(package);
             var document = template.StrictRelationshipFound ? TransitionalClone(template, file) : template.Clone();
             if (document.DocumentType != SpreadsheetDocumentType.Workbook)
                 document.ChangeDocumentType(SpreadsheetDocumentType.Workbook);
