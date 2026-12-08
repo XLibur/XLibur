@@ -144,11 +144,21 @@ internal static class WorksheetSheetDataReader
     /// </summary>
     internal const int ValueBufferLength = 64;
 
+    /// <summary>
+    /// The ISO 8601 forms a date cell (<c>t="d"</c>) is read in. The seconds take an optional
+    /// fraction, and the time an optional <c>Z</c>; a date with neither seconds nor fraction failed
+    /// the load (#1097).
+    /// </summary>
     private static readonly string[] DateCellFormats =
     [
-        "yyyy'-'MM'-'dd'T'HH':'mm':'ss'.'fff", // Format accepted by OpenXML SDK
-        "yyyy-MM-ddTHH:mm", "yyyy-MM-dd" // Formats accepted by Excel.
+        "yyyy'-'MM'-'dd'T'HH':'mm':'ss.FFFFFFF", "yyyy'-'MM'-'dd'T'HH':'mm':'ss.FFFFFFF'Z'",
+        "yyyy'-'MM'-'dd'T'HH':'mm", "yyyy'-'MM'-'dd'T'HH':'mm'Z'", "yyyy'-'MM'-'dd"
     ];
+
+    /// <summary>
+    /// The earliest date a cell holds: <see cref="DateTime.ToOADate"/> refuses an earlier one.
+    /// </summary>
+    private static readonly DateTime MinCellDate = new(100, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
     // ---------------------------------------------------------------------------------------
     // Raw System.Xml.XmlReader sheet-data reading path.
@@ -165,6 +175,13 @@ internal static class WorksheetSheetDataReader
     // returns positioned on the node immediately after that element's end tag. That node need not
     // be a tag: callers move past anything else with SkipToTag before they look at it (#738).
     // ---------------------------------------------------------------------------------------
+
+    /// <summary>
+    /// A reader over a worksheet part for <see cref="MoveToLocatedSheetData"/> and
+    /// <see cref="LoadSheetDataRows"/>. It keeps whitespace: a formula's cached text can be nothing
+    /// but whitespace, and a reader that ignores whitespace loaded it as empty (#1078).
+    /// </summary>
+    internal static XmlReader CreateReader(Stream stream) => PartXmlReader.Create(stream, ignoreWhitespace: false);
 
     /// <summary>
     /// Moves to the first element named <c>sheetData</c> and confirms it is the one
@@ -222,11 +239,11 @@ internal static class WorksheetSheetDataReader
     /// Moves the reader past every node that is not a start or end tag, or to the end of the input.
     /// </summary>
     /// <remarks>
-    /// The reader is told to ignore whitespace, but it still reports a run of whitespace longer than
-    /// its buffer (about 4,096 characters) as a text node (#738). A loop that stopped at the first
-    /// node that was not the element it expected dropped every row or cell after such a run without
-    /// an error. Text that is not whitespace has no place between these elements either, and is
-    /// passed over the same way.
+    /// The reader reports the whitespace between elements (see <see cref="CreateReader"/>), and a
+    /// reader told to ignore it still reports a run longer than its buffer (about 4,096 characters)
+    /// as a text node (#738). A loop that stopped at the first node that was not the element it
+    /// expected dropped every row or cell after such a run without an error. Text that is not
+    /// whitespace has no place between these elements either, and is passed over the same way.
     /// </remarks>
     private static void SkipToTag(XmlReader reader)
     {
@@ -541,7 +558,7 @@ internal static class WorksheetSheetDataReader
         {
             // Reads <v> content and moves past </v>, without a string for the numeric and
             // shared-string cases that dominate a sheet.
-            var text = ReadElementContentSpan(reader, context.ValueBuffer);
+            var text = ReadElementContentSpan(reader, context.ValueBuffer, context.Worksheet, cellAddress);
 
             SetCellValue(dataType, text, slices, cellAddress, cellStyleValue, context.Worksheet,
                 context.SharedStrings, formulaInline, context.NumberDataTypeCache);
@@ -748,27 +765,27 @@ internal static class WorksheetSheetDataReader
         if (MoveToChildElement(reader) && IsMainElement(reader, "t"))
         {
             var tTag = StartTag.Read(reader);
-            if (TryReadText(reader, out var text))
+            var tClosed = TryReadText(reader, out var text);
+            if (tClosed && !MoveToChildElement(reader))
             {
-                while (MoveToChildElement(reader))
-                    reader.Skip();
-
                 reader.Read();
                 slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(text));
                 return;
             }
 
-            inlineString = ReadRestOfInlineString(reader, isTag, tTag, text, maxDepth);
+            // Plain text followed by a phonetic guide, or text that holds markup.
+            inlineString = ReadRestOfInlineString(reader, isTag, tTag, text, tClosed, maxDepth);
         }
         else
         {
-            inlineString = ReadRestOfInlineString(reader, isTag, tTag: null, tText: null, maxDepth);
+            inlineString = ReadRestOfInlineString(reader, isTag, tTag: null, tText: null, tClosed: false, maxDepth);
         }
 
         if (inlineString is null)
-            throw PartStructureException.InlineStringTooDeep($"'{ws.Name}'!{cellAddress}", MaxInlineStringDepth);
+            throw PartStructureException.InlineStringTooDeep(CellName(ws, cellAddress), MaxInlineStringDepth);
 
-        if (inlineString.Text is not null)
+        // A phonetic guide is read as a shared string's is (#1072).
+        if (inlineString.Text is not null && !inlineString.Elements<PhoneticRun>().Any())
         {
             slices.ValueSlice.SetCellValue(cellAddress, XmlEncoder.DecodeString(inlineString.Text.Text));
         }
@@ -801,6 +818,13 @@ internal static class WorksheetSheetDataReader
         StringBuilder? builder = null;
         while (reader.NodeType is XmlNodeType.Text or XmlNodeType.Whitespace or XmlNodeType.SignificantWhitespace)
         {
+            if (reader.NodeType == XmlNodeType.Whitespace)
+            {
+                // Insignificant whitespace is not text of an inline string (see CreateReader).
+                reader.Read();
+                continue;
+            }
+
             if (text.Length == 0)
                 text = reader.Value;
             else
@@ -823,7 +847,8 @@ internal static class WorksheetSheetDataReader
     /// Writes the <c>&lt;is&gt;</c> the reader is in back out as XML, from the start tags and text
     /// already read and the rest of the reader, moves past <c>&lt;/is&gt;</c>, and parses the XML
     /// with the SDK. Returns null, with the reader inside the string, when an element sits deeper
-    /// than <paramref name="maxDepth"/>.
+    /// than <paramref name="maxDepth"/>. <paramref name="tClosed"/> says whether the reader is past
+    /// the <c>&lt;/t&gt;</c> of <paramref name="tTag"/> rather than inside it.
     /// </summary>
     /// <remarks>
     /// The SDK reads markup inside a <c>&lt;t&gt;</c> by rules no simpler than its own code, so
@@ -831,7 +856,7 @@ internal static class WorksheetSheetDataReader
     /// <see cref="XmlReader.ReadOuterXml"/> uses, so the SDK gets the characters it always got.
     /// </remarks>
     private static InlineString? ReadRestOfInlineString(XmlReader reader, StartTag isTag, StartTag? tTag,
-        string? tText, int maxDepth)
+        string? tText, bool tClosed, int maxDepth)
     {
         var xml = new StringWriter(CultureInfo.InvariantCulture);
         using (var writer = new XmlTextWriter(xml))
@@ -841,7 +866,9 @@ internal static class WorksheetSheetDataReader
             {
                 t.WriteTo(writer);
                 writer.WriteString(tText);
-                if (!CopyToEndTag(reader, writer, maxDepth))
+                if (tClosed)
+                    writer.WriteFullEndElement();
+                else if (!CopyToEndTag(reader, writer, maxDepth))
                     return null;
             }
 
@@ -883,6 +910,11 @@ internal static class WorksheetSheetDataReader
                 writer.WriteAttributes(reader, true);
                 reader.Read();
                 open++;
+            }
+            else if (reader.NodeType == XmlNodeType.Whitespace)
+            {
+                // The SDK gets the markup it got when the reader ignored whitespace (see CreateReader).
+                reader.Read();
             }
             else
             {
@@ -931,14 +963,27 @@ internal static class WorksheetSheetDataReader
     }
 
     /// <summary>
-    /// <see cref="ReadElementContentIntoBuffer"/> as a span, on the same terms as
-    /// <see cref="ReadValueSpan"/>.
+    /// <see cref="ReadElementContentIntoBuffer"/>'s result for content that holds an element, apart
+    /// from the -1 of content that overflowed the buffer.
     /// </summary>
-    private static ReadOnlySpan<char> ReadElementContentSpan(XmlReader reader, char[] buffer)
+    private const int ContentHasElement = -2;
+
+    /// <summary>
+    /// <see cref="ReadElementContentIntoBuffer"/> as a span, on the same terms as
+    /// <see cref="ReadValueSpan"/>, for the <c>&lt;v&gt;</c> of the cell at <paramref name="cellAddress"/>.
+    /// </summary>
+    private static ReadOnlySpan<char> ReadElementContentSpan(XmlReader reader, char[] buffer, XLWorksheet ws,
+        Point cellAddress)
     {
         var length = ReadElementContentIntoBuffer(reader, buffer, out var overflow);
+        if (length == ContentHasElement)
+            throw PartStructureException.ElementInCellValue(CellName(ws, cellAddress));
+
         return length >= 0 ? buffer.AsSpan(0, length) : overflow.AsSpan();
     }
+
+    /// <summary>A cell as a load error names it: <c>'Sheet'!A1</c>.</summary>
+    private static string CellName(XLWorksheet ws, Point cellAddress) => $"'{ws.Name}'!{cellAddress}";
 
     /// <summary>
     /// Copies the value of the node the reader is positioned on (an attribute or a text node) into
@@ -975,8 +1020,13 @@ internal static class WorksheetSheetDataReader
     /// <paramref name="buffer"/>, following the same contract as
     /// <see cref="ReadValueIntoBuffer"/>. This is the allocation-free counterpart of
     /// <see cref="XmlReader.ReadElementContentAsString()"/>. The reader returns positioned on the
-    /// node immediately after the element's end tag.
+    /// node immediately after the element's end tag. Returns <see cref="ContentHasElement"/>, with
+    /// the reader on that element, when the content holds an element.
     /// </summary>
+    /// <remarks>
+    /// Read past, an element left the reader inside <c>&lt;v&gt;</c> while the cell and row loops
+    /// took its end tag for theirs, and the rest of the sheet was lost without an error (#1090).
+    /// </remarks>
     private static int ReadElementContentIntoBuffer(XmlReader reader, char[] buffer, out string? overflow)
     {
         overflow = null;
@@ -1010,6 +1060,9 @@ internal static class WorksheetSheetDataReader
 
             reader.Read(); // Move past the text node.
         }
+
+        if (reader.NodeType != XmlNodeType.EndElement)
+            return ContentHasElement;
 
         reader.Read(); // Move past the element's end tag.
 
@@ -1124,23 +1177,31 @@ internal static class WorksheetSheetDataReader
         else if (dataType == CellValues.Error)
             SetErrorCellValue(cellValue.ToString(), slices, cellAddress, inline);
         else if (dataType == CellValues.Date)
-            SetDateCellValue(cellValue.ToString(), slices, cellAddress, inline);
+            SetDateCellValue(cellValue.ToString(), slices, cellAddress, ws, inline);
     }
 
     /// <summary>
     /// Parses the cell value for normal or rich text.
     /// Input element should either be a shared string or inline string.
     /// </summary>
+    /// <exception cref="PartStructureException">
+    /// A run has no text, or a phonetic run lacks its text or position or lies outside the text.
+    /// </exception>
     internal static void SetCellText(XLCell xlCell, RstType element)
     {
         var runs = element.Elements<Run>();
         var hasRuns = false;
+        var textLength = 0;
         XLFont? colorlessCellFont = null;
         foreach (var run in runs)
         {
             hasRuns = true;
             var runProperties = run.RunProperties;
-            var text = XmlEncoder.DecodeString(run.Text!.InnerText.FixNewLines());
+            if (run.Text is null)
+                throw MalformedCellText(xlCell, "A run has no text.");
+
+            var text = XmlEncoder.DecodeString(run.Text.InnerText);
+            textLength += text.Length;
 
             if (runProperties == null)
             {
@@ -1165,9 +1226,13 @@ internal static class WorksheetSheetDataReader
         }
 
         if (!hasRuns)
-            xlCell.SetOnlyValue(XmlEncoder.DecodeString(element.Text?.InnerText));
+        {
+            var text = XmlEncoder.DecodeString(element.Text?.InnerText);
+            textLength = text.Length;
+            xlCell.SetOnlyValue(text);
+        }
 
-        LoadPhonetics(xlCell, element);
+        LoadPhonetics(xlCell, element, textLength);
 
         if (!hasRuns)
             DemoteSyntheticRun(xlCell);
@@ -1600,11 +1665,13 @@ internal static class WorksheetSheetDataReader
     }
 
     private static void SetDateCellValue(string cellValue, in CellSlices slices,
-        Point cellAddress, bool inline)
+        Point cellAddress, XLWorksheet ws, bool inline)
     {
-        var date = DateTime.ParseExact(cellValue, DateCellFormats,
-            XLHelper.ParseCulture,
-            DateTimeStyles.AllowLeadingWhite | DateTimeStyles.AllowTrailingWhite);
+        if (!DateTime.TryParseExact(cellValue, DateCellFormats, XLHelper.ParseCulture,
+                DateTimeStyles.AllowLeadingWhite | DateTimeStyles.AllowTrailingWhite, out var date)
+            || date < MinCellDate)
+            throw PartStructureException.InvalidCellDate(CellName(ws, cellAddress), cellValue);
+
         slices.ValueSlice.SetCellValueDuringLoad(cellAddress, date, inline);
     }
 
@@ -1631,7 +1698,18 @@ internal static class WorksheetSheetDataReader
             richString.AddBuilt(font, richText);
     }
 
-    private static void LoadPhonetics(XLCell xlCell, RstType element)
+    private static PartStructureException MalformedCellText(XLCell xlCell, string problem) =>
+        PartStructureException.MalformedCellText(CellName(xlCell.Worksheet, xlCell.SheetPoint), problem);
+
+    /// <summary>
+    /// Reads the phonetic properties and runs of <paramref name="element"/>, whose text is
+    /// <paramref name="textLength"/> characters long, into the cell.
+    /// </summary>
+    /// <remarks>
+    /// A phonetic run outside the text, or one that overlaps the run before it, is checked here
+    /// because the rich text refuses it with an <see cref="ArgumentException"/> (#1092).
+    /// </remarks>
+    private static void LoadPhonetics(XLCell xlCell, RstType element, int textLength)
     {
         var pp = element.Elements<PhoneticProperties>().FirstOrDefault();
         if (pp != null)
@@ -1647,16 +1725,22 @@ internal static class WorksheetSheetDataReader
             // Strikethrough to false. It was a no-op with a side effect; see spec 28.
         }
 
+        var previousEnd = 0L;
         foreach (var pr in element.Elements<PhoneticRun>())
         {
-            var phoneticText = XmlEncoder.DecodeString(pr.Text!.InnerText.FixNewLines());
-            var sb = (int)pr.BaseTextStartIndex!.Value;
-            var eb = (int)pr.EndingBaseIndex!.Value;
+            if (pr.Text is null || pr.BaseTextStartIndex?.Value is not { } sb || pr.EndingBaseIndex?.Value is not { } eb)
+                throw MalformedCellText(xlCell, "A phonetic run has no text, or no 'sb' or 'eb'.");
 
+            var phoneticText = XmlEncoder.DecodeString(pr.Text.InnerText);
             if (phoneticText.Length == 0 || sb >= eb)
                 continue;
 
-            xlCell.GetRichText().Phonetics.Add(phoneticText, sb, eb);
+            if (sb >= textLength || eb > textLength || sb < previousEnd)
+                throw MalformedCellText(xlCell,
+                    $"The phonetic run from {sb} to {eb} lies outside the text or overlaps the run before it.");
+
+            xlCell.GetRichText().Phonetics.Add(phoneticText, (int)sb, (int)eb);
+            previousEnd = eb;
         }
     }
 

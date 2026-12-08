@@ -252,6 +252,19 @@ picture out of that tree, and answering from the stream would leave an emptied p
 
 Both directions are pinned by tests, because each is invisible to the other's.
 
+## Line breaks in text load back as line feeds
+
+A save writes each line break in a cell's text as a literal line break, and an XML reader reads a
+literal CR, LF or CRLF as one LF. So a CR, an LF or a CRLF in the text of a cell, plain or rich,
+loads back as one LF, on every platform. This is deliberate: Excel stores a line break in a cell as
+LF, and `AddNewLine` adds `Environment.NewLine`, which a save would otherwise write as CRLF on
+Windows and LF elsewhere. Text with a CR that is not part of a line break is the one case that
+changes; read from a file that escapes it (`&#13;` or `_x000D_`), a CR loads as itself.
+
+Before #1091 the runs of rich text did not follow this rule. Each LF in a run became
+`Environment.NewLine`, so on Windows a run came back one character longer per line break than plain
+text with the same characters. `CellLoadFidelityTests` pins both forms.
+
 ## Threaded comments
 
 As of spec 09 threaded comments are modelled rather than preserved, so they are the exception to

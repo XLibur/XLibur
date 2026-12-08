@@ -725,7 +725,7 @@ public partial class XLWorkbook
         LoadedCellContext cells)
     {
         using var cellStream = partBuffer.OpenRead();
-        using var cellReader = PartXmlReader.Create(cellStream);
+        using var cellReader = WorksheetSheetDataReader.CreateReader(cellStream);
 
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, partBuffer.SheetData.Prefix))
             return false;
@@ -764,7 +764,7 @@ public partial class XLWorkbook
         if (part is null)
             return false;
 
-        using var cellReader = PartXmlReader.Create(part);
+        using var cellReader = WorksheetSheetDataReader.CreateReader(part);
         if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, prefix))
             return false;
 
@@ -931,7 +931,7 @@ public partial class XLWorkbook
     private static void LoadSheetDataRaw(WorksheetPart worksheetPart, LoadedCellContext cells, XLWorksheet ws)
     {
         using var stream = worksheetPart.GetStream(FileMode.Open, FileAccess.Read);
-        using var reader = PartXmlReader.Create(stream);
+        using var reader = WorksheetSheetDataReader.CreateReader(stream);
 
         while (reader.Read())
         {
