@@ -180,19 +180,24 @@ internal sealed class XLHyperlinks : IXLHyperlinks, ISheetListener
     /// </summary>
     internal void Add(Area range, XLHyperlink hyperlink)
     {
-        if (hyperlink.Container is not null && hyperlink.Container != this)
-        {
-            throw new InvalidOperationException("Hyperlink is attached to a different worksheet. Either remove it from the original worksheet or create a new hyperlink.");
-        }
-
-        if (hyperlink.Container == this)
-        {
-            throw new InvalidOperationException("Hyperlink is attached to another cell. Either remove it from the original cell or create a new hyperlink.");
-        }
-
+        ThrowIfAttached(hyperlink);
         _hyperlinks.Remove(range);
         _hyperlinks.Add(range, hyperlink);
         hyperlink.Container = this;
+    }
+
+    /// <summary>
+    /// A hyperlink belongs to at most one cell, because <see cref="XLHyperlink.Cell"/> and
+    /// <see cref="Delete(XLHyperlink)"/> look up a single cell.
+    /// </summary>
+    internal void ThrowIfAttached(XLHyperlink hyperlink)
+    {
+        if (hyperlink.Container is null)
+            return;
+
+        throw new InvalidOperationException(hyperlink.Container == this
+            ? "Hyperlink is attached to another cell. Either remove it from the original cell or create a new hyperlink."
+            : "Hyperlink is attached to a different worksheet. Either remove it from the original worksheet or create a new hyperlink.");
     }
 
     internal bool TryGet(Area range, [NotNullWhen(true)] out XLHyperlink? hyperlink)

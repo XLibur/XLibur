@@ -102,6 +102,22 @@ public class XLHyperlinksTests
     }
 
     [Test]
+    public async Task Rejected_SetHyperlink_keeps_the_target_cells_own_hyperlink()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var first = new XLHyperlink("https://example.com/first");
+        var second = new XLHyperlink("https://example.com/second");
+        ws.Cell("A1").SetHyperlink(first);
+        ws.Cell("B1").SetHyperlink(second);
+
+        await Assert.That(() => ws.Cell("B1").SetHyperlink(first)).Throws<InvalidOperationException>();
+
+        await Assert.That(ws.Cell("B1").GetHyperlink()).IsSameReferenceAs(second);
+        await Assert.That(ws.Cell("B1").Style.Font.Underline).IsEqualTo(XLFontUnderlineValues.Single);
+    }
+
+    [Test]
     public async Task Hyperlink_can_be_set_again_on_its_own_cell()
     {
         using var wb = new XLWorkbook();

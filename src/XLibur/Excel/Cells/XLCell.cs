@@ -662,7 +662,11 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
     /// <inheritdoc />
     public void SetHyperlink(XLHyperlink? hyperlink)
     {
-        if (Worksheet.Hyperlinks.TryGet(SheetPoint, out var existingHyperlink))
+        Worksheet.Hyperlinks.TryGet(SheetPoint, out var existingHyperlink);
+        if (hyperlink is not null && hyperlink != existingHyperlink)
+            Worksheet.Hyperlinks.ThrowIfAttached(hyperlink);
+
+        if (existingHyperlink is not null)
             Worksheet.Hyperlinks.Delete(existingHyperlink);
 
         if (hyperlink is null)
