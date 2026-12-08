@@ -158,7 +158,7 @@ internal static class WorksheetSheetDataReader
     /// <summary>
     /// The earliest date a cell holds: <see cref="DateTime.ToOADate"/> refuses an earlier one.
     /// </summary>
-    private static readonly DateTime MinCellDate = new(100, 1, 1);
+    private static readonly DateTime MinCellDate = new(100, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
     // ---------------------------------------------------------------------------------------
     // Raw System.Xml.XmlReader sheet-data reading path.
