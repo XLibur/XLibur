@@ -1,9 +1,12 @@
 using System;
 using System.Globalization;
+using System.IO;
 using System.Security.Cryptography;
 using System.Text;
+using System.Xml;
 using System.Xml.Linq;
 using XLibur.Excel.Exceptions;
+using XLibur.Excel.IO.Packaging;
 
 namespace XLibur.Excel.IO.Encryption.Agile;
 
@@ -143,6 +146,7 @@ internal sealed class AgileEncryptionDescriptor
         if (encryptionInfo.Length <= headerSize)
             throw new XLEncryptionException("The EncryptionInfo stream is too short to be an agile descriptor.");
 
+        ThrowIfTooDeep(encryptionInfo[headerSize..]);
         var xml = Encoding.UTF8.GetString(encryptionInfo[headerSize..]);
         XDocument document;
         try
@@ -181,6 +185,35 @@ internal sealed class AgileEncryptionDescriptor
                 ? null
                 : AgileCipherParameters.ParseBase64(dataIntegrity, "encryptedHmacValue"),
         };
+    }
+
+    /// <summary>
+    /// Refuses a descriptor that nests deeper than <see cref="PartDepthGuard.MaxDepth"/>, before it is
+    /// parsed. A real one nests four levels, and <see cref="XDocument"/> takes time that grows with
+    /// the square of the depth: 100,000 levels take seconds, a million take minutes.
+    /// </summary>
+    /// <remarks>
+    /// Markup the reader refuses ends the check without an error, which the parse then reports.
+    /// </remarks>
+    private static void ThrowIfTooDeep(ReadOnlySpan<byte> xml)
+    {
+        using var stream = new MemoryStream(xml.ToArray(), writable: false);
+        using var reader = PartXmlReader.Create(stream);
+        try
+        {
+            while (reader.Read())
+            {
+                if (PartDepthGuard.IsTooDeep(reader))
+                {
+                    throw new XLEncryptionException(
+                        $"The agile encryption descriptor nests elements more than {PartDepthGuard.MaxDepth} levels deep.");
+                }
+            }
+        }
+        catch (XmlException)
+        {
+            // Not this check's error to report.
+        }
     }
 
     private static XElement FindPasswordKeyEncryptor(XElement root)

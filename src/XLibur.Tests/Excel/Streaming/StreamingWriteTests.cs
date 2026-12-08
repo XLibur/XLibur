@@ -318,26 +318,59 @@ public class StreamingWriteTests
         await Assert.That(ws.Cell("J5").GetString()).IsEqualTo("j");
     }
 
-    /// <summary>
-    /// A row past the sheet's last row is not refused yet (#1094), and is written as it always was:
-    /// the row with all its digits, its cells' references with only the last seven.
-    /// </summary>
     [Test]
-    public async Task ARowNumberOfMoreThanSevenDigitsIsWrittenAsItAlwaysWas()
+    public async Task TheLastRowOfASheetCanBeWritten()
     {
         using var ms = new MemoryStream();
         using (var wb = XLStreamingWorkbook.Create(ms))
         {
             var sheet = wb.AddWorksheet("Far");
             sheet.AppendRow(1);
-            sheet.SkipRows(12_345_676);
+            sheet.SkipRows(XLHelper.MaxRowNumber - 2);
             sheet.AppendRow(2, 3);
             wb.Finish();
         }
 
         await Assert.That(ms.Sheet1Xml()).Contains(
             "<sheetData><row r=\"1\"><c r=\"A1\"><v>1</v></c></row>"
-            + "<row r=\"12345678\"><c r=\"A2345678\"><v>2</v></c><c r=\"B2345678\"><v>3</v></c></row></sheetData>");
+            + "<row r=\"1048576\"><c r=\"A1048576\"><v>2</v></c><c r=\"B1048576\"><v>3</v></c></row></sheetData>");
+    }
+
+    [Test]
+    public async Task NoRowIsWrittenPastTheLastRowOfASheet()
+    {
+        using var ms = new MemoryStream();
+        using (var wb = XLStreamingWorkbook.Create(ms))
+        {
+            var sheet = wb.AddWorksheet("Far");
+            sheet.SkipRows(XLHelper.MaxRowNumber - 1);
+            sheet.AppendRow("last");
+
+            await Assert.That(() => sheet.AddRow()).Throws<InvalidOperationException>();
+            await Assert.That(() => sheet.AppendRow(1)).Throws<InvalidOperationException>();
+            await Assert.That(sheet.NextRowNumber).IsEqualTo(XLHelper.MaxRowNumber + 1);
+            wb.Finish();
+        }
+
+        ms.Position = 0;
+        using var loaded = new XLWorkbook(ms);
+        await Assert.That(loaded.Worksheet("Far").LastRowUsed()!.RowNumber()).IsEqualTo(XLHelper.MaxRowNumber);
+    }
+
+    [Test]
+    [Arguments(XLHelper.MaxRowNumber + 1)]
+    [Arguments(int.MaxValue)]
+    public async Task SkippingPastTheLastRowOfASheetIsRefused(int count)
+    {
+        using var ms = new MemoryStream();
+        using var wb = XLStreamingWorkbook.Create(ms);
+        var sheet = wb.AddWorksheet("Far");
+        sheet.AppendRow(1);
+
+        await Assert.That(() => sheet.SkipRows(count)).Throws<ArgumentOutOfRangeException>();
+        await Assert.That(sheet.NextRowNumber).IsEqualTo(2);
+        sheet.SkipRows(XLHelper.MaxRowNumber - 1);
+        await Assert.That(sheet.NextRowNumber).IsEqualTo(XLHelper.MaxRowNumber + 1);
     }
 
     [Test]

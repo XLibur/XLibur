@@ -10,6 +10,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.CalcEngine;
 using XLibur.Excel.IO;
+using XLibur.Excel.IO.Packaging;
 using static XLibur.Excel.XLProtectionAlgorithm;
 
 namespace XLibur.Excel;
@@ -128,7 +129,9 @@ public partial class XLWorkbook
 
         // Null for a package the SDK has to open: it rewrites a malformed relationship target, or
         // throws what a caller gets for a file that is not a package.
-        var package = ReadOnlyPackageOpener.TryOpen(new MemoryStream(bytes, writable: false), out var isStrict);
+        var copy = new MemoryStream(bytes, writable: false);
+        InflationLimit.Check(copy, _maxUncompressedSize);
+        var package = ReadOnlyPackageOpener.TryOpen(copy, out var isStrict);
         if (package is null)
             return false;
 

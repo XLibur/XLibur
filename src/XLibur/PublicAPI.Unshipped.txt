@@ -247,6 +247,8 @@ XLibur.Excel.LoadOptions.EagerLoad.get -> bool
 XLibur.Excel.LoadOptions.EagerLoad.set -> void
 XLibur.Excel.LoadOptions.FontEngine.get -> XLibur.Graphics.IXLFontEngine?
 XLibur.Excel.LoadOptions.FontEngine.set -> void
+XLibur.Excel.LoadOptions.MaxUncompressedSize.get -> long
+XLibur.Excel.LoadOptions.MaxUncompressedSize.set -> void
 XLibur.Excel.LoadOptions.Password.get -> string?
 XLibur.Excel.LoadOptions.Password.set -> void
 XLibur.Excel.SaveOptions.CompressionLevel.get -> System.IO.Compression.CompressionLevel

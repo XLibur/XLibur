@@ -24,12 +24,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     /// <summary>The digits of the last row number, <c>1048576</c>.</summary>
     private const int MaxRowDigits = 7;
 
-    /// <summary>
-    /// The text of any <see cref="int"/>, <c>-2147483648</c>. The streaming writer does not refuse a
-    /// row past the last one yet (#1094).
-    /// </summary>
-    private const int MaxIntLength = 11;
-
     /// <summary>Room for <c>" spans="1:16384"</c>, with the quote that closes the row number before it.</summary>
     private const int MaxSpansLength = 20;
 
@@ -46,7 +40,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     private readonly byte[] _valueStart;
     private readonly byte[] _valueCellEnd;
     private readonly int _maxValueCellLength;
-    private readonly byte[] _rowDigits = new byte[MaxIntLength];
+    private readonly byte[] _rowDigits = new byte[MaxRowDigits];
     private int _rowDigitCount;
     private int _rowOfDigits;
 
@@ -116,7 +110,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     internal void StartRow(int rowNumber, int maxColumn)
     {
         CloseStartTag();
-        Reserve(_rowStart.Length + MaxIntLength + MaxSpansLength);
+        Reserve(_rowStart.Length + MaxRowDigits + MaxSpansLength);
         var buffer = _buffer.AsSpan();
         var at = _length;
 
@@ -318,12 +312,6 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     {
         var letters = WriteColumnLetters(destination, point.Column);
         var digits = RowDigits(point.Row);
-
-        // Matches Point.Format, which keeps only the last seven digits of a row past the last one:
-        // the reference of row 12345678 is A2345678 (#1094).
-        if (digits.Length > MaxRowDigits)
-            digits = digits[^MaxRowDigits..];
-
         digits.CopyTo(destination[letters..]);
         return letters + digits.Length;
     }
@@ -333,7 +321,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         if (rowNumber != _rowOfDigits)
         {
             if (!rowNumber.TryFormat(_rowDigits, out _rowDigitCount, provider: CultureInfo.InvariantCulture))
-                throw new InvalidOperationException($"Row {rowNumber} does not fit in {MaxIntLength} bytes.");
+                throw new InvalidOperationException($"Row {rowNumber} does not fit in {MaxRowDigits} bytes.");
 
             _rowOfDigits = rowNumber;
         }
