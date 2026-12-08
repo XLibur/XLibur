@@ -199,7 +199,8 @@ public partial class XLWorkbook
         file.Position = 0;
         file.CopyTo(copy);
 
-        var (zip, transitional) = OpenForEdit(copy, System.IO.Compression.CompressionLevel.NoCompression);
+        var (zip, transitional, converted) = OpenForEdit(copy, System.IO.Compression.CompressionLevel.NoCompression);
+        using var _ = converted;
         try
         {
             using (transitional)
