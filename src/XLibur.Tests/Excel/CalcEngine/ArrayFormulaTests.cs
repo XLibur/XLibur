@@ -541,4 +541,24 @@ public class ArrayFormulaTests
         await Assert.That(ws.Cell("A1").FormulaReference?.ToStringRelative()).IsEqualTo("A1:B2");
         await Assert.That(ws.Cell("B2").Value).IsEqualTo(2);
     }
+
+    [Test]
+    public async Task FullColumnDynamicArraySpillCanBeReloaded()
+    {
+        using var ms = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("S");
+            ws.Cell("B1").Value = 3;
+            ws.Cell("B2").Value = 1;
+            ws.Cell("H1").SetDynamicFormulaA1("SORT(B:B)");
+            wb.SaveAs(ms, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+        }
+
+        ms.Position = 0;
+        using var reloaded = new XLWorkbook(ms);
+        var h1 = reloaded.Worksheet("S").Cell("H1");
+        await Assert.That(h1.FormulaA1).IsEqualTo("_xlfn.SORT(B:B)");
+        await Assert.That(h1.FormulaReference?.ToStringRelative()).IsEqualTo("H1:H1048576");
+    }
 }
