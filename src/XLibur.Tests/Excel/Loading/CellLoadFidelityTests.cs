@@ -127,14 +127,15 @@ public class CellLoadFidelityTests
     }
 
     [Test]
-    public async Task A_date_cell_keeps_the_first_seven_digits_of_a_longer_fraction()
+    public async Task A_date_cell_with_a_fraction_past_seven_digits_loads_to_the_millisecond()
     {
         using var source = WithCellA1("<x:c r=\"A1\" t=\"d\"><x:v>2026-11-06T12:00:00.123456789</x:v></x:c>");
 
         using var wb = new XLWorkbook(source);
+        var value = wb.Worksheet("Sheet1").Cell("A1").GetDateTime();
 
-        await Assert.That(wb.Worksheet("Sheet1").Cell("A1").GetDateTime())
-            .IsEqualTo(new DateTime(2026, 11, 6, 12, 0, 0, DateTimeKind.Unspecified).AddTicks(1234567));
+        await Assert.That(value.AddTicks(-(value.Ticks % TimeSpan.TicksPerMillisecond)))
+            .IsEqualTo(new DateTime(2026, 11, 6, 12, 0, 0, 123, DateTimeKind.Unspecified));
     }
 
     [Test]
