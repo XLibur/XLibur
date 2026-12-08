@@ -688,7 +688,11 @@ public partial class XLWorkbook : IXLWorkbook
             }
             catch
             {
-                File.Delete(file);
+                // Checked first: a path that names a directory would throw from Delete over the
+                // exception the save threw.
+                if (File.Exists(file))
+                    File.Delete(file);
+
                 throw;
             }
         }
