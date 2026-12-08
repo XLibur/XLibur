@@ -1,3 +1,4 @@
+using System;
 using XLibur.Excel.Coordinates;
 
 namespace XLibur.Excel;
@@ -57,19 +58,18 @@ internal static class XLRangeShiftHelper
             ? ShiftLeadingEdge(thisFirstIndex, shift, shiftedFirstIndex)
             : thisFirstIndex;
 
-        var newTrailingEdge = trailingEdgeMoves ? thisLastIndex + shift : thisLastIndex;
+        var newTrailingEdge = trailingEdgeMoves
+            ? ShiftTrailingEdge(thisLastIndex, shift, shiftedFirstIndex)
+            : thisLastIndex;
 
-        var destroyedByShift = newTrailingEdge < newLeadingEdge;
+        if (newTrailingEdge < newLeadingEdge)
+        {
+            worksheet.DeleteRange(currentRangeAddress);
+            return new XLRangeAddress(worksheet.InvalidAddress, worksheet.InvalidAddress);
+        }
 
         var firstAddress = thisFirst;
         var lastAddress = thisLast;
-
-        if (destroyedByShift)
-        {
-            firstAddress = worksheet.InvalidAddress;
-            lastAddress = worksheet.InvalidAddress;
-            worksheet.DeleteRange(currentRangeAddress);
-        }
 
         if (leadingEdgeMoves)
             firstAddress = axis.AddressAt(worksheet, newLeadingEdge, axis.CrossOf(thisFirst),
@@ -101,4 +101,9 @@ internal static class XLRangeShiftHelper
     /// <summary>A delete cannot pull the leading edge back past the start of the deleted span.</summary>
     private static int ShiftLeadingEdge(int thisFirstIndex, int shift, int shiftedFirstIndex)
         => thisFirstIndex + shift > shiftedFirstIndex ? thisFirstIndex + shift : shiftedFirstIndex;
+
+    /// <summary>A trailing edge inside the deleted span ends on the line before it, the last that survives.
+    /// It used to move by the whole shift and land before the range's start, or off the sheet (#1130).</summary>
+    private static int ShiftTrailingEdge(int thisLastIndex, int shift, int shiftedFirstIndex)
+        => shift < 0 ? Math.Max(thisLastIndex + shift, shiftedFirstIndex - 1) : thisLastIndex + shift;
 }
