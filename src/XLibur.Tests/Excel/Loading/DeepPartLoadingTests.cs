@@ -428,6 +428,27 @@ public class DeepPartLoadingTests
             .Throws<PartStructureException>().WithMessageContaining("'/xl/workbook");
     }
 
+    /// <summary>
+    /// A Strict template is converted to Transitional before it is cloned, which reads every part
+    /// through the SDK, so its parts are checked first (#1117).
+    /// </summary>
+    [Test]
+    public async Task A_strict_template_has_its_parts_checked()
+    {
+        using var strict = new MemoryStream();
+        using (var resource = TestHelper.GetStreamFromResource(
+                   TestHelper.GetResourcePath(@"TryToLoad\LO\xlsx\universal-content-strict.xlsx")))
+            resource.CopyTo(strict);
+
+        var deep = Rewrite(strict.ToArray(), "xl/styles.xml", out var partName, encoding: null,
+            xml => InsertNest(xml, xml.LastIndexOf("</", StringComparison.Ordinal), "deep", Limit + 1));
+        using var file = new TemporaryFile();
+        File.WriteAllBytes(file.Path, deep);
+
+        await Assert.That(() => XLWorkbook.OpenFromTemplate(file.Path))
+            .Throws<PartStructureException>().WithMessageContaining(partName);
+    }
+
     private static byte[] AsTemplateFile(byte[] package) =>
         Rewrite(package, "[Content_Types].xml", out _, encoding: null,
             xml => xml.Replace("spreadsheetml.sheet.main+xml", "spreadsheetml.template.main+xml", StringComparison.Ordinal));
