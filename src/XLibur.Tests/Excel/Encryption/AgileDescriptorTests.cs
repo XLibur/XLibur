@@ -247,6 +247,21 @@ internal class AgileDescriptorTests
     }
 
     [Test]
+    public async Task A_descriptor_nested_deeper_than_any_real_one_is_rejected_before_it_is_parsed()
+    {
+        // The descriptor is read before the password is checked, so a crafted file must not be able
+        // to make an open spend minutes on it.
+        const int depth = 100_000;
+        var xml = new StringBuilder("<encryption xmlns=\"http://schemas.microsoft.com/office/2006/encryption\">");
+        xml.Insert(xml.Length, "<a>", depth).Insert(xml.Length, "</a>", depth).Append("</encryption>");
+
+        var exception = await Assert.That(() => AgileEncryptionDescriptor.Parse(EncryptionInfo(xml.ToString())))
+            .Throws<XLEncryptionException>();
+
+        await Assert.That(exception!.Message).Contains("levels deep");
+    }
+
+    [Test]
     public async Task A_descriptor_with_no_key_data_is_rejected()
     {
         const string xml = """

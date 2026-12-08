@@ -62,59 +62,73 @@ internal static class PartChainGuard
     /// cycle, each such group after every group it reaches. So when a group is found, the longest
     /// chain beyond each part it relates to outside it is already known.
     /// </remarks>
-    private static int LongestChain(OpenXmlPackage document)
+    private static int LongestChain(OpenXmlPackage document) => new Walk().LongestChain(document);
+
+    /// <summary>One run of Tarjan's algorithm over the parts of a document.</summary>
+    private sealed class Walk
     {
-        var nodes = new Dictionary<OpenXmlPart, Node>();
-        var open = new Stack<Node>();
-        var path = new Stack<Node>();
-        var longest = 0;
+        private readonly Dictionary<OpenXmlPart, Node> _nodes = new();
 
-        foreach (var root in document.Parts)
+        /// <summary>The parts whose group is not yet found, in the order the walk reached them.</summary>
+        private readonly Stack<Node> _open = new();
+
+        /// <summary>The parts from a root to the part the walk is at.</summary>
+        private readonly Stack<Node> _path = new();
+
+        internal int LongestChain(OpenXmlPackage document)
         {
-            if (!nodes.TryGetValue(root.OpenXmlPart, out var rootNode))
-                rootNode = Enter(root.OpenXmlPart);
-
-            while (path.TryPeek(out var node))
+            var longest = 0;
+            foreach (var root in document.Parts)
             {
-                if (node.NextUnvisited() is { } child)
-                {
-                    if (!nodes.TryGetValue(child, out var childNode))
-                        Enter(child);
-                    else if (childNode.IsOpen)
-                        node.LowLink = Math.Min(node.LowLink, childNode.Index);
+                if (!_nodes.TryGetValue(root.OpenXmlPart, out var rootNode))
+                    rootNode = Enter(root.OpenXmlPart);
 
-                    continue;
-                }
+                while (_path.TryPeek(out var node))
+                    Step(node);
 
-                path.Pop();
-                if (path.TryPeek(out var parent))
-                    parent.LowLink = Math.Min(parent.LowLink, node.LowLink);
-
-                if (node.LowLink == node.Index)
-                    CloseGroup(node);
+                longest = Math.Max(longest, rootNode.Longest);
             }
 
-            longest = Math.Max(longest, rootNode.Longest);
+            return longest;
         }
 
-        return longest;
-
-        Node Enter(OpenXmlPart part)
+        /// <summary>Follows the next relationship of <paramref name="node"/>, or leaves it when it has none left.</summary>
+        private void Step(Node node)
         {
-            var node = new Node(nodes.Count, part.Parts.Select(p => p.OpenXmlPart).ToList());
-            nodes.Add(part, node);
-            open.Push(node);
-            path.Push(node);
+            if (node.NextUnvisited() is { } child)
+            {
+                if (!_nodes.TryGetValue(child, out var childNode))
+                    Enter(child);
+                else if (childNode.IsOpen)
+                    node.LowLink = Math.Min(node.LowLink, childNode.Index);
+
+                return;
+            }
+
+            _path.Pop();
+            if (_path.TryPeek(out var parent))
+                parent.LowLink = Math.Min(parent.LowLink, node.LowLink);
+
+            if (node.LowLink == node.Index)
+                CloseGroup(node);
+        }
+
+        private Node Enter(OpenXmlPart part)
+        {
+            var node = new Node(_nodes.Count, part.Parts.Select(p => p.OpenXmlPart).ToList());
+            _nodes.Add(part, node);
+            _open.Push(node);
+            _path.Push(node);
             return node;
         }
 
-        void CloseGroup(Node first)
+        private void CloseGroup(Node first)
         {
             var group = new List<Node>();
             Node member;
             do
             {
-                member = open.Pop();
+                member = _open.Pop();
                 member.IsOpen = false;
                 member.Group = first.Index;
                 group.Add(member);
@@ -125,7 +139,7 @@ internal static class PartChainGuard
             {
                 foreach (var related in node.Related)
                 {
-                    var relatedNode = nodes[related];
+                    var relatedNode = _nodes[related];
                     if (relatedNode.Group != first.Index)
                         beyond = Math.Max(beyond, relatedNode.Longest);
                 }

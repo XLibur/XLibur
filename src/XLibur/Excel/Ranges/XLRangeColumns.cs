@@ -23,7 +23,8 @@ internal sealed class XLRangeColumns : XLStyleHolderBase, IXLRangeColumns, IXLSt
 
     public void Delete()
     {
-        _ranges.OrderByDescending(c => c.ColumnNumber()).ForEach(r => r.Delete());
+        // A table column also deletes its table field, so it is never merged into a block.
+        XLRangeLinesDelete.Delete(_ranges, rows: false, c => c.IsTableColumn() ? c.Delete : null);
         _ranges.Clear();
     }
 

@@ -918,6 +918,25 @@ public class TablesTests
     }
 
     [Test]
+    public async Task CanDeleteAdjacentTableColumnsTogetherWithAPlainColumn()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        ws.Cell("A1").InsertData(new[] { new object[] { "F1", "F2", "F3" }, new object[] { 1, 2, 3 } });
+        var table = ws.Range("A1:C2").CreateTable();
+        ws.Cell("D1").Value = "plain";
+        ws.Cell("E1").Value = "right";
+
+        var columns = table.Columns(2, 3);
+        columns.Add(ws.Range("D1:D2").Column(1));
+        columns.Delete();
+
+        await Assert.That(table.Fields.Select(f => f.Name)).IsEquivalentTo(["F1"]);
+        await Assert.That(table.RangeAddress.ToStringRelative()).IsEqualTo("A1:A2");
+        await Assert.That(ws.Cell("B1").GetString()).IsEqualTo("right");
+    }
+
+    [Test]
     public async Task TestFieldCellTypes()
     {
         var l = new List<TestObjectWithAttributes>

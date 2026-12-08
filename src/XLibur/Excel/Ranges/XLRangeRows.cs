@@ -23,7 +23,7 @@ internal sealed class XLRangeRows : XLStyleHolderBase, IXLRangeRows, IXLStylized
 
     public void Delete()
     {
-        _ranges.OrderByDescending(r => r.RowNumber()).ForEach(r => r.Delete());
+        XLRangeLinesDelete.Delete(_ranges, rows: true);
         _ranges.Clear();
     }
 
