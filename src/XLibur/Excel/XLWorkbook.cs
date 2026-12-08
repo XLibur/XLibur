@@ -821,15 +821,7 @@ public partial class XLWorkbook : IXLWorkbook
             // empties it again (#1121, #1123).
             try
             {
-                if (_loadSource == XLLoadSource.New)
-                {
-                    CreatePackage(stream, true, _spreadsheetDocumentType, options);
-                }
-                else
-                {
-                    CopyOriginTo(stream);
-                    CreatePackage(stream, false, _spreadsheetDocumentType, options);
-                }
+                WritePackage(stream, documentType: null, options);
             }
             catch
             {
@@ -868,19 +860,26 @@ public partial class XLWorkbook : IXLWorkbook
     private MemoryStream BuildPackageInMemory(SaveOptions options, SpreadsheetDocumentType? documentType)
     {
         var package = new MemoryStream();
+        WritePackage(package, documentType, options);
+        package.Position = 0;
+        return package;
+    }
 
+    /// <summary>
+    /// Writes the whole package into <paramref name="destination"/>, an empty stream: a new package,
+    /// or a copy of the loaded one with the save's edits.
+    /// </summary>
+    private void WritePackage(Stream destination, SpreadsheetDocumentType? documentType, SaveOptions options)
+    {
         if (_loadSource == XLLoadSource.New)
         {
-            CreatePackage(package, true, documentType ?? _spreadsheetDocumentType, options);
+            CreatePackage(destination, true, documentType ?? _spreadsheetDocumentType, options);
         }
         else
         {
-            CopyOriginTo(package);
-            EditPackage(package, documentType, options);
+            CopyOriginTo(destination);
+            EditPackage(destination, documentType, options);
         }
-
-        package.Position = 0;
-        return package;
     }
 
     /// <summary>Copies the package the workbook was loaded from into <paramref name="destination"/>.</summary>
