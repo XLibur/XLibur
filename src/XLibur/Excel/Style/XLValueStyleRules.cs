@@ -56,7 +56,8 @@ internal static class XLValueStyleRules
         if (text.Length > 0 && text[0] == '\'')
             adjusted = adjusted.WithIncludeQuotePrefix(true);
 
-        if (text.AsSpan().Contains(Environment.NewLine.AsSpan(), StringComparison.Ordinal) &&
+        // Any line break, not only the OS's own: the saved text holds CRLF either way (#1156).
+        if (text.AsSpan().IndexOfAny('\n', '\r') >= 0 &&
             !adjusted.Alignment.WrapText)
         {
             adjusted = adjusted.WithAlignment(static alignment => alignment.WithWrapText(true));

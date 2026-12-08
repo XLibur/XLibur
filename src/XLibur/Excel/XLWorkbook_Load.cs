@@ -1076,7 +1076,7 @@ public partial class XLWorkbook
             // cells after the fields, and puts a row below a table of one row (#750).
             xlTable = ws.LoadTableWithoutHeaderRow(range, tableName);
             xlTable.AddFields(dTable.TableColumns!.Cast<TableColumn>()
-                .Select(t => DrawingPartReader.GetTableColumnName(t.Name!.Value!)));
+                .Select(t => TableColumnName.Decode(t.Name!.Value!)));
         }
         else
         {
@@ -1145,7 +1145,7 @@ public partial class XLWorkbook
 
     private static void LoadTotalsRowField(TableColumn tableColumn, XLTable xlTable)
     {
-        var tableColumnName = DrawingPartReader.GetTableColumnName(tableColumn.Name!.Value!);
+        var tableColumnName = TableColumnName.Decode(tableColumn.Name!.Value!);
         var field = (XLTableField)xlTable.Field(tableColumnName);
 
         if (tableColumn.TotalsRowFunction is not null)

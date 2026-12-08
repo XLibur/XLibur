@@ -186,7 +186,7 @@ internal static class TablePartWriter
         var tableColumn = new TableColumn
         {
             Id = columnId,
-            Name = fieldName.Replace("_x000a_", "_x005f_x000a_").Replace(Environment.NewLine, "_x000a_")
+            Name = TableColumnName.Encode(fieldName)
         };
 
         ApplyColumnDataFormat(tableColumn, xlField, xlTable, loadedColumn, context);

@@ -619,11 +619,6 @@ internal static class DrawingPartReader
         return false;
     }
 
-    internal static string GetTableColumnName(string name)
-    {
-        return name.Replace("_x000a_", Environment.NewLine).Replace("_x005f_x000a_", "_x000a_");
-    }
-
     private static XLPicture LoadPictureFromAnchor(
         OpenXmlElement anchor, Xdr.Picture? element, Xdr.WorksheetDrawing drawing, string imgId,
         OpenXmlPart imagePart, XLWorksheet ws)

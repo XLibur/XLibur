@@ -26,6 +26,7 @@ internal static class ExtendedFilePropertiesPartWriter
         PopulateVectors(properties, workbook);
         SetManagerProperty(properties, workbook);
         SetCompanyProperty(properties, workbook);
+        PartXmlWriter.Save(extendedFilePropertiesPart, properties);
     }
 
     private static void EnsureNamespaceDeclaration(Properties properties)
