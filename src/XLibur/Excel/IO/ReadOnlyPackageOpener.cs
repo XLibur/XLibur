@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.IO.Packaging;
+using System.Linq;
 using System.Xml;
 
 namespace XLibur.Excel.IO;
@@ -21,18 +22,32 @@ namespace XLibur.Excel.IO;
 /// anything at all goes wrong, this gives up and the caller opens through the SDK as before, which
 /// then produces the same document or the same exception it always did.
 /// </para>
+/// <para>
+/// A package whose relationships or core properties the package reader cannot read is refused
+/// here with a <see cref="PartStructureException"/> naming the part: the SDK lets the reader's own
+/// exception escape for those (#1104, #1115, #1122). A relationships part the SDK rewrites is left
+/// to the SDK.
+/// </para>
 /// </remarks>
 internal static class ReadOnlyPackageOpener
 {
     private const string TargetModeAttribute = "TargetMode";
     private const string TargetAttribute = "Target";
     private const string TypeAttribute = "Type";
+    private const string CorePropertiesRelationship =
+        "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
+
     private const string StrictTypePrefix = "http://purl.oclc.org/ooxml/"; // NOSONAR: a namespace name, never fetched
+
+    private static readonly Uri PackageRoot = new("/", UriKind.Relative);
 
     /// <summary>
     /// Opens <paramref name="stream"/> as a read-only package, or returns null when the SDK has to
     /// open it instead. The stream is left open either way.
     /// </summary>
+    /// <exception cref="PartStructureException">
+    /// The package reader cannot read a relationships part or the core properties part.
+    /// </exception>
     internal static Package? TryOpen(Stream stream) => TryOpen(stream, out _);
 
     /// <summary>
@@ -47,8 +62,18 @@ internal static class ReadOnlyPackageOpener
         try
         {
             package = Package.Open(stream, FileMode.Open, FileAccess.Read);
-            if (BinaryWorkbook.IsBinaryWorkbook(package) || !NeedsUriRewriting(package, out hasStrictRelationship))
+            if (BinaryWorkbook.IsBinaryWorkbook(package))
                 return package;
+
+            var needsUriRewriting = NeedsUriRewriting(package, out hasStrictRelationship);
+            ReadCoreProperties(package);
+            if (!needsUriRewriting)
+                return package;
+        }
+        catch (PartStructureException)
+        {
+            package?.Close();
+            throw;
         }
         catch (Exception e) when (e is FormatException or IOException or InvalidDataException or ArgumentException
                                       or XmlException or InvalidOperationException or NotSupportedException)
@@ -68,18 +93,65 @@ internal static class ReadOnlyPackageOpener
     /// <remarks>
     /// Mirrors <c>PackageUriHandlingExtensions.Update</c> in the SDK, including its lenient reading
     /// of <c>TargetMode</c>. Every relationship part is checked, where the SDK checks those of the
-    /// parts it visits, so this can only fall back more often than needed, never less.
+    /// parts it visits, so this can only fall back more often than needed, never less. Each part the
+    /// SDK would not rewrite is read as the package reader reads it, so one it cannot read is
+    /// refused here. The SDK rewrites none of the package's own relationships.
     /// </remarks>
     private static bool NeedsUriRewriting(Package package, out bool hasStrictRelationship)
     {
         hasStrictRelationship = false;
+        var needsUriRewriting = false;
         foreach (var part in package.GetParts())
         {
-            if (PackUriHelper.IsRelationshipPartUri(part.Uri) && HasUnparsableExternalTarget(part, ref hasStrictRelationship))
-                return true;
+            if (!PackUriHelper.IsRelationshipPartUri(part.Uri))
+                continue;
+
+            var source = PackUriHelper.GetSourcePartUriFromRelationshipPartUri(part.Uri);
+            if (HasUnparsableExternalTarget(part, ref hasStrictRelationship) && source != PackageRoot)
+                needsUriRewriting = true;
+            else
+                ReadRelationships(package, source, part.Uri);
         }
 
-        return false;
+        return needsUriRewriting;
+    }
+
+    private static void ReadRelationships(Package package, Uri source, Uri relationshipPartUri)
+    {
+        try
+        {
+            if (source == PackageRoot)
+                package.GetRelationships();
+            else if (package.PartExists(source))
+                package.GetPart(source).GetRelationships();
+        }
+        catch (Exception e) when (e is XmlException or ArgumentException or FormatException)
+        {
+            throw PartStructureException.UnreadableRelationships(relationshipPartUri.OriginalString, e);
+        }
+    }
+
+    private static void ReadCoreProperties(Package package)
+    {
+        try
+        {
+            _ = package.PackageProperties;
+        }
+        catch (Exception e) when (e is XmlException or ArgumentException or FormatException)
+        {
+            throw PartStructureException.UnreadableCoreProperties(CorePropertiesPartName(package), e);
+        }
+    }
+
+    private static string CorePropertiesPartName(Package package)
+    {
+        var core = package.GetRelationshipsByType(CorePropertiesRelationship).FirstOrDefault();
+        if (core is null)
+            return "(no core properties relationship)";
+
+        return core.TargetMode == TargetMode.Internal
+            ? PackUriHelper.ResolvePartUri(PackageRoot, core.TargetUri).OriginalString
+            : core.TargetUri.OriginalString;
     }
 
     private static bool HasUnparsableExternalTarget(PackagePart relationshipPart, ref bool hasStrictRelationship)

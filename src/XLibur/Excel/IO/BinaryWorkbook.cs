@@ -18,8 +18,16 @@ internal static class BinaryWorkbook
     internal static bool IsBinaryWorkbook(string path)
     {
         using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        using var package = ReadOnlyPackageOpener.TryOpen(file);
-        return package is not null && IsBinaryWorkbook(package);
+        try
+        {
+            using var package = ReadOnlyPackageOpener.TryOpen(file);
+            return package is not null && IsBinaryWorkbook(package);
+        }
+        catch (PartStructureException)
+        {
+            // TryOpen returns a binary workbook before it checks any part.
+            return false;
+        }
     }
 
     internal static NotSupportedException NotSupported()
