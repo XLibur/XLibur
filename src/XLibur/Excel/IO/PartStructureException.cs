@@ -257,6 +257,17 @@ public sealed class PartStructureException : Exception
     }
 
     /// <summary>
+    /// Create a new exception for a package whose parts relate to one another in a chain longer
+    /// than a load reads.
+    /// </summary>
+    /// <param name="maxLength">The most parts a chain of relationships may pass through.</param>
+    internal static PartStructureException PartChainTooLong(int maxLength)
+    {
+        return new PartStructureException(
+            $"The package relates its parts in a chain of more than {maxLength} parts.");
+    }
+
+    /// <summary>
     /// Create a new exception for a package that could not be opened as an OPC package at all —
     /// a malformed archive, or one whose content types are unusable.
     /// </summary>

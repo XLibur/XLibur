@@ -135,6 +135,26 @@ public class UnparsableTargetSaveTests
     }
 
     /// <summary>
+    /// A template save copies a chartsheet's part, relationships and all, from the template, so a
+    /// target of its relationships must reach the new package as read too (#1142).
+    /// </summary>
+    [Test]
+    public async Task A_template_save_writes_the_target_of_a_chartsheet_as_it_was_read()
+    {
+        using var source = new TemporaryFile(TempPath(".xlsx"));
+        using var target = new TemporaryFile(TempPath(".xlsx"));
+        File.WriteAllBytes(source.Path, Resource(@"Other\PivotTableReferenceFiles\ChartsheetAndPivotTable.xlsx")
+            .RewritePart("xl/chartsheets/_rels/sheet1.xml.rels", xml => xml.Replace("</Relationships>",
+                $"<Relationship Id=\"rIdUnparsable\" Type=\"{Hyperlink}\" Target=\"{Unparsable}\" TargetMode=\"External\"/></Relationships>",
+                StringComparison.Ordinal)).ToArray());
+
+        using (var wb = XLWorkbook.OpenFromTemplate(source.Path))
+            wb.SaveAs(target.Path);
+
+        await Assert.That(ExternalTargets(File.ReadAllBytes(target.Path))).IsEquivalentTo([Unparsable]);
+    }
+
+    /// <summary>
     /// A sheet copied from a loaded workbook takes its hyperlinks into a workbook whose first save
     /// writes a new package (#1118).
     /// </summary>

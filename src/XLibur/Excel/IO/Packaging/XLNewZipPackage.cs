@@ -114,10 +114,24 @@ internal sealed class XLNewZipPackage : Package
 
     /// <summary>
     /// Has the package write, as it closes, each external target that <paramref name="document"/>
-    /// holds through a stand-in (<see cref="StandInTargets"/>). Called before the document closes.
+    /// holds through a stand-in (<see cref="StandInTargets"/>), and each in <paramref name="copied"/>.
+    /// Called before the document closes.
     /// </summary>
-    internal void RestoreTargetsOf(OpenXmlPackage document) =>
+    /// <param name="document">The document the save wrote.</param>
+    /// <param name="copied">
+    /// Targets by stand-in for parts copied from a package written with the stand-ins in it, whose
+    /// relationships the document holds as plain URIs, or null.
+    /// </param>
+    internal void RestoreTargetsOf(OpenXmlPackage document, Dictionary<string, string>? copied = null)
+    {
         _targetsByStandIn = StandInTargets.Of(document);
+        if (copied is null)
+            return;
+
+        _targetsByStandIn ??= new(StringComparer.Ordinal);
+        foreach (var (standIn, target) in copied)
+            _targetsByStandIn[standIn] = target;
+    }
 
     private void RestoreTargets(Dictionary<string, string> targetsByStandIn)
     {
