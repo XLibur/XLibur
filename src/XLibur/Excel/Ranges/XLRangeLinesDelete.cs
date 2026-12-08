@@ -41,7 +41,8 @@ internal static class XLRangeLinesDelete
         foreach (var group in mergeable.GroupBy(l => (l.Worksheet, Span: Span(l.Area, rows)), l => Start(l.Area, rows)))
             AddRuns(blocks, group.Key.Worksheet, group.Key.Span, group, rows);
 
-        // Last line first, so a delete never moves a block that is still to be deleted.
+        // Last line first, so a delete never moves a block that is still to be deleted, and the check
+        // of each block below, made before any delete, still holds when that block is deleted.
         var ordered = blocks.OrderByDescending(b => Start(b.Area, rows)).ToList();
 
         foreach (var block in ordered)
