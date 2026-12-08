@@ -1140,7 +1140,7 @@ internal static class WorksheetSheetDataReader
         {
             hasRuns = true;
             var runProperties = run.RunProperties;
-            var text = XmlEncoder.DecodeString(run.Text!.InnerText.FixNewLines());
+            var text = XmlEncoder.DecodeString(run.Text!.InnerText);
 
             if (runProperties == null)
             {
@@ -1649,7 +1649,7 @@ internal static class WorksheetSheetDataReader
 
         foreach (var pr in element.Elements<PhoneticRun>())
         {
-            var phoneticText = XmlEncoder.DecodeString(pr.Text!.InnerText.FixNewLines());
+            var phoneticText = XmlEncoder.DecodeString(pr.Text!.InnerText);
             var sb = (int)pr.BaseTextStartIndex!.Value;
             var eb = (int)pr.EndingBaseIndex!.Value;
 
