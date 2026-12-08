@@ -105,6 +105,55 @@ public class UnparsableTargetSaveTests
         await Assert.That(ExternalTargets(File.ReadAllBytes(source.Path))).IsEquivalentTo([Unparsable]);
     }
 
+    /// <summary>
+    /// A template save writes a new package, so the targets must survive the template's clone and
+    /// reach a package that holds none of the template's relationships (#1118).
+    /// </summary>
+    [Test]
+    [Arguments(Save.AsFile)]
+    [Arguments(Save.AsStream)]
+    public async Task A_template_save_writes_the_target_as_it_was_read(Save save)
+    {
+        using var source = new TemporaryFile(TempPath(".xlsx"));
+        using var target = new TemporaryFile(TempPath(".xlsx"));
+        File.WriteAllBytes(source.Path, WithCellHyperlink());
+
+        using (var wb = XLWorkbook.OpenFromTemplate(source.Path))
+        {
+            await Assert.That(wb.Worksheets.First().Cell("A1").GetHyperlink().ExternalAddress!.ToString())
+                .IsEqualTo(Unparsable);
+            if (save == Save.AsFile)
+                wb.SaveAs(target.Path);
+            else
+            {
+                using var stream = File.Create(target.Path);
+                wb.SaveAs(stream);
+            }
+        }
+
+        await Assert.That(ExternalTargets(File.ReadAllBytes(target.Path))).IsEquivalentTo([Unparsable]);
+    }
+
+    /// <summary>
+    /// A sheet copied from a loaded workbook takes its hyperlinks into a workbook whose first save
+    /// writes a new package (#1118).
+    /// </summary>
+    [Test]
+    public async Task A_new_workbook_writes_the_target_of_a_copied_sheet_as_it_was_read()
+    {
+        using var source = new MemoryStream(WithCellHyperlink());
+        using var copied = new MemoryStream();
+
+        using (var loaded = new XLWorkbook(source))
+        using (var fresh = new XLWorkbook())
+        {
+            loaded.Worksheets.First().CopyTo(fresh, "C");
+            fresh.SaveAs(copied);
+        }
+
+        await Assert.That(ExternalTargets(copied.ToArray())).IsEquivalentTo([Unparsable]);
+    }
+
     public enum Failure
     {
         Validation,

@@ -74,6 +74,12 @@ public partial class XLWorkbook
         internal LoadedDifferentialFormats? LoadedDxfs { get; set; }
 
         /// <summary>
+        /// Whether the save wrote a hyperlink whose target the SDK holds through a stand-in
+        /// (<see cref="IO.Packaging.StandInTargets"/>): one copied or opened from a loaded workbook.
+        /// </summary>
+        public bool WroteStandIn { get; set; }
+
+        /// <summary>
         /// A map of shared string ids. The index is the actual index from sharedStringId, and
         /// the value is a mapped stringId to write to a file. The mapped stringId has no gaps
         /// between ids.

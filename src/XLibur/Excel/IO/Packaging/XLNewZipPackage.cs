@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.IO.Packaging;
+using System.Xml.Linq;
+using DocumentFormat.OpenXml.Packaging;
 
 namespace XLibur.Excel.IO.Packaging;
 
@@ -37,6 +39,9 @@ internal sealed class XLNewZipPackage : Package
     private readonly List<PartContent> _deleted = [];
 
     private bool _written;
+
+    /// <summary>Each external target the document holds through a stand-in, by the stand-in.</summary>
+    private Dictionary<string, string>? _targetsByStandIn;
 
     /// <summary>
     /// Creates a package that is written to <paramref name="output"/> when it closes, from the
@@ -107,11 +112,41 @@ internal sealed class XLNewZipPackage : Package
         }
     }
 
+    /// <summary>
+    /// Has the package write, as it closes, each external target that <paramref name="document"/>
+    /// holds through a stand-in (<see cref="StandInTargets"/>). Called before the document closes.
+    /// </summary>
+    internal void RestoreTargetsOf(OpenXmlPackage document) =>
+        _targetsByStandIn = StandInTargets.Of(document);
+
+    private void RestoreTargets(Dictionary<string, string> targetsByStandIn)
+    {
+        foreach (var part in _parts)
+        {
+            // From the entry name: the base class refuses the part's own members once the package closes.
+            if (!PackUriHelper.IsRelationshipPartUri(new Uri("/" + part.EntryName, UriKind.Relative)))
+                continue;
+
+            XDocument? restored;
+            using (var stream = part.Content.Open(FileAccess.Read))
+                restored = StandInTargets.Restored(stream, targetsByStandIn);
+
+            if (restored is null)
+                continue;
+
+            using var write = part.Content.Open(FileAccess.ReadWrite);
+            StandInTargets.Write(restored, write);
+        }
+    }
+
     private void Write()
     {
         var contentTypes = new PartContent(_deflater, _level);
         try
         {
+            if (_targetsByStandIn is not null)
+                RestoreTargets(_targetsByStandIn);
+
             using (var stream = contentTypes.Open(FileAccess.Write))
                 _contentTypes.WriteTo(stream);
 

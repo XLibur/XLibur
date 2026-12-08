@@ -112,9 +112,20 @@ public partial class XLWorkbook
         try
         {
             using var package = SpreadsheetDocument.Create(zip, spreadsheetDocumentType);
-            package.CompressionOption = ToCompressionOption(options.CompressionLevel);
-            CreateParts(package, options);
-            if (options.ValidatePackage) Validate(package);
+            var context = new SaveContext();
+            try
+            {
+                package.CompressionOption = ToCompressionOption(options.CompressionLevel);
+                CreateParts(package, options, context);
+                if (options.ValidatePackage) Validate(package);
+            }
+            finally
+            {
+                // A hyperlink is the only external target XLibur writes into a new package, so the
+                // walk over every part is left to a save that wrote a stand-in.
+                if (context.WroteStandIn)
+                    zip.RestoreTargetsOf(package);
+            }
         }
         finally
         {
@@ -154,7 +165,7 @@ public partial class XLWorkbook
                     }
 
                     package.CompressionOption = ToCompressionOption(level);
-                    CreateParts(package, options);
+                    CreateParts(package, options, new SaveContext());
                     if (options.ValidatePackage) Validate(package);
                 }
                 finally
@@ -389,10 +400,9 @@ public partial class XLWorkbook
     }
 
     // Adds child parts and generates content of the specified part.
-    private void CreateParts(SpreadsheetDocument document, SaveOptions options)
+    private void CreateParts(SpreadsheetDocument document, SaveOptions options, SaveContext context)
     {
         _unkeptSave = null;
-        var context = new SaveContext();
 
         // Nothing edits the workbook while it is saved, so a formula that fails to calculate fails
         // the same way every time another formula reads it (spec 04, #841).

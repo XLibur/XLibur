@@ -10,7 +10,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
 using System.IO.Packaging;
-using System.Linq;
 using DocumentFormat.OpenXml.Packaging;
 
 namespace XLibur.Excel.IO.Packaging;
@@ -214,29 +213,10 @@ internal sealed class XLZipPackage : Package
 
     /// <summary>
     /// Has the package write back, as it closes, each external target that
-    /// <paramref name="document"/> read through a stand-in. Called before the document closes.
+    /// <paramref name="document"/> holds through a stand-in (<see cref="StandInTargets"/>). Called
+    /// before the document closes.
     /// </summary>
-    /// <remarks>
-    /// <see cref="System.IO.Packaging"/> cannot hold a target that is not a URI, so the SDK reads one
-    /// through a stand-in, <c>rewritten://</c> and a GUID, in a <see cref="Uri"/> of its own whose
-    /// <see cref="Uri.ToString"/> is the target. The SDK puts the target back when the document
-    /// closes, but only in the relationship part it read it from, and before the package writes the
-    /// relationships the save changed. So the stand-in stayed in the file in a part whose
-    /// relationships the save changed, in a part the SDK created, such as the workbook part of a
-    /// changed document type, and in a hyperlink, which holds the stand-in of the load (#1114).
-    /// </remarks>
-    internal void RestoreTargetsOf(OpenXmlPackage document)
-    {
-        foreach (var container in document.GetAllParts().Prepend<OpenXmlPartContainer>(document))
-        {
-            foreach (var relationship in container.ExternalRelationships.Concat<ReferenceRelationship>(container.HyperlinkRelationships))
-            {
-                var uri = relationship.Uri;
-                if (uri.GetType() != typeof(Uri) && uri.ToString() is var target && !ReadOnlyPackageOpener.IsUri(target))
-                    (_targetsByStandIn ??= new(StringComparer.Ordinal))[uri.OriginalString] = target;
-            }
-        }
-    }
+    internal void RestoreTargetsOf(OpenXmlPackage document) => _targetsByStandIn = StandInTargets.Of(document);
 
     internal MemoryStream? ReadAsLoaded(ZipArchiveEntry entry)
     {
