@@ -156,6 +156,15 @@ internal static class WorksheetSheetDataReader
     ];
 
     /// <summary>
+    /// The time of day alone that ECMA-376 Part 1 §18.17.4 also allows in a date cell. Excel reads
+    /// it as the serial of that time on day zero, so <c>12:00</c> is 0.5 (#1154).
+    /// </summary>
+    private static readonly string[] TimeCellFormats = ["HH':'mm':'ss.FFFFFFF", "HH':'mm"];
+
+    /// <summary>The most fraction digits <see cref="DateCellFormats"/> can parse.</summary>
+    private const int MaxFractionDigits = 7;
+
+    /// <summary>
     /// The earliest date a cell holds: <see cref="DateTime.ToOADate"/> refuses an earlier one.
     /// </summary>
     private static readonly DateTime MinCellDate = new(100, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
@@ -1667,12 +1676,43 @@ internal static class WorksheetSheetDataReader
     private static void SetDateCellValue(string cellValue, in CellSlices slices,
         Point cellAddress, XLWorksheet ws, bool inline)
     {
-        if (!DateTime.TryParseExact(cellValue, DateCellFormats, XLHelper.ParseCulture,
-                DateTimeStyles.AllowLeadingWhite | DateTimeStyles.AllowTrailingWhite, out var date)
-            || date < MinCellDate)
-            throw PartStructureException.InvalidCellDate(CellName(ws, cellAddress), cellValue);
+        const DateTimeStyles styles = DateTimeStyles.AllowLeadingWhite | DateTimeStyles.AllowTrailingWhite;
+        var text = TruncateFraction(cellValue);
+        if (DateTime.TryParseExact(text, DateCellFormats, XLHelper.ParseCulture, styles, out var date)
+            && date >= MinCellDate)
+        {
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, date, inline);
+            return;
+        }
 
-        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, date, inline);
+        if (DateTime.TryParseExact(text, TimeCellFormats, XLHelper.ParseCulture,
+                styles | DateTimeStyles.NoCurrentDateDefault, out var time))
+        {
+            slices.ValueSlice.SetCellValueDuringLoad(cellAddress,
+                XLCellValue.FromSerialDateTime(time.TimeOfDay.TotalDays), inline);
+            return;
+        }
+
+        throw PartStructureException.InvalidCellDate(CellName(ws, cellAddress), cellValue);
+    }
+
+    /// <summary>
+    /// Drops the fraction digits past the seventh, which .NET cannot parse. ECMA-376 says a fraction
+    /// should have at most three, and the cell's serial holds about a millisecond anyway (#1154).
+    /// </summary>
+    private static string TruncateFraction(string value)
+    {
+        var dot = value.IndexOf('.');
+        if (dot < 0)
+            return value;
+
+        var end = dot + 1;
+        while (end < value.Length && char.IsAsciiDigit(value[end]))
+            end++;
+
+        return end - dot - 1 <= MaxFractionDigits
+            ? value
+            : string.Concat(value.AsSpan(0, dot + 1 + MaxFractionDigits), value.AsSpan(end));
     }
 
     /// <summary>
