@@ -31,6 +31,7 @@ internal static class XLRangeSortHelper
 
         Array.Sort(rows, comparer);
 
+        RepositionHyperlinks(range.Worksheet, sortRange, rows, sortRange.TopRow, sortsRows: true);
         cellsCollection.RemapRows(rows, sortRange);
         MarkSortedDirty(range, sortRange);
     }
@@ -53,8 +54,23 @@ internal static class XLRangeSortHelper
 
         Array.Sort(columns, comparer);
 
+        RepositionHyperlinks(range.Worksheet, sortRange, columns, sortRange.LeftColumn, sortsRows: false);
         cellsCollection.RemapColumns(columns, sortRange);
         MarkSortedDirty(range, sortRange);
+    }
+
+    /// <summary>
+    /// Hyperlinks live beside the cells, not in their slices, so the remap does not move them.
+    /// <paramref name="sortedOrder"/> lists, for each position, the row or column whose contents
+    /// land there. It is read before the remap, which overwrites it.
+    /// </summary>
+    private static void RepositionHyperlinks(XLWorksheet worksheet, Area sortRange, int[] sortedOrder, int offset, bool sortsRows)
+    {
+        var newPosition = new int[sortedOrder.Length];
+        for (var i = 0; i < sortedOrder.Length; i++)
+            newPosition[sortedOrder[i] - offset] = i + offset;
+
+        worksheet.Hyperlinks.RepositionSorted(sortRange, sortsRows, old => newPosition[old - offset]);
     }
 
     /// <summary>

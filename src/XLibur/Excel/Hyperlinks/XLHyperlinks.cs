@@ -68,9 +68,34 @@ internal sealed class XLHyperlinks : IXLHyperlinks, ISheetListener
 
     private void RepositionOnChange(XLWorksheet sheet, RepositionFunc reposition)
     {
-        if (sheet != _worksheet)
-            return;
+        if (sheet == _worksheet)
+            Reposition(reposition);
+    }
 
+    #endregion ISheetListener
+
+    /// <summary>
+    /// A sort moves cell contents without a sheet edit, so it moves the links of the sorted area
+    /// itself. <paramref name="newPosition"/> maps a row (or column) of the area before the sort to
+    /// where its contents are after it.
+    /// </summary>
+    internal void RepositionSorted(Area sortRange, bool sortsRows, Func<int, int> newPosition)
+    {
+        Reposition(hyperlinkArea =>
+        {
+            var point = hyperlinkArea.FirstPoint;
+            if (!sortRange.Contains(point))
+                return (false, null);
+
+            var moved = sortsRows
+                ? new Point(newPosition(point.Row), point.Column)
+                : new Point(point.Row, newPosition(point.Column));
+            return (true, new Area(moved));
+        });
+    }
+
+    private void Reposition(RepositionFunc reposition)
+    {
         if (_hyperlinks.Count == 0)
             return;
 
@@ -94,6 +119,8 @@ internal sealed class XLHyperlinks : IXLHyperlinks, ISheetListener
             {
                 if (moves[i].To is { } to)
                     _hyperlinks.Add(to, moves[i].Hyperlink);
+                else
+                    moves[i].Hyperlink.Container = null;
             }
         }
         finally
@@ -101,8 +128,6 @@ internal sealed class XLHyperlinks : IXLHyperlinks, ISheetListener
             ArrayPool<(Area From, Area? To, XLHyperlink Hyperlink)>.Shared.Return(moves, clearArray: true);
         }
     }
-
-    #endregion ISheetListener
 
     public IEnumerator<XLHyperlink> GetEnumerator()
     {
@@ -158,6 +183,11 @@ internal sealed class XLHyperlinks : IXLHyperlinks, ISheetListener
         if (hyperlink.Container is not null && hyperlink.Container != this)
         {
             throw new InvalidOperationException("Hyperlink is attached to a different worksheet. Either remove it from the original worksheet or create a new hyperlink.");
+        }
+
+        if (hyperlink.Container == this)
+        {
+            throw new InvalidOperationException("Hyperlink is attached to another cell. Either remove it from the original cell or create a new hyperlink.");
         }
 
         _hyperlinks.Remove(range);
