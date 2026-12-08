@@ -360,7 +360,7 @@ internal static class SheetDataWriter
         WriteStartCellDirect(w, point, dataType, cellStyleId,
             Meta(ref ctx, in misc, writtenValue, point, cmIndex));
 
-        WriteFormulaElement(w, xlWorksheet, formula, point, ctx.SharedFormulas);
+        WriteFormulaElement(w, formula, point, ctx.SharedFormulas);
 
         if (writtenValue.Type != XLDataType.Blank)
             WriteCachedFormulaValue(w, writtenValue, ctx.Use1904DateSystem);
@@ -372,8 +372,7 @@ internal static class SheetDataWriter
     /// Write the <c>f</c> element of a formula cell, or nothing for a non-master cell of an array formula.
     /// A cell of a shared formula that a load brought in is written as part of it (ADR 0003).
     /// </summary>
-    private static void WriteFormulaElement(Utf8SheetDataWriter w, XLWorksheet xlWorksheet, XLCellFormula formula,
-        Point point, SharedFormulaPlan? sharedFormulas)
+    private static void WriteFormulaElement(Utf8SheetDataWriter w, XLCellFormula formula, Point point, SharedFormulaPlan? sharedFormulas)
     {
         if (formula.Type == FormulaType.DataTable)
         {
@@ -389,8 +388,7 @@ internal static class SheetDataWriter
             w.StartElement(Element.F);
             w.Attribute("t"u8, "array");
             var spillRange = formula.Range == default ? new Area(point) : formula.Range;
-            var spillAddress = XLRangeAddress.FromSheetRange(xlWorksheet, spillRange);
-            w.Attribute("ref"u8, spillAddress.ToStringRelative());
+            w.Attribute("ref"u8, ArrayRef(spillRange));
             w.Text(formula.A1);
             w.EndElement(Element.F);
         }
@@ -401,8 +399,7 @@ internal static class SheetDataWriter
             {
                 w.StartElement(Element.F);
                 w.Attribute("t"u8, "array");
-                var rangeAddress = XLRangeAddress.FromSheetRange(xlWorksheet, formula.Range);
-                w.Attribute("ref"u8, rangeAddress.ToStringRelative());
+                w.Attribute("ref"u8, ArrayRef(formula.Range));
                 w.Text(formula.A1);
                 w.EndElement(Element.F);
             }
@@ -613,6 +610,13 @@ internal static class SheetDataWriter
         if (xlRow.ShowPhonetic)
             w.Attribute("ph"u8, TrueValue);
     }
+
+    /// <summary>
+    /// An array formula's <c>ref</c> as two cell references. <c>ST_Ref</c> has no whole-column or
+    /// whole-row form, so a spill down a whole column written as <c>H:H</c> could not be loaded (#1102).
+    /// </summary>
+    private static string ArrayRef(Area range)
+        => string.Concat(range.FirstPoint.ToString(), ":", range.LastPoint.ToString());
 
     private static void WriteDataTableFormula(Utf8SheetDataWriter w, XLCellFormula xlFormula)
     {

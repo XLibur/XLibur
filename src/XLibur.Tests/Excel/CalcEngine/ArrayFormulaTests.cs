@@ -558,7 +558,8 @@ public class ArrayFormulaTests
         ms.Position = 0;
         using var reloaded = new XLWorkbook(ms);
         var h1 = reloaded.Worksheet("S").Cell("H1");
-        await Assert.That(h1.FormulaA1).IsEqualTo("_xlfn.SORT(B:B)");
-        await Assert.That(h1.FormulaReference?.ToStringRelative()).IsEqualTo("H1:H1048576");
+        await Assert.That(h1.FormulaA1).IsEqualTo("_xlfn._xlws.SORT(B:B)");
+        await Assert.That(h1.FormulaReference!.FirstAddress.ToString()).IsEqualTo("H1");
+        await Assert.That(h1.FormulaReference!.LastAddress.ToString()).IsEqualTo("H1048576");
     }
 }
