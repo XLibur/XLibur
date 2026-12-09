@@ -161,6 +161,16 @@ internal sealed class XLNewZipPackage : Package
             if (_targetsByStandIn is not null)
                 RestoreTargets(_targetsByStandIn);
 
+            // The base class wrote the core properties as it began to close, before this.
+            foreach (var part in _parts)
+            {
+                if (part.IsCoreProperties)
+                {
+                    using var stream = part.Content.Open(FileAccess.ReadWrite);
+                    CorePropertiesLineBreaks.WriteAsCrlf(stream);
+                }
+            }
+
             using (var stream = contentTypes.Open(FileAccess.Write))
                 _contentTypes.WriteTo(stream);
 
@@ -256,6 +266,9 @@ internal sealed class XLNewZipPackage : Package
         internal PartContent Content => content;
 
         internal string NormalizedName => normalizedName;
+
+        /// <summary>Kept apart from <see cref="PackagePart.ContentType"/>, which a closed package refuses.</summary>
+        internal bool IsCoreProperties { get; } = contentType == CorePropertiesLineBreaks.ContentType;
 
         /// <summary>The base class passes a validated part URI, whose original string is the part name.</summary>
         internal string EntryName { get; } = partUri.OriginalString[1..];

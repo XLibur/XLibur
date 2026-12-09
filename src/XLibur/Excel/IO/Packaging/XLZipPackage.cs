@@ -195,6 +195,10 @@ internal sealed class XLZipPackage : Package
                         part.RestoreTargets(_targetsByStandIn);
                 }
 
+                // The base class wrote the core properties as it began to close, before this.
+                foreach (var part in _parts)
+                    part.WriteCorePropertiesLineBreaksAsCrlf();
+
                 // A part the save only read is written again by the archive all the same; it goes
                 // in at the requested level like the rest. Every part stream is closed by now.
                 foreach (var part in _parts)
