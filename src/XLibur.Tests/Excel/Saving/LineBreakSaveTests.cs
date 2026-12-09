@@ -5,6 +5,7 @@ using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using System.Xml.Linq;
 using XLibur.Excel;
+using XLibur.Excel.IO.Packaging;
 using XLibur.Tests.Utils;
 
 namespace XLibur.Tests.Excel.Saving;
@@ -37,6 +38,42 @@ public class LineBreakSaveTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Each_line_break_in_the_core_properties_saves_as_crlf(bool editCell)
+    {
+        using var source = SaveWithLineBreaksEverywhere();
+        using var loaded = new XLWorkbook(source);
+        loaded.Properties.Comments = "again\n" + Text;
+        if (editCell)
+            loaded.Worksheet("S").Cell("B1").Value = 1;
+
+        foreach (var saved in new[] { source, Save(loaded) })
+        {
+            var xml = saved.ReadPartUnder("package/services/metadata/core-properties/");
+
+            await Assert.That(xml).Contains("<dc:title>a\r\nb\r\nc\r\nd</dc:title>");
+            await Assert.That(LoneLineFeed.IsMatch(xml)).IsFalse();
+        }
+    }
+
+    [Test]
+    [Arguments("x\ny", "x\r\ny")]
+    [Arguments("\nx\n", "\r\nx\r\n")]
+    [Arguments("x\r\ny", "x\r\ny")]
+    [Arguments("x\ry", "x\ry")]
+    [Arguments("xy", "xy")]
+    public async Task Each_lone_line_feed_of_the_core_properties_is_made_crlf(string written, string expected)
+    {
+        using var part = new MemoryStream();
+        part.Write(System.Text.Encoding.UTF8.GetBytes(written));
+
+        CorePropertiesLineBreaks.WriteAsCrlf(part);
+
+        await Assert.That(System.Text.Encoding.UTF8.GetString(part.ToArray())).IsEqualTo(expected);
+    }
+
+    [Test]
     public async Task Each_line_break_in_text_loads_back_as_a_line_feed()
     {
         using var saved = SaveWithLineBreaksEverywhere();
@@ -47,6 +84,7 @@ public class LineBreakSaveTests
         await Assert.That(ws.Cell("A1").GetText()).IsEqualTo("a\nb\nc\nd");
         await Assert.That(loaded.CustomProperty("p").GetValue<string>()).IsEqualTo("a\nb\nc\nd");
         await Assert.That(loaded.Properties.Company).IsEqualTo("a\nb\nc\nd");
+        await Assert.That(loaded.Properties.Title).IsEqualTo("a\nb\nc\nd");
     }
 
     [Test]
@@ -104,6 +142,14 @@ public class LineBreakSaveTests
         ws.Cell("A3").CreateThreadedComment(wb.Persons.Add("P"), Text);
         wb.CustomProperties.Add("p", Text);
         wb.Properties.Company = Text;
+        wb.Properties.Title = Text;
+        wb.SaveAs(saved);
+        return saved;
+    }
+
+    private static MemoryStream Save(XLWorkbook wb)
+    {
+        var saved = new MemoryStream();
         wb.SaveAs(saved);
         return saved;
     }

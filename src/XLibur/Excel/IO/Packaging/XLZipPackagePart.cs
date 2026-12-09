@@ -39,6 +39,9 @@ internal sealed class XLZipPackagePart : PackagePart
     /// <summary>Kept apart from <see cref="PackagePart.Uri"/>, which a closed package refuses.</summary>
     private readonly bool _isRelationshipPart;
 
+    /// <summary>Kept apart from <see cref="PackagePart.ContentType"/>, which a closed package refuses.</summary>
+    private readonly bool _isCoreProperties;
+
     internal XLZipPackagePart(XLZipPackage package, ZipArchiveEntry entry, Uri partUri, string contentType,
         CompressionLevel level, bool isAtLevel)
         : base(package, partUri, contentType, XLZipPackage.ToCompressionOption(level))
@@ -48,6 +51,7 @@ internal sealed class XLZipPackagePart : PackagePart
         _level = level;
         _isAtLevel = isAtLevel;
         _isRelationshipPart = PackUriHelper.IsRelationshipPartUri(partUri);
+        _isCoreProperties = contentType == CorePropertiesLineBreaks.ContentType;
     }
 
     protected override Stream? GetStreamCore(FileMode mode, FileAccess access)
@@ -115,6 +119,19 @@ internal sealed class XLZipPackagePart : PackagePart
 
         using var write = _entry.Open();
         StandInTargets.Write(restored, write);
+    }
+
+    /// <summary>
+    /// Makes the line breaks of the core properties the same on every OS
+    /// (<see cref="CorePropertiesLineBreaks"/>), if this save wrote them.
+    /// </summary>
+    internal void WriteCorePropertiesLineBreaksAsCrlf()
+    {
+        if (_entry is null || !_isAtLevel || !_isCoreProperties)
+            return;
+
+        using var stream = _entry.Open();
+        CorePropertiesLineBreaks.WriteAsCrlf(stream);
     }
 
     /// <summary>Stores the part at the level of the save if it was only read.</summary>
