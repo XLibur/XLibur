@@ -905,6 +905,13 @@ public class TextTests
         actual = XLWorkbook.EvaluateExpr(@"SEARCH(""soft*2010"", ""Microsoft Excel 2010"")");
         await Assert.That(actual).IsEqualTo(ExpectedCellValue.From(6));
 
+        // A star match doesn't have to reach the end of the text.
+        actual = XLWorkbook.EvaluateExpr(@"SEARCH(""p*t"", ""Profit Margin"")");
+        await Assert.That(actual).IsEqualTo(ExpectedCellValue.From(1));
+
+        actual = XLWorkbook.EvaluateExpr(@"SEARCH(""a*c"", ""xabcd"")");
+        await Assert.That(actual).IsEqualTo(ExpectedCellValue.From(2));
+
         actual = XLWorkbook.EvaluateExpr(@"SEARCH(""Excel 20??"", ""Microsoft Excel 2010"")");
         await Assert.That(actual).IsEqualTo(ExpectedCellValue.From(11));
 
@@ -1104,6 +1111,8 @@ public class TextTests
     [Arguments(".125", "$0.0%", "$12.5%")]
     [Arguments("1234.567", "YYYY-MM-DD HH:MM:SS", "1903-05-18 13:36:28")] // Excel is one second off (29), but that is in the library
     [Arguments("\"0.0245\"", "00%", "02%")]
+    [Arguments("3000000", "#,##0.00", "3,000,000.00")] // Date limit applies only to date formats.
+    [Arguments("2958466", "0", "2958466")]
     public async Task Text_formats_number(string numberArg, string format, string expected)
     {
         await Assert.That(XLWorkbook.EvaluateExpr($"TEXT({numberArg},\"{format}\")").GetText()).IsEqualTo(expected);
@@ -1128,6 +1137,14 @@ public class TextTests
     public async Task Text_formats_serial_dates(int year, int months, int days, int hour, int minutes, int seconds, string format, string expected)
     {
         await Assert.That(XLWorkbook.EvaluateExpr($@"TEXT(DATE({year},{months},{days}) + TIME({hour},{minutes},{seconds}),""{format}"")")).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("2958466", "yyyy")] // Past 9999-12-31
+    [Arguments("-1", "yyyy")]
+    public async Task Text_with_date_format_outside_date_system_is_value_error(string numberArg, string format)
+    {
+        await Assert.That(XLWorkbook.EvaluateExpr($"TEXT({numberArg},\"{format}\")")).IsEqualTo(XLError.IncompatibleValue);
     }
 
     [Test]

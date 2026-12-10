@@ -39,7 +39,7 @@ internal readonly struct Wildcard
 
         for (var i = 0; i <= input.Length; i++)
         {
-            var (isMatch, _) = MatchFromStart(pattern, input[i..]);
+            var (isMatch, _) = MatchFromStart(pattern, input[i..], stopAtPatternEnd: true);
             if (isMatch)
                 return i;
         }
@@ -60,15 +60,18 @@ internal readonly struct Wildcard
         if (_unpairedTilda)
             pattern = pattern[..^1];
 
-        var (isMatch, inputEndIndex) = MatchFromStart(pattern, input);
+        var (isMatch, inputEndIndex) = MatchFromStart(pattern, input, stopAtPatternEnd: false);
         return isMatch && inputEndIndex == input.Length;
     }
 
     /// <summary>
     /// Does the start of an input match the pattern?
+    /// When <paramref name="stopAtPatternEnd"/> is set, the match succeeds as soon as the whole pattern
+    /// is matched, even when input remains. Otherwise a <c>*</c> backtracks to make the pattern match up
+    /// to the end of the input.
     /// </summary>
     private static (bool IsMatch, int InputEndIndex) MatchFromStart(ReadOnlySpan<char> pattern,
-        ReadOnlySpan<char> input)
+        ReadOnlySpan<char> input, bool stopAtPatternEnd)
     {
         var inputIndex = 0;
         var patternIndex = 0;
@@ -77,6 +80,9 @@ internal readonly struct Wildcard
 
         while (inputIndex < input.Length)
         {
+            if (stopAtPatternEnd && patternIndex == pattern.Length)
+                return (true, inputIndex);
+
             if (TryMatchPatternChar(pattern, input, ref patternIndex, ref inputIndex, ref starIndex, ref matchIndex))
                 continue;
 
