@@ -66,7 +66,9 @@ public class WildcardTests
     [Arguments("abcd", "ab*cd", 0)]
     [Arguments("aaab_____cd", "ab*cd", 2)]
     [Arguments("*abc*", "***a*b*c***", 0)]
-
+    [Arguments("abcd", "a*c", 0)] // The match doesn't have to reach the end of the text.
+    [Arguments("Profit Margin", "p*t", 0)]
+    [Arguments("xaxbxcx", "a*b*c", 1)]
     public async Task Star_Wildcard_Matches_Any_Number_Of_Chars(string text, string pattern, int index)
     {
         await Assert.That(SearchWildcard(text, pattern)).IsEqualTo(index);
