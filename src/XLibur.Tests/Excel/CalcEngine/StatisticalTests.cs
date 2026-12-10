@@ -78,6 +78,7 @@ public class StatisticalTests
     [Arguments(1, 1, 1, 1)]
     [Arguments(2, 4, 0.5, 0.375)]
     [Arguments(2.9, 4.9, 0.5, 0.375)] // Attempts are floored
+    [Arguments(500, 1030, 0.5, 0.01606323698286887)] // COMBIN(1030, 500) overflows a double
     public async Task BinomDist_calculates_non_cumulative_binomial_distribution(double k, double n, double p, double expected)
     {
         var kString = k.ToInvariantString();
@@ -95,6 +96,7 @@ public class StatisticalTests
     [Arguments(0, 0, 1, 1)]
     [Arguments(2, 4, 0.5, 0.6875)]
     [Arguments(2.9, 4.9, 0.5, 0.6875)] // Values are floored
+    [Arguments(500, 1030, 0.5, 0.1831056088999592)] // COMBIN(1030, k) overflows a double
     public async Task BinomDist_calculates_cumulative_binomial_distribution(double k, double n, double p, double expected)
     {
         var kString = k.ToInvariantString();

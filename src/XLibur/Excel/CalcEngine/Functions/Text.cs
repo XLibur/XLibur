@@ -1199,7 +1199,7 @@ internal static class Text
 
         // Values formated as date/time must be in the limit for dates
         var isDateFormat = nf.IsDateTimeFormat || nf.IsTimeSpanFormat;
-        if (isDateFormat && number < 0 || number >= ctx.DateSystemUpperLimit)
+        if (isDateFormat && (number < 0 || number >= ctx.DateSystemUpperLimit))
             return XLError.IncompatibleValue;
 
         try

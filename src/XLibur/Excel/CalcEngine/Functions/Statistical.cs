@@ -184,12 +184,23 @@ internal static class Statistical
 
     private static OneOf<double, XLError> BinomDist(double x, double n, double p)
     {
-        if (!XLMath.CombinChecked(n, x).TryPickT0(out var combinations, out var error))
-            return error;
+        if (x < 0 || n < 0)
+            return XLError.NumberInvalid;
 
         x = Math.Floor(x);
         n = Math.Floor(n);
-        var binomDist = combinations * Math.Pow(p, x) * Math.Pow(1 - p, n - x);
+
+        // Excel allows at most int.MaxValue multiplications.
+        if (n >= int.MaxValue || x > n)
+            return XLError.NumberInvalid;
+
+        // COMBIN(n, x) overflows a double from about n = 1030, while the probability itself is
+        // still small. Compute such terms in log space.
+        var combinations = XLMath.Combin(n, x);
+        var binomDist = double.IsFinite(combinations)
+            ? combinations * Math.Pow(p, x) * Math.Pow(1 - p, n - x)
+            : Math.Exp(XLMath.LnGamma(n + 1) - XLMath.LnGamma(x + 1) - XLMath.LnGamma(n - x + 1)
+                       + x * Math.Log(p) + (n - x) * Math.Log(1 - p));
         if (double.IsNaN(binomDist) || double.IsInfinity(binomDist))
             return XLError.NumberInvalid;
 
