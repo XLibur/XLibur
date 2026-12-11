@@ -222,6 +222,45 @@ public class ExcelConformanceFixesTests
         await Assert.That(wb.AddWorksheet().Evaluate("IRR({0,0,0})")).IsEqualTo(XLError.NumberInvalid);
     }
 
+    /// <summary>
+    /// Measured in Excel. Its own results are off the exact root by up to 2e-12, hence the tolerance.
+    /// </summary>
+    [Test]
+    [Arguments("IRR({-100,0,1})", -0.9)]
+    [Arguments("IRR({-100,0,0,1})", -0.784556530996812)]
+    [Arguments("IRR({-100,0,0,0,1})", -0.683772233983153)]
+    [Arguments("IRR({-100,0,0,0,0,1})", -0.601892829446659)]
+    [Arguments("IRR({-100,0,0,0,0,0,1})", -0.53584111663868)]
+    [Arguments("IRR({-100,50,70},-0.9)", 0.123212459828647)]
+    [Arguments("IRR({-100,50,70},-0.99)", 0.123212459828649)]
+    [Arguments("IRR({-100,50,70},-0.999)", 0.123212459828649)]
+    [Arguments("IRR({-100,50,70},-0.9999)", 0.123212459828427)]
+    [Arguments("IRR({-100,50,70},-0.99999)", 0.123212459828641)]
+    [Arguments("IRR({-100,50,70},-0.9999999)", 0.123212459828649)]
+    [Arguments("IRR({-100,50,70},-0.99999999)", 0.123212459827061)]
+    [Arguments("IRR({-100,50,70},-0.999999999)", 0.123212459828576)]
+    [Arguments("IRR({-70000,12000,15000})", -0.443506941334328)]
+    [Arguments("IRR({-100,1})", -0.99)]
+    public async Task Irr_stays_above_a_rate_of_minus_one_hundred_percent(string formula, double excel)
+    {
+        using var wb = new XLWorkbook();
+        await Assert.That((double)wb.AddWorksheet().Evaluate(formula)).IsEqualTo(excel).Within(1e-11);
+    }
+
+    [Test]
+    [Arguments("IRR({-100,0,0,0,0,0,0,1})")]
+    [Arguments("IRR({-100,0,0,0,0,0,0,0,1})")]
+    [Arguments("IRR({-100,0,0,0,0,0,0,0,0,1})")]
+    [Arguments("IRR({-100,0,0,0,0,0,0,0,0,0,0,1})")]
+    [Arguments("IRR({-100,0,0,0,0,0,0,0,0,0,0,0,1})")]
+    [Arguments("IRR({-100,0,0,0,0,0,0,0,0,0,0,0,0,1})")]
+    [Arguments("IRR({-100,0,0,0,0,0,0,0,0,0,0,0,0,0,1})")]
+    public async Task Irr_that_excel_iteration_does_not_reach_from_the_default_guess_is_a_number_error(string formula)
+    {
+        using var wb = new XLWorkbook();
+        await Assert.That(wb.AddWorksheet().Evaluate(formula)).IsEqualTo(XLError.NumberInvalid);
+    }
+
     [Test]
     public async Task Irr_that_excel_iteration_does_not_reach_is_a_number_error()
     {
