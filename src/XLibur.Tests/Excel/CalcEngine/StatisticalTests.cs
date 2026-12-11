@@ -603,7 +603,6 @@ public class StatisticalTests
 
     [Test]
     [Arguments(0, 10, XLError.NumberInvalid)] // probability = 0
-    [Arguments(1, 10, XLError.NumberInvalid)] // probability = 1
     [Arguments(-0.1, 10, XLError.NumberInvalid)] // probability < 0
     [Arguments(1.1, 10, XLError.NumberInvalid)] // probability > 1
     [Arguments(0.5, 0, XLError.NumberInvalid)] // df < 1

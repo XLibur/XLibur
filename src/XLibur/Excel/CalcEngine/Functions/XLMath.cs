@@ -205,6 +205,13 @@ public static class XLMath
         if (x <= 0 && x == Math.Floor(x))
             return double.PositiveInfinity;
 
+        // ln Γ is zero at 1 and 2, where the Lanczos sum keeps only its absolute accuracy of about
+        // 1e-16. The Taylor series about 1 keeps full relative accuracy there instead.
+        if (Math.Abs(x - 1) <= LnGammaSeriesRadius)
+            return LnGammaOnePlus(x - 1);
+        if (Math.Abs(x - 2) <= LnGammaSeriesRadius)
+            return LnGammaOnePlus(x - 2) + LogOnePlus(x - 2);
+
         // Lanczos coefficients for g=7, n=9
         ReadOnlySpan<double> c = [
             0.99999999999980993,
@@ -231,6 +238,39 @@ public static class XLMath
             a += c[i] / (x + i);
 
         return 0.5 * Math.Log(2.0 * Math.PI) + (x + 0.5) * Math.Log(t) - t + Math.Log(a);
+    }
+
+    private const double LnGammaSeriesRadius = 0.2;
+
+    /// <summary>
+    /// The coefficients of ln Γ(1 + ε) = −γε + Σ (−1)^k ζ(k) ε^k / k, from k = 1. Within
+    /// <see cref="LnGammaSeriesRadius"/> the terms fall below 1e-18 of the sum by the last one.
+    /// </summary>
+    private static readonly double[] LnGammaOnePlusSeries =
+    [
+        -0.5772156649015329, 0.8224670334241132, -0.40068563438653143, 0.27058080842778454,
+        -0.20738555102867398, 0.1695571769974082, -0.1440498967688461, 0.12550966952474304,
+        -0.11133426586956469, 0.1000994575127818, -0.09095401714582904, 0.083353840546109,
+        -0.0769325164113522, 0.07143294629536133, -0.06666870588242046, 0.06250095514121304,
+        -0.058823978658684585, 0.055555767627403614, -0.05263167937961666, 0.05000004769810169,
+        -0.047619070330142226, 0.04545455629320467, -0.04347826605304026, 0.04166666915034121,
+        -0.04000000119214014, 0.03846153903467518,
+    ];
+
+    private static double LnGammaOnePlus(double epsilon)
+    {
+        var sum = 0.0;
+        for (var k = LnGammaOnePlusSeries.Length - 1; k >= 0; k--)
+            sum = (sum + LnGammaOnePlusSeries[k]) * epsilon;
+
+        return sum;
+    }
+
+    /// <summary>ln(1 + x), accurate for small x where forming 1 + x would round x away.</summary>
+    private static double LogOnePlus(double x)
+    {
+        var u = 1 + x;
+        return u == 1 ? x : Math.Log(u) * x / (u - 1);
     }
 
     /// <summary>
@@ -312,29 +352,40 @@ public static class XLMath
     /// <summary>Standard normal probability density.</summary>
     internal static double NormalSPdf(double z) => Math.Exp(-z * z / 2) / Math.Sqrt(2 * Math.PI);
 
+    /// <summary>Inverse of <see cref="GammaP"/>: the x with P(a, x) = <paramref name="p"/>.</summary>
+    internal static double InverseGammaP(double p, double a) => InverseGamma(p, 1 - p, a);
+
+    /// <summary>Inverse of <see cref="GammaQ"/>: the x with Q(a, x) = <paramref name="q"/>.</summary>
+    internal static double InverseGammaQ(double q, double a) => InverseGamma(1 - q, q, a);
+
     /// <summary>
-    /// Inverse of <see cref="GammaP"/>: the x with P(a, x) = <paramref name="p"/>. Newton's method
-    /// on the CDF, with the bracket it has narrowed so far as a fallback whenever a step would jump
-    /// outside it — the density vanishes in both tails, where Newton alone would run away.
+    /// The x with P(a, x) = <paramref name="p"/> and Q(a, x) = <paramref name="q"/>, where only the
+    /// smaller of the two needs to be exact: it is the one solved for, so a tail of 1e-10 is matched
+    /// to its own precision instead of to that of a double near 1. Newton's method on the tail, with
+    /// the bracket narrowed so far as a fallback whenever a step would jump outside it, because the
+    /// density vanishes in both tails, where Newton alone would run away.
     /// </summary>
-    internal static double InverseGammaP(double p, double a)
+    private static double InverseGamma(double p, double q, double a)
     {
         if (p <= 0)
             return 0;
-        if (p >= 1)
+        if (q <= 0)
             return double.PositiveInfinity;
 
-        var x = InverseGammaInitialGuess(p, a);
+        var lowerTail = p <= q;
+        var target = lowerTail ? p : q;
+        var x = InverseGammaInitialGuess(p, q, a);
         var lo = 0.0;
         var hi = double.PositiveInfinity;
         var lnGammaA = LnGamma(a);
 
         for (var i = 0; i < 200; i++)
         {
-            var error = GammaP(a, x) - p;
+            // Both forms of the error grow with x, so the bracket narrows the same way for either.
+            var error = lowerTail ? GammaP(a, x) - p : q - GammaQ(a, x);
             NarrowBracket(x, error, ref lo, ref hi);
 
-            if (Math.Abs(error) < 1e-15)
+            if (Math.Abs(error) < 1e-15 * target)
                 break;
 
             var pdf = Math.Exp((a - 1) * Math.Log(x) - x - lnGammaA);
@@ -374,18 +425,18 @@ public static class XLMath
         return next;
     }
 
-    private static double InverseGammaInitialGuess(double p, double a)
+    private static double InverseGammaInitialGuess(double p, double q, double a)
     {
         if (a > 1)
         {
             // Wilson–Hilferty: the cube root of a gamma variate is nearly normal.
-            var z = NormalSInv(p);
+            var z = p <= q ? NormalSInv(p) : -NormalSInv(q);
             var guess = a * Math.Pow(1 - 1.0 / (9 * a) + z / (3 * Math.Sqrt(a)), 3);
             return Math.Max(guess, 1e-8);
         }
 
         var t = 1 - a * (0.253 + a * 0.12);
-        return p < t ? Math.Pow(p / t, 1 / a) : 1 - Math.Log(1 - (p - t) / (1 - t));
+        return p < t ? Math.Pow(p / t, 1 / a) : 1 - Math.Log(q / (1 - t));
     }
 
     /// <summary>
@@ -477,8 +528,10 @@ public static class XLMath
     /// </summary>
     internal static double Erf(double x)
     {
-        if (x == 0)
-            return 0;
+        // Below 1e-8 the series erf(x) = 2x/√π · (1 − x²/3 + …) has reached double precision after
+        // its first term, and x² would underflow for the tiniest x.
+        if (Math.Abs(x) < 1e-8)
+            return 2 / Math.Sqrt(Math.PI) * x;
 
         if (double.IsInfinity(x * x))
             return Math.Sign(x);
@@ -666,91 +719,61 @@ public static class XLMath
     }
 
     /// <summary>
-    /// One-tailed (left) inverse of the Student's t-distribution.
-    /// Returns value t such that P(T &lt;= t) = probability, where T ~ t(df).
-    /// Uses Newton's method directly on the t-distribution CDF/PDF.
+    /// P(T &gt; t) for Student's t with <paramref name="df"/> degrees of freedom, accurate in relative
+    /// terms however small it is. It is I_x(df/2, 1/2) / 2 with x = df / (df + t²). Where
+    /// <see cref="BetaRegularized"/> would switch to its complement and form 1 − x from x, which
+    /// near t = 0 rounds every digit of t away, the complement is taken here instead, with
+    /// 1 − x = t² / (df + t²) formed directly.
     /// </summary>
-    internal static double StudentTInv(double probability, double degreesOfFreedom)
+    internal static double StudentTUpperTail(double t, double df)
     {
-        if (probability == 0.5)
-            return 0.0;
+        if (t < 0)
+            return 1 - StudentTUpperTail(-t, df);
 
-        // Use symmetry for p < 0.5: T.INV(p, df) = -T.INV(1-p, df)
-        if (probability < 0.5)
-            return -StudentTInv(1.0 - probability, degreesOfFreedom);
+        var t2 = t * t;
+        var x = df / (df + t2);
+        if (x > (df / 2 + 1) / (df / 2 + 2.5))
+            return 0.5 * (1 - BetaRegularized(t2 / (df + t2), 0.5, df / 2));
 
-        var v = degreesOfFreedom;
+        return 0.5 * BetaRegularized(x, df / 2, 0.5);
+    }
 
-        // Initial guess using inverse normal with Cornish-Fisher correction
-        var z = InverseNormalCdf(probability);
-        var t = z + (z * z * z + z) / (4.0 * v)
-                  + (5.0 * z * z * z * z * z + 16.0 * z * z * z + 3.0 * z) / (96.0 * v * v);
+    /// <summary>
+    /// The t with P(T &gt; t) = <paramref name="tail"/>: Newton's method on ln P(T &gt; t) against
+    /// ln t. Far out the tail falls as a power of t, which is a straight line in those coordinates,
+    /// so a starting point orders of magnitude short still converges in a few steps.
+    /// </summary>
+    internal static double InverseStudentTUpperTail(double tail, double df)
+    {
+        if (tail == 0.5)
+            return 0;
+        if (tail > 0.5)
+            return -InverseStudentTUpperTail(1 - tail, df);
 
-        // Precompute constants for the t-PDF: f(t) = (1 + t²/v)^(-(v+1)/2) / (sqrt(v) * B(v/2, 1/2))
-        var lnPdfConst = -0.5 * Math.Log(v) - LnBeta(v / 2.0, 0.5);
+        // Cornish–Fisher expansion of the t quantile about the normal one.
+        var z = -NormalSInv(tail);
+        var t = z + (z * z * z + z) / (4 * df)
+                  + (5 * Math.Pow(z, 5) + 16 * z * z * z + 3 * z) / (96 * df * df);
 
-        // Newton's method refinement
-        for (var i = 0; i < 50; i++)
+        var lnTail = Math.Log(tail);
+        var lnPdfConst = -0.5 * Math.Log(df) - LnBeta(df / 2, 0.5);
+        for (var i = 0; i < 100; i++)
         {
-            var cdf = StudentTCdf(t, v);
-            var err = cdf - probability;
+            var upper = StudentTUpperTail(t, df);
+            var pdf = Math.Exp(lnPdfConst - (df + 1) / 2 * Math.Log(1 + t * t / df));
+            if (upper <= 0 || pdf <= 0)
+            {
+                t /= 2;
+                continue;
+            }
 
-            if (Math.Abs(err) < 1e-15)
-                break;
-
-            // PDF of the t-distribution
-            var logPdf = lnPdfConst - (v + 1.0) / 2.0 * Math.Log(1.0 + t * t / v);
-            var pdf = Math.Exp(logPdf);
-
-            if (pdf < 1e-300)
-                break;
-
-            var correction = err / pdf;
-            t -= correction;
-
-            if (Math.Abs(correction) < 1e-14 * Math.Abs(t))
+            var step = (Math.Log(upper) - lnTail) * upper / (t * pdf);
+            t *= Math.Exp(step);
+            if (Math.Abs(step) < 1e-15)
                 break;
         }
 
         return t;
-    }
-
-    /// <summary>
-    /// CDF of the Student's t-distribution: P(T &lt;= t) where T ~ t(v).
-    /// Uses the relationship with the regularized incomplete beta function.
-    /// </summary>
-    private static double StudentTCdf(double t, double v)
-    {
-        var x = v / (v + t * t);
-        var iBeta = BetaRegularized(x, v / 2.0, 0.5);
-
-        if (t >= 0)
-            return 1.0 - 0.5 * iBeta;
-
-        return 0.5 * iBeta;
-    }
-
-    /// <summary>
-    /// Inverse of the standard normal CDF (probit function) for p in (0, 1).
-    /// Uses the rational approximation from Abramowitz and Stegun (26.2.23) with refinement.
-    /// </summary>
-    private static double InverseNormalCdf(double p)
-    {
-        if (p < 0.5)
-            return -InverseNormalCdf(1.0 - p);
-
-        // Rational approximation for the inverse normal tail
-        var t = Math.Sqrt(-2.0 * Math.Log(1.0 - p));
-
-        // Coefficients for the rational approximation (Abramowitz & Stegun, improved)
-        const double c0 = 2.515517;
-        const double c1 = 0.802853;
-        const double c2 = 0.010328;
-        const double d1 = 1.432788;
-        const double d2 = 0.189269;
-        const double d3 = 0.001308;
-
-        return t - (c0 + c1 * t + c2 * t * t) / (1.0 + d1 * t + d2 * t * t + d3 * t * t * t);
     }
 
     #endregion
