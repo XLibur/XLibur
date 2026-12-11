@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
+using System.Globalization;
 using XLibur.Parser;
 using XLibur.Extensions;
 
@@ -135,6 +136,63 @@ internal sealed class FormulaParser
     };
 
     /// <summary>
+    /// The value of a number literal as Excel reads it: digits after the 15th significant digit are
+    /// dropped, not rounded. <c>ROUND(0.49999999999999994,0)</c> is 0 in Excel because the literal is
+    /// read as 0.499999999999999, where the nearest double to the full text would round to 1.
+    /// </summary>
+    /// <param name="formula">The text the range points into.</param>
+    /// <param name="range">Where the literal is in <paramref name="formula"/>.</param>
+    /// <param name="value">The value the parser read from the full text.</param>
+    internal static double LiteralNumber(string formula, SymbolRange range, double value)
+    {
+        if (range.Start < 0 || range.End > formula.Length)
+            return value;
+
+        var text = formula.AsSpan(range.Start, range.Length);
+        if (text.Length <= MaxSignificantDigits)
+            return value;
+
+        Span<char> truncated = text.Length <= 64 ? stackalloc char[text.Length] : new char[text.Length];
+        text.CopyTo(truncated);
+
+        var significant = 0;
+        var changed = false;
+        for (var i = 0; i < truncated.Length; i++)
+        {
+            var c = truncated[i];
+            if (c is 'e' or 'E')
+                break;
+
+            if (c is < '0' or > '9')
+                continue;
+
+            if (significant == 0 && c == '0')
+                continue;
+
+            significant++;
+            if (significant > MaxSignificantDigits && c != '0')
+            {
+                truncated[i] = '0';
+                changed = true;
+            }
+        }
+
+        if (!changed)
+            return value;
+
+        // Only text that reads as the parser's value is the literal; anything else keeps the value.
+        const NumberStyles style = NumberStyles.Float;
+        var culture = CultureInfo.InvariantCulture;
+        if (!double.TryParse(text, style, culture, out var whole) || !whole.Equals(value) ||
+            !double.TryParse(truncated, style, culture, out var result))
+            return value;
+
+        return result;
+    }
+
+    private const int MaxSignificantDigits = 15;
+
+    /// <summary>
     /// Factory to create an abstract syntax tree for a formula in A1 notation.
     /// </summary>
     private sealed class AstFactory : IAstFactory<ScalarValue, ValueNode, string>
@@ -150,7 +208,8 @@ internal sealed class FormulaParser
 
         public ScalarValue LogicalValue(string context, SymbolRange range, bool value) => value;
 
-        public ScalarValue NumberValue(string context, SymbolRange range, double value) => value;
+        public ScalarValue NumberValue(string context, SymbolRange range, double value) =>
+            LiteralNumber(context, range, value);
 
         public ScalarValue TextValue(string context, SymbolRange range, string text) => text;
 
@@ -190,7 +249,7 @@ internal sealed class FormulaParser
 
         public ValueNode NumberNode(string context, SymbolRange range, double value)
         {
-            return new ScalarNode(value);
+            return new ScalarNode(LiteralNumber(context, range, value));
         }
 
         public ValueNode TextNode(string context, SymbolRange range, string text)

@@ -1795,9 +1795,11 @@ public class MathTrigTests
     [Arguments("MOD(-1125900000000, -1)", XLError.NumberInvalid)]
     [Arguments("MOD(112590000000, 0.1)", XLError.NumberInvalid)]
     [Arguments("MOD(1E+308, 1E-10)", XLError.NumberInvalid)]
-    [Arguments("MOD(2.5000000000000003E-308, 2.5E-308)", XLError.NumberInvalid)]
+    // A literal keeps 15 significant digits, so the doubles one step either side of 2.5E-308 are
+    // built by adding the smallest double, 2^-1074, rather than written out.
+    [Arguments("MOD(2.5E-308+2^-1074, 2.5E-308)", XLError.NumberInvalid)]
     [Arguments("MOD(-7.5E-308, 2.5E-308)", XLError.NumberInvalid)]
-    [Arguments("MOD(-2.4999999999999993E-308, 2.5E-308)", XLError.NumberInvalid)]
+    [Arguments("MOD(-(2.5E-308-2^-1074), 2.5E-308)", XLError.NumberInvalid)]
     [Arguments("MOD(\"a\", 2)", XLError.IncompatibleValue)]
     [Arguments("MOD(#N/A, 0)", XLError.NoValueAvailable)]
     public async Task Mod_returns_excel_errors(string formula, XLError expected)
@@ -2143,6 +2145,29 @@ public class MathTrigTests
     public async Task Round(double number, double digits, double expected)
     {
         await Assert.That((double)XLWorkbook.EvaluateExpr($"ROUND({number}, {digits})")).IsEqualTo(expected);
+    }
+
+    /// <summary>
+    /// Excel reads only the first 15 significant digits of a number literal and drops the rest, so
+    /// 0.49999999999999994, the largest double below 0.5, is read as 0.499999999999999 and rounds to 0.
+    /// </summary>
+    [Test]
+    public async Task Round_of_a_literal_just_below_a_half_reads_15_digits_as_Excel_does()
+    {
+        await Assert.That((double)XLWorkbook.EvaluateExpr("ROUND(0.49999999999999994,0)")).IsEqualTo(0d);
+    }
+
+    [Test]
+    [Arguments("0.49999999999999994", 0.499999999999999)]
+    [Arguments("{0.49999999999999994}", 0.499999999999999)]
+    [Arguments("1234567890123456789", 1234567890123450000d)]
+    [Arguments("1.23456789012345678E+5", 123456.789012345)]
+    [Arguments("0.000123456789012345678", 0.000123456789012345)]
+    [Arguments("100000000000000000000", 1e20)]
+    [Arguments("0.1", 0.1)]
+    public async Task Number_literal_keeps_15_significant_digits(string literal, double expected)
+    {
+        await Assert.That((double)XLWorkbook.EvaluateExpr(literal)).IsEqualTo(expected);
     }
 
     [Test]
