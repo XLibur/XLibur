@@ -525,9 +525,10 @@ public class TextTests
     [Arguments("1.5E-18", "1.5E-18")]
     [Arguments("12345678901234500000", "12345678901234500000")]
     [Arguments("1E20", "1E+20")]
-    [Arguments("1.23456789012345678E25", "1.23456789012346E+25")]
+    // A literal keeps 15 significant digits, so values with more are built by arithmetic.
+    [Arguments("1.23456789012345E25+6.78E10", "1.23456789012346E+25")]
     [Arguments("-(0.1+0.2)", "-0.3")]
-    [Arguments("9.9999999999999995", "10")]
+    [Arguments("10-2^-49", "10")]
     public async Task Number_to_text_uses_plain_form_up_to_20_characters(string number, string expected)
     {
         await Assert.That(XLWorkbook.EvaluateExpr(number + "&\"\"").GetText()).IsEqualTo(expected);

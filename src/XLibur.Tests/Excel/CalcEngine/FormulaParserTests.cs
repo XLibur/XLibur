@@ -102,7 +102,7 @@ public class FormulaParserTests
     [Arguments("=1.23e-1", 0.123)]
     [Arguments("=1.23e+3", 1230)]
     [Arguments("=032399977109", 32399977109)] // long
-    [Arguments("=9223372036854775808", 9223372036854775808)] // BigInteger (long value + 1)
+    [Arguments("=9223372036854775808", 9223372036854770000)] // BigInteger (long value + 1); Excel keeps 15 significant digits
     public async Task Constant_can_be_number(string formula, double expectedNumber)
     {
         // Irony returns number as an object of various types, e.g. int or double
