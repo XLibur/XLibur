@@ -1,3 +1,4 @@
+using System;
 using System.Threading.Tasks;
 using XLibur.Excel;
 
@@ -39,6 +40,18 @@ public class DistributionTests
     public async Task Normal_DistributionAndInverse(string formula, double expected)
     {
         await Assert.That((double)XLWorkbook.EvaluateExpr(formula)).IsEqualTo(expected).Within(Tolerance);
+    }
+
+    [Test]
+    [Arguments("NORM.S.INV(1-1E-10)", 6.36134088969742d)]
+    [Arguments("NORM.S.INV(1-1E-12)", 7.03448691004784d)]
+    [Arguments("NORM.S.INV(1-1E-15)", 7.94144448741598d)]
+    [Arguments("NORM.S.INV(1-1E-16)", 8.20953615160139d)]
+    [Arguments("NORM.S.INV(1E-15)", -7.941345326170995d)]
+    public async Task Normal_InverseIsAccurateDeepInTheTails(string formula, double expected)
+    {
+        var actual = (double)XLWorkbook.EvaluateExpr(formula);
+        await Assert.That(actual).IsEqualTo(expected).Within(Math.Abs(expected) * 1e-13);
     }
 
     [Test]
