@@ -284,7 +284,7 @@ internal static class Financial
         if (!cashflows.Exists(c => c > 0) || !cashflows.Exists(c => c < 0))
             return XLError.NumberInvalid;
 
-        if (TryNewtonRoot(rate => NpvWithDerivative(cashflows, rate), guess, out var root) || (guess >= 1 && TryBisectNpv(cashflows, out root)))
+        if (TryNewtonRoot(rate => NpvWithDerivative(cashflows, rate), guess, out var root, floor: -1) || (guess >= 1 && TryBisectNpv(cashflows, out root)))
             return root;
 
         return XLError.NumberInvalid;
@@ -303,7 +303,18 @@ internal static class Financial
         return (npv, derivative);
     }
 
-    private static bool TryNewtonRoot(Func<double, (double Value, double Derivative)> function, double guess, out double root)
+    /// <summary>
+    /// How far towards <c>floor</c> a Newton step that would cross it moves instead: this fraction
+    /// of the remaining distance stays. Inferred from Excel, not documented. A rate at or below -1
+    /// makes (1 + rate)^t no discount factor, and Newton from 0.1 crossed it to the root -1.385 of
+    /// IRR(-70000,12000,15000), where Excel answers -0.4435. With 100 tries, every fraction from
+    /// 2.2e-7 to 1.6e-6 reproduces 25 measured results: IRR(-100,0,...,0,1) is solved with up to 5
+    /// zeros and is #NUM! from 6, and IRR(-100,50,70) is solved from guesses up to -0.999999999.
+    /// </summary>
+    private const double FloorApproach = 1e-6;
+
+    private static bool TryNewtonRoot(Func<double, (double Value, double Derivative)> function, double guess, out double root,
+        double floor = double.NegativeInfinity)
     {
         const int maxIterations = 100;
         const double relativeStep = 1e-12;
@@ -317,6 +328,9 @@ internal static class Financial
             var step = value / derivative;
             if (!double.IsFinite(step))
                 return false;
+
+            if (root - step <= floor)
+                step = (root - floor) * (1 - FloorApproach);
 
             root -= step;
             if (Math.Abs(step) <= relativeStep * Math.Max(1, Math.Abs(root)))
