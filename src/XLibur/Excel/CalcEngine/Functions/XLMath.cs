@@ -257,6 +257,11 @@ public static class XLMath
     /// of the way. Doing it in two stages is what keeps NORM.S.INV accurate deep in the tails,
     /// where the rational form alone starts to drift.
     /// </para>
+    /// <para>
+    /// The upper half is solved as the mirror of the lower one. Near 1 a double cannot resolve
+    /// the tail probability, so comparing the CDF there against <paramref name="p"/> would leave
+    /// the Halley step correcting rounding noise. For p above a half, 1 − p is exact.
+    /// </para>
     /// </summary>
     internal static double NormalSInv(double p)
     {
@@ -264,6 +269,8 @@ public static class XLMath
             return double.NegativeInfinity;
         if (p >= 1)
             return double.PositiveInfinity;
+        if (p > 0.5)
+            return -NormalSInv(1 - p);
 
         ReadOnlySpan<double> a = [
             -3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02,
@@ -286,18 +293,12 @@ public static class XLMath
             x = (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
                 ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
         }
-        else if (p <= 1 - lowerBreak)
+        else
         {
             var q = p - 0.5;
             var r = q * q;
             x = (((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q /
                 (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
-        }
-        else
-        {
-            var q = Math.Sqrt(-2 * Math.Log(1 - p));
-            x = -(((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) /
-                ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
         }
 
         var error = NormalSDist(x) - p;
