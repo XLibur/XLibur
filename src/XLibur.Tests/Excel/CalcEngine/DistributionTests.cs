@@ -54,6 +54,47 @@ public class DistributionTests
         await Assert.That(actual).IsEqualTo(expected).Within(Math.Abs(expected) * 1e-13);
     }
 
+    /// <summary>
+    /// Small tails and arguments that only survive when the code never routes them through a
+    /// double close to 1. Each expected value is Excel's and agrees with a 50-digit evaluation.
+    /// </summary>
+    [Test]
+    [Arguments("TDIST(1E-8,4,2)", 0.9999999925d)]
+    [Arguments("TDIST(1E-8,4,1)", 0.49999999625d)]
+    [Arguments("TDIST(5,30,2)", 2.3296685467007795e-5d)]
+    [Arguments("TDIST(5,30,1)", 1.1648342733503898e-5d)]
+    [Arguments("T.DIST.2T(1E-8,4)", 0.9999999925d)]
+    [Arguments("T.DIST.2T(5,30)", 2.3296685467007795e-5d)]
+    [Arguments("T.DIST.RT(1E-8,4)", 0.49999999625d)]
+    [Arguments("T.DIST.RT(5,30)", 1.1648342733503898e-5d)]
+    [Arguments("T.DIST(-5,30,TRUE)", 1.1648342733503898e-5d)]
+    [Arguments("T.INV(1E-10,3)", -2225.7692846830932d)]
+    [Arguments("T.INV(1E-30,5)", -1568392.5590979715d)]
+    [Arguments("TINV(1E-12,4)", 1565.08351516786d)]
+    [Arguments("CHISQ.INV(1E-10,3)", 5.2093976214344803e-7d)]
+    [Arguments("CHISQ.INV(0.999999,4)", 33.376841581658882d)]
+    [Arguments("CHISQ.INV.RT(1E-10,3)", 49.542155927523666d)]
+    [Arguments("CHIINV(1E-10,3)", 49.542155927523666d)]
+    [Arguments("GAMMALN(1.0000001)", -5.7721558299185071e-8d)]
+    [Arguments("GAMMALN(1.9999999)", -4.2278430309861298e-8d)]
+    [Arguments("ERF(1E-300)", 1.1283791670955126e-300d)]
+    [Arguments("ERF.PRECISE(1E-300)", 1.1283791670955126e-300d)]
+    public async Task Tails_keep_their_relative_precision(string formula, double expected)
+    {
+        var actual = (double)XLWorkbook.EvaluateExpr(formula);
+        await Assert.That(actual).IsEqualTo(expected).Within(Math.Abs(expected) * 1e-13);
+    }
+
+    [Test]
+    [Arguments("GAMMALN(1)")]
+    [Arguments("GAMMALN(2)")]
+    [Arguments("TINV(1,2)")]
+    [Arguments("T.INV.2T(1,2)")]
+    public async Task Exact_zeros_are_exact(string formula)
+    {
+        await Assert.That((double)XLWorkbook.EvaluateExpr(formula)).IsEqualTo(0d);
+    }
+
     [Test]
     public async Task Normal_IsSymmetricAboutItsMean()
     {

@@ -196,7 +196,7 @@ internal static class Distributions
         if (probability < 0 || probability > 1 || !IsValidDegreesOfFreedom(degreesOfFreedom))
             return XLError.NumberInvalid;
 
-        return 2 * XLMath.InverseGammaP(1 - probability, Math.Truncate(degreesOfFreedom) / 2);
+        return 2 * XLMath.InverseGammaQ(probability, Math.Truncate(degreesOfFreedom) / 2);
     }
 
     /// <summary>
@@ -385,7 +385,7 @@ internal static class Distributions
 
         var df = Math.Truncate(degreesOfFreedom);
         if (cumulative)
-            return StudentTCdf(x, df);
+            return XLMath.StudentTUpperTail(-x, df);
 
         var logDensity = -0.5 * Math.Log(df * Math.PI) + XLMath.LnGamma((df + 1) / 2) - XLMath.LnGamma(df / 2)
             - (df + 1) / 2 * Math.Log(1 + x * x / df);
@@ -397,7 +397,7 @@ internal static class Distributions
         if (!IsValidDegreesOfFreedom(degreesOfFreedom))
             return XLError.NumberInvalid;
 
-        return 1 - StudentTCdf(x, Math.Truncate(degreesOfFreedom));
+        return XLMath.StudentTUpperTail(x, Math.Truncate(degreesOfFreedom));
     }
 
     private static ScalarValue TDist2T(CalcContext ctx, double x, double degreesOfFreedom)
@@ -405,7 +405,7 @@ internal static class Distributions
         if (x < 0 || !IsValidDegreesOfFreedom(degreesOfFreedom))
             return XLError.NumberInvalid;
 
-        return Math.Min(2 * (1 - StudentTCdf(x, Math.Truncate(degreesOfFreedom))), 1);
+        return Math.Min(2 * XLMath.StudentTUpperTail(x, Math.Truncate(degreesOfFreedom)), 1);
     }
 
     /// <summary>The pre-2010 TDIST takes the number of tails instead of offering a left tail at all.</summary>
@@ -415,19 +415,8 @@ internal static class Distributions
         if (x < 0 || !IsValidDegreesOfFreedom(degreesOfFreedom) || tailCount is not (1 or 2))
             return XLError.NumberInvalid;
 
-        var rightTail = 1 - StudentTCdf(x, Math.Truncate(degreesOfFreedom));
+        var rightTail = XLMath.StudentTUpperTail(x, Math.Truncate(degreesOfFreedom));
         return Math.Min(tailCount * rightTail, 1);
-    }
-
-    /// <summary>
-    /// CDF of the t-distribution, through the regularized incomplete beta function. Written so the
-    /// small tail is the one computed directly, which is where a test's p-value lives.
-    /// </summary>
-    private static double StudentTCdf(double t, double df)
-    {
-        var x = df / (df + t * t);
-        var half = 0.5 * XLMath.BetaRegularized(x, df / 2, 0.5);
-        return t >= 0 ? 1 - half : half;
     }
 
     /// <summary>
@@ -461,7 +450,7 @@ internal static class Distributions
         if (!statistic.TryPickT0(out var test, out var statisticError))
             return statisticError;
 
-        var rightTail = 1 - StudentTCdf(Math.Abs(test.T), test.DegreesOfFreedom);
+        var rightTail = XLMath.StudentTUpperTail(Math.Abs(test.T), test.DegreesOfFreedom);
         return Math.Min(tails * rightTail, 1);
     }
 
@@ -833,7 +822,7 @@ internal static class Distributions
         if (n == 1)
             return XLError.DivisionByZero;
 
-        return XLMath.StudentTInv(1 - alpha / 2, n - 1) * standardDeviation / Math.Sqrt(n);
+        return XLMath.InverseStudentTUpperTail(alpha / 2, n - 1) * standardDeviation / Math.Sqrt(n);
     }
 
     #endregion

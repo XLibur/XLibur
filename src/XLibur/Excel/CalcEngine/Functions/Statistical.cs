@@ -343,22 +343,22 @@ internal static class Statistical
         if (df < 1)
             return XLError.NumberInvalid;
 
-        return XLMath.StudentTInv(probability, df);
+        // P(T ≤ t) = p is P(T > −t) = p, by symmetry. Subtracting from 0 keeps T.INV(0.5) at +0.
+        return 0 - XLMath.InverseStudentTUpperTail(probability, df);
     }
 
     private static ScalarValue TInv2S(CalcContext ctx, double probability, double degreesOfFreedom)
     {
-        // TINV / T.INV.2T: two-tailed inverse. probability in (0, 1), df >= 1.
-        if (probability is <= 0 or >= 1)
+        // TINV / T.INV.2T: two-tailed inverse. probability in (0, 1], df >= 1. A probability of 1
+        // puts half the mass in each tail, which is the t of 0.
+        if (probability is <= 0 or > 1)
             return XLError.NumberInvalid;
 
         var df = Math.Floor(degreesOfFreedom);
         if (df < 1)
             return XLError.NumberInvalid;
 
-        // Two-tailed: result is always positive.
-        // TINV(p, df) = T.INV(1 - p/2, df)
-        return XLMath.StudentTInv(1.0 - probability / 2.0, df);
+        return XLMath.InverseStudentTUpperTail(probability / 2, df);
     }
 
     private static AnyValue GeoMean(CalcContext ctx, Span<AnyValue> args)
