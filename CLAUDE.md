@@ -117,7 +117,7 @@ Other notes:
 - **XLibur.ExcelNumberFormat** 1.2.3 - Excel number formatting; our fork of ExcelNumberFormat, same
   `ExcelNumberFormat` namespace ([source](https://github.com/XLibur/ExcelNumberFormat),
   [upstream](https://github.com/andersnm/ExcelNumberFormat))
-- **PinataLabs.Typography** 0.1.0 - Font handling in `XLibur.Fonts.PinataLabs`, the engine
+- **PinataLabs.Typography** 1.0.1 - Font handling in `XLibur.Fonts.PinataLabs`, the engine
   `XLibur.Tests`, the benchmarks and the fuzzer register; an Apache 2.0 fork of SixLabors.Fonts
   1.x with the namespace renamed to `PinataLabs.Typography` ([source](https://github.com/PinataLabs/Typography)).
   It replaced `XLibur.Fonts.SixLabors.V1` (SixLabors.Fonts 1.0.1). Keep it on a stable version:
