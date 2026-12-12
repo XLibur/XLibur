@@ -10,9 +10,8 @@ internal static class Financial
 {
     public static void Register(FunctionRegistry ce)
     {
-        // The day-count-basis bond family (ACCRINT, ACCRINTM, COUP*, DURATION, MDURATION, ODD*,
-        // PRICE*, YIELD*, AMORDEGRC, AMORLINC) needs a full 30/360 & actual/actual coupon-period
-        // engine and is deliberately left out — see spec 07, "wave A2".
+        // The functions for a bond that pays a regular coupon are in Bonds. The bond functions still
+        // missing are ACCRINT, AMORDEGRC, AMORLINC, ODDFPRICE, ODDFYIELD, ODDLPRICE and ODDLYIELD.
         ce.RegisterFunction("ACCRINTM", 4, 5, AccrIntMWithDefaultPar, FunctionFlags.Scalar); // Returns the accrued interest for a security that pays interest at maturity
         ce.RegisterFunction("CUMIPMT", 6, 6, Adapt(CumIpmt), FunctionFlags.Scalar); // Returns the cumulative interest paid between two periods
         ce.RegisterFunction("CUMPRINC", 6, 6, Adapt(CumPrinc), FunctionFlags.Scalar); // Returns the cumulative principal paid on a loan between two periods

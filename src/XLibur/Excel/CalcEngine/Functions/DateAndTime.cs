@@ -216,7 +216,7 @@ internal static class DateAndTime
         return Days360(ctx, startDate, endDate, isEuropean);
     }
 
-    private static int Days360(CalcContext ctx, int startSerialDate, int endSerialDate, bool isEuropean)
+    internal static int Days360(CalcContext ctx, int startSerialDate, int endSerialDate, bool isEuropean)
     {
         var startDate = DateParts.From(ctx, startSerialDate);
         var (startYear, startMonth, startDay) = startDate;
@@ -921,28 +921,6 @@ internal static class DateAndTime
             _ => Days360(ctx, startDate, endDate, true) / 360.0,                  // EU 30/360
         };
 
-        // YEARFRAC's US 30/360 is not the DAYS360 rule. A 31st start becomes the 30th, and a 31st end
-        // becomes the 30th only after a start on the 30th or 31st. The last day of February counts as
-        // the 30th for a start, and for an end that follows a start on the last day of February.
-        // February's last day follows the Gregorian calendar, so 1900-02-29 (serial 60) stays the 29th,
-        // where DAYS360 makes it the 30th.
-        static int UsDays360(DateParts start, DateParts end)
-        {
-            var (startDay, endDay) = (start.Day, end.Day);
-            if (startDay == 31 && endDay == 31)
-                (startDay, endDay) = (30, 30);
-            else if (startDay == 31)
-                startDay = 30;
-            else if (startDay == 30 && endDay == 31)
-                endDay = 30;
-            else if (start.IsLastDayOfFebruary() && end.IsLastDayOfFebruary())
-                (startDay, endDay) = (30, 30);
-            else if (start.IsLastDayOfFebruary())
-                startDay = 30;
-
-            return 360 * (end.Year - start.Year) + 30 * (end.Month - start.Month) + (endDay - startDay);
-        }
-
         // Actual/actual: dates no more than a year apart divide by 366 when the span takes in a
         // 29 February and by 365 otherwise. Dates further apart divide by the average length of the
         // calendar years they touch.
@@ -967,6 +945,31 @@ internal static class DateAndTime
 
             return totalDays / (double)(end.Year - start.Year + 1);
         }
+    }
+
+    /// <summary>
+    /// Days between two dates by YEARFRAC's US 30/360 rule, which is not the DAYS360 rule. A 31st
+    /// start becomes the 30th, and a 31st end becomes the 30th only after a start on the 30th or
+    /// 31st. The last day of February counts as the 30th for a start, and for an end that follows
+    /// a start on the last day of February.
+    /// February's last day follows the Gregorian calendar, so 1900-02-29 (serial 60) stays the 29th,
+    /// where DAYS360 makes it the 30th. The coupon functions count with the same rule.
+    /// </summary>
+    internal static int UsDays360(DateParts start, DateParts end)
+    {
+        var (startDay, endDay) = (start.Day, end.Day);
+        if (startDay == 31 && endDay == 31)
+            (startDay, endDay) = (30, 30);
+        else if (startDay == 31)
+            startDay = 30;
+        else if (startDay == 30 && endDay == 31)
+            endDay = 30;
+        else if (start.IsLastDayOfFebruary() && end.IsLastDayOfFebruary())
+            (startDay, endDay) = (30, 30);
+        else if (start.IsLastDayOfFebruary())
+            startDay = 30;
+
+        return 360 * (end.Year - start.Year) + 30 * (end.Month - start.Month) + (endDay - startDay);
     }
 
     private static bool TryGetDate(CalcContext ctx, ScalarValue value, out int serialDate, out XLError error, bool acceptLogical = false)
@@ -1035,7 +1038,7 @@ internal static class DateAndTime
     /// A date type unconstrained by DateTime limitations (1900-01-00 or 1900-02-29).
     /// Has some similar methods as DateTime, but without limit checks.
     /// </summary>
-    private readonly record struct DateParts(int Year, int Month, int Day)
+    internal readonly record struct DateParts(int Year, int Month, int Day)
     {
         private static readonly int[] DaysToMonth365 = [0, 31, 59, 90, 120, 151, 181, 212, 243, 273, 304, 334, 365];
 
