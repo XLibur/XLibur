@@ -216,17 +216,27 @@ internal static class Statistical
         if (n >= int.MaxValue || x > n)
             return XLError.NumberInvalid;
 
-        // COMBIN(n, x) overflows a double from about n = 1030, while the probability itself is
-        // still small. Compute such terms by the saddle-point formula, since a difference of
-        // LnGamma values loses about as many digits as n has.
-        var combinations = XLMath.Combin(n, x);
-        var binomDist = double.IsFinite(combinations)
-            ? combinations * Math.Pow(p, x) * Math.Pow(1 - p, n - x)
+        var binomDist = n <= 1000 && TryDirectBinomTerm(x, n, p, out var direct)
+            ? direct
             : Math.Exp(BinomLogTerm(x, n, p));
         if (double.IsNaN(binomDist) || double.IsInfinity(binomDist))
             return XLError.NumberInvalid;
 
         return binomDist;
+    }
+
+    /// <summary>
+    /// <c>COMBIN(n, x) p^x (1-p)^(n-x)</c> as written, false when a factor overflows or underflows.
+    /// Only for small n: the rounding of 1-p grows n-fold in its power, so at n = 1E9 it costs eight
+    /// digits. The saddle-point formula avoids that, and also a difference of LnGamma values, which
+    /// loses about as many digits as n has.
+    /// </summary>
+    private static bool TryDirectBinomTerm(double x, double n, double p, out double term)
+    {
+        var pPower = Math.Pow(p, x);
+        var qPower = Math.Pow(1 - p, n - x);
+        term = XLMath.Combin(n, x) * pPower * qPower;
+        return double.IsNormal(pPower) && double.IsNormal(qPower) && double.IsNormal(term);
     }
 
     /// <summary>Loader's saddle-point evaluation of <c>ln(COMBIN(n, x) p^x (1-p)^(n-x))</c>, for 0 &lt; p &lt; 1.</summary>

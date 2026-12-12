@@ -114,7 +114,8 @@ internal static class Distributions
 
     private static ScalarValue Phi(CalcContext ctx, double x) => XLMath.NormalSPdf(x);
 
-    private static ScalarValue Gauss(CalcContext ctx, double z) => XLMath.NormalSDist(z) - 0.5;
+    // Not NORM.S.DIST(z) - 0.5, which cancels to zero for z near zero.
+    private static ScalarValue Gauss(CalcContext ctx, double z) => 0.5 * XLMath.Erf(z / Math.Sqrt(2));
 
     private static ScalarValue NormSDist(CalcContext ctx, double z, bool cumulative)
         => cumulative ? XLMath.NormalSDist(z) : XLMath.NormalSPdf(z);
