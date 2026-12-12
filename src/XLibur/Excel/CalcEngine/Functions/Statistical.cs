@@ -27,6 +27,7 @@ internal static class Statistical
         ce.RegisterFunction("AVERAGEIFS", 3, 255, AdaptIfs(AverageIfs), FunctionFlags.Range, AllowRange.Only, ValueAndCriteriaRangeParams); // Returns the average of cells that meet multiple criteria
         //BETADIST	Returns the beta cumulative distribution function
         //BETAINV   Returns the inverse of the cumulative distribution function for a specified beta distribution
+        ce.RegisterFunction("BINOM.DIST.RANGE", 3, 4, AdaptLastOptional(BinomDistRange, double.NaN), FunctionFlags.Scalar | FunctionFlags.Future); // Probability of a trial result using a binomial distribution
         ce.RegisterFunction("BINOMDIST", 4, 4, Adapt(BinomDist), FunctionFlags.Scalar); //BINOMDIST	Returns the individual term binomial distribution probability
         ce.RegisterFunction("BINOM.DIST", 4, 4, Adapt(BinomDist), FunctionFlags.Scalar); // In theory more precise BINOMDIST.
         //CHIDIST	Returns the one-tailed probability of the chi-squared distribution
@@ -46,7 +47,7 @@ internal static class Statistical
         //FDIST	Returns the F probability distribution
         //FINV	Returns the inverse of the F probability distribution
         ce.RegisterFunction("FISHER", 1, 1, Adapt(Fisher), FunctionFlags.Scalar); // Returns the Fisher transformation
-        //FISHERINV	Returns the inverse of the Fisher transformation
+        ce.RegisterFunction("FISHERINV", 1, 1, Adapt(FisherInv), FunctionFlags.Scalar); // Returns the inverse of the Fisher transformation
         //FORECAST	Returns a value along a linear trend
         //FREQUENCY	Returns a frequency distribution as a vertical array
         //FTEST	Returns the result of an F-test
@@ -87,7 +88,8 @@ internal static class Statistical
         ce.RegisterFunction("PERCENTRANK", 2, 3, PercentRankInc, FunctionFlags.Range, AllowRange.Only, 0); // Returns the percentage rank of a value in a data set
         ce.RegisterFunction("PERCENTRANK.INC", 2, 3, PercentRankInc, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 0);
         ce.RegisterFunction("PERCENTRANK.EXC", 2, 3, PercentRankExc, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 0);
-        //PERMUT	Returns the number of permutations for a given number of objects
+        ce.RegisterFunction("PERMUT", 2, 2, Adapt(Permut), FunctionFlags.Scalar); // Returns the number of permutations for a given number of objects
+        ce.RegisterFunction("PERMUTATIONA", 2, 2, Adapt(PermutationA), FunctionFlags.Scalar | FunctionFlags.Future); // Permutations of a number of objects, with repetition
         //POISSON	Returns the Poisson distribution
         //PROB	Returns the probability that values in a range are between two limits
         ce.RegisterFunction("QUARTILE", 2, 2, AdaptArrayErrorFirst(Quartile), FunctionFlags.Range, AllowRange.Only, 0); // Returns the quartile of a data set
@@ -100,7 +102,7 @@ internal static class Statistical
         //SKEW	Returns the skewness of a distribution
         //SLOPE	Returns the slope of the linear regression line
         ce.RegisterFunction("SMALL", 2, 2, AdaptArrayErrorFirst(Small), FunctionFlags.Range, AllowRange.Only, 0); // Returns the k-th smallest value in a data set
-        //STANDARDIZE	Returns a normalized value
+        ce.RegisterFunction("STANDARDIZE", 3, 3, Adapt(Standardize), FunctionFlags.Scalar); // Returns a normalized value
         ce.RegisterFunction("STDEV", 1, int.MaxValue, StDev, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("STDEVA", 1, int.MaxValue, StDevA, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("STDEVP", 1, int.MaxValue, StDevP, FunctionFlags.Range, AllowRange.All);
@@ -164,6 +166,26 @@ internal static class Statistical
         return binomDist;
     }
 
+    private static ScalarValue BinomDistRange(CalcContext ctx, double trials, double probability, double lower, double upper)
+    {
+        trials = Math.Truncate(trials);
+        lower = Math.Truncate(lower);
+        upper = double.IsNaN(upper) ? lower : Math.Truncate(upper);
+        if (trials < 0 || probability is < 0 or > 1 || lower < 0 || lower > trials || upper < lower || upper > trials)
+            return XLError.NumberInvalid;
+
+        var sum = 0d;
+        for (var x = lower; x <= upper; ++x)
+        {
+            if (!BinomDist(x, trials, probability).TryPickT0(out var term, out var error))
+                return error;
+
+            sum += term;
+        }
+
+        return Math.Min(sum, 1);
+    }
+
     private static AnyValue BinomCumulativeDist(double numberSuccesses, double numberTrials, double successProbability)
     {
         var cdf = 0d;
@@ -194,17 +216,68 @@ internal static class Statistical
         if (n >= int.MaxValue || x > n)
             return XLError.NumberInvalid;
 
+        // The log-space form below would multiply zero by -infinity.
+        if (p is 0 or 1)
+            return x == (p == 0 ? 0 : n) ? 1 : 0;
+
         // COMBIN(n, x) overflows a double from about n = 1030, while the probability itself is
-        // still small. Compute such terms in log space.
+        // still small. Compute such terms by the saddle-point formula, since a difference of
+        // LnGamma values loses about as many digits as n has.
         var combinations = XLMath.Combin(n, x);
         var binomDist = double.IsFinite(combinations)
             ? combinations * Math.Pow(p, x) * Math.Pow(1 - p, n - x)
-            : Math.Exp(XLMath.LnGamma(n + 1) - XLMath.LnGamma(x + 1) - XLMath.LnGamma(n - x + 1)
-                       + x * Math.Log(p) + (n - x) * Math.Log(1 - p));
+            : Math.Exp(BinomLogTerm(x, n, p));
         if (double.IsNaN(binomDist) || double.IsInfinity(binomDist))
             return XLError.NumberInvalid;
 
         return binomDist;
+    }
+
+    /// <summary>Loader's saddle-point evaluation of <c>ln(COMBIN(n, x) p^x (1-p)^(n-x))</c>, for 0 &lt; p &lt; 1.</summary>
+    private static double BinomLogTerm(double x, double n, double p)
+    {
+        var q = 1 - p;
+        if (x == 0)
+            return n * Math.Log(q);
+        if (x == n)
+            return n * Math.Log(p);
+
+        return StirlingError(n) - StirlingError(x) - StirlingError(n - x)
+               - DeviancePart(x, n * p) - DeviancePart(n - x, n * q)
+               + 0.5 * Math.Log(n / (2 * Math.PI * x * (n - x)));
+    }
+
+    /// <summary><c>ln(n!) - ln(sqrt(2 pi n) (n/e)^n)</c>.</summary>
+    private static double StirlingError(double n)
+    {
+        if (n <= 15)
+            return XLMath.LnGamma(n + 1) - (n + 0.5) * Math.Log(n) + n - 0.5 * Math.Log(2 * Math.PI);
+
+        var nn = n * n;
+        return (1d / 12 - (1d / 360 - (1d / 1260 - (1d / 1680 - 1d / 1188 / nn) / nn) / nn) / nn) / n;
+    }
+
+    /// <summary><c>x ln(x / np) + np - x</c>, by series when <c>x</c> is close to <c>np</c>.</summary>
+    private static double DeviancePart(double x, double np)
+    {
+        if (Math.Abs(x - np) >= 0.1 * (x + np))
+            return x * Math.Log(x / np) + np - x;
+
+        var v = (x - np) / (x + np);
+        var sum = (x - np) * v;
+        var term = 2 * x * v;
+        v *= v;
+        for (var j = 1; j < 1000; ++j)
+        {
+            term *= v;
+            var next = sum + term / (2 * j + 1);
+            if (next == sum)
+                break;
+
+            sum = next;
+        }
+
+        return sum;
     }
 
     private static AnyValue Count(CalcContext ctx, Span<AnyValue> args)
@@ -331,6 +404,44 @@ internal static class Statistical
             return XLError.NumberInvalid;
 
         return 0.5 * Math.Log((1 + x) / (1 - x));
+    }
+
+    private static ScalarValue FisherInv(CalcContext ctx, double y) => Math.Tanh(y);
+
+    private static ScalarValue Standardize(CalcContext ctx, double x, double mean, double standardDeviation)
+    {
+        if (standardDeviation <= 0)
+            return XLError.NumberInvalid;
+
+        return (x - mean) / standardDeviation;
+    }
+
+    private static ScalarValue Permut(CalcContext ctx, double number, double numberChosen)
+    {
+        var n = Math.Truncate(number);
+        var k = Math.Truncate(numberChosen);
+
+        // Like BINOM.DIST, Excel allows at most int.MaxValue multiplications.
+        if (n < 0 || k < 0 || k > n || n >= int.MaxValue)
+            return XLError.NumberInvalid;
+
+        // A falling product, since n! overflows a double long before PERMUT(200, 100) does.
+        var result = 1d;
+        for (var i = 0; i < k && double.IsFinite(result); ++i)
+            result *= n - i;
+
+        return double.IsFinite(result) ? result : XLError.NumberInvalid;
+    }
+
+    private static ScalarValue PermutationA(CalcContext ctx, double number, double numberChosen)
+    {
+        var n = Math.Truncate(number);
+        var k = Math.Truncate(numberChosen);
+        if (n < 0 || k < 0 || n >= int.MaxValue || k >= int.MaxValue)
+            return XLError.NumberInvalid;
+
+        var result = Math.Pow(n, k);
+        return double.IsFinite(result) ? result : XLError.NumberInvalid;
     }
 
     private static ScalarValue TInv(CalcContext ctx, double probability, double degreesOfFreedom)
