@@ -35,7 +35,7 @@
     GHSA-jhxf-6qff-p2jg. Pin the patched release until a CodeCoverage release depends on it.
   -->
   <ItemGroup Condition="$(MSBuildProjectName.EndsWith('.Tests')) AND '$(TargetFramework)' == 'net8.0'">
-    <PackageReference Include="System.Text.Json" Version="10.0.16" />
+    <PackageReference Include="System.Text.Json" Version="11.0.1" />
   </ItemGroup>
 
   <!--
