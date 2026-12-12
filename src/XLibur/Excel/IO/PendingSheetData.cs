@@ -82,11 +82,19 @@ internal sealed class PendingSheetData
         }
     }
 
-    /// <summary>Forgets the bytes without reading them, for a sheet that is deleted or disposed.</summary>
+    /// <summary>
+    /// Forgets the bytes without reading them, for a sheet that is deleted or disposed. Does nothing
+    /// on the thread that is reading them, because that read releases them when it ends.
+    /// </summary>
     internal void Drop()
     {
         lock (_deferral.Gate)
+        {
+            if (_reader == Thread.CurrentThread)
+                return;
+
             ReleasePart();
+        }
     }
 
     private void ReleasePart()
