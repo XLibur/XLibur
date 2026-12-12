@@ -1,6 +1,6 @@
 # excel_build: 16.0.20527 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
 # recorded: 2026-12-12
-# Issue 1167 cases. function, family, setup, formula, excel_value, excel_type, note.
+# Issue 1167 and 1176 cases. function, family, setup, formula, excel_value, excel_type, note.
 PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100)	99.78125	number	documented dates, basis omitted
 YIELDDISC	financial		=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100)	0.04930106718773444	number	documented dates, basis omitted
 PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100,0)	99.78125	number	documented dates, basis 0
@@ -165,3 +165,167 @@ ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,5)	#NUM!
 ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,-1)	#NUM!	error	basis -1
 ACCRINTM	financial		=ACCRINTM("x",DATE(2008,2,16),0.1,1000)	#VALUE!	error	text issue
 ACCRINTM	financial	A1=	=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,A1)	#NUM!	error	par is an empty cell
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,2)	0.05271428571428562	number	boolean control, all numbers
+DISC	financial		=DISC(TRUE,DATE(2008,3,1),99.795,100,2)	#VALUE!	error	boolean settlement
+DISC	financial	A1=TRUE	=DISC(A1,DATE(2008,3,1),99.795,100,2)	#VALUE!	error	settlement cell holds a boolean
+DISC	financial		=DISC(DATE(2008,2,16),TRUE,99.795,100,2)	#VALUE!	error	boolean maturity
+DISC	financial	A1=TRUE	=DISC(DATE(2008,2,16),A1,99.795,100,2)	#VALUE!	error	maturity cell holds a boolean
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),TRUE,100,2)	#VALUE!	error	boolean price
+DISC	financial	A1=TRUE	=DISC(DATE(2008,2,16),DATE(2008,3,1),A1,100,2)	#VALUE!	error	price cell holds a boolean
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),99.795,TRUE,2)	#VALUE!	error	boolean redemption
+DISC	financial	A1=TRUE	=DISC(DATE(2008,2,16),DATE(2008,3,1),99.795,A1,2)	#VALUE!	error	redemption cell holds a boolean
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,TRUE)	#VALUE!	error	boolean basis
+DISC	financial	A1=TRUE	=DISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,A1)	#VALUE!	error	basis cell holds a boolean
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,FALSE)	#VALUE!	error	boolean FALSE basis
+DISC	financial	A1=FALSE	=DISC(A1,DATE(2008,3,1),99.795,100,2)	#VALUE!	error	settlement cell holds FALSE
+DISC	financial	A1=2	=DISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,A1)	0.05271428571428562	number	basis cell holds a number
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),0,100,TRUE)	#VALUE!	error	zero price then boolean basis
+DISC	financial		=DISC(TRUE,DATE(2008,3,1),0,100,2)	#VALUE!	error	boolean settlement then zero price
+DISC	financial		=DISC(NA(),DATE(2008,3,1),99.795,100,TRUE)	#VALUE!	error	#N/A settlement then boolean basis
+DISC	financial		=DISC(TRUE,DATE(2008,3,1),99.795,100,NA())	#N/A	error	boolean settlement then #N/A basis
+DISC	financial	J1=2;J2=2;J3=2	=DISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,J1:J3)	#VALUE!	error	basis is a three-cell range
+INTRATE	financial		=INTRATE(DATE(2008,2,15),DATE(2008,5,15),1000000,1014420,2)	0.05768	number	boolean control, all numbers
+INTRATE	financial		=INTRATE(TRUE,DATE(2008,5,15),1000000,1014420,2)	#VALUE!	error	boolean settlement
+INTRATE	financial	A1=TRUE	=INTRATE(A1,DATE(2008,5,15),1000000,1014420,2)	#VALUE!	error	settlement cell holds a boolean
+INTRATE	financial		=INTRATE(DATE(2008,2,15),TRUE,1000000,1014420,2)	#VALUE!	error	boolean maturity
+INTRATE	financial	A1=TRUE	=INTRATE(DATE(2008,2,15),A1,1000000,1014420,2)	#VALUE!	error	maturity cell holds a boolean
+INTRATE	financial		=INTRATE(DATE(2008,2,15),DATE(2008,5,15),TRUE,1014420,2)	#VALUE!	error	boolean investment
+INTRATE	financial	A1=TRUE	=INTRATE(DATE(2008,2,15),DATE(2008,5,15),A1,1014420,2)	#VALUE!	error	investment cell holds a boolean
+INTRATE	financial		=INTRATE(DATE(2008,2,15),DATE(2008,5,15),1000000,TRUE,2)	#VALUE!	error	boolean redemption
+INTRATE	financial	A1=TRUE	=INTRATE(DATE(2008,2,15),DATE(2008,5,15),1000000,A1,2)	#VALUE!	error	redemption cell holds a boolean
+INTRATE	financial		=INTRATE(DATE(2008,2,15),DATE(2008,5,15),1000000,1014420,TRUE)	#VALUE!	error	boolean basis
+INTRATE	financial	A1=TRUE	=INTRATE(DATE(2008,2,15),DATE(2008,5,15),1000000,1014420,A1)	#VALUE!	error	basis cell holds a boolean
+INTRATE	financial		=INTRATE(DATE(2008,2,15),DATE(2008,5,15),1000000,1014420,FALSE)	#VALUE!	error	boolean FALSE basis
+INTRATE	financial	A1=FALSE	=INTRATE(A1,DATE(2008,5,15),1000000,1014420,2)	#VALUE!	error	settlement cell holds FALSE
+INTRATE	financial	A1=2	=INTRATE(DATE(2008,2,15),DATE(2008,5,15),1000000,1014420,A1)	0.05768	number	basis cell holds a number
+INTRATE	financial		=INTRATE(DATE(2008,2,15),DATE(2008,5,15),0,1014420,TRUE)	#VALUE!	error	zero investment then boolean basis
+INTRATE	financial		=INTRATE(TRUE,DATE(2008,5,15),0,1014420,2)	#VALUE!	error	boolean settlement then zero investment
+INTRATE	financial		=INTRATE(NA(),DATE(2008,5,15),1000000,1014420,TRUE)	#VALUE!	error	#N/A settlement then boolean basis
+INTRATE	financial		=INTRATE(TRUE,DATE(2008,5,15),1000000,1014420,NA())	#N/A	error	boolean settlement then #N/A basis
+INTRATE	financial	J1=2;J2=2;J3=2	=INTRATE(DATE(2008,2,15),DATE(2008,5,15),1000000,1014420,J1:J3)	#VALUE!	error	basis is a three-cell range
+RECEIVED	financial		=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),1000000,0.0575,2)	1014584.6544071021	number	boolean control, all numbers
+RECEIVED	financial		=RECEIVED(TRUE,DATE(2008,5,15),1000000,0.0575,2)	#VALUE!	error	boolean settlement
+RECEIVED	financial	A1=TRUE	=RECEIVED(A1,DATE(2008,5,15),1000000,0.0575,2)	#VALUE!	error	settlement cell holds a boolean
+RECEIVED	financial		=RECEIVED(DATE(2008,2,15),TRUE,1000000,0.0575,2)	#VALUE!	error	boolean maturity
+RECEIVED	financial	A1=TRUE	=RECEIVED(DATE(2008,2,15),A1,1000000,0.0575,2)	#VALUE!	error	maturity cell holds a boolean
+RECEIVED	financial		=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),TRUE,0.0575,2)	#VALUE!	error	boolean investment
+RECEIVED	financial	A1=TRUE	=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),A1,0.0575,2)	#VALUE!	error	investment cell holds a boolean
+RECEIVED	financial		=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),1000000,TRUE,2)	#VALUE!	error	boolean discount
+RECEIVED	financial	A1=TRUE	=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),1000000,A1,2)	#VALUE!	error	discount cell holds a boolean
+RECEIVED	financial		=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),1000000,0.0575,TRUE)	#VALUE!	error	boolean basis
+RECEIVED	financial	A1=TRUE	=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),1000000,0.0575,A1)	#VALUE!	error	basis cell holds a boolean
+RECEIVED	financial		=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),1000000,0.0575,FALSE)	#VALUE!	error	boolean FALSE basis
+RECEIVED	financial	A1=FALSE	=RECEIVED(A1,DATE(2008,5,15),1000000,0.0575,2)	#VALUE!	error	settlement cell holds FALSE
+RECEIVED	financial	A1=2	=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),1000000,0.0575,A1)	1014584.6544071021	number	basis cell holds a number
+RECEIVED	financial		=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),0,0.0575,TRUE)	#VALUE!	error	zero investment then boolean basis
+RECEIVED	financial		=RECEIVED(TRUE,DATE(2008,5,15),0,0.0575,2)	#VALUE!	error	boolean settlement then zero investment
+RECEIVED	financial		=RECEIVED(NA(),DATE(2008,5,15),1000000,0.0575,TRUE)	#VALUE!	error	#N/A settlement then boolean basis
+RECEIVED	financial		=RECEIVED(TRUE,DATE(2008,5,15),1000000,0.0575,NA())	#N/A	error	boolean settlement then #N/A basis
+RECEIVED	financial	J1=2;J2=2;J3=2	=RECEIVED(DATE(2008,2,15),DATE(2008,5,15),1000000,0.0575,J1:J3)	#VALUE!	error	basis is a three-cell range
+PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100,2)	99.79583333333333	number	boolean control, all numbers
+PRICEDISC	financial		=PRICEDISC(TRUE,DATE(2008,3,1),0.0525,100,2)	#VALUE!	error	boolean settlement
+PRICEDISC	financial	A1=TRUE	=PRICEDISC(A1,DATE(2008,3,1),0.0525,100,2)	#VALUE!	error	settlement cell holds a boolean
+PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),TRUE,0.0525,100,2)	#VALUE!	error	boolean maturity
+PRICEDISC	financial	A1=TRUE	=PRICEDISC(DATE(2008,2,16),A1,0.0525,100,2)	#VALUE!	error	maturity cell holds a boolean
+PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),TRUE,100,2)	#VALUE!	error	boolean discount
+PRICEDISC	financial	A1=TRUE	=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),A1,100,2)	#VALUE!	error	discount cell holds a boolean
+PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,TRUE,2)	#VALUE!	error	boolean redemption
+PRICEDISC	financial	A1=TRUE	=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,A1,2)	#VALUE!	error	redemption cell holds a boolean
+PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100,TRUE)	#VALUE!	error	boolean basis
+PRICEDISC	financial	A1=TRUE	=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100,A1)	#VALUE!	error	basis cell holds a boolean
+PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100,FALSE)	#VALUE!	error	boolean FALSE basis
+PRICEDISC	financial	A1=FALSE	=PRICEDISC(A1,DATE(2008,3,1),0.0525,100,2)	#VALUE!	error	settlement cell holds FALSE
+PRICEDISC	financial	A1=2	=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100,A1)	99.79583333333333	number	basis cell holds a number
+PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0,100,TRUE)	#VALUE!	error	zero discount then boolean basis
+PRICEDISC	financial		=PRICEDISC(TRUE,DATE(2008,3,1),0,100,2)	#VALUE!	error	boolean settlement then zero discount
+PRICEDISC	financial		=PRICEDISC(NA(),DATE(2008,3,1),0.0525,100,TRUE)	#VALUE!	error	#N/A settlement then boolean basis
+PRICEDISC	financial		=PRICEDISC(TRUE,DATE(2008,3,1),0.0525,100,NA())	#N/A	error	boolean settlement then #N/A basis
+PRICEDISC	financial	J1=2;J2=2;J3=2	=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100,J1:J3)	#VALUE!	error	basis is a three-cell range
+YIELDDISC	financial		=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,2)	0.05282257198685834	number	boolean control, all numbers
+YIELDDISC	financial		=YIELDDISC(TRUE,DATE(2008,3,1),99.795,100,2)	#VALUE!	error	boolean settlement
+YIELDDISC	financial	A1=TRUE	=YIELDDISC(A1,DATE(2008,3,1),99.795,100,2)	#VALUE!	error	settlement cell holds a boolean
+YIELDDISC	financial		=YIELDDISC(DATE(2008,2,16),TRUE,99.795,100,2)	#VALUE!	error	boolean maturity
+YIELDDISC	financial	A1=TRUE	=YIELDDISC(DATE(2008,2,16),A1,99.795,100,2)	#VALUE!	error	maturity cell holds a boolean
+YIELDDISC	financial		=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),TRUE,100,2)	#VALUE!	error	boolean price
+YIELDDISC	financial	A1=TRUE	=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),A1,100,2)	#VALUE!	error	price cell holds a boolean
+YIELDDISC	financial		=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,TRUE,2)	#VALUE!	error	boolean redemption
+YIELDDISC	financial	A1=TRUE	=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,A1,2)	#VALUE!	error	redemption cell holds a boolean
+YIELDDISC	financial		=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,TRUE)	#VALUE!	error	boolean basis
+YIELDDISC	financial	A1=TRUE	=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,A1)	#VALUE!	error	basis cell holds a boolean
+YIELDDISC	financial		=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,FALSE)	#VALUE!	error	boolean FALSE basis
+YIELDDISC	financial	A1=FALSE	=YIELDDISC(A1,DATE(2008,3,1),99.795,100,2)	#VALUE!	error	settlement cell holds FALSE
+YIELDDISC	financial	A1=2	=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,A1)	0.05282257198685834	number	basis cell holds a number
+YIELDDISC	financial		=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),0,100,TRUE)	#VALUE!	error	zero price then boolean basis
+YIELDDISC	financial		=YIELDDISC(TRUE,DATE(2008,3,1),0,100,2)	#VALUE!	error	boolean settlement then zero price
+YIELDDISC	financial		=YIELDDISC(NA(),DATE(2008,3,1),99.795,100,TRUE)	#VALUE!	error	#N/A settlement then boolean basis
+YIELDDISC	financial		=YIELDDISC(TRUE,DATE(2008,3,1),99.795,100,NA())	#N/A	error	boolean settlement then #N/A basis
+YIELDDISC	financial	J1=2;J2=2;J3=2	=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,J1:J3)	#VALUE!	error	basis is a three-cell range
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,0)	99.99591899523897	number	boolean control, all numbers
+PRICEMAT	financial		=PRICEMAT(TRUE,DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,0)	#VALUE!	error	boolean settlement
+PRICEMAT	financial	A1=TRUE	=PRICEMAT(A1,DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,0)	#VALUE!	error	settlement cell holds a boolean
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),TRUE,DATE(2007,11,11),0.061,0.061,0)	#VALUE!	error	boolean maturity
+PRICEMAT	financial	A1=TRUE	=PRICEMAT(DATE(2008,2,16),A1,DATE(2007,11,11),0.061,0.061,0)	#VALUE!	error	maturity cell holds a boolean
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),TRUE,0.061,0.061,0)	#VALUE!	error	boolean issue
+PRICEMAT	financial	A1=TRUE	=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),A1,0.061,0.061,0)	#VALUE!	error	issue cell holds a boolean
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),TRUE,0.061,0)	#VALUE!	error	boolean rate
+PRICEMAT	financial	A1=TRUE	=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),A1,0.061,0)	#VALUE!	error	rate cell holds a boolean
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.061,TRUE,0)	#VALUE!	error	boolean yield
+PRICEMAT	financial	A1=TRUE	=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.061,A1,0)	#VALUE!	error	yield cell holds a boolean
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,TRUE)	#VALUE!	error	boolean basis
+PRICEMAT	financial	A1=TRUE	=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,A1)	#VALUE!	error	basis cell holds a boolean
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,FALSE)	#VALUE!	error	boolean FALSE basis
+PRICEMAT	financial	A1=FALSE	=PRICEMAT(A1,DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,0)	#VALUE!	error	settlement cell holds FALSE
+PRICEMAT	financial	A1=0	=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,A1)	99.99591899523897	number	basis cell holds a number
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),-0.061,0.061,TRUE)	#VALUE!	error	negative rate then boolean basis
+PRICEMAT	financial		=PRICEMAT(TRUE,DATE(2008,3,1),DATE(2007,11,11),-0.061,0.061,0)	#VALUE!	error	boolean settlement then negative rate
+PRICEMAT	financial		=PRICEMAT(NA(),DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,TRUE)	#VALUE!	error	#N/A settlement then boolean basis
+PRICEMAT	financial		=PRICEMAT(TRUE,DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,NA())	#N/A	error	boolean settlement then #N/A basis
+PRICEMAT	financial	J1=0;J2=0;J3=0	=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.061,0.061,J1:J3)	#VALUE!	error	basis is a three-cell range
+YIELDMAT	financial		=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,0)	0.05857471921143653	number	boolean control, all numbers
+YIELDMAT	financial		=YIELDMAT(TRUE,DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,0)	#VALUE!	error	boolean settlement
+YIELDMAT	financial	A1=TRUE	=YIELDMAT(A1,DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,0)	#VALUE!	error	settlement cell holds a boolean
+YIELDMAT	financial		=YIELDMAT(DATE(2008,2,16),TRUE,DATE(2007,11,11),0.0625,100.0123,0)	#VALUE!	error	boolean maturity
+YIELDMAT	financial	A1=TRUE	=YIELDMAT(DATE(2008,2,16),A1,DATE(2007,11,11),0.0625,100.0123,0)	#VALUE!	error	maturity cell holds a boolean
+YIELDMAT	financial		=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),TRUE,0.0625,100.0123,0)	#VALUE!	error	boolean issue
+YIELDMAT	financial	A1=TRUE	=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),A1,0.0625,100.0123,0)	#VALUE!	error	issue cell holds a boolean
+YIELDMAT	financial		=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),TRUE,100.0123,0)	#VALUE!	error	boolean rate
+YIELDMAT	financial	A1=TRUE	=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),A1,100.0123,0)	#VALUE!	error	rate cell holds a boolean
+YIELDMAT	financial		=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.0625,TRUE,0)	#VALUE!	error	boolean price
+YIELDMAT	financial	A1=TRUE	=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.0625,A1,0)	#VALUE!	error	price cell holds a boolean
+YIELDMAT	financial		=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,TRUE)	#VALUE!	error	boolean basis
+YIELDMAT	financial	A1=TRUE	=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,A1)	#VALUE!	error	basis cell holds a boolean
+YIELDMAT	financial		=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,FALSE)	#VALUE!	error	boolean FALSE basis
+YIELDMAT	financial	A1=FALSE	=YIELDMAT(A1,DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,0)	#VALUE!	error	settlement cell holds FALSE
+YIELDMAT	financial	A1=0	=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,A1)	0.05857471921143653	number	basis cell holds a number
+YIELDMAT	financial		=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.0625,0,TRUE)	#VALUE!	error	zero price then boolean basis
+YIELDMAT	financial		=YIELDMAT(TRUE,DATE(2008,3,1),DATE(2007,11,11),0.0625,0,0)	#VALUE!	error	boolean settlement then zero price
+YIELDMAT	financial		=YIELDMAT(NA(),DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,TRUE)	#VALUE!	error	#N/A settlement then boolean basis
+YIELDMAT	financial		=YIELDMAT(TRUE,DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,NA())	#N/A	error	boolean settlement then #N/A basis
+YIELDMAT	financial	J1=0;J2=0;J3=0	=YIELDMAT(DATE(2008,2,16),DATE(2008,3,1),DATE(2007,11,11),0.0625,100.0123,J1:J3)	#VALUE!	error	basis is a three-cell range
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,0)	26.38888888888889	number	boolean control, all numbers
+ACCRINTM	financial		=ACCRINTM(TRUE,DATE(2008,2,16),0.1,1000,0)	#VALUE!	error	boolean issue
+ACCRINTM	financial	A1=TRUE	=ACCRINTM(A1,DATE(2008,2,16),0.1,1000,0)	#VALUE!	error	issue cell holds a boolean
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),TRUE,0.1,1000,0)	#VALUE!	error	boolean settlement
+ACCRINTM	financial	A1=TRUE	=ACCRINTM(DATE(2007,11,11),A1,0.1,1000,0)	#VALUE!	error	settlement cell holds a boolean
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),TRUE,1000,0)	#VALUE!	error	boolean rate
+ACCRINTM	financial	A1=TRUE	=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),A1,1000,0)	#VALUE!	error	rate cell holds a boolean
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,TRUE,0)	#VALUE!	error	boolean par
+ACCRINTM	financial	A1=TRUE	=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,A1,0)	#VALUE!	error	par cell holds a boolean
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,TRUE)	#VALUE!	error	boolean basis
+ACCRINTM	financial	A1=TRUE	=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,A1)	#VALUE!	error	basis cell holds a boolean
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,FALSE)	#VALUE!	error	boolean FALSE basis
+ACCRINTM	financial	A1=FALSE	=ACCRINTM(A1,DATE(2008,2,16),0.1,1000,0)	#VALUE!	error	issue cell holds FALSE
+ACCRINTM	financial	A1=0	=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,A1)	26.38888888888889	number	basis cell holds a number
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0,1000,TRUE)	#VALUE!	error	zero rate then boolean basis
+ACCRINTM	financial		=ACCRINTM(TRUE,DATE(2008,2,16),0,1000,0)	#VALUE!	error	boolean issue then zero rate
+ACCRINTM	financial		=ACCRINTM(NA(),DATE(2008,2,16),0.1,1000,TRUE)	#N/A	error	#N/A issue then boolean basis
+ACCRINTM	financial		=ACCRINTM(TRUE,DATE(2008,2,16),0.1,1000,NA())	#VALUE!	error	boolean issue then #N/A basis
+ACCRINTM	financial	J1=0;J2=0;J3=0	=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,J1:J3)	#VALUE!	error	basis is a three-cell range
+DISC	financial		=DISC(NA(),TRUE,99.795,100,2)	#N/A	error	#N/A settlement then boolean maturity
+DISC	financial		=DISC(TRUE,NA(),99.795,100,2)	#VALUE!	error	boolean settlement then #N/A maturity
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),NA(),TRUE,2)	#N/A	error	#N/A price then boolean redemption
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),TRUE,NA(),2)	#VALUE!	error	boolean price then #N/A redemption
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),NA(),TRUE,0.061,0)	#N/A	error	#N/A issue then boolean rate
+PRICEMAT	financial		=PRICEMAT(DATE(2008,2,16),DATE(2008,3,1),TRUE,NA(),0.061,0)	#VALUE!	error	boolean issue then #N/A rate
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),NA(),TRUE,1000,0)	#N/A	error	#N/A settlement then boolean rate
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),TRUE,NA(),1000,0)	#VALUE!	error	boolean settlement then #N/A rate

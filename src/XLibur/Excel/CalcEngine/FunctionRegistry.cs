@@ -159,14 +159,20 @@ internal sealed class FunctionRegistry
                 if (index >= args.Length)
                     continue;
 
-                if (args[index].IsError)
+                var arg = SingleCellValue(ctx, args[index]);
+                if (arg.IsError)
                     break;
 
-                if (args[index].IsLogical)
+                if (arg.IsLogical)
                     return XLError.IncompatibleValue;
             }
 
             return f(ctx, args);
         };
     }
+
+    private static AnyValue SingleCellValue(CalcContext ctx, AnyValue arg)
+        => arg.TryPickReference(out var reference, out _) && reference!.TryGetSingleCellValue(out var value, ctx)
+            ? value.ToAnyValue()
+            : arg;
 }
