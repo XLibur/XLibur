@@ -29,6 +29,10 @@
 
 ## Unreleased
 
+### ⚡ Performance
+
+- **A load counts how deep a UTF-8 part nests from the bytes of the part, without an `XmlReader` for each part.** The check that refuses a part nested more than 128 levels deep created a reader for each part it read, which allocated 16 to 24 KB a part ([#1162](https://github.com/XLibur/XLibur/issues/1162)). Opening a template of ten sheets went from 1.78 to 1.60 MB allocated, and opening it and refreshing a column of it from 4.28 to 4.03 MB (Ryzen 9 5950X, net10.0, three alternated runs each). A part in any other encoding is checked by a reader, as before. The count does not stop at markup that is not well formed, so a part that nests too deep after such an error now fails with a `PartStructureException`, where it failed with the error of whoever read it.
+
 ## v0.910.0 - 2026-12-11
 
 ### Added
