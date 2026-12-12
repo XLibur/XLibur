@@ -986,7 +986,7 @@ internal static class Financial
         return (1 + issueToMaturity * rate - paid) / paid / settlementToMaturity;
     }
 
-    private static readonly CalcEngineFunction AccrIntMAdapted = AdaptLastTwoOptional(AccrIntM, 1000, 0);
+    private static readonly CalcEngineFunction AccrIntMAdapted = AdaptLastOptional(AccrIntM, 0);
 
     private static AnyValue AccrIntMWithDefaultPar(CalcContext ctx, Span<AnyValue> args)
     {
