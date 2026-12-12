@@ -1,0 +1,35 @@
+# excel_build: 16.0.20527 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
+# recorded: 2026-12-12
+# Issue 1176: a parameter registered with RegisterStrictNumeric rejects a logical in a cell. function, family, setup, formula, excel_value, excel_type, note.
+EDATE	date	A1=TRUE	=EDATE(A1,1)	#VALUE!	error	start_date cell holds a boolean
+EDATE	date	A1=TRUE	=EDATE(40000,A1)	#VALUE!	error	months cell holds a boolean
+EDATE	date	A1=40000	=EDATE(A1,1)	40031	number	start_date cell holds a number
+EDATE	date	A1=#N/A	=EDATE(A1,TRUE)	#N/A	error	error cell then boolean months
+EOMONTH	date	A1=TRUE	=EOMONTH(A1,1)	#VALUE!	error	start_date cell holds a boolean
+NETWORKDAYS	date	A1=TRUE	=NETWORKDAYS(A1,40100)	#VALUE!	error	start_date cell holds a boolean
+WEEKNUM	date	A1=TRUE	=WEEKNUM(A1)	#VALUE!	error	serial_number cell holds a boolean
+WORKDAY	date	A1=TRUE	=WORKDAY(A1,5)	#VALUE!	error	start_date cell holds a boolean
+YEARFRAC	date	A1=TRUE	=YEARFRAC(A1,40100)	#VALUE!	error	start_date cell holds a boolean
+YEARFRAC	date	A1=TRUE	=YEARFRAC(40000,40100,A1)	#VALUE!	error	basis cell holds a boolean
+BIN2DEC	engineering	A1=TRUE	=BIN2DEC(A1)	#VALUE!	error	number cell holds a boolean
+BIN2HEX	engineering	A1=TRUE	=BIN2HEX(A1)	#VALUE!	error	number cell holds a boolean
+COMPLEX	engineering	A1=TRUE	=COMPLEX(A1,2)	#VALUE!	error	real_num cell holds a boolean
+CONVERT	engineering	A1=TRUE	=CONVERT(A1,"m","ft")	#VALUE!	error	number cell holds a boolean
+DEC2BIN	engineering	A1=TRUE	=DEC2BIN(A1)	#VALUE!	error	number cell holds a boolean
+DEC2HEX	engineering	A1=TRUE	=DEC2HEX(A1)	#VALUE!	error	number cell holds a boolean
+DEC2OCT	engineering	A1=TRUE	=DEC2OCT(A1)	#VALUE!	error	number cell holds a boolean
+DELTA	engineering	A1=TRUE	=DELTA(A1,1)	#VALUE!	error	number1 cell holds a boolean
+ERF	engineering	A1=TRUE	=ERF(A1)	#VALUE!	error	lower_limit cell holds a boolean
+ERF	engineering	A1=1	=ERF(A1)	0.8427007929497149	number	lower_limit cell holds a number
+ERFC	engineering	A1=TRUE	=ERFC(A1)	#VALUE!	error	x cell holds a boolean
+GESTEP	engineering	A1=TRUE	=GESTEP(A1,0)	#VALUE!	error	number cell holds a boolean
+HEX2BIN	engineering	A1=TRUE	=HEX2BIN(A1)	#VALUE!	error	number cell holds a boolean
+HEX2DEC	engineering	A1=TRUE	=HEX2DEC(A1)	#VALUE!	error	number cell holds a boolean
+IMABS	engineering	A1=TRUE	=IMABS(A1)	#VALUE!	error	inumber cell holds a boolean
+OCT2DEC	engineering	A1=TRUE	=OCT2DEC(A1)	#VALUE!	error	number cell holds a boolean
+EFFECT	financial	A1=TRUE	=EFFECT(0.05,A1)	#VALUE!	error	npery cell holds a boolean
+NOMINAL	financial	A1=TRUE	=NOMINAL(0.05,A1)	#VALUE!	error	npery cell holds a boolean
+FACTDOUBLE	math	A1=TRUE	=FACTDOUBLE(A1)	#VALUE!	error	number cell holds a boolean
+MROUND	math	A1=TRUE	=MROUND(10,A1)	#VALUE!	error	multiple cell holds a boolean
+QUOTIENT	math	A1=TRUE	=QUOTIENT(5,A1)	#VALUE!	error	denominator cell holds a boolean
+QUOTIENT	math	A1=FALSE	=QUOTIENT(5,A1)	#VALUE!	error	denominator cell holds FALSE
