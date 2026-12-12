@@ -134,13 +134,17 @@ public static class FormulaConformance
     /// Functions Excel solves by iteration, compared within relative 1e-9. Excel stops <c>RATE</c>
     /// once the answer is within 1e-7, and its <c>IRR</c> answers for the same cash flows move in the
     /// 13th digit with the guess, so the last digits are not a stable target (#915). 1e-9 covers the
-    /// largest gap observed (1.4e-10) and still fails on a wrong root.
+    /// largest gap observed (1.4e-10) and still fails on a wrong root. Excel stops <c>YIELD</c> up
+    /// to 1e-10 below the yield that gives the price: 9.97e-11 at the largest in 916 cases (#1167).
+    /// 1e-9 covers that for a yield of 0.1 or more. A case with a smaller yield can miss it, and
+    /// is then a known difference.
     /// </summary>
     private static readonly Dictionary<string, double> IterativeTolerance = new(StringComparer.Ordinal)
     {
         ["RATE"] = 1e-9,
         ["IRR"] = 1e-9,
         ["XIRR"] = 1e-9,
+        ["YIELD"] = 1e-9,
     };
 
     internal static double ToleranceFor(string function) => IterativeTolerance.GetValueOrDefault(function, DefaultTolerance);

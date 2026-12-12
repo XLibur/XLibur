@@ -317,7 +317,7 @@ internal static class Financial
     /// </summary>
     private const double FloorApproach = 1e-6;
 
-    private static bool TryNewtonRoot(Func<double, (double Value, double Derivative)> function, double guess, out double root,
+    internal static bool TryNewtonRoot(Func<double, (double Value, double Derivative)> function, double guess, out double root,
         double floor = double.NegativeInfinity)
     {
         const int maxIterations = 100;
