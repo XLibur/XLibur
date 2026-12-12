@@ -13,11 +13,13 @@ namespace XLibur.Excel.IO;
 /// </remarks>
 internal static partial class TableColumnName
 {
+    private const string EncodedLineBreak = "_x000a_";
+
     internal static string Encode(string name) =>
-        LineBreak().Replace(name.Replace("_x000a_", "_x005f_x000a_", StringComparison.Ordinal), "_x000a_");
+        LineBreak().Replace(name.Replace(EncodedLineBreak, "_x005f_x000a_", StringComparison.Ordinal), EncodedLineBreak);
 
     internal static string Decode(string name) =>
-        Escape().Replace(name, static m => m.Length == "_x000a_".Length ? "\n" : "_x000a_");
+        Escape().Replace(name, static m => m.Length == EncodedLineBreak.Length ? "\n" : EncodedLineBreak);
 
     [GeneratedRegex(@"\r\n|\r|\n")]
     private static partial Regex LineBreak();

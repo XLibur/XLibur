@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using XLibur.Excel;
 using XLibur.Tests.Utils;
 using Algorithm = XLibur.Excel.XLProtectionAlgorithm.Algorithm;
+using Protectable = XLibur.Excel.IXLProtectable<XLibur.Excel.IXLWorkbookProtection, XLibur.Excel.XLWorkbookProtectionElements>;
 using SaveOptions = XLibur.Excel.SaveOptions;
 
 namespace XLibur.Tests.Excel.Saving;
@@ -134,18 +135,18 @@ public class XLWorkbookTouchTests
             wb.Protect("password", Algorithm.SHA512, XLWorkbookProtectionElements.Windows),
         ["Unprotect()"] = wb => wb.Unprotect(),
         ["Unprotect(String)"] = wb => IgnoreWrongPassword(() => wb.Unprotect("password")),
-        ["IXLProtectable<>.get_Protection()"] = wb => _ = Protectable(wb).Protection,
+        ["IXLProtectable<>.get_Protection()"] = wb => _ = ((Protectable)wb).Protection,
         ["IXLProtectable<>.set_Protection(IXLWorkbookProtection)"] = wb =>
         {
             using var other = new XLWorkbook();
-            Protectable(wb).Protection = other.Protect();
+            ((Protectable)wb).Protection = other.Protect();
         },
         ["IXLProtectable<>.Protect(XLWorkbookProtectionElements)"] = wb =>
-            Protectable(wb).Protect(XLWorkbookProtectionElements.Windows),
+            ((Protectable)wb).Protect(XLWorkbookProtectionElements.Windows),
         ["IXLProtectable<>.Protect(Algorithm, XLWorkbookProtectionElements)"] = wb =>
-            Protectable(wb).Protect(Algorithm.SHA512, XLWorkbookProtectionElements.Windows),
+            ((Protectable)wb).Protect(Algorithm.SHA512, XLWorkbookProtectionElements.Windows),
         ["IXLProtectable<>.Protect(String, Algorithm, XLWorkbookProtectionElements)"] = wb =>
-            Protectable(wb).Protect("password", Algorithm.SHA512, XLWorkbookProtectionElements.Windows),
+            ((Protectable)wb).Protect("password", Algorithm.SHA512, XLWorkbookProtectionElements.Windows),
         ["IXLProtectable.Protect(Algorithm)"] = wb => ((IXLProtectable)wb).Protect(Algorithm.SHA512),
         ["IXLProtectable.Protect(String, Algorithm)"] = wb => ((IXLProtectable)wb).Protect("password", Algorithm.SHA512),
         ["IXLProtectable.Unprotect()"] = wb => ((IXLProtectable)wb).Unprotect(),
@@ -268,8 +269,6 @@ public class XLWorkbookTouchTests
         table.Rows.Add(1);
         return table;
     }
-
-    private static IXLProtectable<IXLWorkbookProtection, XLWorkbookProtectionElements> Protectable(XLWorkbook wb) => wb;
 
     private static void ToFile(Action<string> save)
     {
