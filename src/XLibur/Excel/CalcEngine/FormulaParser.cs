@@ -154,30 +154,7 @@ internal sealed class FormulaParser
 
         Span<char> truncated = text.Length <= 64 ? stackalloc char[text.Length] : new char[text.Length];
         text.CopyTo(truncated);
-
-        var significant = 0;
-        var changed = false;
-        for (var i = 0; i < truncated.Length; i++)
-        {
-            var c = truncated[i];
-            if (c is 'e' or 'E')
-                break;
-
-            if (c is < '0' or > '9')
-                continue;
-
-            if (significant == 0 && c == '0')
-                continue;
-
-            significant++;
-            if (significant > MaxSignificantDigits && c != '0')
-            {
-                truncated[i] = '0';
-                changed = true;
-            }
-        }
-
-        if (!changed)
+        if (!ZeroDigitsPastSignificant(truncated))
             return value;
 
         // Only text that reads as the parser's value is the literal; anything else keeps the value.
@@ -188,6 +165,33 @@ internal sealed class FormulaParser
             return value;
 
         return result;
+    }
+
+    /// <summary>
+    /// Sets each mantissa digit after the 15th significant one to 0. Is any digit changed?
+    /// </summary>
+    private static bool ZeroDigitsPastSignificant(Span<char> number)
+    {
+        var significant = 0;
+        var changed = false;
+        for (var i = 0; i < number.Length; i++)
+        {
+            var c = number[i];
+            if (c is 'e' or 'E')
+                break;
+
+            if (c is < '0' or > '9' || (significant == 0 && c == '0'))
+                continue;
+
+            significant++;
+            if (significant > MaxSignificantDigits && c != '0')
+            {
+                number[i] = '0';
+                changed = true;
+            }
+        }
+
+        return changed;
     }
 
     private const int MaxSignificantDigits = 15;

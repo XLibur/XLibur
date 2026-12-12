@@ -61,6 +61,28 @@ internal static class PartDepthGuard
     internal static void Check(Stream xml, string partName) => DepthScanner.Check(xml, partName);
 
     /// <summary>
+    /// Checks the whole of <paramref name="part"/> now, whichever way its package was opened.
+    /// </summary>
+    internal static void Check(OpenXmlPart part)
+    {
+        using var stream = OpenRead(part);
+        if (stream is DepthCheckedStream guarded)
+        {
+            guarded.CheckNow();
+        }
+        else if (stream.CanSeek)
+        {
+            if (stream.Length >= ShortestDeepPart)
+                Check(stream, part.Uri.OriginalString);
+        }
+        else if (!EndsBeforeItCanBeDeep(stream))
+        {
+            using var again = OpenRead(part);
+            Check(again, part.Uri.OriginalString);
+        }
+    }
+
+    /// <summary>
     /// What <see cref="Check(Stream, string)"/> does, with an <see cref="XmlReader"/>, which reads
     /// every encoding a part can be in.
     /// </summary>
@@ -83,28 +105,6 @@ internal static class PartDepthGuard
         catch (XmlException)
         {
             // Not this check's error to report.
-        }
-    }
-
-    /// <summary>
-    /// Checks the whole of <paramref name="part"/> now, whichever way its package was opened.
-    /// </summary>
-    internal static void Check(OpenXmlPart part)
-    {
-        using var stream = OpenRead(part);
-        if (stream is DepthCheckedStream guarded)
-        {
-            guarded.CheckNow();
-        }
-        else if (stream.CanSeek)
-        {
-            if (stream.Length >= ShortestDeepPart)
-                Check(stream, part.Uri.OriginalString);
-        }
-        else if (!EndsBeforeItCanBeDeep(stream))
-        {
-            using var again = OpenRead(part);
-            Check(again, part.Uri.OriginalString);
         }
     }
 

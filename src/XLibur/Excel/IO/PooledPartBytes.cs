@@ -39,8 +39,7 @@ internal sealed class PooledPartBytes
     /// <summary>Takes a reference for a holder that reads the first <paramref name="length"/> bytes.</summary>
     internal IKeptPart Share(int length)
     {
-        if (Interlocked.Increment(ref _references) <= 1)
-            throw new ObjectDisposedException(nameof(PooledPartBytes));
+        ObjectDisposedException.ThrowIf(Interlocked.Increment(ref _references) <= 1, this);
 
         return new Lease(this, length);
     }

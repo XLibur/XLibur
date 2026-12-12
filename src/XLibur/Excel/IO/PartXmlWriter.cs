@@ -24,20 +24,6 @@ internal static class PartXmlWriter
         Create(part.GetStream(FileMode.Create), closeOutput: true);
 
     /// <summary>
-    /// Writes <paramref name="root"/> as the content of <paramref name="part"/>. The SDK would save it
-    /// with a writer of its own, whose line breaks in text follow the OS (#1156).
-    /// </summary>
-    internal static void Save(OpenXmlPart part, OpenXmlPartRootElement root)
-    {
-        // A root still loaded would be saved again by the SDK over what is written here.
-        if (part.IsRootElementLoaded)
-            part.UnloadRootElement();
-
-        using var xml = Create(part);
-        root.WriteTo(xml);
-    }
-
-    /// <summary>
     /// A writer over an arbitrary stream, such as a zip entry or an in-memory buffer.
     /// </summary>
     /// <param name="stream">The stream to write to.</param>
@@ -58,4 +44,18 @@ internal static class PartXmlWriter
             // line break of any kind loads as LF, as it does from a part Excel wrote.
             NewLineChars = "\r\n",
         });
+
+    /// <summary>
+    /// Writes <paramref name="root"/> as the content of <paramref name="part"/>. The SDK would save it
+    /// with a writer of its own, whose line breaks in text follow the OS (#1156).
+    /// </summary>
+    internal static void Save(OpenXmlPart part, OpenXmlPartRootElement root)
+    {
+        // A root still loaded would be saved again by the SDK over what is written here.
+        if (part.IsRootElementLoaded)
+            part.UnloadRootElement();
+
+        using var xml = Create(part);
+        root.WriteTo(xml);
+    }
 }
