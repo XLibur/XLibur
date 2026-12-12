@@ -43,7 +43,7 @@
 
     <ItemGroup>
         <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="All" />
-        <PackageReference Include="PinataLabs.Typography" Version="0.1.0" />
+        <PackageReference Include="PinataLabs.Typography" Version="1.0.1" />
     </ItemGroup>
 
 </Project>
