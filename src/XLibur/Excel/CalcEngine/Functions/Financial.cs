@@ -13,6 +13,7 @@ internal static class Financial
         // The day-count-basis bond family (ACCRINT, ACCRINTM, COUP*, DURATION, MDURATION, ODD*,
         // PRICE*, YIELD*, AMORDEGRC, AMORLINC) needs a full 30/360 & actual/actual coupon-period
         // engine and is deliberately left out — see spec 07, "wave A2".
+        ce.RegisterFunction("ACCRINTM", 4, 5, AccrIntMWithDefaultPar, FunctionFlags.Scalar); // Returns the accrued interest for a security that pays interest at maturity
         ce.RegisterFunction("CUMIPMT", 6, 6, Adapt(CumIpmt), FunctionFlags.Scalar); // Returns the cumulative interest paid between two periods
         ce.RegisterFunction("CUMPRINC", 6, 6, Adapt(CumPrinc), FunctionFlags.Scalar); // Returns the cumulative principal paid on a loan between two periods
         ce.RegisterFunction("DB", 4, 5, AdaptLastOptional(Db, 12), FunctionFlags.Scalar); // Returns the depreciation of an asset for a specified period by using the fixed-declining balance method
@@ -34,6 +35,8 @@ internal static class Financial
         ce.RegisterFunction("PDURATION", 3, 3, Adapt(PDuration), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the number of periods required by an investment to reach a specified value
         ce.RegisterFunction("PMT", 3, 5, AdaptLastTwoOptional(Pmt, 0, 0), FunctionFlags.Scalar); // Returns the periodic payment for an annuity
         ce.RegisterFunction("PPMT", 4, 6, AdaptLastTwoOptional(Ppmt, 0, 0), FunctionFlags.Scalar); // Returns the payment on the principal for an investment for a given period
+        ce.RegisterFunction("PRICEDISC", 4, 5, AdaptLastOptional(PriceDisc, 0), FunctionFlags.Scalar); // Returns the price per $100 face value of a discounted security
+        ce.RegisterFunction("PRICEMAT", 5, 6, AdaptLastOptional(PriceMat, 0), FunctionFlags.Scalar); // Returns the price per $100 face value of a security that pays interest at maturity
         ce.RegisterFunction("PV", 3, 5, AdaptLastTwoOptional(Pv, 0, 0), FunctionFlags.Scalar); // Returns the present value of an investment
         ce.RegisterFunction("RATE", 3, 6, Rate, FunctionFlags.Scalar); // Returns the interest rate per period of an annuity
         ce.RegisterFunction("RECEIVED", 4, 5, AdaptLastOptional(Received, 0), FunctionFlags.Scalar); // Returns the amount received at maturity for a fully invested security
@@ -46,6 +49,8 @@ internal static class Financial
         ce.RegisterFunction("VDB", 5, 7, AdaptLastTwoOptional(Vdb, 2, false), FunctionFlags.Scalar); // Returns the depreciation of an asset for a specified or partial period by using a declining balance method
         ce.RegisterFunction("XIRR", 2, 3, XIrr, FunctionFlags.Range, AllowRange.Only, 0, 1); // Returns the internal rate of return for a schedule of cash flows that is not necessarily periodic
         ce.RegisterFunction("XNPV", 3, 3, XNpv, FunctionFlags.Range, AllowRange.Only, 1, 2); // Returns the net present value for a schedule of cash flows that is not necessarily periodic
+        ce.RegisterFunction("YIELDDISC", 4, 5, AdaptLastOptional(YieldDisc, 0), FunctionFlags.Scalar); // Returns the annual yield for a discounted security
+        ce.RegisterFunction("YIELDMAT", 5, 6, AdaptLastOptional(YieldMat, 0), FunctionFlags.Scalar); // Returns the annual yield of a security that pays interest at maturity
     }
 
     private static AnyValue Fv(double rate, double numberOfPayments, double pmt, double presentValue, double type)
@@ -930,6 +935,119 @@ internal static class Financial
         return investment / divisor;
     }
 
+    /// <summary>Price per 100 of a discounted security: <c>redemption − discount × redemption × yearFraction</c>.</summary>
+    private static ScalarValue PriceDisc(CalcContext ctx, double settlement, double maturity, double discount, double redemption, double basis)
+    {
+        if (discount <= 0 || redemption <= 0)
+            return XLError.NumberInvalid;
+        if (!TrySecurityYearFraction(ctx, settlement, maturity, basis, out var yearFraction, out var error))
+            return error;
+
+        return redemption - discount * redemption * yearFraction;
+    }
+
+    /// <summary>Yield of a discounted security: <c>(redemption − price) / price / yearFraction</c>.</summary>
+    private static ScalarValue YieldDisc(CalcContext ctx, double settlement, double maturity, double price, double redemption, double basis)
+    {
+        if (price <= 0 || redemption <= 0)
+            return XLError.NumberInvalid;
+        if (!TrySecurityYearFraction(ctx, settlement, maturity, basis, out var yearFraction, out var error))
+            return error;
+
+        return (redemption - price) / price / yearFraction;
+    }
+
+    /// <summary>
+    /// Price per 100 of a security paying interest at maturity:
+    /// <c>(100 + issueToMaturity × rate × 100) / (1 + settlementToMaturity × yield) − issueToSettlement × rate × 100</c>.
+    /// </summary>
+    private static ScalarValue PriceMat(CalcContext ctx, double settlement, double maturity, double issue, double rate, double yield, double basis)
+    {
+        if (rate < 0 || yield < 0)
+            return XLError.NumberInvalid;
+        if (!MaturityYearFractions.TryCreate(ctx, settlement, maturity, issue, basis, out var years, out var error))
+            return error;
+
+        return (100 + years.IssueToMaturity * rate * 100) / (1 + years.SettlementToMaturity * yield) - years.IssueToSettlement * rate * 100;
+    }
+
+    /// <summary>
+    /// Yield of a security paying interest at maturity:
+    /// <c>((1 + issueToMaturity × rate) − (price / 100 + issueToSettlement × rate)) / (price / 100 + issueToSettlement × rate) / settlementToMaturity</c>.
+    /// </summary>
+    private static ScalarValue YieldMat(CalcContext ctx, double settlement, double maturity, double issue, double rate, double price, double basis)
+    {
+        if (rate < 0 || price <= 0)
+            return XLError.NumberInvalid;
+        if (!MaturityYearFractions.TryCreate(ctx, settlement, maturity, issue, basis, out var years, out var error))
+            return error;
+
+        var paid = price / 100 + years.IssueToSettlement * rate;
+        return (1 + years.IssueToMaturity * rate - paid) / paid / years.SettlementToMaturity;
+    }
+
+    private static readonly CalcEngineFunction AccrIntMAdapted = AdaptLastOptional(AccrIntM, 0);
+
+    private static AnyValue AccrIntMWithDefaultPar(CalcContext ctx, Span<AnyValue> args)
+    {
+        // Excel reads an empty par, as in ACCRINTM(i,s,r,), as 1000, but a written 0 stays #NUM!.
+        if (Functions.ArgumentsExtensions.IsOmitted(args, 3))
+            args[3] = 1000;
+
+        return AccrIntMAdapted(ctx, args);
+    }
+
+    /// <summary>Interest accrued by a maturity-paying security: <c>par × rate × yearFraction</c>, with an issue date equal to settlement accruing nothing.</summary>
+    private static ScalarValue AccrIntM(CalcContext ctx, double issue, double settlement, double rate, double par, double basis)
+    {
+        if (rate <= 0 || par <= 0)
+            return XLError.NumberInvalid;
+        if (Math.Truncate(issue) > Math.Truncate(settlement))
+            return XLError.NumberInvalid;
+        if (!TryYearFraction(ctx, issue, settlement, basis, out var yearFraction, out var error))
+            return error;
+
+        return par * rate * yearFraction;
+    }
+
+    /// <summary>
+    /// Year fractions of issue to maturity, settlement to maturity and issue to settlement, as PRICEMAT and
+    /// YIELDMAT count them. Excel measures settlement to maturity as the difference of the other two, so
+    /// 30/360 end-of-month rules never apply to it, and basis 1 divides all three by the year length of
+    /// issue to settlement, not by a length of its own for each pair.
+    /// </summary>
+    private readonly record struct MaturityYearFractions(double IssueToMaturity, double SettlementToMaturity, double IssueToSettlement)
+    {
+        public static bool TryCreate(CalcContext ctx, double settlement, double maturity, double issue, double basis,
+            out MaturityYearFractions years, out XLError error)
+        {
+            years = default;
+            error = XLError.NumberInvalid;
+
+            var issueDate = Math.Truncate(issue);
+            var settlementDate = Math.Truncate(settlement);
+            var maturityDate = Math.Truncate(maturity);
+            if (issueDate >= settlementDate || settlementDate >= maturityDate)
+                return false;
+
+            if (!TryYearFraction(ctx, issue, settlement, basis, out var issueToSettlement, out error))
+                return false;
+
+            if (Math.Truncate(basis) == 1)
+            {
+                var perDay = issueToSettlement / (settlementDate - issueDate);
+                years = new(perDay * (maturityDate - issueDate), perDay * (maturityDate - settlementDate), issueToSettlement);
+                return true;
+            }
+
+            if (!TryYearFraction(ctx, issue, maturity, basis, out var issueToMaturity, out error))
+                return false;
+
+            years = new(issueToMaturity, issueToMaturity - issueToSettlement, issueToSettlement);
+            return true;
+        }
+    }
+
     /// <summary>
     /// Days between settlement and maturity over days in a year, for one of Excel's five day-count
     /// bases. Shares YEARFRAC's implementation, so basis 1 uses YEARFRAC's average-year-length rule.
@@ -942,18 +1060,35 @@ internal static class Financial
         if (Math.Truncate(settlement) >= Math.Truncate(maturity))
             return false;
 
-        var fraction = Functions.DateAndTime.YearFrac(ctx, settlement, maturity, basis);
+        if (!TryYearFraction(ctx, settlement, maturity, basis, out yearFraction, out error))
+            return false;
+
+        if (yearFraction <= 0)
+        {
+            error = XLError.NumberInvalid;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryYearFraction(CalcContext ctx, double start, double end, double basis, out double yearFraction, out XLError error)
+    {
+        yearFraction = 0;
+        error = default;
+
+        var fraction = Functions.DateAndTime.YearFrac(ctx, start, end, basis);
         if (fraction.TryPickError(out var yearFracError))
         {
             error = yearFracError;
             return false;
         }
 
-        if (!fraction.TryPickNumber(out yearFraction) || yearFraction <= 0)
-            return false;
+        if (fraction.TryPickNumber(out yearFraction))
+            return true;
 
-        error = default;
-        return true;
+        error = XLError.NumberInvalid;
+        return false;
     }
 
     #endregion

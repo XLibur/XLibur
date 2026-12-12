@@ -1171,6 +1171,39 @@ internal static class SignatureAdapter
         };
     }
 
+    public static CalcEngineFunction AdaptLastOptional(Func<CalcContext, double, double, double, double, double, double, ScalarValue> f, double lastDefault)
+    {
+        return (ctx, args) =>
+        {
+            var arg0Converted = ToNumber(args[0], ctx);
+            if (!arg0Converted.TryPickT0(out var arg0, out var err0))
+                return err0;
+
+            var arg1Converted = ToNumber(args[1], ctx);
+            if (!arg1Converted.TryPickT0(out var arg1, out var err1))
+                return err1;
+
+            var arg2Converted = ToNumber(args[2], ctx);
+            if (!arg2Converted.TryPickT0(out var arg2, out var err2))
+                return err2;
+
+            var arg3Converted = ToNumber(args[3], ctx);
+            if (!arg3Converted.TryPickT0(out var arg3, out var err3))
+                return err3;
+
+            var arg4Converted = ToNumber(args[4], ctx);
+            if (!arg4Converted.TryPickT0(out var arg4, out var err4))
+                return err4;
+
+            if (!ToOptionalNumber(args, 5, lastDefault, ctx).TryPickT0(out var arg5, out var err5))
+                return err5;
+
+#pragma warning disable S2234
+            return f(ctx, arg0, arg1, arg2, arg3, arg4, arg5).ToAnyValue();
+#pragma warning restore S2234
+        };
+    }
+
     public static CalcEngineFunction Adapt(Func<CalcContext, double, double, double, double, bool, ScalarValue> f)
     {
         return (ctx, args) =>
