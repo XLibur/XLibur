@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Reflection;
 using System.Text;
 using System.Threading;
 using System.Threading.Tasks;
@@ -414,6 +415,98 @@ public class DeferredCellsTests
         lease.Release();
         await Assert.That(owner.Capacity).IsEqualTo(0);
         await Assert.That(() => owner.Share(4)).Throws<ObjectDisposedException>();
+    }
+
+    [Test]
+    public async Task A_drop_on_the_reading_thread_releases_the_bytes_once_after_the_read()
+    {
+        using var wb = Load(PlainWorkbook());
+        var cells = Sheet(wb, "Data").Internals.CellsCollection;
+        var pending = (PendingSheetData)typeof(XLCellsCollection)
+            .GetField("_pending", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(cells)!;
+        var partField = typeof(PendingSheetData).GetField("_part", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        var part = new DroppingPart((IKeptPart)partField.GetValue(pending)!, pending);
+        partField.SetValue(pending, part);
+
+        await Assert.That(wb.Worksheet("Data").Cell("B3").GetValue<double>()).IsEqualTo(2.5);
+
+        await Assert.That(part.Releases).IsEqualTo(1);
+        await Assert.That(part.ReleasedDuringRead).IsFalse();
+    }
+
+    private sealed class DroppingPart(IKeptPart inner, PendingSheetData pending) : IKeptPart
+    {
+        internal int Releases { get; private set; }
+        internal bool ReleasedDuringRead { get; private set; }
+        private bool _reading;
+
+        public int HeldBytes => inner.HeldBytes;
+
+        public Stream OpenRead()
+        {
+            _reading = true;
+            return new DroppingStream(inner.OpenRead(), pending, () => _reading = false);
+        }
+
+        public void Release()
+        {
+            Releases++;
+            ReleasedDuringRead |= _reading;
+            inner.Release();
+        }
+    }
+
+    private sealed class DroppingStream(Stream inner, PendingSheetData pending, Action closed) : Stream
+    {
+        private bool _dropped;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+
+        public override long Position
+        {
+            get => throw new NotSupportedException();
+            set => throw new NotSupportedException();
+        }
+
+        public override int Read(byte[] buffer, int offset, int count)
+        {
+            DropOnce();
+            return inner.Read(buffer, offset, count);
+        }
+
+        public override int Read(Span<byte> buffer)
+        {
+            DropOnce();
+            return inner.Read(buffer);
+        }
+
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                inner.Dispose();
+                closed();
+            }
+
+            base.Dispose(disposing);
+        }
+
+        private void DropOnce()
+        {
+            if (_dropped)
+                return;
+
+            _dropped = true;
+            pending.Drop();
+        }
     }
 
     private const int LargeRows = 4000;
