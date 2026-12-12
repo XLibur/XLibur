@@ -61,6 +61,7 @@ internal static class Distributions
         ce.RegisterFunction("GAMMAINV", 3, 3, Adapt(GammaInv), FunctionFlags.Scalar);
         ce.RegisterFunction("GAMMALN", 1, 1, Adapt(GammaLn), FunctionFlags.Scalar); // Natural logarithm of the gamma function
         ce.RegisterFunction("GAMMALN.PRECISE", 1, 1, Adapt(GammaLn), FunctionFlags.Scalar | FunctionFlags.Future);
+        ce.RegisterFunction("GAUSS", 1, 1, Adapt(Gauss), FunctionFlags.Scalar | FunctionFlags.Future); // Standard normal cumulative distribution, less 0.5
         ce.RegisterFunction("HYPGEOM.DIST", 5, 5, Adapt(HypGeomDist), FunctionFlags.Scalar | FunctionFlags.Future); // Hypergeometric distribution
         ce.RegisterFunction("HYPGEOMDIST", 4, 4, Adapt(HypGeomDistLegacy), FunctionFlags.Scalar);
         ce.RegisterFunction("LOGINV", 3, 3, Adapt(LogNormInv), FunctionFlags.Scalar);
@@ -77,6 +78,7 @@ internal static class Distributions
         ce.RegisterFunction("NORMINV", 3, 3, Adapt(NormInv), FunctionFlags.Scalar);
         ce.RegisterFunction("NORMSDIST", 1, 1, Adapt(NormSDistLegacy), FunctionFlags.Scalar);
         ce.RegisterFunction("NORMSINV", 1, 1, Adapt(NormSInv), FunctionFlags.Scalar);
+        ce.RegisterFunction("PHI", 1, 1, Adapt(Phi), FunctionFlags.Scalar | FunctionFlags.Future); // Density of the standard normal distribution
         ce.RegisterFunction("POISSON", 3, 3, AdaptLastOptional(PoissonDist, true), FunctionFlags.Scalar);
         ce.RegisterFunction("POISSON.DIST", 3, 3, AdaptLastOptional(PoissonDist, true), FunctionFlags.Scalar | FunctionFlags.Future); // Poisson distribution
         ce.RegisterFunction("T.DIST", 3, 3, AdaptLastOptional(TDist, true), FunctionFlags.Scalar | FunctionFlags.Future); // Left-tailed Student's t-distribution
@@ -109,6 +111,11 @@ internal static class Distributions
 
         return mean + standardDeviation * XLMath.NormalSInv(probability);
     }
+
+    private static ScalarValue Phi(CalcContext ctx, double x) => XLMath.NormalSPdf(x);
+
+    // Not NORM.S.DIST(z) - 0.5, which cancels to zero for z near zero.
+    private static ScalarValue Gauss(CalcContext ctx, double z) => 0.5 * XLMath.Erf(z / Math.Sqrt(2));
 
     private static ScalarValue NormSDist(CalcContext ctx, double z, bool cumulative)
         => cumulative ? XLMath.NormalSDist(z) : XLMath.NormalSPdf(z);

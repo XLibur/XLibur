@@ -110,7 +110,7 @@ public static class XLMath
         // Don't use recursion, malicious input could exhaust stack.
         // Don't calculate directly from factorials, could overflow.
         double result = 1;
-        for (var i = 1; i <= k; i++, n--)
+        for (var i = 1; i <= k && double.IsFinite(result); i++, n--)
         {
             result *= n;
             result /= i;
