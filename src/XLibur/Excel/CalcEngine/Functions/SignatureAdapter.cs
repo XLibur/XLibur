@@ -1173,7 +1173,7 @@ internal static class SignatureAdapter
             if (!ToOptionalNumber(args, 5, lastDefault, ctx).TryPickT0(out var arg5, out var err5))
                 return err5;
 
-#pragma warning disable S2234 // Adapter forwards positionally; the delegate names its own parameters
+#pragma warning disable S2234
             return f(ctx, arg0, arg1, arg2, arg3, arg4, arg5).ToAnyValue();
 #pragma warning restore S2234
         };
