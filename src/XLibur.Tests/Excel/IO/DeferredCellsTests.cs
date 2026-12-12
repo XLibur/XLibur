@@ -311,7 +311,128 @@ public class DeferredCellsTests
         await Assert.That(Catch(wb.Dispose)).IsNull();
     }
 
+    [Test]
+    public async Task A_pooled_part_buffer_kept_by_a_waiting_sheet_is_not_reused_while_the_sheet_waits()
+    {
+        var packageA = MarkedWorkbook(1);
+        var packageB = MarkedWorkbook(2);
+
+        using var first = Load(packageA);
+        using var second = Load(packageB);
+        Load(MarkedWorkbook(3)).Dispose();
+        Load(MarkedWorkbook(4)).Dispose();
+
+        await Assert.That(Sheet(first, "Data").Internals.CellsCollection.IsPending).IsTrue();
+        await Assert.That(Sheet(second, "Data").Internals.CellsCollection.IsPending).IsTrue();
+        await Assert.That(first.Worksheet("Data").Cell("B3").GetValue<double>()).IsEqualTo(1.5);
+        await Assert.That(second.Worksheet("Data").Cell("B3").GetValue<double>()).IsEqualTo(2.5);
+        await Assert.That(first.Worksheet("Data").Cell("A2").GetText()).IsEqualTo("mark 1");
+        await Assert.That(second.Worksheet("Data").Cell("A2").GetText()).IsEqualTo("mark 2");
+    }
+
+    [Test]
+    public async Task The_same_bytes_loaded_twice_keep_separate_pending_sheets()
+    {
+        var package = MarkedWorkbook(7);
+
+        using var first = Load(package);
+        using var second = Load(package);
+        Load(MarkedWorkbook(8)).Dispose();
+
+        await Assert.That(second.Worksheet("Data").Cell("A2").GetText()).IsEqualTo("mark 7");
+        await Assert.That(first.Worksheet("Data").Cell("A2").GetText()).IsEqualTo("mark 7");
+        await Assert.That(first.Worksheet("Data").Cell("B3").GetValue<double>()).IsEqualTo(7.5);
+        await Assert.That(second.Worksheet("Data").Cell("B3").GetValue<double>()).IsEqualTo(7.5);
+    }
+
+    [Test]
+    public async Task A_workbook_disposed_unread_does_not_hand_its_buffer_to_a_pending_sheet_of_another()
+    {
+        var kept = Load(MarkedWorkbook(5));
+        Load(MarkedWorkbook(6)).Dispose();
+        kept.Dispose();
+        Load(MarkedWorkbook(9)).Dispose();
+
+        using var later = Load(MarkedWorkbook(10));
+        Load(MarkedWorkbook(11)).Dispose();
+
+        await Assert.That(later.Worksheet("Data").Cell("A2").GetText()).IsEqualTo("mark 10");
+        await Assert.That(later.Worksheet("Data").Cell("B3").GetValue<double>()).IsEqualTo(10.5);
+    }
+
+    [Test]
+    public async Task A_sheet_with_elements_after_its_cells_still_reads_its_own_bytes()
+    {
+        using var source = new XLWorkbook();
+        var ws = source.AddWorksheet("Data");
+        ws.Cell("A1").Value = "head";
+        ws.Cell("B2").Value = 42;
+        ws.Range("D1:E2").Merge();
+        ws.Cell("G1").Value = "link";
+        ws.Cell("G1").SetHyperlink(new XLHyperlink("https://example.com/"));
+        ws.Range("A1:B2").SetAutoFilter();
+        ws.Range("B2:B9").AddConditionalFormat().WhenGreaterThan(1).Fill.SetBackgroundColor(XLColor.Red);
+        ws.Range("B2:B9").CreateDataValidation().WholeNumber.Between(0, 100);
+        ws.Row(5).Height = 30;
+        var package = Save(source);
+
+        using var wb = Load(package);
+        Load(MarkedWorkbook(3)).Dispose();
+        await Assert.That(Sheet(wb, "Data").Internals.CellsCollection.IsPending).IsTrue().Because("the elements after the cells read none of them");
+
+        await Assert.That(wb.Worksheet("Data").Cell("A1").GetText()).IsEqualTo("head");
+        await Assert.That(wb.Worksheet("Data").Cell("B2").GetValue<double>()).IsEqualTo(42);
+        await Assert.That(wb.Worksheet("Data").Cell("G1").GetText()).IsEqualTo("link");
+    }
+
+    [Test]
+    public async Task A_part_over_the_large_object_size_is_still_deferred_and_reads_correctly()
+    {
+        var package = LargeWorkbook();
+        await Assert.That(SheetPartLength(package)).IsGreaterThan(85_000);
+
+        using var wb = Load(package);
+        Load(LargeWorkbook()).Dispose();
+
+        await Assert.That(Sheet(wb, "Data").Internals.CellsCollection.IsPending).IsTrue();
+        await Assert.That(wb.Worksheet("Data").Cell(LargeRows, 1).GetValue<double>()).IsEqualTo(LargeRows);
+        await Assert.That(wb.Worksheet("Data").Cell(1, 1).GetValue<double>()).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_pooled_part_stays_readable_until_its_last_holder_lets_go()
+    {
+        var array = System.Buffers.ArrayPool<byte>.Shared.Rent(1000);
+        "<a/>"u8.CopyTo(array);
+        var owner = new PooledPartBytes(array, 4);
+        var lease = owner.Share(4);
+
+        owner.Release();
+        using (var stream = lease.OpenRead())
+            await Assert.That(new StreamReader(stream).ReadToEnd()).IsEqualTo("<a/>");
+
+        lease.Release();
+        await Assert.That(owner.Capacity).IsEqualTo(0);
+        await Assert.That(() => owner.Share(4)).Throws<ObjectDisposedException>();
+    }
+
     private const int LargeRows = 4000;
+
+    private static byte[] MarkedWorkbook(int mark)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Data");
+        ws.Cell("A1").Value = "one";
+        ws.Cell("A2").Value = $"mark {mark}";
+        ws.Cell("B3").Value = mark + 0.5;
+        return Save(wb);
+    }
+
+    private static long SheetPartLength(byte[] package)
+    {
+        using var zip = new ZipArchive(new MemoryStream(package));
+        return zip.Entries.Single(entry => entry.FullName == "xl/worksheets/sheet1.xml").Length;
+    }
 
     private static Exception? Catch(Action action)
     {

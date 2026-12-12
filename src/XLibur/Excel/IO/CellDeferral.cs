@@ -90,12 +90,15 @@ internal sealed class CellDeferral
 
         // Up to the end of <sheetData>: the root's start tag declares the namespaces the cells
         // are read in, and nothing after the cells is read again.
-        var retained = sheetData.End;
-        if (_retainedBytes + retained > MaxRetainedBytes)
+        var kept = part.Keep(sheetData.End);
+        if (_retainedBytes + kept.HeldBytes > MaxRetainedBytes)
+        {
+            kept.Release();
             return null;
+        }
 
-        _retainedBytes += retained;
-        return new PendingSheetData(this, ByteSegments.CopyOf(part.Xml[..retained]), sheetData.Prefix, inherited);
+        _retainedBytes += kept.HeldBytes;
+        return new PendingSheetData(this, kept, sheetData.Prefix, inherited);
     }
 
     /// <summary>A waiting sheet was read or dropped, and no longer keeps its bytes.</summary>
