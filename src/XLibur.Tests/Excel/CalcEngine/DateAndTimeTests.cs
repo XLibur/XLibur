@@ -1,5 +1,6 @@
 using XLibur.Excel;
 using System;
+using System.IO;
 using XLibur.Extensions;
 using System.Threading.Tasks;
 
@@ -1031,5 +1032,31 @@ public class DateAndTimeTests
     {
         await Assert.That(XLWorkbook.EvaluateExpr("YEARFRAC(0,10,-0.1)")).IsEqualTo(XLError.NumberInvalid);
         await Assert.That(XLWorkbook.EvaluateExpr("YEARFRAC(0,10,5)")).IsEqualTo(XLError.NumberInvalid);
+    }
+
+    [Test]
+    public async Task Loaded_date_cell_holding_serial_60_reads_as_1900_02_29_in_formulas()
+    {
+        using var stream = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Cell("A1").Value = 60;
+            ws.Cell("A1").Style.NumberFormat.Format = "yyyy-mm-dd";
+            ws.Cell("B1").FormulaA1 = "A1+0";
+            ws.Cell("C1").FormulaA1 = "DAY(A1)";
+            ws.Cell("D1").FormulaA1 = "MONTH(A1)";
+            wb.SaveAs(stream);
+        }
+
+        using var loaded = new XLWorkbook(stream);
+        var sheet = loaded.Worksheet(1);
+        loaded.RecalculateAllFormulas();
+
+        await Assert.That(sheet.Cell("A1").Value.Type).IsEqualTo(XLDataType.DateTime);
+        await Assert.That(sheet.Cell("A1").Value.GetUnifiedNumber()).IsEqualTo(60);
+        await Assert.That(sheet.Cell("B1").Value.GetUnifiedNumber()).IsEqualTo(60);
+        await Assert.That(sheet.Cell("C1").Value).IsEqualTo(29);
+        await Assert.That(sheet.Cell("D1").Value).IsEqualTo(2);
     }
 }
