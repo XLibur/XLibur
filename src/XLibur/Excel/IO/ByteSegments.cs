@@ -12,8 +12,11 @@ namespace XLibur.Excel.IO;
 /// bytes. Allocating a large object brings on full collections: a load that kept the 326 KB part of
 /// an 8,000-cell sheet in one array took 1.18 ms, and 0.74 ms without the array.
 /// </remarks>
-internal sealed class ByteSegments
+internal sealed class ByteSegments : IKeptPart
 {
+    /// <summary>The size from which one array is a large object.</summary>
+    internal const int LargeObjectThreshold = 85_000;
+
     private const int SegmentLength = 64 * 1024;
 
     private readonly byte[][] _segments;
@@ -25,6 +28,12 @@ internal sealed class ByteSegments
     }
 
     internal int Length { get; }
+
+    public int HeldBytes => Length;
+
+    public void Release()
+    {
+    }
 
     internal static ByteSegments CopyOf(ReadOnlySpan<byte> bytes)
     {
@@ -38,7 +47,7 @@ internal sealed class ByteSegments
         return new ByteSegments(segments, bytes.Length);
     }
 
-    internal Stream OpenRead() => new Reader(_segments);
+    public Stream OpenRead() => new Reader(_segments);
 
     private sealed class Reader(byte[][] segments) : Stream
     {

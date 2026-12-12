@@ -33,13 +33,11 @@ internal sealed class WorksheetPartBuffer : IDisposable
     /// </summary>
     internal const int MaxBufferedLength = 16 * 1024 * 1024;
 
-    private byte[]? _buffer;
-    private readonly int _length;
+    private PooledPartBytes? _bytes;
 
-    private WorksheetPartBuffer(byte[] buffer, int length, SheetDataLocator.Location sheetData)
+    private WorksheetPartBuffer(PooledPartBytes bytes, SheetDataLocator.Location sheetData)
     {
-        _buffer = buffer;
-        _length = length;
+        _bytes = bytes;
         SheetData = sheetData;
     }
 
@@ -88,14 +86,27 @@ internal sealed class WorksheetPartBuffer : IDisposable
             return null;
         }
 
-        return new WorksheetPartBuffer(buffer, length, sheetData);
+        return new WorksheetPartBuffer(new PooledPartBytes(buffer, length), sheetData);
     }
 
     /// <summary>A read-only stream over the whole part.</summary>
-    internal MemoryStream OpenRead() => new(Buffer, 0, _length, writable: false);
+    internal MemoryStream OpenRead() => Bytes.OpenRead();
 
     /// <summary>The whole part.</summary>
-    internal ReadOnlySpan<byte> Xml => Buffer.AsSpan(0, _length);
+    internal ReadOnlySpan<byte> Xml => Bytes.Bytes;
+
+    /// <summary>
+    /// Keeps the first <paramref name="length"/> bytes of the part past this buffer's disposal.
+    /// </summary>
+    /// <remarks>
+    /// A small part shares the pooled array, so keeping it copies nothing. A pooled array of a size
+    /// that is a large object stays out of the pool for as long as it is kept, and the next load
+    /// would allocate a fresh one of that size, so a larger part is copied into segments instead.
+    /// </remarks>
+    internal IKeptPart Keep(int length) =>
+        Bytes.Capacity < ByteSegments.LargeObjectThreshold
+            ? Bytes.Share(length)
+            : ByteSegments.CopyOf(Xml[..length]);
 
     /// <summary>
     /// Is <paramref name="markup"/> what <see cref="CopyWithoutSheetData"/> would return? Compared
@@ -127,7 +138,7 @@ internal sealed class WorksheetPartBuffer : IDisposable
     /// </remarks>
     internal byte[] CopyWithoutSheetData()
     {
-        var xml = Buffer.AsSpan(0, _length);
+        var xml = Xml;
         if (SheetData.IsEmptyElement)
             return xml.ToArray();
 
@@ -148,12 +159,12 @@ internal sealed class WorksheetPartBuffer : IDisposable
 
     public void Dispose()
     {
-        if (_buffer is null)
+        if (_bytes is null)
             return;
 
-        ArrayPool<byte>.Shared.Return(_buffer);
-        _buffer = null;
+        _bytes.Release();
+        _bytes = null;
     }
 
-    private byte[] Buffer => _buffer ?? throw new ObjectDisposedException(nameof(WorksheetPartBuffer));
+    private PooledPartBytes Bytes => _bytes ?? throw new ObjectDisposedException(nameof(WorksheetPartBuffer));
 }
