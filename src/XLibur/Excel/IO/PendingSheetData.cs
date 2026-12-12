@@ -24,16 +24,16 @@ internal sealed class PendingSheetData
     private readonly InheritedStyles _inherited;
 
     /// <summary>
-    /// A copy of the part from its start to the end of <c>&lt;sheetData&gt;</c>: the package and the
-    /// stream it was read from are closed by the time it is read. Null once the sheet is read,
+    /// The part from its start to the end of <c>&lt;sheetData&gt;</c>, kept in memory: the package and
+    /// the stream it was read from are closed by the time it is read. Null once the sheet is read,
     /// failed or dropped.
     /// </summary>
-    private ByteSegments? _part;
+    private IKeptPart? _part;
 
     private Thread? _reader;
     private ExceptionDispatchInfo? _failure;
 
-    internal PendingSheetData(CellDeferral deferral, ByteSegments part, string prefix, InheritedStyles inherited)
+    internal PendingSheetData(CellDeferral deferral, IKeptPart part, string prefix, InheritedStyles inherited)
     {
         _deferral = deferral;
         _part = part;
@@ -95,10 +95,11 @@ internal sealed class PendingSheetData
             return;
 
         _part = null;
-        _deferral.Release(part.Length);
+        _deferral.Release(part.HeldBytes);
+        part.Release();
     }
 
-    private void ReadRows(ByteSegments part, XLWorksheet worksheet)
+    private void ReadRows(IKeptPart part, XLWorksheet worksheet)
     {
         using var stream = part.OpenRead();
         using var reader = WorksheetSheetDataReader.CreateReader(stream);
