@@ -29,6 +29,10 @@
 
 ## Unreleased
 
+### ⚡ Performance
+
+- **A sheet whose cells wait keeps the buffer the load inflated its part into, instead of a copy of the part.** The load used to copy the bytes a waiting sheet keeps out of its pooled buffer, which allocated the size of the sheet's cells again for every waiting sheet ([#1162](https://github.com/XLibur/XLibur/issues/1162)). The sheet now holds the pooled array until its cells are read or it is dropped, and the array goes back to the pool then. Opening a 27 KB template went from 1,781,308 to 1,710,255 bytes allocated, and opening it and refreshing a lookup column from 4,276,502 to 4,198,670 bytes (net10.0, allocation counted exactly). A pooled array is the part rounded up to the pool's size, so a small waiting sheet holds somewhat more than its cells did, and the 64 MB limit on what a workbook's waiting sheets keep counts the array. A part whose array would be a large object (85,000 bytes or more) is still copied, so a workbook left unread does not pin arrays the next load would otherwise reuse.
+
 ## v0.910.0 - 2026-12-11
 
 ### Added
