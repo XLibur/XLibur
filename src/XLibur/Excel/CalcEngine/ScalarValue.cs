@@ -100,7 +100,7 @@ internal readonly struct ScalarValue
             XLDataType.Number => cellValue.GetNumber(),
             XLDataType.Text => cellValue.GetText(),
             XLDataType.Error => cellValue.GetError(),
-            XLDataType.DateTime => cellValue.GetDateTime().ToSerialDateTime(),
+            XLDataType.DateTime => cellValue.GetUnifiedNumber(),
             XLDataType.TimeSpan => cellValue.GetTimeSpan().ToSerialDateTime(),
             _ => throw new InvalidOperationException()
         };
