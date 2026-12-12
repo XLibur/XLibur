@@ -56,14 +56,20 @@ internal static class PartDepthGuard
     /// Reads <paramref name="xml"/> to its end and throws <see cref="PartStructureException"/> when
     /// an element sits deeper than <see cref="MaxDepth"/>.
     /// </summary>
+    /// <param name="xml">The part, from its start. Left open.</param>
+    /// <param name="partName">The part as the package names it, such as <c>/xl/styles.xml</c>.</param>
+    internal static void Check(Stream xml, string partName) => DepthScanner.Check(xml, partName);
+
+    /// <summary>
+    /// What <see cref="Check(Stream, string)"/> does, with an <see cref="XmlReader"/>, which reads
+    /// every encoding a part can be in.
+    /// </summary>
     /// <remarks>
     /// Markup the reader refuses ends the check without an error. The reader is no stricter than
     /// the SDK's, so whoever reads the part next stops at the same place, with its own error, and
     /// everything up to there is checked. That is also what happens to a part that is not XML.
     /// </remarks>
-    /// <param name="xml">The part, from its start. Left open.</param>
-    /// <param name="partName">The part as the package names it, such as <c>/xl/styles.xml</c>.</param>
-    internal static void Check(Stream xml, string partName)
+    internal static void CheckWithReader(Stream xml, string partName)
     {
         using var reader = PartXmlReader.Create(xml);
         try
