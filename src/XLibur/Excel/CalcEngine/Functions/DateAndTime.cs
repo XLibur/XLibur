@@ -950,8 +950,8 @@ internal static class DateAndTime
     /// <summary>
     /// Days between two dates by YEARFRAC's US 30/360 rule, which is not the DAYS360 rule. A 31st
     /// start becomes the 30th, and a 31st end becomes the 30th only after a start on the 30th or
-    /// 31st. The last day of February counts as
-    /// the 30th for a start, and for an end that follows a start on the last day of February.
+    /// 31st. The last day of February counts as the 30th for a start, and for an end that follows
+    /// a start on the last day of February.
     /// February's last day follows the Gregorian calendar, so 1900-02-29 (serial 60) stays the 29th,
     /// where DAYS360 makes it the 30th. The coupon functions count with the same rule.
     /// </summary>
