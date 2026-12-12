@@ -965,10 +965,10 @@ internal static class Financial
     {
         if (rate < 0 || yield < 0)
             return XLError.NumberInvalid;
-        if (!TryMaturitySecurityYearFractions(ctx, settlement, maturity, issue, basis, out var issueToMaturity, out var settlementToMaturity, out var issueToSettlement, out var error))
+        if (!MaturityYearFractions.TryCreate(ctx, settlement, maturity, issue, basis, out var years, out var error))
             return error;
 
-        return (100 + issueToMaturity * rate * 100) / (1 + settlementToMaturity * yield) - issueToSettlement * rate * 100;
+        return (100 + years.IssueToMaturity * rate * 100) / (1 + years.SettlementToMaturity * yield) - years.IssueToSettlement * rate * 100;
     }
 
     /// <summary>
@@ -979,11 +979,11 @@ internal static class Financial
     {
         if (rate < 0 || price <= 0)
             return XLError.NumberInvalid;
-        if (!TryMaturitySecurityYearFractions(ctx, settlement, maturity, issue, basis, out var issueToMaturity, out var settlementToMaturity, out var issueToSettlement, out var error))
+        if (!MaturityYearFractions.TryCreate(ctx, settlement, maturity, issue, basis, out var years, out var error))
             return error;
 
-        var paid = price / 100 + issueToSettlement * rate;
-        return (1 + issueToMaturity * rate - paid) / paid / settlementToMaturity;
+        var paid = price / 100 + years.IssueToSettlement * rate;
+        return (1 + years.IssueToMaturity * rate - paid) / paid / years.SettlementToMaturity;
     }
 
     private static readonly CalcEngineFunction AccrIntMAdapted = AdaptLastOptional(AccrIntM, 0);
@@ -1016,34 +1016,36 @@ internal static class Financial
     /// 30/360 end-of-month rules never apply to it, and basis 1 divides all three by the year length of
     /// issue to settlement, not by a length of its own for each pair.
     /// </summary>
-    private static bool TryMaturitySecurityYearFractions(CalcContext ctx, double settlement, double maturity, double issue, double basis,
-        out double issueToMaturity, out double settlementToMaturity, out double issueToSettlement, out XLError error)
+    private readonly record struct MaturityYearFractions(double IssueToMaturity, double SettlementToMaturity, double IssueToSettlement)
     {
-        issueToMaturity = settlementToMaturity = issueToSettlement = 0;
-        error = XLError.NumberInvalid;
-
-        var issueDate = Math.Truncate(issue);
-        var settlementDate = Math.Truncate(settlement);
-        var maturityDate = Math.Truncate(maturity);
-        if (issueDate >= settlementDate || settlementDate >= maturityDate)
-            return false;
-
-        if (!TryYearFraction(ctx, issue, settlement, basis, out issueToSettlement, out error))
-            return false;
-
-        if (Math.Truncate(basis) == 1)
+        public static bool TryCreate(CalcContext ctx, double settlement, double maturity, double issue, double basis,
+            out MaturityYearFractions years, out XLError error)
         {
-            var perDay = issueToSettlement / (settlementDate - issueDate);
-            issueToMaturity = perDay * (maturityDate - issueDate);
-            settlementToMaturity = perDay * (maturityDate - settlementDate);
+            years = default;
+            error = XLError.NumberInvalid;
+
+            var issueDate = Math.Truncate(issue);
+            var settlementDate = Math.Truncate(settlement);
+            var maturityDate = Math.Truncate(maturity);
+            if (issueDate >= settlementDate || settlementDate >= maturityDate)
+                return false;
+
+            if (!TryYearFraction(ctx, issue, settlement, basis, out var issueToSettlement, out error))
+                return false;
+
+            if (Math.Truncate(basis) == 1)
+            {
+                var perDay = issueToSettlement / (settlementDate - issueDate);
+                years = new(perDay * (maturityDate - issueDate), perDay * (maturityDate - settlementDate), issueToSettlement);
+                return true;
+            }
+
+            if (!TryYearFraction(ctx, issue, maturity, basis, out var issueToMaturity, out error))
+                return false;
+
+            years = new(issueToMaturity, issueToMaturity - issueToSettlement, issueToSettlement);
             return true;
         }
-
-        if (!TryYearFraction(ctx, issue, maturity, basis, out issueToMaturity, out error))
-            return false;
-
-        settlementToMaturity = issueToMaturity - issueToSettlement;
-        return true;
     }
 
     /// <summary>
