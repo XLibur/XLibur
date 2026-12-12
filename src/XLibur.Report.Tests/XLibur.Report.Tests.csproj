@@ -16,7 +16,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.Testing.Extensions.CodeCoverage" Version="18.12.0" />
-    <PackageReference Include="TUnit" Version="1.90.5" />
+    <PackageReference Include="TUnit" Version="1.92.0" />
   </ItemGroup>
 
   <ItemGroup>
