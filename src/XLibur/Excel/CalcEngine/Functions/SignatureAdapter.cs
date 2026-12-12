@@ -1068,7 +1068,9 @@ internal static class SignatureAdapter
             if (!ToOptionalNumber(args, 3, lastDefault, ctx).TryPickT0(out var arg3, out var err3))
                 return err3;
 
+#pragma warning disable S2234
             return f(ctx, arg0, arg1, arg2, arg3).ToAnyValue();
+#pragma warning restore S2234
         };
     }
 

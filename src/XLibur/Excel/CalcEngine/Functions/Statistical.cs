@@ -216,10 +216,6 @@ internal static class Statistical
         if (n >= int.MaxValue || x > n)
             return XLError.NumberInvalid;
 
-        // The log-space form below would multiply zero by -infinity.
-        if (p is 0 or 1)
-            return x == (p == 0 ? 0 : n) ? 1 : 0;
-
         // COMBIN(n, x) overflows a double from about n = 1030, while the probability itself is
         // still small. Compute such terms by the saddle-point formula, since a difference of
         // LnGamma values loses about as many digits as n has.
@@ -247,7 +243,6 @@ internal static class Statistical
                + 0.5 * Math.Log(n / (2 * Math.PI * x * (n - x)));
     }
 
-    /// <summary><c>ln(n!) - ln(sqrt(2 pi n) (n/e)^n)</c>.</summary>
     private static double StirlingError(double n)
     {
         if (n <= 15)
@@ -257,7 +252,6 @@ internal static class Statistical
         return (1d / 12 - (1d / 360 - (1d / 1260 - (1d / 1680 - 1d / 1188 / nn) / nn) / nn) / nn) / n;
     }
 
-    /// <summary><c>x ln(x / np) + np - x</c>, by series when <c>x</c> is close to <c>np</c>.</summary>
     private static double DeviancePart(double x, double np)
     {
         if (Math.Abs(x - np) >= 0.1 * (x + np))
@@ -421,11 +415,10 @@ internal static class Statistical
         var n = Math.Truncate(number);
         var k = Math.Truncate(numberChosen);
 
-        // Like BINOM.DIST, Excel allows at most int.MaxValue multiplications.
+        // Excel returns #NUM! from n = 2147483647, the same int.MaxValue limit as BINOM.DIST.
         if (n < 0 || k < 0 || k > n || n >= int.MaxValue)
             return XLError.NumberInvalid;
 
-        // A falling product, since n! overflows a double long before PERMUT(200, 100) does.
         var result = 1d;
         for (var i = 0; i < k && double.IsFinite(result); ++i)
             result *= n - i;
