@@ -11,12 +11,16 @@ internal static class Bonds
 {
     public static void Register(FunctionRegistry ce)
     {
-        ce.RegisterFunction("COUPDAYBS", 3, 4, Coupon(DaysFromPreviousCoupon), FunctionFlags.Scalar); // Returns the number of days from the beginning of the coupon period to the settlement date
-        ce.RegisterFunction("COUPDAYS", 3, 4, Coupon(DaysInCouponPeriod), FunctionFlags.Scalar); // Returns the number of days in the coupon period that contains the settlement date
+        ce.RegisterFunction("COUPDAYBS", 3, 4, Coupon(static (ctx, terms, period) => DaysFromPreviousCoupon(ctx, terms, period)), FunctionFlags.Scalar); // Returns the number of days from the beginning of the coupon period to the settlement date
+        ce.RegisterFunction("COUPDAYS", 3, 4, Coupon(static (ctx, terms, _) => DaysInCouponPeriod(ctx, terms)), FunctionFlags.Scalar); // Returns the number of days in the coupon period that contains the settlement date
         ce.RegisterFunction("COUPDAYSNC", 3, 4, Coupon(DaysToNextCoupon), FunctionFlags.Scalar); // Returns the number of days from the settlement date to the next coupon date
         ce.RegisterFunction("COUPNCD", 3, 4, Coupon(static (_, _, period) => period.Next), FunctionFlags.Scalar); // Returns the next coupon date after the settlement date
         ce.RegisterFunction("COUPNUM", 3, 4, Coupon(CouponCount), FunctionFlags.Scalar); // Returns the number of coupons payable between the settlement date and maturity date
         ce.RegisterFunction("COUPPCD", 3, 4, Coupon(static (_, _, period) => period.Previous), FunctionFlags.Scalar); // Returns the previous coupon date before the settlement date
+        ce.RegisterFunction("DURATION", 5, 6, Duration, FunctionFlags.Scalar); // Returns the annual duration of a security with periodic interest payments
+        ce.RegisterFunction("MDURATION", 5, 6, ModifiedDuration, FunctionFlags.Scalar); // Returns the Macauley modified duration for a security with an assumed par value of $100
+        ce.RegisterFunction("PRICE", 6, 7, Price, FunctionFlags.Scalar); // Returns the price per $100 face value of a security that pays periodic interest
+        ce.RegisterFunction("YIELD", 6, 7, Yield, FunctionFlags.Scalar); // Returns the yield on a security that pays periodic interest
     }
 
     /// <summary>Excel's <c>basis</c> argument: how days in a month and in a year are counted.</summary>
@@ -30,77 +34,81 @@ internal static class Bonds
     }
 
     /// <summary>
-    /// The four arguments every coupon function shares, truncated and validated. Dates are serial
+    /// The four arguments every function here shares, truncated and validated. Dates are serial
     /// dates with settlement before maturity, and the frequency is 1, 2 or 4 coupons a year.
     /// </summary>
     internal readonly record struct BondTerms(int Settlement, int Maturity, int Frequency, DayCountBasis Basis)
     {
         public int MonthsPerCoupon => 12 / Frequency;
 
-        /// <summary>
-        /// Excel checks the arguments in order and stops at the first one that fails, so a
-        /// settlement after maturity is <c>#NUM!</c> even when the basis is text or an error.
-        /// </summary>
-        public static bool TryCreate(CalcContext ctx, in AnyValue settlement, in AnyValue maturity, in AnyValue frequency, in AnyValue basis,
-            out BondTerms terms, out XLError error)
+        /// <summary>False is Excel's <c>#NUM!</c>.</summary>
+        public static bool TryCreate(CalcContext ctx, double settlement, double maturity, double frequency, DayCountBasis basis, out BondTerms terms)
         {
-            terms = default;
-            if (!TryGetDate(ctx, settlement, out var settlementDate, out error) ||
-                !TryGetDate(ctx, maturity, out var maturityDate, out error))
-                return false;
-
-            error = XLError.NumberInvalid;
-            if (settlementDate >= maturityDate)
-                return false;
-
-            if (!TryGetNumber(ctx, frequency, out var frequencyNumber, out error))
-                return false;
-
-            error = XLError.NumberInvalid;
-            if (Math.Truncate(frequencyNumber) is not (1 or 2 or 4))
-                return false;
-
-            if (!TryGetNumber(ctx, basis, out var basisNumber, out error))
-                return false;
-
-            error = XLError.NumberInvalid;
-            if (basisNumber is < 0 or >= 5)
-                return false;
-
-            terms = new BondTerms(settlementDate, maturityDate, (int)frequencyNumber, (DayCountBasis)(int)basisNumber);
-            return true;
-        }
-
-        private static bool TryGetDate(CalcContext ctx, in AnyValue value, out int serialDate, out XLError error)
-        {
-            serialDate = 0;
-            if (!TryGetNumber(ctx, value, out var number, out error))
-                return false;
-
-            if (number < 0 || number >= ctx.DateSystemUpperLimit)
+            if (!AreDates(ctx, settlement, maturity) || !IsFrequency(frequency))
             {
-                error = XLError.NumberInvalid;
+                terms = default;
                 return false;
             }
 
-            serialDate = (int)number;
+            terms = new BondTerms((int)settlement, (int)maturity, (int)frequency, basis);
             return true;
         }
 
-        private static bool TryGetNumber(CalcContext ctx, in AnyValue value, out double number, out XLError error)
+        public static bool AreDates(CalcContext ctx, double settlement, double maturity)
+            => settlement >= 0 && maturity < ctx.DateSystemUpperLimit && Math.Truncate(settlement) < Math.Truncate(maturity);
+
+        public static bool IsFrequency(double frequency) => Math.Truncate(frequency) is 1 or 2 or 4;
+    }
+
+    /// <summary>A number from an argument. Excel does not take a logical value for a bond argument.</summary>
+    private static bool TryGetNumber(CalcContext ctx, in AnyValue value, out double number, out XLError error)
+    {
+        number = 0;
+        if (!value.TryReduceToScalar(ctx, out var scalar, out error))
+            return false;
+
+        if (scalar.IsLogical)
         {
-            number = 0;
-            if (!value.TryReduceToScalar(ctx, out var scalar, out error))
-                return false;
-
-            if (scalar.IsLogical)
-            {
-                error = XLError.IncompatibleValue;
-                return false;
-            }
-
-            return scalar.ToNumber(ctx.Culture).TryPickT0(out number, out error);
+            error = XLError.IncompatibleValue;
+            return false;
         }
+
+        return scalar.ToNumber(ctx.Culture).TryPickT0(out number, out error);
+    }
+
+    /// <summary>The basis at <paramref name="index"/>, or US 30/360 when the argument is left out.</summary>
+    private static bool TryGetBasis(CalcContext ctx, Span<AnyValue> args, int index, out DayCountBasis basis, out XLError error)
+    {
+        basis = DayCountBasis.Us30360;
+        error = default;
+        if (args.Length <= index)
+            return true;
+
+        if (!TryGetNumber(ctx, args[index], out var number, out error))
+            return false;
+
+        // Not truncated first: Excel answers #NUM! for a basis of -0.5.
+        if (number is < 0 or >= 5)
+        {
+            error = XLError.NumberInvalid;
+            return false;
+        }
+
+        basis = (DayCountBasis)(int)number;
+        return true;
+    }
+
+    /// <summary>The numbers of the first <paramref name="numbers"/>.Length arguments, or the first error among them.</summary>
+    private static bool TryGetNumbers(CalcContext ctx, Span<AnyValue> args, Span<double> numbers, out XLError error)
+    {
+        error = default;
+        for (var i = 0; i < numbers.Length; i++)
+        {
+            if (!TryGetNumber(ctx, args[i], out numbers[i], out error))
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -150,12 +158,32 @@ internal static class Bonds
     private static bool IsAfter(DateParts date, DateParts other)
         => (date.Year, date.Month, date.Day).CompareTo((other.Year, other.Month, other.Day)) > 0;
 
+    /// <summary>
+    /// The coupon functions check their arguments in order and stop at the first one that fails, so
+    /// a settlement after maturity is <c>#NUM!</c> even when the frequency or the basis is text.
+    /// </summary>
     private static CalcEngineFunction Coupon(Func<CalcContext, BondTerms, CouponPeriod, ScalarValue> function)
     {
         return (ctx, args) =>
         {
-            if (!BondTerms.TryCreate(ctx, args[0], args[1], args[2], args.Length > 3 ? args[3] : 0, out var terms, out var error))
+            Span<double> dates = stackalloc double[2];
+            if (!TryGetNumbers(ctx, args, dates, out var error))
                 return error;
+
+            if (!BondTerms.AreDates(ctx, dates[0], dates[1]))
+                return XLError.NumberInvalid;
+
+            if (!TryGetNumber(ctx, args[2], out var frequency, out error))
+                return error;
+
+            if (!BondTerms.IsFrequency(frequency))
+                return XLError.NumberInvalid;
+
+            if (!TryGetBasis(ctx, args, 3, out var basis, out error))
+                return error;
+
+            if (!BondTerms.TryCreate(ctx, dates[0], dates[1], frequency, basis, out var terms))
+                return XLError.NumberInvalid;
 
             return function(ctx, terms, CouponPeriod.Containing(ctx, terms)).ToAnyValue();
         };
@@ -170,7 +198,7 @@ internal static class Bonds
     }
 
     /// <summary>COUPDAYBS: days from the previous coupon date to settlement.</summary>
-    private static ScalarValue DaysFromPreviousCoupon(CalcContext ctx, BondTerms terms, CouponPeriod period)
+    private static int DaysFromPreviousCoupon(CalcContext ctx, BondTerms terms, CouponPeriod period)
     {
         return terms.Basis switch
         {
@@ -207,7 +235,7 @@ internal static class Bonds
     }
 
     /// <summary>COUPDAYS: days in the coupon period that contains settlement.</summary>
-    private static ScalarValue DaysInCouponPeriod(CalcContext ctx, BondTerms terms, CouponPeriod period)
+    private static double DaysInCouponPeriod(CalcContext ctx, BondTerms terms)
     {
         return terms.Basis switch
         {
@@ -264,4 +292,254 @@ internal static class Bonds
             return date.IsLastDayOfMonth() ? earlier.EndOfMonth() : earlier;
         }
     }
+
+    /// <summary>
+    /// Where settlement falls in the coupon schedule, as the pricing formulas need it: the coupons
+    /// still to be paid, and how much of the current coupon period has passed. The formulas take
+    /// the days to the next coupon as the days in the period minus the days passed, not as
+    /// COUPDAYSNC, so with basis 2 or 3 the time to the next coupon can be negative.
+    /// </summary>
+    private readonly record struct CouponTiming(int Frequency, int Coupons, double DaysPassed, double DaysInPeriod)
+    {
+        public double Passed => DaysPassed / DaysInPeriod;
+
+        public double ToNextCoupon => (DaysInPeriod - DaysPassed) / DaysInPeriod;
+
+        /// <summary>
+        /// With basis 1 the period is the days from COUPPCD to COUPNCD. That is not always the
+        /// COUPDAYS answer: see <see cref="ActualDaysInPeriod"/>.
+        /// </summary>
+        public static CouponTiming From(CalcContext ctx, BondTerms terms, CouponPeriod period)
+        {
+            var daysInPeriod = terms.Basis == DayCountBasis.ActualActual ? period.Next - period.Previous : DaysInCouponPeriod(ctx, terms);
+            return new CouponTiming(terms.Frequency, period.CouponsRemaining, DaysFromPreviousCoupon(ctx, terms, period), daysInPeriod);
+        }
+    }
+
+    /// <summary>
+    /// The coupon period for arguments that are already numbers. False is Excel's <c>#NUM!</c>,
+    /// which the pricing functions also answer for a previous coupon date before the date system.
+    /// </summary>
+    private static bool TryGetPeriod(CalcContext ctx, double settlement, double maturity, double frequency, DayCountBasis basis,
+        out BondTerms terms, out CouponPeriod period)
+    {
+        period = default;
+        if (!BondTerms.TryCreate(ctx, settlement, maturity, frequency, basis, out terms))
+            return false;
+
+        period = CouponPeriod.Containing(ctx, terms);
+        return period.StartsInDateSystem;
+    }
+
+    /// <summary>
+    /// PRICE(settlement, maturity, rate, yld, redemption, frequency, [basis]). Excel reads the basis
+    /// first, then converts the other arguments, then checks their ranges.
+    /// </summary>
+    private static AnyValue Price(CalcContext ctx, Span<AnyValue> args)
+    {
+        if (!TryGetBasis(ctx, args, 6, out var basis, out var error))
+            return error;
+
+        Span<double> numbers = stackalloc double[6];
+        if (!TryGetNumbers(ctx, args, numbers, out error))
+            return error;
+
+        var (rate, yld, redemption) = (numbers[2], numbers[3], numbers[4]);
+        if (rate < 0 || yld < 0 || redemption <= 0)
+            return XLError.NumberInvalid;
+
+        if (!TryGetPeriod(ctx, numbers[0], numbers[1], numbers[5], basis, out var terms, out var period))
+            return XLError.NumberInvalid;
+
+        return FiniteOrNumberError(PriceAt(CouponTiming.From(ctx, terms, period), rate, yld, redemption));
+    }
+
+    /// <summary>
+    /// Price per 100 of face value: the redemption and the coupons discounted at the yield, less
+    /// the interest accrued since the previous coupon. With one coupon left, Excel discounts with
+    /// simple interest over the part of the period that remains.
+    /// </summary>
+    private static double PriceAt(CouponTiming timing, double rate, double yld, double redemption)
+    {
+        var coupon = 100 * rate / timing.Frequency;
+        var accrued = coupon * timing.Passed;
+        if (timing.Coupons == 1)
+            return (redemption + coupon) / (1 + yld / timing.Frequency * timing.ToNextCoupon) - accrued;
+
+        return DiscountedPayments(timing, coupon, yld, redemption).Value - accrued;
+    }
+
+    /// <summary>
+    /// The present value of the redemption and the remaining coupons, and its slope against the
+    /// yield. Payment <c>k</c> is discounted over <c>k + ToNextCoupon</c> coupon periods.
+    /// </summary>
+    private static (double Value, double Slope) DiscountedPayments(CouponTiming timing, double coupon, double yld, double redemption)
+    {
+        var discount = 1 + yld / timing.Frequency;
+        var value = 0.0;
+        var slope = 0.0;
+        for (var k = 0; k < timing.Coupons; k++)
+            Add(coupon, k + timing.ToNextCoupon);
+
+        Add(redemption, timing.Coupons - 1 + timing.ToNextCoupon);
+        return (value, slope);
+
+        void Add(double payment, double periods)
+        {
+            var presentValue = payment / Math.Pow(discount, periods);
+            value += presentValue;
+            slope -= periods * presentValue / (discount * timing.Frequency);
+        }
+    }
+
+    /// <summary>
+    /// YIELD(settlement, maturity, rate, pr, redemption, frequency, [basis]). The arguments are
+    /// checked in the same order as for PRICE.
+    /// </summary>
+    private static AnyValue Yield(CalcContext ctx, Span<AnyValue> args)
+    {
+        if (!TryGetBasis(ctx, args, 6, out var basis, out var error))
+            return error;
+
+        Span<double> numbers = stackalloc double[6];
+        if (!TryGetNumbers(ctx, args, numbers, out error))
+            return error;
+
+        var (rate, price, redemption) = (numbers[2], numbers[3], numbers[4]);
+        if (rate < 0 || price <= 0 || redemption <= 0)
+            return XLError.NumberInvalid;
+
+        if (!TryGetPeriod(ctx, numbers[0], numbers[1], numbers[5], basis, out var terms, out var period))
+            return XLError.NumberInvalid;
+
+        if (period.CouponsRemaining == 1)
+            return FiniteOrNumberError(YieldOfLastCoupon(ctx, terms, period, rate, price, redemption));
+
+        return TrySolveYield(CouponTiming.From(ctx, terms, period), rate, price, redemption, out var yld) ? yld : XLError.NumberInvalid;
+    }
+
+    /// <summary>
+    /// The yield with one coupon left: the simple interest earned from settlement to maturity, as a
+    /// yearly rate. Excel does not count the days here as PRICE does. The days to maturity are
+    /// counted from settlement, not taken as the period minus the days passed, and with basis 2 or
+    /// 3 the period is its actual length, not 360 or 365 days over the frequency. So YIELD of a
+    /// PRICE can differ from the yield that PRICE was given. Excel answers 0 when the count of days
+    /// to maturity is 0, as for 30 to 31 December with a 30/360 basis.
+    /// </summary>
+    private static double YieldOfLastCoupon(CalcContext ctx, BondTerms terms, CouponPeriod period, double rate, double price, double redemption)
+    {
+        double daysPassed = DaysFromPreviousCoupon(ctx, terms, period);
+        var (daysInPeriod, daysToMaturity) = terms.Basis switch
+        {
+            DayCountBasis.Us30360 => (360.0 / terms.Frequency, DateAndTime.UsDays360(DateParts.From(ctx, terms.Settlement), DateParts.From(ctx, terms.Maturity))),
+            DayCountBasis.European30360 => (360.0 / terms.Frequency, DateAndTime.Days360(ctx, terms.Settlement, terms.Maturity, true)),
+            _ => (period.Next - period.Previous, terms.Maturity - terms.Settlement),
+        };
+        if (daysToMaturity == 0)
+            return 0;
+
+        var coupon = rate / terms.Frequency;
+        var cost = price / 100 + daysPassed / daysInPeriod * coupon;
+        return (redemption / 100 + coupon - cost) / cost * terms.Frequency * daysInPeriod / daysToMaturity;
+    }
+
+    /// <summary>
+    /// The yield at which <see cref="PriceAt"/> gives <paramref name="price"/>. The price falls as
+    /// the yield rises, and it has no value at or below a yield of <c>-frequency</c>, where the
+    /// discount factor is zero. Newton's method from the coupon rate finds a root near par in a few
+    /// steps. A root far from it, such as a negative yield for a price far above par, is bracketed
+    /// and bisected.
+    /// </summary>
+    private static bool TrySolveYield(CouponTiming timing, double rate, double price, double redemption, out double yld)
+    {
+        var coupon = 100 * rate / timing.Frequency;
+        var target = price + coupon * timing.Passed;
+        double floor = -timing.Frequency;
+
+        if (Financial.TryNewtonRoot(Excess, rate, out yld, floor) && yld > floor)
+            return true;
+
+        // A yield at or below the floor has no price, so a value that is not a number counts as too low.
+        var low = floor;
+        var high = 1.0;
+        while (!(Excess(high).Value <= 0))
+        {
+            high *= 2;
+            if (double.IsInfinity(high))
+                return false;
+        }
+
+        while (true)
+        {
+            yld = low + (high - low) / 2;
+            if (yld <= low || yld >= high)
+                return true;
+
+            if (Excess(yld).Value <= 0)
+                high = yld;
+            else
+                low = yld;
+        }
+
+        (double Value, double Derivative) Excess(double candidate)
+        {
+            var (value, slope) = DiscountedPayments(timing, coupon, candidate, redemption);
+            return (value - target, slope);
+        }
+    }
+
+    private static AnyValue Duration(CalcContext ctx, Span<AnyValue> args) => DurationOf(ctx, args, modified: false);
+
+    private static AnyValue ModifiedDuration(CalcContext ctx, Span<AnyValue> args) => DurationOf(ctx, args, modified: true);
+
+    /// <summary>
+    /// DURATION and MDURATION(settlement, maturity, coupon, yld, frequency, [basis]). Unlike PRICE,
+    /// Excel reads the basis last, after it has checked the ranges of the other arguments.
+    /// </summary>
+    private static AnyValue DurationOf(CalcContext ctx, Span<AnyValue> args, bool modified)
+    {
+        Span<double> numbers = stackalloc double[5];
+        if (!TryGetNumbers(ctx, args, numbers, out var error))
+            return error;
+
+        var (settlement, maturity, coupon, yld, frequency) = (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4]);
+        if (coupon < 0 || yld < 0 || !BondTerms.AreDates(ctx, settlement, maturity) || !BondTerms.IsFrequency(frequency))
+            return XLError.NumberInvalid;
+
+        if (!TryGetBasis(ctx, args, 5, out var basis, out error))
+            return error;
+
+        if (!TryGetPeriod(ctx, settlement, maturity, frequency, basis, out var terms, out var period))
+            return XLError.NumberInvalid;
+
+        var timing = CouponTiming.From(ctx, terms, period);
+        var duration = MacaulayDuration(timing, coupon, yld);
+        return FiniteOrNumberError(modified ? duration / (1 + yld / timing.Frequency) : duration);
+    }
+
+    /// <summary>
+    /// Macaulay duration in years, for 100 of face value redeemed at 100: the time to each payment,
+    /// weighted by the payment's present value.
+    /// </summary>
+    private static double MacaulayDuration(CouponTiming timing, double couponRate, double yld)
+    {
+        var discount = 1 + yld / timing.Frequency;
+        var coupon = 100 * couponRate / timing.Frequency;
+        var weighted = 0.0;
+        var total = 0.0;
+        for (var k = 0; k < timing.Coupons; k++)
+            Add(coupon, k + timing.ToNextCoupon);
+
+        Add(100, timing.Coupons - 1 + timing.ToNextCoupon);
+        return weighted / total / timing.Frequency;
+
+        void Add(double payment, double periods)
+        {
+            var presentValue = payment / Math.Pow(discount, periods);
+            weighted += periods * presentValue;
+            total += presentValue;
+        }
+    }
+
+    private static AnyValue FiniteOrNumberError(double value) => double.IsFinite(value) ? value : XLError.NumberInvalid;
 }
