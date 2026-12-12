@@ -164,3 +164,4 @@ ACCRINTM	financial		=ACCRINTM(DATE(2008,2,16),DATE(2008,2,16),0.1,1000)	0	number
 ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,5)	#NUM!	error	basis 5
 ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,1000,-1)	#NUM!	error	basis -1
 ACCRINTM	financial		=ACCRINTM("x",DATE(2008,2,16),0.1,1000)	#VALUE!	error	text issue
+ACCRINTM	financial	A1=	=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,A1)	#NUM!	error	par is an empty cell
