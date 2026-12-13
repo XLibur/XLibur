@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using XLibur.Fonts.Tests;
@@ -46,5 +47,21 @@ public class PinataLabsFontEngineTests : FontEngineContractTests
         var widthB = engine.GetTextWidth("B", new DummyFont("TestFontB", 30), 96);
 
         await Assert.That(widthB).IsEqualTo(25d).Within(0.01);
+    }
+
+    [Test]
+    [Arguments("Calibri Light", "calibril.ttf")]
+    [Arguments("Arial Black", "ariblk.ttf")]
+    public async Task System_font_named_after_its_weight_is_found_by_that_name(string fontName, string fontFile)
+    {
+        var fontPath = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Fonts), fontFile);
+        Skip.Unless(OperatingSystem.IsWindows() && File.Exists(fontPath), $"{fontName} is not installed.");
+        using var fallbackStream = TestHelper.GetStreamFromResource("Fonts.TestFontA.ttf");
+        var engine = PinataLabsFontEngine.CreateWithFontsAndSystemFonts(fallbackStream);
+
+        var width = engine.GetTextWidth("Hello, world!", new DummyFont(fontName, 11), 96);
+        var fallbackWidth = engine.GetTextWidth("Hello, world!", new DummyFont("Nonexistent Font", 11), 96);
+
+        await Assert.That(width).IsNotEqualTo(fallbackWidth);
     }
 }

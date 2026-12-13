@@ -287,7 +287,7 @@ public class PinataLabsFontEngine : IXLFontEngine
 
         public override bool Equals(object? obj) => obj is MetricId other && Equals(other);
 
-        public override int GetHashCode() => (Name.GetHashCode() * 397) ^ (int)Style;
+        public override int GetHashCode() => HashCode.Combine(Name, Style);
 
         private static FontStyle GetFontStyle(IXLFontBase fontBase)
         {
