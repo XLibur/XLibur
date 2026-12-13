@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using XLibur.Excel.AutoFilters;
 using XLibur.Excel.CalcEngine;
+using XLibur.Extensions;
 
 namespace XLibur.Excel;
 
@@ -115,31 +116,26 @@ internal sealed class XLFilter
         bool HasSameGroup(IXLCell cell, XLFilterColumn _)
         {
             var cachedValue = cell.CachedValue;
-            return cachedValue.IsDateTime && IsMatch(date, cachedValue.GetDateTime(), dateTimeGrouping);
+            return cachedValue.IsDateTime && IsMatch(date, cachedValue.GetUnifiedNumber(), dateTimeGrouping);
         }
 
-        static bool IsMatch(DateTime date1, DateTime date2, XLDateTimeGrouping dateTimeGrouping)
+        static bool IsMatch(DateTime date, double serial, XLDateTimeGrouping dateTimeGrouping)
         {
+            // Serial 60 is Excel's 1900-02-29, which DateTime can't hold. Its time of day is that of serial 61.
+            var isFeb29 = serial is >= 60 and < 61;
+            var time = (isFeb29 ? serial + 1 : serial).ToSerialDateTime();
+            var (year, month, day) = isFeb29 ? (1900, 2, 29) : (time.Year, time.Month, time.Day);
             return dateTimeGrouping switch
             {
-                XLDateTimeGrouping.Year =>
-                    date1.Year == date2.Year,
-                XLDateTimeGrouping.Month =>
-                    date1.Year == date2.Year && date1.Month == date2.Month,
-                XLDateTimeGrouping.Day =>
-                    date1.Year == date2.Year && date1.Month == date2.Month
-                    && date1.Day == date2.Day,
+                XLDateTimeGrouping.Year => date.Year == year,
+                XLDateTimeGrouping.Month => (date.Year, date.Month) == (year, month),
+                XLDateTimeGrouping.Day => (date.Year, date.Month, date.Day) == (year, month, day),
                 XLDateTimeGrouping.Hour =>
-                    date1.Year == date2.Year && date1.Month == date2.Month
-                    && date1.Day == date2.Day && date1.Hour == date2.Hour,
+                    (date.Year, date.Month, date.Day, date.Hour) == (year, month, day, time.Hour),
                 XLDateTimeGrouping.Minute =>
-                    date1.Year == date2.Year && date1.Month == date2.Month
-                    && date1.Day == date2.Day && date1.Hour == date2.Hour
-                    && date1.Minute == date2.Minute,
+                    (date.Year, date.Month, date.Day, date.Hour, date.Minute) == (year, month, day, time.Hour, time.Minute),
                 XLDateTimeGrouping.Second =>
-                    date1.Year == date2.Year && date1.Month == date2.Month
-                    && date1.Day == date2.Day && date1.Hour == date2.Hour
-                    && date1.Minute == date2.Minute && date1.Second == date2.Second,
+                    (date.Year, date.Month, date.Day, date.Hour, date.Minute, date.Second) == (year, month, day, time.Hour, time.Minute, time.Second),
                 _ => throw new NotSupportedException($"Unexpected grouping: {dateTimeGrouping}")
             };
         }
