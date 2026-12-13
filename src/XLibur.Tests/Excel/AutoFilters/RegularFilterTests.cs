@@ -45,6 +45,10 @@ public class RegularFilterTests
     [Arguments(XLDateTimeGrouping.Month, 3, 1, new[] { false, false, false, true, true })]
     [Arguments(XLDateTimeGrouping.Day, 2, 28, new[] { true, false, false, false, false })]
     [Arguments(XLDateTimeGrouping.Day, 3, 1, new[] { false, false, false, true, false })]
+    [Arguments(XLDateTimeGrouping.Year, 3, 1, new[] { true, true, true, true, true })]
+    [Arguments(XLDateTimeGrouping.Hour, 3, 1, new[] { false, false, false, true, false })]
+    [Arguments(XLDateTimeGrouping.Minute, 3, 1, new[] { false, false, false, true, false })]
+    [Arguments(XLDateTimeGrouping.Second, 3, 1, new[] { false, false, false, true, false })]
     public async Task Date_group_filter_puts_serial_60_on_1900_02_29(XLDateTimeGrouping grouping, int month, int day, bool[] expectedVisible)
     {
         double[] serials = [59, 60, 60.5, 61, 62];
