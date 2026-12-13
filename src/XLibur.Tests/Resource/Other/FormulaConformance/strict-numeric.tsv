@@ -1,5 +1,5 @@
 # excel_build: 16.0.20527 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
-# recorded: 2026-12-12
+# recorded: 2026-12-14
 # Issue 1176: a parameter registered with RegisterStrictNumeric rejects a logical in a cell. function, family, setup, formula, excel_value, excel_type, note.
 EDATE	date	A1=TRUE	=EDATE(A1,1)	#VALUE!	error	start_date cell holds a boolean
 EDATE	date	A1=TRUE	=EDATE(40000,A1)	#VALUE!	error	months cell holds a boolean
@@ -33,3 +33,30 @@ FACTDOUBLE	math	A1=TRUE	=FACTDOUBLE(A1)	#VALUE!	error	number cell holds a boolea
 MROUND	math	A1=TRUE	=MROUND(10,A1)	#VALUE!	error	multiple cell holds a boolean
 QUOTIENT	math	A1=TRUE	=QUOTIENT(5,A1)	#VALUE!	error	denominator cell holds a boolean
 QUOTIENT	math	A1=FALSE	=QUOTIENT(5,A1)	#VALUE!	error	denominator cell holds FALSE
+EDATE	date		=EDATE({TRUE},1)	#VALUE!	error	start_date array constant holds TRUE
+EDATE	date		=EDATE({FALSE},1)	#VALUE!	error	start_date array constant holds FALSE
+EDATE	date		=EDATE(40000,{TRUE})	#VALUE!	error	months array constant holds TRUE
+EDATE	date		=EDATE({5},1)	36	number	start_date array constant holds a number
+EDATE	date		=EDATE({1,TRUE},1)	32	number	start_date array constant, a number then TRUE
+EDATE	date		=EDATE({TRUE,1},1)	#VALUE!	error	start_date array constant, TRUE then a number
+EDATE	date		=EDATE({1;TRUE},1)	32	number	start_date column array constant, a number then TRUE
+EDATE	date		=EDATE({#N/A,TRUE},1)	#N/A	error	start_date array constant, an error then TRUE
+EDATE	date		=EDATE({TRUE,#N/A},1)	#VALUE!	error	start_date array constant, TRUE then an error
+EDATE	date		=EDATE({#N/A},TRUE)	#N/A	error	error array constant then boolean months
+EDATE	date		=EDATE({TRUE},NA())	#VALUE!	error	boolean array constant then error months
+EDATE	date	A1=1;A2=2	=EDATE((A1:A2>0),1)	#VALUE!	error	start_date is a comparison over a range
+EDATE	date		=EDATE(IF({1},TRUE),1)	#VALUE!	error	start_date is an array result holding TRUE
+NETWORKDAYS	date		=NETWORKDAYS({TRUE},40100)	#VALUE!	error	start_date array constant holds TRUE
+YEARFRAC	date		=YEARFRAC(40000,40100,{TRUE})	#VALUE!	error	basis array constant holds TRUE
+DEC2BIN	engineering		=DEC2BIN({TRUE})	#VALUE!	error	number array constant holds TRUE
+ERF	engineering		=ERF({TRUE})	#VALUE!	error	lower_limit array constant holds TRUE
+EFFECT	financial		=EFFECT({TRUE},4)	#VALUE!	error	nominal_rate array constant holds TRUE
+EFFECT	financial		=EFFECT(0.05,{1,TRUE})	0.050000000000000044	number	npery array constant, a number then TRUE
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),{TRUE},100,2)	#VALUE!	error	pr array constant holds TRUE
+DISC	financial		=DISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100,{TRUE})	#VALUE!	error	basis array constant holds TRUE
+DISC	financial		=DISC({TRUE},DATE(2008,3,1),99.795,100,NA())	#N/A	error	boolean array settlement, error basis checked first
+DISC	financial		=DISC(NA(),DATE(2008,3,1),99.795,100,{TRUE})	#VALUE!	error	error settlement, boolean array basis checked first
+ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,{TRUE})	#VALUE!	error	par array constant holds TRUE
+QUOTIENT	math		=QUOTIENT(5,{TRUE})	#VALUE!	error	denominator array constant holds TRUE
+QUOTIENT	math		=QUOTIENT(5,{FALSE})	#VALUE!	error	denominator array constant holds FALSE
+QUOTIENT	math		=QUOTIENT(5,{TRUE,1})	#VALUE!	error	denominator array constant, TRUE then a number
