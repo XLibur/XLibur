@@ -76,6 +76,7 @@ def build(style, family, subfamily, typographic_family, typographic_subfamily, w
 
 def main(out_dir):
     out = Path(out_dir)
+    out.mkdir(parents=True, exist_ok=True)
     for face in FACES:
         path = out / f"TestFontC-{face[0]}.ttf"
         build(*face).save(path)

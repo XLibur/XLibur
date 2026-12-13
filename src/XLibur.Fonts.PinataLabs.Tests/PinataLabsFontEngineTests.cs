@@ -54,7 +54,7 @@ public class PinataLabsFontEngineTests : FontEngineContractTests
     {
         // TestFontC Light has legacy family name (name ID 1) "TestFontC Light" and typographic
         // family name (name ID 16) "TestFontC", as Calibri Light does. "A" is 500/1000 em wide
-        // in it, 750/1000 in TestFontC Regular and 1886/2048 in the TestFontA fallback.
+        // in it, 750/1000 in TestFontC Regular and measures 0.9375 em (9.375 px) in the TestFontA fallback.
         using var fallbackStream = TestHelper.GetStreamFromResource("Fonts.TestFontA.ttf");
         using var lightStream = TestHelper.GetStreamFromResource("Fonts.TestFontC-Light.ttf");
         using var regularStream = TestHelper.GetStreamFromResource("Fonts.TestFontC-Regular.ttf");
