@@ -115,7 +115,7 @@ internal readonly struct XLPivotCacheValue
                 return GetText(stringStorage);
 
             case XLPivotCacheValueType.DateTime:
-                return GetDateTime();
+                return XLCellValue.FromSerialDateTime(GetDateTime().ToOADate());
 
             case XLPivotCacheValueType.Index:
                 var intIndex = unchecked((uint)BitConverter.DoubleToInt64Bits(_value));

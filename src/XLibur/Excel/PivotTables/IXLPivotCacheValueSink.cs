@@ -33,8 +33,10 @@ internal static class XLPivotCacheValueSinkExtensions
     /// Add a cell value to the sink, using the cache representation of its type.
     /// </summary>
     /// <remarks>
-    /// A <see cref="TimeSpan"/> has no cache type of its own, so it is stored as a date, see
-    /// <see cref="XLPivotCacheValue.ToCacheDateTime"/>.
+    /// A date is stored as its serial read as a plain OLE Automation date, without the 1900 leap-year
+    /// shift of <see cref="XLCellValue.GetDateTime"/>: Excel writes serial 60 (its 1900-02-29) as
+    /// 1900-02-28 and serial 59 as 1900-02-27. A <see cref="TimeSpan"/> has no cache type of its
+    /// own, so it is stored as a date the same way, see <see cref="XLPivotCacheValue.ToCacheDateTime"/>.
     /// </remarks>
     internal static void AddCellValue(this IXLPivotCacheValueSink sink, XLCellValue value)
     {
@@ -56,7 +58,7 @@ internal static class XLPivotCacheValueSinkExtensions
                 sink.AddError(value.GetError());
                 break;
             case XLDataType.DateTime:
-                sink.AddDateTime(value.GetDateTime());
+                sink.AddDateTime(DateTime.FromOADate(value.GetUnifiedNumber()));
                 break;
             case XLDataType.TimeSpan:
                 sink.AddDateTime(XLPivotCacheValue.ToCacheDateTime(value.GetTimeSpan()));

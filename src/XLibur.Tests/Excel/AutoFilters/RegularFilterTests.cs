@@ -36,6 +36,35 @@ public class RegularFilterTests
             }, false);
     }
 
+    /// <summary>
+    /// Serial 60 is Excel's 1900-02-29, which <see cref="DateTime"/> cannot hold. Excel puts 60 and
+    /// 60.5 in February and on the 29th, apart from 59 (the 28th) and 61 (1 March) (#1185).
+    /// </summary>
+    [Test]
+    [Arguments(XLDateTimeGrouping.Month, 2, 1, new[] { true, true, true, false, false })]
+    [Arguments(XLDateTimeGrouping.Month, 3, 1, new[] { false, false, false, true, true })]
+    [Arguments(XLDateTimeGrouping.Day, 2, 28, new[] { true, false, false, false, false })]
+    [Arguments(XLDateTimeGrouping.Day, 3, 1, new[] { false, false, false, true, false })]
+    [Arguments(XLDateTimeGrouping.Year, 3, 1, new[] { true, true, true, true, true })]
+    [Arguments(XLDateTimeGrouping.Hour, 3, 1, new[] { false, false, false, true, false })]
+    [Arguments(XLDateTimeGrouping.Minute, 3, 1, new[] { false, false, false, true, false })]
+    [Arguments(XLDateTimeGrouping.Second, 3, 1, new[] { false, false, false, true, false })]
+    public async Task Date_group_filter_puts_serial_60_on_1900_02_29(XLDateTimeGrouping grouping, int month, int day, bool[] expectedVisible)
+    {
+        double[] serials = [59, 60, 60.5, 61, 62];
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = "Date";
+        for (var i = 0; i < serials.Length; ++i)
+            ws.Cell(i + 2, 1).Value = XLCellValue.FromSerialDateTime(serials[i]);
+
+        ws.Range(1, 1, serials.Length + 1, 1).SetAutoFilter().Column(1)
+            .AddDateGroupFilter(new DateTime(1900, month, day, 0, 0, 0, DateTimeKind.Unspecified), grouping);
+
+        var visible = ws.Rows(2, serials.Length + 1).Select(row => !row.IsHidden);
+        await Assert.That(visible).IsEquivalentTo(expectedVisible, CollectionOrdering.Matching);
+    }
+
     [Test]
     [SetCulture("cs-CZ")]
     public async Task Regular_number_value_is_compared_as_text_against_formatted_text()

@@ -1,5 +1,6 @@
 using XLibur.Excel;
 using System.Threading.Tasks;
+using TUnit.Assertions.Enums;
 
 namespace XLibur.Tests.Excel.Ranges;
 
@@ -146,5 +147,23 @@ public class SortTests
         await Assert.That(ws.Cell("B2").Value).IsEqualTo(1);
         await Assert.That(ws.Cell("C1").Value).IsEqualTo(2);
         await Assert.That(ws.Cell("C2").Value).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task Date_on_1900_02_29_sorts_between_28_February_and_1_March()
+    {
+        // Excel sorts 61, 60.5, 60, 59 as 59, 60, 60.5, 61 (#1185).
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        double[] serials = [61, 60.5, 60, 59];
+        for (var row = 1; row <= serials.Length; ++row)
+            ws.Cell(row, 1).Value = XLCellValue.FromSerialDateTime(serials[row - 1]);
+
+        ws.Range(1, 1, serials.Length, 1).Sort("1 ASC");
+
+        var sorted = new double[serials.Length];
+        for (var row = 1; row <= serials.Length; ++row)
+            sorted[row - 1] = ws.Cell(row, 1).Value.GetUnifiedNumber();
+        await Assert.That(sorted).IsEquivalentTo([59, 60, 60.5, 61], CollectionOrdering.Matching);
     }
 }

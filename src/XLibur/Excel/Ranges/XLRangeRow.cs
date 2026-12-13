@@ -160,26 +160,6 @@ internal class XLRangeRow : XLStoredRangeBase, IXLRangeRow
 
     public override XLRange Range(string rangeAddressStr) => RangeFromLineAddress(rangeAddressStr, isRow: true);
 
-    public int CompareTo(XLRangeRow otherRow, IXLSortElements columnsToSort)
-    {
-        foreach (var e in columnsToSort)
-        {
-            var thisCell = (XLCell)Cell(e.ElementNumber);
-            var otherCell = (XLCell)otherRow.Cell(e.ElementNumber);
-            var comparison = CompareRowCells(thisCell, otherCell, e);
-
-            if (comparison != 0)
-                return e.SortOrder == XLSortOrder.Ascending ? comparison : -comparison;
-        }
-
-        return 0;
-    }
-
-    private static int CompareRowCells(XLCell thisCell, XLCell otherCell, IXLSortElement e)
-    {
-        return XLCellComparer.CompareCells(thisCell, otherCell, e);
-    }
-
     private XLRangeRow RowShift(int rowsToShift)
     {
         var rowNum = RowNumber() + rowsToShift;

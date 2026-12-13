@@ -337,6 +337,11 @@ public readonly struct XLCellValue : IEquatable<XLCellValue>, IEquatable<Blank>,
     /// If the value is of type <see cref="XLDataType.DateTime"/>,
     /// return date time, otherwise throw <see cref="InvalidCastException"/>.
     /// </summary>
+    /// <remarks>
+    /// Excel counts 1900 as a leap year, so serial 60 is 1900-02-29, a date <see cref="DateTime"/>
+    /// can't hold. Serial 60 returns 1900-03-01, the same as serial 61, and a serial between 60 and
+    /// 61 throws <see cref="ArgumentException"/>. <see cref="GetUnifiedNumber"/> returns the serial itself.
+    /// </remarks>
     public DateTime GetDateTime() => IsDateTime ? _value.ToSerialDateTime() : throw new InvalidCastException();
 
     /// <summary>
@@ -449,9 +454,13 @@ public readonly struct XLCellValue : IEquatable<XLCellValue>, IEquatable<Blank>,
         return IsError && GetError() == other;
     }
 
+    /// <summary>
+    /// Is the cell value a date and is equal to the <paramref name="other"/>? A date on Excel's
+    /// 1900-02-29 (serial 60) equals no <see cref="DateTime"/>.
+    /// </summary>
     public bool Equals(DateTime other)
     {
-        return IsDateTime && GetDateTime() == other;
+        return IsDateTime && _value is not (>= 60 and < 61) && GetDateTime() == other;
     }
 
     public bool Equals(TimeSpan other)
