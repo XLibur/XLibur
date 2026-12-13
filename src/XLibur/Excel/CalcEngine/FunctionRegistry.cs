@@ -135,8 +135,8 @@ internal sealed class FunctionRegistry
     /// Add a function whose listed numeric parameters give <c>#VALUE!</c> for a logical value and for a
     /// reference of more than one cell, as Excel does in EDATE, ERF, DEC2BIN and the like. Ordinary math
     /// functions read TRUE as 1 and intersect or lift a range, so they are registered with
-    /// <see cref="RegisterFunction"/>. An array constant is accepted: Excel uses its first element, or
-    /// lifts the function over it in an array formula.
+    /// <see cref="RegisterFunction"/>. An array is accepted: Excel uses its first element, or lifts
+    /// the function over it in an array formula, so a logical first element is <c>#VALUE!</c> too.
     /// List <paramref name="numericParams"/> in the order <paramref name="fn"/> converts them: the
     /// first of them that is a logical value or an error decides the result, so an error that
     /// <paramref name="fn"/> meets first wins over a logical value after it.
@@ -159,7 +159,7 @@ internal sealed class FunctionRegistry
                 if (index >= args.Length)
                     continue;
 
-                var arg = SingleCellValue(ctx, args[index]);
+                var arg = ValueSeen(ctx, args[index]);
                 if (arg.IsError)
                     break;
 
@@ -171,8 +171,13 @@ internal sealed class FunctionRegistry
         };
     }
 
-    private static AnyValue SingleCellValue(CalcContext ctx, AnyValue arg)
-        => arg.TryPickReference(out var reference, out _) && reference!.TryGetSingleCellValue(out var value, ctx)
+    private static AnyValue ValueSeen(CalcContext ctx, AnyValue arg)
+    {
+        if (arg.TryPickArray(out var array))
+            return array![0, 0].ToAnyValue();
+
+        return arg.TryPickReference(out var reference, out _) && reference!.TryGetSingleCellValue(out var value, ctx)
             ? value.ToAnyValue()
             : arg;
+    }
 }
