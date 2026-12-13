@@ -8,17 +8,19 @@ fallback font instead (PinataLabs/Typography#322, XLibur#1181).
 Each face maps only "A", with an advance width that differs from the other face and from TestFontA,
 so a test can tell from a width which face measured the text.
 
-Requires fontTools (pip install fonttools). The output is byte-for-byte reproducible:
+Requires fontTools (pip install fonttools). It writes into src/XLibur.Tests/Resource/Fonts, and the
+output is byte-for-byte reproducible:
 
-    python tools/test-fonts/build_test_font_c.py src/XLibur.Tests/Resource/Fonts
+    python tools/test-fonts/build_test_font_c.py
 """
 
-import sys
 from pathlib import Path
 
 from fontTools.fontBuilder import FontBuilder
 from fontTools.pens.ttGlyphPen import TTGlyphPen
 
+OUT_DIR = Path(__file__).resolve().parents[2] / "src" / "XLibur.Tests" / "Resource" / "Fonts"
+NOTDEF = ".notdef"
 UNITS_PER_EM = 1000
 FIXED_TIMESTAMP = 3786912000  # 2024-01-01, in seconds since 1904-01-01, so a rebuild is byte-identical
 
@@ -40,12 +42,12 @@ def rectangle(width):
 
 
 def build(style, family, subfamily, typographic_family, typographic_subfamily, weight, advance):
-    glyph_order = [".notdef", "A"]
+    glyph_order = [NOTDEF, "A"]
     fb = FontBuilder(UNITS_PER_EM, isTTF=True)
     fb.setupGlyphOrder(glyph_order)
     fb.setupCharacterMap({ord("A"): "A"})
-    fb.setupGlyf({".notdef": rectangle(advance), "A": rectangle(advance)})
-    fb.setupHorizontalMetrics({".notdef": (advance, 50), "A": (advance, 50)})
+    fb.setupGlyf({NOTDEF: rectangle(advance), "A": rectangle(advance)})
+    fb.setupHorizontalMetrics({NOTDEF: (advance, 50), "A": (advance, 50)})
     fb.setupHorizontalHeader(ascent=800, descent=-200)
     names = {
         "copyright": "Generated for the XLibur test suite. MIT License.",
@@ -74,14 +76,12 @@ def build(style, family, subfamily, typographic_family, typographic_subfamily, w
     return fb.font
 
 
-def main(out_dir):
-    out = Path(out_dir)
-    out.mkdir(parents=True, exist_ok=True)
+def main():
     for face in FACES:
-        path = out / f"TestFontC-{face[0]}.ttf"
+        path = OUT_DIR / f"TestFontC-{face[0]}.ttf"
         build(*face).save(path)
         print(path)
 
 
 if __name__ == "__main__":
-    main(sys.argv[1])
+    main()
