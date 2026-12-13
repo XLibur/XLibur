@@ -432,6 +432,23 @@ public class XLCellValueTests
         await Assert.That(date.GetUnifiedNumber()).IsEqualTo(expectedSerial);
     }
 
+    /// <summary>
+    /// Serial 60 is Excel's 1900-02-29. No <see cref="DateTime"/> holds that date, so no
+    /// <see cref="DateTime"/> equals it, and 1 March 1900 is serial 61 (#1185).
+    /// </summary>
+    [Test]
+    [Arguments(59, true, false)]
+    [Arguments(60, false, false)]
+    [Arguments(60.5, false, false)]
+    [Arguments(61, false, true)]
+    public async Task Date_at_serial_60_equals_no_DateTime(double serial, bool equalsFeb28, bool equalsMar1)
+    {
+        var value = XLCellValue.FromSerialDateTime(serial);
+
+        await Assert.That(value.Equals(new DateTime(1900, 2, 28, 0, 0, 0, DateTimeKind.Unspecified))).IsEqualTo(equalsFeb28);
+        await Assert.That(value.Equals(new DateTime(1900, 3, 1, 0, 0, 0, DateTimeKind.Unspecified))).IsEqualTo(equalsMar1);
+    }
+
     [Test]
     [SetCulture("cs-CZ")]
     public async Task ToString_RespectsCulture()
