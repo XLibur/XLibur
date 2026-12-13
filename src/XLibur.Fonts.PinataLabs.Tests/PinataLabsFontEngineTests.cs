@@ -50,6 +50,24 @@ public class PinataLabsFontEngineTests : FontEngineContractTests
     }
 
     [Test]
+    public async Task Font_named_after_its_weight_is_found_by_its_legacy_family_name()
+    {
+        // TestFontC Light has legacy family name (name ID 1) "TestFontC Light" and typographic
+        // family name (name ID 16) "TestFontC", as Calibri Light does. "A" is 500/1000 em wide
+        // in it, 750/1000 in TestFontC Regular and 1886/2048 in the TestFontA fallback.
+        using var fallbackStream = TestHelper.GetStreamFromResource("Fonts.TestFontA.ttf");
+        using var lightStream = TestHelper.GetStreamFromResource("Fonts.TestFontC-Light.ttf");
+        using var regularStream = TestHelper.GetStreamFromResource("Fonts.TestFontC-Regular.ttf");
+        var engine = PinataLabsFontEngine.CreateOnlyWithFonts(fallbackStream, lightStream, regularStream);
+
+        var lightWidth = engine.GetTextWidth("A", new DummyFont("TestFontC Light", 10), 72);
+        var regularWidth = engine.GetTextWidth("A", new DummyFont("TestFontC", 10), 72);
+
+        await Assert.That(lightWidth).IsEqualTo(5d).Within(0.01);
+        await Assert.That(regularWidth).IsEqualTo(7.5d).Within(0.01);
+    }
+
+    [Test]
     [Arguments("Calibri Light", "calibril.ttf")]
     [Arguments("Arial Black", "ariblk.ttf")]
     public async Task System_font_named_after_its_weight_is_found_by_that_name(string fontName, string fontFile)
