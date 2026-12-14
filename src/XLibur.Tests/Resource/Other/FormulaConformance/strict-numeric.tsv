@@ -1284,3 +1284,6 @@ CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	=CHOOSE(2,9,(
 CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	=SUM(CHOOSE(2,9,(B1,C2)))	7	number	legacy formula, the multi-area choice is returned as a reference
 CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=CHOOSE(1,9,(B1,C1))}	9	number	array formula, a single index skips the multi-area choice
 CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=SUM(CHOOSE(2,9,(B1,C2)))}	7	number	array formula, a single index returns the multi-area reference
+EDATE	date	A1=1;A2=2	{=EDATE(INDEX(A1:B2,1,1),1)}	32	number	issue 1197: array formula, INDEX of one cell is a value
+EDATE	date	A1=1;A2=2	{=EDATE(INDIRECT("A1:A2"),1)}	#VALUE!	error	issue 1197: array formula, INDIRECT returns a range
+SUM	math	B1=5;C2=2	{=SUM((B1,C2))}	7	number	issue 1217: array formula, SUM reads every area of a multi-area reference

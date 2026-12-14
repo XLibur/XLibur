@@ -90,14 +90,14 @@ public sealed class XLFunctionLibrary
             return true;
         }
 
-        // System.Array, spelled out: the calc engine has its own Array type in this namespace.
-        var args = arguments.Length == 0 ? System.Array.Empty<AnyValue>() : new AnyValue[arguments.Length];
-        for (var i = 0; i < arguments.Length; ++i)
-            args[i] = ((ScalarValue)arguments[i]).ToAnyValue();
-
         // No workbook and no cell: the whole point is a call made before there is a grid to be
         // relative to. Functions that reach for one throw, and are translated below.
         var context = new CalcContext(_engine, _culture, workbook: null, worksheet: null, formulaPoint: null);
+
+        // System.Array, spelled out: the calc engine has its own Array type in this namespace.
+        var args = arguments.Length == 0 ? System.Array.Empty<AnyValue>() : new AnyValue[arguments.Length];
+        for (var i = 0; i < arguments.Length; ++i)
+            args[i] = ScalarValue.FromCell(arguments[i], context.DateSystem).ToAnyValue();
 
         var value = EvaluationPolicy.RaiseMissingContextAsPublic(
             (Definition: definition, Context: context, Arguments: args, Name: name),

@@ -65,7 +65,7 @@ internal sealed class TallyCriteria : ITally
             return false;
 
         tally = toNumber is null ? new TallyCriteria() : new TallyCriteria(toNumber);
-        tally.Add(criteriaArea, Criteria.Create(criterion, ctx.Culture));
+        tally.Add(criteriaArea, Criteria.Create(criterion, ctx));
         return true;
     }
 
@@ -105,7 +105,7 @@ internal sealed class TallyCriteria : ITally
                 return false;
             }
 
-            criteriaTally.Add(selectionArea, Criteria.Create(selectionCriteria, ctx.Culture));
+            criteriaTally.Add(selectionArea, Criteria.Create(selectionCriteria, ctx));
         }
 
         tally = criteriaTally;
