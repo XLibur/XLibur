@@ -1,4 +1,5 @@
 using System;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -111,6 +112,57 @@ public class TimelineWriteTests
         await Assert.That(timeline.BoundsStart).IsEqualTo(new DateTime(1998, 1, 1));
         await Assert.That(timeline.BoundsEnd).IsEqualTo(new DateTime(2005, 1, 1));
         await Assert.That(timeline.HasSelection).IsFalse();
+    }
+
+    /// <summary>
+    /// Excel 16 saved this fixture with a pivot table over 2023-01-05 06:00, 2023-06-01 and
+    /// 2023-12-31, so the cache's <c>maxDate</c> is 2024-01-01. A timeline Excel added over it has
+    /// bounds 2023-01-01 06:00 to 2025-01-01.
+    /// </summary>
+    [Test]
+    public async Task A_created_timeline_over_a_loaded_cache_gets_the_bounds_Excel_writes()
+    {
+        using var wb = TestHelper.LoadWorkbook(@"Other\PivotTableReferenceFiles\DateCacheValues\latest-on-dec31.xlsx");
+        var ws = wb.Worksheet("Data");
+
+        var timeline = ws.Timelines.Add(ws.PivotTables.Single(), "Date");
+
+        await Assert.That(timeline.BoundsStart).IsEqualTo(new DateTime(2023, 1, 1, 6, 0, 0));
+        await Assert.That(timeline.BoundsEnd).IsEqualTo(new DateTime(2025, 1, 1));
+    }
+
+    /// <summary>
+    /// Each row is what Excel 16 wrote for a timeline it added over a pivot table of these dates.
+    /// </summary>
+    [Test]
+    [Arguments("2023-01-05|2023-12-31", "2023-01-01T00:00", "2025-01-01T00:00")]
+    [Arguments("2023-12-31", "2023-01-01T00:00", "2025-01-01T00:00")]
+    [Arguments("2023-01-05|2023-12-31T12:00", "2023-01-01T00:00", "2024-01-01T12:00")]
+    [Arguments("2023-01-05|2023-12-30", "2023-01-01T00:00", "2024-01-01T00:00")]
+    [Arguments("2023-06-15", "2023-01-01T00:00", "2024-01-01T00:00")]
+    [Arguments("2023-01-05T06:00|2023-06-15T08:00", "2023-01-01T06:00", "2024-01-01T08:00")]
+    [Arguments("1998-05-19|2004-02-06", "1998-01-01T00:00", "2005-01-01T00:00")]
+    public async Task A_created_timeline_over_a_new_pivot_gets_the_bounds_Excel_writes(
+        string dates, string expectedStart, string expectedEnd)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Data");
+        ws.Cell("A1").Value = "Date";
+        ws.Cell("B1").Value = "Amount";
+        var values = dates.Split('|');
+        for (var i = 0; i < values.Length; i++)
+        {
+            ws.Cell(i + 2, 1).Value = DateTime.Parse(values[i], CultureInfo.InvariantCulture);
+            ws.Cell(i + 2, 2).Value = i + 1;
+        }
+
+        var pivotTable = ws.PivotTables.Add("pt", ws.Cell("E2"), ws.Range(1, 1, values.Length + 1, 2));
+        pivotTable.RowLabels.Add("Date");
+
+        var timeline = ws.Timelines.Add(pivotTable, "Date");
+
+        await Assert.That(timeline.BoundsStart).IsEqualTo(DateTime.Parse(expectedStart, CultureInfo.InvariantCulture));
+        await Assert.That(timeline.BoundsEnd).IsEqualTo(DateTime.Parse(expectedEnd, CultureInfo.InvariantCulture));
     }
 
     [Test]
