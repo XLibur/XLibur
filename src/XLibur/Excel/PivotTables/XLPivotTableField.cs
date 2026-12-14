@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
-using XLibur.Extensions;
 
 namespace XLibur.Excel;
 
@@ -410,7 +409,7 @@ internal sealed class XLPivotTableField
     /// <para>
     /// The <see cref="Items"/> don't necessarily contain all indexes to shared items
     /// and if the value is missing in <see cref="Items"/> but is present in shared items,
-    /// add it (that's why method has prefix <c>All</c>).
+    /// add it before the subtotal items (that's why method has prefix <c>All</c>).
     /// </para>
     /// </summary>
     /// <param name="predicate">Condition to satisfy.</param>
@@ -419,29 +418,24 @@ internal sealed class XLPivotTableField
         var fieldIndex = _pivotTable.GetFieldIndex(this);
         var sharedItems = _pivotTable.PivotCache.GetFieldSharedItems(fieldIndex);
 
-        var pivotFieldItems = Items
-            .WhereNotNull(fieldItem => fieldItem.ItemIndex)
-            .Select((itemItem, index) => (Index: index, ItemIndex: (uint)itemItem))
-            .ToDictionary(x => x.ItemIndex, x => x.Index);
-        var filteredItems = new List<XLPivotFieldItem>();
-        for (uint sharedItemIndex = 0; sharedItemIndex < sharedItems.Count; ++sharedItemIndex)
+        var itemsBySharedItem = new Dictionary<int, XLPivotFieldItem>();
+        foreach (var item in _items)
         {
-            var sharedItemValue = sharedItems[sharedItemIndex];
-            if (!predicate(sharedItemValue))
+            if (item.ItemIndex is { } sharedItemIndex)
+                itemsBySharedItem.TryAdd(sharedItemIndex, item);
+        }
+
+        var filteredItems = new List<XLPivotFieldItem>();
+        for (var sharedItemIndex = 0; sharedItemIndex < sharedItems.Count; ++sharedItemIndex)
+        {
+            if (!predicate(sharedItems[checked((uint)sharedItemIndex)]))
                 continue;
 
-            // Generally speaking, Excel created workbooks seem to always have all items
-            // for axis fields, but that is not true for workbooks created by other producers.
-            if (pivotFieldItems.TryGetValue(sharedItemIndex, out var index))
-            {
-                filteredItems.Add(Items[index]);
-            }
-            else
-            {
-                var addedItem = new XLPivotFieldItem(this, (int)sharedItemIndex);
-                AddItem(addedItem);
-                filteredItems.Add(addedItem);
-            }
+            // A field can have no item for a shared item: another pivot table on the same cache
+            // added the value, or another producer saved the field without it.
+            filteredItems.Add(itemsBySharedItem.TryGetValue(sharedItemIndex, out var item)
+                ? item
+                : GetOrAddItemByCacheIndex(sharedItemIndex));
         }
 
         return filteredItems;
