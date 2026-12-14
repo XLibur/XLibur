@@ -1,5 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Xml.Linq;
+using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.AutoFilters;
 using XLibur.Utils;
@@ -50,6 +52,39 @@ internal static class FilterColumnCriteriaReader
             return ReadIconFilter(iconFilter);
 
         return null;
+    }
+
+    /// <summary>
+    /// Read the values filter that Excel writes only into the <c>xlrd2</c> extension of a
+    /// <c>filterColumn</c>, or return <c>null</c> when the column has none.
+    /// </summary>
+    /// <remarks>
+    /// Excel 16 writes a values filter there, and nowhere else, as soon as it holds a date item,
+    /// text values included. The extension mirrors the standard <c>filters</c> element, so it is
+    /// moved into the main namespace and read as one. The extension itself is kept verbatim in
+    /// <see cref="XLFilterColumnCriteria.ExtensionListXml"/>, so this only feeds evaluation.
+    /// </remarks>
+    internal static XLValuesFilterCriteria? ReadRichDataValuesFilter(FilterColumn filterColumn)
+    {
+        var richDataFilters = filterColumn.GetFirstChild<ExtensionList>()?
+            .Elements<Extension>()
+            .SelectMany(extension => extension.ChildElements)
+            .Where(element => IsRichData(element, "filterColumn"))
+            .SelectMany(element => element.ChildElements)
+            .FirstOrDefault(element => IsRichData(element, "filters"));
+
+        if (richDataFilters is null)
+            return null;
+
+        var filters = XElement.Parse(richDataFilters.OuterXml);
+        filters.Attributes().Where(attribute => attribute.IsNamespaceDeclaration).Remove();
+        foreach (var element in filters.DescendantsAndSelf())
+            element.Name = XName.Get(element.Name.LocalName, OpenXmlConst.Main2006SsNs);
+
+        return ReadValuesFilter(new Filters(filters.ToString(System.Xml.Linq.SaveOptions.DisableFormatting)));
+
+        static bool IsRichData(OpenXmlElement element, string localName)
+            => element.LocalName == localName && element.NamespaceUri == OpenXmlConst.RichData2Ns;
     }
 
     private static XLValuesFilterCriteria ReadValuesFilter(Filters filters)

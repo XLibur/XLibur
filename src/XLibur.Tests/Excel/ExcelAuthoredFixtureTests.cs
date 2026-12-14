@@ -38,6 +38,10 @@ namespace XLibur.Tests.Excel;
 /// and a date filter (Date after 2025-06-30).
 /// <c>AutoFilterFeb29DateGroup.xlsx</c> has the serials 59 to 62 in A2:A5 under an autofilter that
 /// keeps the day 1900-02-29 (serial 60), as a standard <c>dateGroupItem</c> Excel wrote on a resave.
+/// <c>AutoFilterRichDataItems.xlsx</c> has "a", 60, 45000, 61, "b", 59, 367 and 397 in A2:A9 under
+/// an autofilter set over COM to keep the text "a", the days 1900-02-29 and 2023-03-15 and the
+/// month 1901-01. A filter with date items set in Excel is written only into the <c>xlrd2</c>
+/// extension of <c>filterColumn</c>, text values included. Excel shows rows 2, 3, 4, 8 and 9.
 /// </remarks>
 public class ExcelAuthoredFixtureTests
 {
@@ -423,6 +427,44 @@ public class ExcelAuthoredFixtureTests
         await Assert.That((item.Year?.Value, item.Month?.Value, item.Day?.Value, item.Hour?.Value))
             .IsEqualTo(((ushort?)1900, (ushort?)2, (ushort?)29, (ushort?)null));
         await Assert.That(item.DateTimeGrouping?.Value).IsEqualTo(DocumentFormat.OpenXml.Spreadsheet.DateTimeGroupingValues.Day);
+    }
+
+    [Test]
+    public async Task FilterItemsOnlyInTheRichDataExtensionAreApplied()
+    {
+        using var source = Open("AutoFilterRichDataItems.xlsx");
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet(1);
+
+        ws.AutoFilter.Reapply();
+
+        var visible = ws.Rows(2, 9).Select(row => !row.IsHidden);
+        await Assert.That(visible).IsEquivalentTo([true, true, true, false, false, false, true, true],
+            CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task FilterItemsOnlyInTheRichDataExtensionSurviveARoundTrip()
+    {
+        using var source = Open("AutoFilterRichDataItems.xlsx");
+        using var saved = Resave("AutoFilterRichDataItems.xlsx");
+
+        var excel = FilterColumn(source);
+        var xlibur = FilterColumn(saved);
+
+        await Assert.That(xlibur.Elements().Select(e => e.Name.LocalName)).IsEquivalentTo(["extLst"]);
+        await Assert.That(XNode.DeepEquals(RichDataFilterColumn(xlibur), RichDataFilterColumn(excel))).IsTrue()
+            .Because($"Excel wrote{Environment.NewLine}{excel}{Environment.NewLine}XLibur wrote{Environment.NewLine}{xlibur}");
+
+        static XElement FilterColumn(Stream stream)
+        {
+            using var doc = SpreadsheetDocument.Open(stream, false);
+            return XElement.Parse(doc.WorkbookPart!.WorksheetParts.Single().Worksheet!
+                .Descendants<DocumentFormat.OpenXml.Spreadsheet.FilterColumn>().Single().OuterXml);
+        }
+
+        static XElement RichDataFilterColumn(XElement filterColumn)
+            => filterColumn.Descendants(XName.Get("filterColumn", OpenXmlConst.RichData2Ns)).Single();
     }
 
     #endregion

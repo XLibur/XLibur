@@ -546,7 +546,7 @@ internal static class WorksheetElementReader
             var criteria = FilterColumnCriteriaReader.Read(filterColumn);
             var xlFilterColumn = autoFilter.Column((int)criteria.ColumnId + 1);
 
-            switch (criteria.Criteria)
+            switch (criteria.Criteria ?? FilterColumnCriteriaReader.ReadRichDataValuesFilter(filterColumn))
             {
                 case XLCustomFiltersCriteria customFilters:
                     LoadCustomFilters(xlFilterColumn, customFilters);

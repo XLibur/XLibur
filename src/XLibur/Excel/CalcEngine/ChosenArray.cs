@@ -25,11 +25,12 @@ internal sealed class ChosenArray : Array
     }
 
     /// <summary>
-    /// The array of <paramref name="values"/> chosen by each element of <paramref name="index"/>, or
-    /// #VALUE! when a value is a reference of more than one area. <paramref name="pick"/> gives the
-    /// position in <paramref name="values"/> an index element picks, or an error.
+    /// The array of <paramref name="values"/> chosen by each element of <paramref name="index"/>. A
+    /// value that is a reference of more than one area is a single #VALUE!, so only the elements that
+    /// pick it are #VALUE!, as in Excel. <paramref name="pick"/> gives the position in
+    /// <paramref name="values"/> an index element picks, or an error.
     /// </summary>
-    internal static AnyValue Of(CalcContext ctx, Array index, ReadOnlySpan<AnyValue> values,
+    internal static Array Of(CalcContext ctx, Array index, ReadOnlySpan<AnyValue> values,
         Func<ScalarValue, OneOf<int, XLError>> pick)
     {
         var choices = new Array[values.Length];
@@ -42,7 +43,7 @@ internal sealed class ChosenArray : Array
             else if (reference.AreaCount == 1)
                 choices[i] = new ReferenceArray(reference[0], ctx);
             else
-                return XLError.IncompatibleValue;
+                choices[i] = new ScalarArray(XLError.IncompatibleValue, 1, 1);
         }
 
         return new ChosenArray(index, choices, pick);
