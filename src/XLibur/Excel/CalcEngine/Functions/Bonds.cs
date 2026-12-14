@@ -75,7 +75,7 @@ internal static class Bonds
             return false;
         }
 
-        return scalar.ToNumber(ctx.Culture).TryPickT0(out number, out error);
+        return scalar.ToNumber(ctx).TryPickT0(out number, out error);
     }
 
     /// <summary>
@@ -155,11 +155,10 @@ internal static class Bonds
             while (!IsAfter(CouponDate(remaining - 1), settlement))
                 remaining--;
 
-            // DateParts numbers days in the 1900 date system. The distance to maturity is the same in
-            // both date systems.
-            var previous = terms.Maturity - (maturity.SerialDate - CouponDate(remaining).SerialDate);
-            var next = terms.Maturity - (maturity.SerialDate - CouponDate(remaining - 1).SerialDate);
-            return new CouponPeriod(Math.Max(0, previous), next, remaining, previous > 0);
+            var previous = CouponDate(remaining).ToSerial(ctx);
+            var next = CouponDate(remaining - 1).ToSerial(ctx);
+            var beforeJanuary1900 = ctx.DateSystem.BeforeJanuary1900;
+            return new CouponPeriod(Math.Max(beforeJanuary1900, previous), next, remaining, previous > beforeJanuary1900);
 
             DateParts CouponDate(int couponsBeforeMaturity)
             {
@@ -209,7 +208,9 @@ internal static class Bonds
 
     private static ScalarValue CouponCount(CalcContext ctx, BondTerms terms, CouponPeriod period)
     {
-        if (!period.StartsInDateSystem)
+        // The other coupon functions take a previous coupon date back to 1900 in a 1904 workbook.
+        // COUPNUM does not: COUPNUM(10,400,1,1) is #NUM! there, and COUPPCD(10,400,1,1) is -331.
+        if (period.Previous < ctx.DateSystem.FirstDay)
             return XLError.NumberInvalid;
 
         return period.CouponsRemaining;
@@ -296,12 +297,12 @@ internal static class Bonds
             previous = StepBack(next);
         }
 
-        var days = next.SerialDate - previous.SerialDate;
+        var days = next.Serial1900 - previous.Serial1900;
 
         // Serial dates count a 29 February 1900. Excel counts a period that starts before 1900 on the
         // real calendar, which has no such day.
         const int nonExistentLeapDay = 60;
-        if (previous.Year < 1900 && next.SerialDate > nonExistentLeapDay)
+        if (previous.Year < 1900 && next.Serial1900 > nonExistentLeapDay)
             days--;
 
         return days;
@@ -668,9 +669,9 @@ internal static class Bonds
         /// That part is divided by the length of the period that ends on first_interest, whichever
         /// period settlement is in, and it is negative when settlement is before that date. Each
         /// earlier period back to issue adds 1, or 0 when calc_method is FALSE, and the period that
-        /// holds issue adds the part of it after issue. False is <c>#NUM!</c>: first_interest is 0, or a
-        /// date the count needs falls before 1900. That is the start of the period that holds issue
-        /// and, with basis 1, the date before first_interest.
+        /// holds issue adds the part of it after issue. False is <c>#NUM!</c>: issue or first_interest
+        /// is 0, or a date the count needs falls before the first day of the date system. That is the
+        /// start of the period that holds issue and, with basis 1, the date before first_interest.
         /// </summary>
         public bool TryCountAccruedPeriods(CalcContext ctx, int issue, int settlement, bool fromIssue, out double periods)
         {
@@ -700,7 +701,9 @@ internal static class Bonds
                     periods += Days(issueDate, periodEnd) / Length(periodStart, periodEnd);
             }
 
-            return FirstSerial > 0 && Serial(periodStart) > 0 && (Basis != DayCountBasis.ActualActual || Serial(beforeFirst) > 0);
+            var firstDay = ctx.DateSystem.FirstDay;
+            return issue > 0 && FirstSerial > 0 && Serial(periodStart) >= firstDay
+                   && (Basis != DayCountBasis.ActualActual || Serial(beforeFirst) >= firstDay);
         }
 
         /// <summary>
@@ -713,20 +716,20 @@ internal static class Bonds
             return First.IsLastDayOfMonth() || First.IsLastDayOfFebruary() ? stepped.EndOfMonth() : stepped;
         }
 
-        /// <summary>DateParts counts days in the 1900 date system. The distance to first_interest is the same in both.</summary>
-        private int Serial(DateParts date) => FirstSerial - (First.SerialDate - date.SerialDate);
+        /// <summary>The distance to first_interest is the same in both date systems.</summary>
+        private int Serial(DateParts date) => FirstSerial - (First.Serial1900 - date.Serial1900);
 
         private double Days(DateParts start, DateParts end) => Basis switch
         {
             DayCountBasis.Us30360 => DateAndTime.UsDays360(start, end),
             DayCountBasis.European30360 => Days360(start, end, EuropeanDay),
-            _ => end.SerialDate - start.SerialDate,
+            _ => end.Serial1900 - start.Serial1900,
         };
 
         /// <summary>The length of the quasi-coupon period that ends on first_interest.</summary>
         private double LengthBefore(DateParts beforeFirst) => Basis switch
         {
-            DayCountBasis.ActualActual => First.SerialDate - beforeFirst.SerialDate,
+            DayCountBasis.ActualActual => First.Serial1900 - beforeFirst.Serial1900,
             DayCountBasis.Actual365 => 365.0 / Frequency,
             _ => 360.0 / Frequency,
         };
@@ -738,7 +741,7 @@ internal static class Bonds
         /// </summary>
         private double Length(DateParts start, DateParts end) => Basis switch
         {
-            DayCountBasis.ActualActual => end.SerialDate - start.SerialDate,
+            DayCountBasis.ActualActual => end.Serial1900 - start.Serial1900,
             DayCountBasis.Actual365 => 365.0 / Frequency,
             DayCountBasis.European30360 => Days360(start, end, EuropeanDay),
             _ => Days360(start, end, UsPeriodDay),

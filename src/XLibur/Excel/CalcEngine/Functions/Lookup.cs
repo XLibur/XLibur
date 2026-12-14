@@ -230,7 +230,7 @@ internal static class Lookup
     /// <summary>MATCH with match type 0: the first element that satisfies the target as a criteria.</summary>
     private static int MatchUnsorted(ScalarValue target, Array data, CalcContext ctx)
     {
-        var criteria = Criteria.Create(target, ctx.Culture);
+        var criteria = Criteria.Create(target, ctx);
         for (var i = 0; i < data.Height; ++i)
         {
             var value = data[i, 0];
@@ -418,7 +418,7 @@ internal static class Lookup
         // A table that is neither a reference nor an array is read as a number and never searched:
         // HLOOKUP(2,"5",2) is #N/A, HLOOKUP(2,"x",2) is #VALUE!.
         if (rangeValue.TryPickScalar(out var scalar, out var range))
-            return scalar.ToNumber(ctx.Culture).TryPickT0(out _, out var tableError) ? XLError.NoValueAvailable : tableError;
+            return scalar.ToNumber(ctx).TryPickT0(out _, out var tableError) ? XLError.NoValueAvailable : tableError;
 
         if (!range.TryPickT0(out var array, out var reference))
         {
@@ -857,7 +857,7 @@ internal static class Lookup
         var count = values.Length;
         return ChosenArray.Of(ctx, index, values, indexValue =>
         {
-            if (!indexValue.ToNumber(ctx.Culture).TryPickT0(out var number, out var error))
+            if (!indexValue.ToNumber(ctx).TryPickT0(out var number, out var error))
                 return error;
 
             number = Math.Truncate(number);

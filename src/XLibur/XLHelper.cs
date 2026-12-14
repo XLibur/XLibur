@@ -32,11 +32,6 @@ public static partial class XLHelper
     /// </summary>
     internal const int Calendar1900UpperLimit = 2958466;
 
-    /// <summary>
-    /// 1904 calendar serial date upper limit (exclusive).
-    /// </summary>
-    internal const int Calendar1904UpperLimit = 2957004;
-
     internal static readonly Encoding NoBomUTF8 = new UTF8Encoding(false);
 
     public static string LastCell => $"{MaxColumnLetter}{MaxRowNumber}";

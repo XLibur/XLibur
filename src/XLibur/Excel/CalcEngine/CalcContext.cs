@@ -24,6 +24,9 @@ internal sealed class CalcContext : IStructuredReferenceScope
     // NoCell rather than a Point? or a flag: either would make every context eight bytes larger.
     private Point _formulaPoint;
 
+    // Read from the workbook once for an evaluation, because the conversions ask for it per value.
+    private DateSystem _dateSystem;
+
     // Row 0, column 0: a point no sheet has, so it is never the cell of a formula.
     private static readonly Point NoCell = new(0, 0);
 
@@ -56,6 +59,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
     {
         CalcEngine = calcEngine;
         _workbook = workbook;
+        _dateSystem = DateSystem.Of(workbook);
         _worksheet = worksheet;
         _formulaPoint = formulaPoint ?? NoCell;
         _recursive = recursive;
@@ -69,6 +73,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// </summary>
     /// <remarks>
     /// Everything an evaluation can change is set again here: the cell and its sheet and workbook,
+    /// the date system of that workbook,
     /// the recursive choice, the sheet a recalculation is limited to, both intersection flags, the
     /// <c>LET</c> scope and <c>LAMBDA</c> depth, the cells remembered by a recursive read and the count of recursive
     /// evaluations. What stays is
@@ -79,6 +84,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
         uint? recalculateSheetId, bool intersectOperands, bool demandDriven = false)
     {
         _workbook = workbook;
+        _dateSystem = DateSystem.Of(workbook);
         _worksheet = worksheet;
         _formulaPoint = formulaPoint ?? NoCell;
         _recursive = recursive;
@@ -270,15 +276,15 @@ internal sealed class CalcContext : IStructuredReferenceScope
     Point IStructuredReferenceScope.FormulaPoint => FormulaSheetPoint;
 
     /// <summary>
-    /// What date system should be used in calculation. Either 1900 or 1904.
+    /// The date system of the workbook the formula is in: the 1900 one or the 1904 one. A formula
+    /// calculated without a workbook uses the 1900 date system.
     /// </summary>
-    internal bool Use1904DateSystem { get; init; } = false;
+    internal DateSystem DateSystem => _dateSystem;
 
     /// <summary>
     /// An upper limit (exclusive) of used calendar system.
     /// </summary>
-    internal double DateSystemUpperLimit =>
-        Use1904DateSystem ? XLHelper.Calendar1904UpperLimit : XLHelper.Calendar1900UpperLimit;
+    internal double DateSystemUpperLimit => _dateSystem.UpperLimit;
 
     private CancellationToken CancellationToken { get; init; } = CancellationToken.None;
 
@@ -302,7 +308,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
         // Used when only one sheet should be recalculated, leaving other sheets with their data.
         if (formula.IsClean() || IsOutsideRecalculatedSheet(sheet))
-            return valueSlice.GetCellValue(point);
+            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
 
         // A special branch for functions out of cells (e.g. worksheet.Evaluate("A1+A1*B1")).
         // These are not part of the calculation chain, so reordering a chain for them doesn't
@@ -319,7 +325,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
             if (CalcEngine.SpillCount != spills)
                 _recursiveEvaluations++;
 
-            return valueSlice.GetCellValue(point);
+            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
         }
 
         throw new GettingDataException(new SheetPoint(sheet.SheetId, new Point(rowNumber, columnNumber)));
@@ -340,16 +346,16 @@ internal sealed class CalcContext : IStructuredReferenceScope
         CalcEngine.EnsureSpillOwners();
         if (!CalcEngine.HasSpillOwners ||
             !CalcEngine.TryGetDirtySpillOwner(sheet.SheetId, point, out var spillAnchor))
-            return valueSlice.GetCellValue(point);
+            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
 
         if (IsOutsideRecalculatedSheet(sheet))
-            return valueSlice.GetCellValue(point);
+            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
 
         if (_recursive || DemandDriven)
         {
             // Evaluate the anchor on the spot so it spills current values into this cell.
             _ = GetCellValue(sheet, spillAnchor.Row, spillAnchor.Column);
-            return valueSlice.GetCellValue(point);
+            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
         }
 
         throw new GettingDataException(new SheetPoint(sheet.SheetId, spillAnchor));
@@ -367,7 +373,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
         _recursiveEvaluations++;
         var cell = sheet.GetCell(point);
-        var value = cell?.Value ?? Blank.Value;
+        var value = ScalarValue.FromCell(cell?.Value ?? Blank.Value, _dateSystem);
         (_recursiveCellValueCache ??= new Dictionary<SheetPoint, ScalarValue>()).Add(bookPoint, value);
         return value;
     }

@@ -782,7 +782,7 @@ internal static class Statistical
             return false;
         }
 
-        return scalar.ToNumber(ctx.Culture).TryPickT0(out number, out error);
+        return scalar.ToNumber(ctx).TryPickT0(out number, out error);
     }
 
     private static AnyValue Mode(CalcContext ctx, Span<AnyValue> args)
@@ -992,7 +992,7 @@ internal static class Statistical
             return false;
         }
 
-        if (!significanceScalar.ToNumber(ctx.Culture).TryPickT0(out significance, out error))
+        if (!significanceScalar.ToNumber(ctx).TryPickT0(out significance, out error))
             return false;
 
         significance = Math.Truncate(significance);

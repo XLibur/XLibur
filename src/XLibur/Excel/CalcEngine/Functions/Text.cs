@@ -644,7 +644,7 @@ internal static class Text
         if (scalar.IsBlank)
             return true;
 
-        if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var number, out error))
+        if (!scalar.ToNumber(ctx).TryPickT0(out var number, out error))
             return false;
 
         var format = (int)Math.Truncate(number);
@@ -1184,7 +1184,7 @@ internal static class Text
     private static ScalarValue _Text(CalcContext ctx, ScalarValue value, string format)
     {
         // Non-convertible values are turned to string
-        if (!value.ToNumber(ctx.Culture).TryPickT0(out var number, out _) || value.IsLogical)
+        if (!value.ToNumber(ctx).TryPickT0(out var number, out _) || value.IsLogical)
         {
             return value
                 .ToText(ctx.Culture)
@@ -1199,12 +1199,16 @@ internal static class Text
 
         // Values formated as date/time must be in the limit for dates
         var isDateFormat = nf.IsDateTimeFormat || nf.IsTimeSpanFormat;
-        if (isDateFormat && (number < 0 || number >= ctx.DateSystemUpperLimit))
+        if (isDateFormat && !ctx.DateSystem.CanFormatAsDate(number))
             return XLError.IncompatibleValue;
 
         try
         {
-            return nf.Format(number, ctx.Culture);
+            // CanFormatAsDate lets a negative number through only in the 1904 date system.
+            if (isDateFormat && number < 0)
+                return "-" + nf.Format(-number, ctx.Culture, isDate1904: true);
+
+            return nf.Format(number, ctx.Culture, ctx.DateSystem.Is1904);
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException)
         {
@@ -1302,7 +1306,7 @@ internal static class Text
         // percentages, fractions, dates and times (#824). The one difference measured in Excel is
         // that VALUE skips leading spaces, so VALUE(" 1-jan-2022") is a date where " 1-jan-2022"*1
         // is #VALUE!. A leading line feed is not skipped.
-        return ScalarValue.TextToNumber(text!.TrimStart(' '), ctx.Culture).TryPickT0(out var parsed, out _)
+        return ScalarValue.TextToNumber(text!.TrimStart(' '), ctx.Culture, ctx.DateSystem).TryPickT0(out var parsed, out _)
             ? parsed
             : XLError.IncompatibleValue;
     }

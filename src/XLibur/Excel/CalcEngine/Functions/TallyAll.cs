@@ -103,7 +103,7 @@ internal sealed class TallyAll : ITally
         where T : ITallyState<T>
     {
         // Scalars are converted to number.
-        if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var number, out var error))
+        if (!scalar.ToNumber(ctx).TryPickT0(out var number, out var error))
         {
             if (!_includeErrors)
                 return error;

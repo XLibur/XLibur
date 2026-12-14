@@ -344,8 +344,10 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
     {
         culture ??= CultureInfo.CurrentCulture;
         var format = GetFormat();
+        // A date keeps its 1900 serial in every workbook. Any other number is a serial of the
+        // workbook's date system when its format shows a date, as a formula's result is.
         if (value.IsUnifiedNumber)
-            return value.GetUnifiedNumber().ToExcelFormat(format, culture);
+            return value.GetUnifiedNumber().ToExcelFormat(format, culture, !value.IsDateTime && Worksheet.Workbook.Use1904DateSystem);
 
         if (value.IsText)
             return value.GetText().ToExcelFormat(format, culture);

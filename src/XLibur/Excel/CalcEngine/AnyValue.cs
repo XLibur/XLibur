@@ -315,7 +315,7 @@ internal readonly struct AnyValue
             return false;
         }
 
-        return scalar.ToNumber(ctx.Culture).TryPickT0(out number, out error);
+        return scalar.ToNumber(ctx).TryPickT0(out number, out error);
     }
 
     /// <summary>
@@ -337,7 +337,7 @@ internal readonly struct AnyValue
             return true;
         }
 
-        if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var value, out error))
+        if (!scalar.ToNumber(ctx).TryPickT0(out var value, out error))
         {
             number = 0;
             return false;
@@ -554,7 +554,7 @@ internal readonly struct AnyValue
 
     private static ScalarValue UnaryArithmeticOp(ScalarValue value, Func<double, double> op, CalcContext ctx)
     {
-        var conversionResult = value.ToNumber(ctx.Culture);
+        var conversionResult = value.ToNumber(ctx);
         if (!conversionResult.TryPickT0(out var number, out var error))
             return error;
 
@@ -779,13 +779,13 @@ internal readonly struct AnyValue
     private static ScalarValue BinaryArithmeticOp(in ScalarValue left, in ScalarValue right, BinaryNumberFunc func,
         CalcContext ctx)
     {
-        var leftConversionResult = left.ToNumber(ctx.Culture);
+        var leftConversionResult = left.ToNumber(ctx);
         if (!leftConversionResult.TryPickT0(out var leftNumber, out var leftError))
         {
             return leftError;
         }
 
-        var rightConversionResult = right.ToNumber(ctx.Culture);
+        var rightConversionResult = right.ToNumber(ctx);
         if (!rightConversionResult.TryPickT0(out var rightNumber, out var rightError))
         {
             return rightError;
