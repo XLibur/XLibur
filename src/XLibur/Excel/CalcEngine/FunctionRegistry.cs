@@ -150,6 +150,18 @@ internal sealed class FunctionRegistry
             allowRanges, markedParams, numericParams));
     }
 
+    /// <summary>
+    /// Add a function whose listed parameters give <c>#VALUE!</c> for a reference of more than one
+    /// cell, as <see cref="RegisterStrictNumeric"/> does, but that rejects a logical value itself.
+    /// Use it when Excel range checks some arguments before it reads later ones, so that
+    /// <c>ACCRINT(-1,f,s,TRUE,p,2)</c> is <c>#NUM!</c> and not the <c>#VALUE!</c> of the boolean.
+    /// </summary>
+    public void RegisterRejectingRanges(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
+        int[] scalarParams, FunctionFlags flags)
+    {
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [], scalarParams));
+    }
+
     private static CalcEngineFunction RejectLogical(CalcEngineFunction f, int[] numericParams)
     {
         return (ctx, args) =>

@@ -6,11 +6,13 @@ namespace XLibur.Excel.CalcEngine.Functions;
 /// <summary>
 /// The functions for a bond that pays a regular coupon. All of them take a settlement date, a
 /// maturity date, a coupon frequency and a day-count basis, and share one coupon schedule.
+/// ACCRINT is here too: it has no maturity, and its coupon dates step from the first interest date.
 /// </summary>
 internal static class Bonds
 {
     public static void Register(FunctionRegistry ce)
     {
+        ce.RegisterRejectingRanges("ACCRINT", 6, 8, AccruedInterest, [0, 1, 2, 3, 4, 5, 6, 7], FunctionFlags.Scalar); // Returns the accrued interest for a security that pays periodic interest
         ce.RegisterFunction("COUPDAYBS", 3, 4, Coupon(static (ctx, terms, period) => DaysFromPreviousCoupon(ctx, terms, period)), FunctionFlags.Scalar); // Returns the number of days from the beginning of the coupon period to the settlement date
         ce.RegisterFunction("COUPDAYS", 3, 4, Coupon(static (ctx, terms, _) => DaysInCouponPeriod(ctx, terms)), FunctionFlags.Scalar); // Returns the number of days in the coupon period that contains the settlement date
         ce.RegisterFunction("COUPDAYSNC", 3, 4, Coupon(DaysToNextCoupon), FunctionFlags.Scalar); // Returns the number of days from the settlement date to the next coupon date
@@ -74,6 +76,22 @@ internal static class Bonds
         }
 
         return scalar.ToNumber(ctx.Culture).TryPickT0(out number, out error);
+    }
+
+    /// <summary>
+    /// The number of a required argument. Excel answers <c>#N/A</c> for one left empty, as in
+    /// <c>ACCRINT(i,f,s,,p,2)</c>, where an optional argument left empty takes its default.
+    /// </summary>
+    internal static bool TryGetRequiredNumber(CalcContext ctx, Span<AnyValue> args, int index, out double number, out XLError error)
+    {
+        if (args.IsOmitted(index))
+        {
+            number = 0;
+            error = XLError.NoValueAvailable;
+            return false;
+        }
+
+        return TryGetNumber(ctx, args[index], out number, out error);
     }
 
     /// <summary>The basis at <paramref name="index"/>, or US 30/360 when the argument is left out.</summary>
@@ -548,6 +566,190 @@ internal static class Bonds
             weighted += periods * presentValue;
             total += presentValue;
         }
+    }
+
+    /// <summary>
+    /// ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis], [calc_method]).
+    /// Excel reads calc_method first, then the other arguments in order. It checks each date and the
+    /// frequency as it reads them, and the order of the dates, the rate and the par last, so
+    /// <c>ACCRINT(-1,f,s,"x",p,2)</c> is <c>#NUM!</c> and <c>ACCRINT(i,f,s,r,-1,2,"x")</c> is <c>#VALUE!</c>.
+    /// </summary>
+    private static AnyValue AccruedInterest(CalcContext ctx, Span<AnyValue> args)
+    {
+        if (!TryGetCalcMethod(ctx, args, out var fromIssue, out var error))
+            return error;
+
+        Span<int> dates = stackalloc int[3];
+        for (var i = 0; i < dates.Length; i++)
+        {
+            if (!TryGetRequiredNumber(ctx, args, i, out var date, out error))
+                return error;
+
+            if (date < 0 || date >= ctx.DateSystemUpperLimit)
+                return XLError.NumberInvalid;
+
+            dates[i] = (int)date;
+        }
+
+        if (!TryGetRequiredNumber(ctx, args, 3, out var rate, out error))
+            return error;
+
+        // An empty par, as in ACCRINT(i,f,s,r,,2), is 1000, as for ACCRINTM.
+        var par = 1000.0;
+        if (!args.IsOmitted(4) && !TryGetNumber(ctx, args[4], out par, out error))
+            return error;
+
+        if (!TryGetRequiredNumber(ctx, args, 5, out var frequency, out error))
+            return error;
+
+        if (!BondTerms.IsFrequency(frequency))
+            return XLError.NumberInvalid;
+
+        if (!TryGetBasis(ctx, args, 6, out var basis, out error))
+            return error;
+
+        var (issue, firstInterest, settlement) = (dates[0], dates[1], dates[2]);
+        if (settlement <= issue || rate <= 0 || par <= 0)
+            return XLError.NumberInvalid;
+
+        var coupons = (int)frequency;
+        var schedule = new QuasiCoupons(DateParts.From(ctx, firstInterest), firstInterest, coupons, basis);
+        if (!schedule.TryCountAccruedPeriods(ctx, issue, settlement, fromIssue, out var periods))
+            return XLError.NumberInvalid;
+
+        return ZeroIfOverflow(par * rate / coupons * periods);
+    }
+
+    /// <summary>
+    /// In ACCRINT, AMORDEGRC and AMORLINC a product that overflows is 0 in Excel, not <c>#NUM!</c>:
+    /// <c>ACCRINT(i,f,s,1E+200,1E+200,2)</c> is 0.
+    /// </summary>
+    internal static double ZeroIfOverflow(double value) => double.IsFinite(value) ? value : 0;
+
+    /// <summary>
+    /// calc_method, TRUE when it is left out or left empty. A number is read as a logical value, but
+    /// text is <c>#VALUE!</c>, even "TRUE", and an empty cell is FALSE.
+    /// </summary>
+    private static bool TryGetCalcMethod(CalcContext ctx, Span<AnyValue> args, out bool fromIssue, out XLError error)
+    {
+        fromIssue = true;
+        error = default;
+        if (args.IsOmitted(7))
+            return true;
+
+        if (!args[7].TryReduceToScalar(ctx, out var scalar, out error))
+            return false;
+
+        if (scalar.TryPickError(out error))
+            return false;
+
+        if (scalar.IsText)
+        {
+            error = XLError.IncompatibleValue;
+            return false;
+        }
+
+        fromIssue = scalar.TryPickLogical(out var logical) ? logical : scalar.TryPickNumber(out var number) && number is not 0;
+        return true;
+    }
+
+    /// <summary>
+    /// The quasi-coupon dates of ACCRINT: first_interest and the dates whole coupon periods before and
+    /// after it. Each date is one period from the date next to it, not from first_interest, so a day
+    /// clamped in a short month stays clamped: three months before 30 May is 28 February, and six
+    /// months before it is 28 November. When first_interest is the last day of its month, every date is.
+    /// </summary>
+    private readonly record struct QuasiCoupons(DateParts First, int FirstSerial, int Frequency, DayCountBasis Basis)
+    {
+        /// <summary>
+        /// The coupon periods accrued from issue to settlement, as Excel counts them. It measures
+        /// settlement from a quasi-coupon date: the last one before settlement when calc_method is
+        /// TRUE and settlement is after first_interest, and the one before first_interest otherwise.
+        /// That part is divided by the length of the period that ends on first_interest, whichever
+        /// period settlement is in, and it is negative when settlement is before that date. Each
+        /// earlier period back to issue adds 1, or 0 when calc_method is FALSE, and the period that
+        /// holds issue adds the part of it after issue. False is <c>#NUM!</c>: first_interest is 0, or a
+        /// date the count needs falls before 1900. That is the start of the period that holds issue
+        /// and, with basis 1, the date before first_interest.
+        /// </summary>
+        public bool TryCountAccruedPeriods(CalcContext ctx, int issue, int settlement, bool fromIssue, out double periods)
+        {
+            var issueDate = DateParts.From(ctx, issue);
+            var settlementDate = DateParts.From(ctx, settlement);
+            var beforeFirst = Step(First, -1);
+
+            var start = beforeFirst;
+            if (fromIssue && settlement > FirstSerial)
+            {
+                start = First;
+                for (var next = Step(First, 1); IsAfter(settlementDate, next); next = Step(next, 1))
+                    start = next;
+            }
+
+            var accrualStart = Serial(start) < issue ? issueDate : start;
+            periods = Days(accrualStart, settlementDate) / LengthBefore(beforeFirst);
+
+            var periodStart = start;
+            while (Serial(periodStart) > issue)
+            {
+                var periodEnd = periodStart;
+                periodStart = Step(periodEnd, -1);
+                if (Serial(periodStart) >= issue)
+                    periods += fromIssue ? 1 : 0;
+                else
+                    periods += Days(issueDate, periodEnd) / Length(periodStart, periodEnd);
+            }
+
+            return FirstSerial > 0 && Serial(periodStart) > 0 && (Basis != DayCountBasis.ActualActual || Serial(beforeFirst) > 0);
+        }
+
+        /// <summary>
+        /// Excel takes 28 February 1900 as the last day of its month here, so ACCRINT(i,59,s,r,p,4)
+        /// has its coupons on 31 May, 31 August and so on.
+        /// </summary>
+        private DateParts Step(DateParts date, int coupons)
+        {
+            var stepped = date.AddMonths(coupons * 12 / Frequency);
+            return First.IsLastDayOfMonth() || First.IsLastDayOfFebruary() ? stepped.EndOfMonth() : stepped;
+        }
+
+        /// <summary>DateParts counts days in the 1900 date system. The distance to first_interest is the same in both.</summary>
+        private int Serial(DateParts date) => FirstSerial - (First.SerialDate - date.SerialDate);
+
+        private double Days(DateParts start, DateParts end) => Basis switch
+        {
+            DayCountBasis.Us30360 => DateAndTime.UsDays360(start, end),
+            DayCountBasis.European30360 => Days360(start, end, EuropeanDay),
+            _ => end.SerialDate - start.SerialDate,
+        };
+
+        /// <summary>The length of the quasi-coupon period that ends on first_interest.</summary>
+        private double LengthBefore(DateParts beforeFirst) => Basis switch
+        {
+            DayCountBasis.ActualActual => First.SerialDate - beforeFirst.SerialDate,
+            DayCountBasis.Actual365 => 365.0 / Frequency,
+            _ => 360.0 / Frequency,
+        };
+
+        /// <summary>
+        /// The length of a quasi-coupon period before first_interest. With basis 0 and 2 the 31st and
+        /// the last day of February count as the 30th at both ends, so 28 November to 28 February is
+        /// 92 days.
+        /// </summary>
+        private double Length(DateParts start, DateParts end) => Basis switch
+        {
+            DayCountBasis.ActualActual => end.SerialDate - start.SerialDate,
+            DayCountBasis.Actual365 => 365.0 / Frequency,
+            DayCountBasis.European30360 => Days360(start, end, EuropeanDay),
+            _ => Days360(start, end, UsPeriodDay),
+        };
+
+        private static int EuropeanDay(DateParts date) => Math.Min(date.Day, 30);
+
+        private static int UsPeriodDay(DateParts date) => date.Day == 31 || date.IsLastDayOfFebruary() ? 30 : date.Day;
+
+        private static int Days360(DateParts start, DateParts end, Func<DateParts, int> day)
+            => 360 * (end.Year - start.Year) + 30 * (end.Month - start.Month) + day(end) - day(start);
     }
 
     internal static AnyValue FiniteOrNumberError(double value) => double.IsFinite(value) ? value : XLError.NumberInvalid;
