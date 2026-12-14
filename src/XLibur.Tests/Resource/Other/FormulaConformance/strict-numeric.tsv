@@ -85,5 +85,41 @@ IF	logical	A1=1;A2=2;B1=5;B2=6	{=INDEX(IF({1;0;1},A1:A2,B1:B3),3)}	#N/A	error	ar
 IF	logical	A1=1;A2=2	{=INDEX(IF({TRUE;FALSE;TRUE},{1;2}),2)}	FALSE	bool	array formula, no false branch
 IF	logical	A1=1;A2=2	{=IF({"x";1},A1:A2)}	#VALUE!	error	array formula, a text condition element
 IF	logical	A1=1;A2=2	=IF(A1:A2,A1:A2)	1	number	legacy formula, the condition is intersected
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF(A1:A3,(B1:B3,C1:C3)),1)}	#VALUE!	error	issue 1204: array formula, IF picks a multi-area true branch, element 1
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF(A1:A3,(B1:B3,C1:C3)),2)}	#VALUE!	error	issue 1204: array formula, IF picks a multi-area true branch, element 2
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF(A1:A3,(B1:B3,C1:C3)),3)}	FALSE	bool	issue 1204: array formula, IF picks a multi-area true branch, element 3
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF(A1:A3,(B1,C1),9),1)}	#VALUE!	error	issue 1204: array formula, IF with a multi-area true branch, element 1
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF(A1:A3,(B1,C1),9),2)}	#VALUE!	error	issue 1204: array formula, IF with a multi-area true branch, element 2
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF(A1:A3,(B1,C1),9),3)}	9	number	issue 1204: array formula, IF with a multi-area true branch, element 3
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF(A1:A3,9,(B1,C1)),1)}	9	number	array formula, IF with a multi-area false branch, element 1
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF(A1:A3,9,(B1,C1)),2)}	9	number	array formula, IF with a multi-area false branch, element 2
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF(A1:A3,9,(B1,C1)),3)}	#VALUE!	error	array formula, IF with a multi-area false branch, element 3
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=ROWS(IF(A1:A3,(B1,C1)))}	3	number	array formula, a multi-area branch is one element, repeated
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=ROWS(IF({TRUE;FALSE},(B1:B3,C1:C3)))}	2	number	array formula, a multi-area branch does not set the size
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=SUM(IF({FALSE;FALSE},(B1,C1),9))}	18	number	array formula, a multi-area branch no element picks
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(IF({FALSE},(B1,C1),9),1)}	9	number	array formula, a 1x1 array condition skips the multi-area branch
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=IF({TRUE},(B1,C1))}	#VALUE!	error	array formula, a 1x1 array condition picks the multi-area branch
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=IF({FALSE},(B1,C1),9)}	#VALUE!	error	array formula, a one-cell result is #VALUE! when any branch is multi-area
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=IF({TRUE;FALSE},5,(B1,C1))}	#VALUE!	error	array formula, a one-cell result is #VALUE! when any branch is multi-area
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	=IF(TRUE,(B1,C1))	#VALUE!	error	legacy formula, a single condition picks the multi-area branch
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	=IF(FALSE,(B1,C1),9)	9	number	legacy formula, a single condition skips the multi-area branch
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	=SUM(IF(TRUE,(B1,C2)))	7	number	legacy formula, the multi-area branch is returned as a reference
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=IF(TRUE,(B1,C1))}	#VALUE!	error	array formula, a single condition picks the multi-area branch
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=IF(FALSE,(B1,C1),9)}	9	number	array formula, a single condition skips the multi-area branch
+IF	logical	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=SUM(IF(TRUE,(B1,C2)))}	7	number	array formula, a single condition returns the multi-area reference
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(CHOOSE({1;2;3},B1:B3,C1:C3,(B1,C1)),1)}	5	number	issue 1204: array formula, multi-area last choice, element 1
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(CHOOSE({1;2;3},B1:B3,C1:C3,(B1,C1)),2)}	2	number	issue 1204: array formula, multi-area last choice, element 2
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(CHOOSE({1;2;3},B1:B3,C1:C3,(B1,C1)),3)}	#VALUE!	error	issue 1204: array formula, multi-area last choice, element 3
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(CHOOSE({1;2;3},(B1,C1),B1:B3,C1:C3),1)}	#VALUE!	error	array formula, multi-area first choice, element 1
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(CHOOSE({1;2;3},(B1,C1),B1:B3,C1:C3),2)}	7	number	array formula, multi-area first choice, element 2
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(CHOOSE({1;2;3},(B1,C1),B1:B3,C1:C3),3)}	3	number	array formula, multi-area first choice, element 3
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(CHOOSE({1;2;3},(B1,C1),(B2,C2),C1:C3),1)}	#VALUE!	error	array formula, two multi-area choices, element 1
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(CHOOSE({1;2;3},(B1,C1),(B2,C2),C1:C3),2)}	#VALUE!	error	array formula, two multi-area choices, element 2
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=INDEX(CHOOSE({1;2;3},(B1,C1),(B2,C2),C1:C3),3)}	3	number	array formula, two multi-area choices, element 3
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=CHOOSE({1;2},5,(B1,C1))}	#VALUE!	error	array formula, a one-cell result is #VALUE! when any choice is multi-area
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	=CHOOSE(2,9,(B1,C1))	#VALUE!	error	legacy formula, a single index picks the multi-area choice
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	=SUM(CHOOSE(2,9,(B1,C2)))	7	number	legacy formula, the multi-area choice is returned as a reference
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=CHOOSE(1,9,(B1,C1))}	9	number	array formula, a single index skips the multi-area choice
+CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=SUM(CHOOSE(2,9,(B1,C2)))}	7	number	array formula, a single index returns the multi-area reference
 EDATE	date	A1=1;A2=2	{=EDATE(INDEX(A1:B2,1,1),1)}	32	number	issue 1197: array formula, INDEX of one cell is a value
 EDATE	date	A1=1;A2=2	{=EDATE(INDIRECT("A1:A2"),1)}	#VALUE!	error	issue 1197: array formula, INDIRECT returns a range
