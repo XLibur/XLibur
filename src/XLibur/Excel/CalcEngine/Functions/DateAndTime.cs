@@ -46,7 +46,7 @@ internal static class DateAndTime
         ce.RegisterStrictNumeric("WORKDAY", 2, 3, AdaptLastOptional(Workday), [0, 1], FunctionFlags.Range, AllowRange.Only, 2); // Returns the serial number of the date before or after a specified number of workdays
         ce.RegisterFunction("WORKDAY.INTL", 2, 4, WorkdayIntl, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 3); // The date a number of workdays away, with a configurable weekend
         ce.RegisterFunction("YEAR", 1, 1, Adapt(GetYear), FunctionFlags.Scalar); // Converts a serial number to a year
-        ce.RegisterStrictNumeric("YEARFRAC", 2, 3, AdaptLastOptional(YearFrac, 0), [0, 1, 2], FunctionFlags.Scalar); // Returns the year fraction representing the number of whole days between start_date and end_date
+        ce.RegisterStrictNumeric("YEARFRAC", 2, 3, AdaptLastOptional(YearFrac, 0), [2, 0, 1], FunctionFlags.Scalar); // Returns the year fraction representing the number of whole days between start_date and end_date
     }
 
     private static ScalarValue Date(CalcContext ctx, double year, double month, double day)
