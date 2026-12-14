@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using XLibur.Excel.CalcEngine.Functions;
 
 namespace XLibur.Excel.CalcEngine;
 
@@ -139,15 +140,59 @@ internal sealed class FunctionRegistry
     /// the function over it in an array formula, so a logical first element is <c>#VALUE!</c> too.
     /// List <paramref name="numericParams"/> in the order <paramref name="fn"/> converts them: the
     /// first of them that is a logical value or an error decides the result, so an error that
-    /// <paramref name="fn"/> meets first wins over a logical value after it.
+    /// <paramref name="fn"/> meets first wins over a logical value after it. An argument left empty
+    /// is missing, as for <see cref="RegisterAddIn"/>.
     /// </summary>
 #pragma warning disable S107 // The RegisterFunction parameters plus the list of numeric parameters
     public void RegisterStrictNumeric(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
         int[] numericParams, FunctionFlags flags, AllowRange allowRanges = AllowRange.None, params int[] markedParams)
 #pragma warning restore S107
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, RejectLogical(fn, numericParams), flags,
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, StrictNumeric(fn, numericParams, minParams), flags,
             allowRanges, markedParams, numericParams));
+    }
+
+    /// <summary>
+    /// Add a function of the Analysis ToolPak that reads its own arguments. Excel passes such a
+    /// function an argument left empty as missing, so <c>PRICE(,m,r,y,p,2)</c> is <c>#N/A</c>. See
+    /// <see cref="MissingArguments"/>.
+    /// </summary>
+    public void RegisterAddIn(string functionName, int minParams, int maxParams, CalcEngineFunction fn, FunctionFlags flags)
+    {
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, MissingArguments(fn, minParams), flags, AllowRange.None, []));
+    }
+
+    /// <summary>
+    /// The function as <see cref="RegisterStrictNumeric"/> registers it, with the first
+    /// <paramref name="required"/> arguments required. Two functions need a count other than their
+    /// fewest arguments: ACCRINTM's par must be written but takes 1000 when left empty, and ERF's
+    /// upper limit can be left out but is <c>#N/A</c> when left empty, as it has no default.
+    /// </summary>
+    internal static CalcEngineFunction StrictNumeric(CalcEngineFunction fn, int[] numericParams, int required)
+        => MissingArguments(RejectLogical(fn, numericParams), required);
+
+    /// <summary>
+    /// Excel passes an Analysis ToolPak function an argument left empty, as in <c>EDATE(,1)</c>, as
+    /// a missing argument, not as 0. Missing among the first <paramref name="required"/> arguments,
+    /// it is <c>#N/A</c>, and Excel answers as it does for <c>#N/A</c> written in its place. An
+    /// optional argument left empty takes its default, as if it were left out.
+    /// </summary>
+    internal static CalcEngineFunction MissingArguments(CalcEngineFunction fn, int required)
+    {
+        return (ctx, args) =>
+        {
+            var length = args.Length;
+            while (length > required && args.IsOmitted(length - 1))
+                length--;
+
+            for (var i = 0; i < Math.Min(required, length); i++)
+            {
+                if (args.IsOmitted(i))
+                    args[i] = XLError.NoValueAvailable;
+            }
+
+            return fn(ctx, args[..length]);
+        };
     }
 
     /// <summary>

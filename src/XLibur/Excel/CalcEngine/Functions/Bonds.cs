@@ -13,16 +13,16 @@ internal static class Bonds
     public static void Register(FunctionRegistry ce)
     {
         ce.RegisterRejectingRanges("ACCRINT", 6, 8, AccruedInterest, [0, 1, 2, 3, 4, 5, 6, 7], FunctionFlags.Scalar); // Returns the accrued interest for a security that pays periodic interest
-        ce.RegisterFunction("COUPDAYBS", 3, 4, Coupon(static (ctx, terms, period) => DaysFromPreviousCoupon(ctx, terms, period)), FunctionFlags.Scalar); // Returns the number of days from the beginning of the coupon period to the settlement date
-        ce.RegisterFunction("COUPDAYS", 3, 4, Coupon(static (ctx, terms, _) => DaysInCouponPeriod(ctx, terms)), FunctionFlags.Scalar); // Returns the number of days in the coupon period that contains the settlement date
-        ce.RegisterFunction("COUPDAYSNC", 3, 4, Coupon(DaysToNextCoupon), FunctionFlags.Scalar); // Returns the number of days from the settlement date to the next coupon date
-        ce.RegisterFunction("COUPNCD", 3, 4, Coupon(static (_, _, period) => period.Next), FunctionFlags.Scalar); // Returns the next coupon date after the settlement date
-        ce.RegisterFunction("COUPNUM", 3, 4, Coupon(CouponCount), FunctionFlags.Scalar); // Returns the number of coupons payable between the settlement date and maturity date
-        ce.RegisterFunction("COUPPCD", 3, 4, Coupon(static (_, _, period) => period.Previous), FunctionFlags.Scalar); // Returns the previous coupon date before the settlement date
-        ce.RegisterFunction("DURATION", 5, 6, Duration, FunctionFlags.Scalar); // Returns the annual duration of a security with periodic interest payments
-        ce.RegisterFunction("MDURATION", 5, 6, ModifiedDuration, FunctionFlags.Scalar); // Returns the Macauley modified duration for a security with an assumed par value of $100
-        ce.RegisterFunction("PRICE", 6, 7, Price, FunctionFlags.Scalar); // Returns the price per $100 face value of a security that pays periodic interest
-        ce.RegisterFunction("YIELD", 6, 7, Yield, FunctionFlags.Scalar); // Returns the yield on a security that pays periodic interest
+        ce.RegisterAddIn("COUPDAYBS", 3, 4, Coupon(static (ctx, terms, period) => DaysFromPreviousCoupon(ctx, terms, period)), FunctionFlags.Scalar); // Returns the number of days from the beginning of the coupon period to the settlement date
+        ce.RegisterAddIn("COUPDAYS", 3, 4, Coupon(static (ctx, terms, _) => DaysInCouponPeriod(ctx, terms)), FunctionFlags.Scalar); // Returns the number of days in the coupon period that contains the settlement date
+        ce.RegisterAddIn("COUPDAYSNC", 3, 4, Coupon(DaysToNextCoupon), FunctionFlags.Scalar); // Returns the number of days from the settlement date to the next coupon date
+        ce.RegisterAddIn("COUPNCD", 3, 4, Coupon(static (_, _, period) => period.Next), FunctionFlags.Scalar); // Returns the next coupon date after the settlement date
+        ce.RegisterAddIn("COUPNUM", 3, 4, Coupon(CouponCount), FunctionFlags.Scalar); // Returns the number of coupons payable between the settlement date and maturity date
+        ce.RegisterAddIn("COUPPCD", 3, 4, Coupon(static (_, _, period) => period.Previous), FunctionFlags.Scalar); // Returns the previous coupon date before the settlement date
+        ce.RegisterAddIn("DURATION", 5, 6, Duration, FunctionFlags.Scalar); // Returns the annual duration of a security with periodic interest payments
+        ce.RegisterAddIn("MDURATION", 5, 6, ModifiedDuration, FunctionFlags.Scalar); // Returns the Macauley modified duration for a security with an assumed par value of $100
+        ce.RegisterAddIn("PRICE", 6, 7, Price, FunctionFlags.Scalar); // Returns the price per $100 face value of a security that pays periodic interest
+        ce.RegisterAddIn("YIELD", 6, 7, Yield, FunctionFlags.Scalar); // Returns the yield on a security that pays periodic interest
     }
 
     /// <summary>Excel's <c>basis</c> argument: how days in a month and in a year are counted.</summary>
@@ -326,6 +326,14 @@ internal static class Bonds
         public double ToNextCoupon => (DaysInPeriod - DaysPassed) / DaysInPeriod;
 
         /// <summary>
+        /// Excel has no answer when the discount factor of the redemption is too large for a number,
+        /// even though the price would still be finite. With 25 half-yearly coupons to come, that is
+        /// a yield above 6.7E12.
+        /// </summary>
+        public bool RedemptionDiscountOverflows(double yld)
+            => double.IsInfinity(Math.Pow(1 + yld / Frequency, Coupons - 1 + ToNextCoupon));
+
+        /// <summary>
         /// With basis 1 the period is the days from COUPPCD to COUPNCD. That is not always the
         /// COUPDAYS answer: see <see cref="ActualDaysInPeriod"/>.
         /// </summary>
@@ -371,7 +379,11 @@ internal static class Bonds
         if (!TryGetPeriod(ctx, numbers[0], numbers[1], numbers[5], basis, out var terms, out var period))
             return XLError.NumberInvalid;
 
-        return FiniteOrNumberError(PriceAt(CouponTiming.From(ctx, terms, period), rate, yld, redemption));
+        var timing = CouponTiming.From(ctx, terms, period);
+        if (timing.Coupons > 1 && timing.RedemptionDiscountOverflows(yld))
+            return XLError.NumberInvalid;
+
+        return FiniteOrNumberError(PriceAt(timing, rate, yld, redemption));
     }
 
     /// <summary>
@@ -540,6 +552,9 @@ internal static class Bonds
             return XLError.NumberInvalid;
 
         var timing = CouponTiming.From(ctx, terms, period);
+        if (timing.RedemptionDiscountOverflows(yld))
+            return XLError.NumberInvalid;
+
         var duration = MacaulayDuration(timing, coupon, yld);
         return FiniteOrNumberError(modified ? duration / (1 + yld / timing.Frequency) : duration);
     }

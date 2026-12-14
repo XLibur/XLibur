@@ -18,10 +18,10 @@ internal static class OddBonds
 
     public static void Register(FunctionRegistry ce)
     {
-        ce.RegisterFunction("ODDFPRICE", 8, 9, OddFirstPrice, FunctionFlags.Scalar); // Returns the price per $100 face value of a security with an odd first period
-        ce.RegisterFunction("ODDFYIELD", 8, 9, OddFirstYield, FunctionFlags.Scalar); // Returns the yield of a security with an odd first period
-        ce.RegisterFunction("ODDLPRICE", 7, 8, OddLastPrice, FunctionFlags.Scalar); // Returns the price per $100 face value of a security with an odd last period
-        ce.RegisterFunction("ODDLYIELD", 7, 8, OddLastYield, FunctionFlags.Scalar); // Returns the yield of a security with an odd last period
+        ce.RegisterAddIn("ODDFPRICE", 8, 9, OddFirstPrice, FunctionFlags.Scalar); // Returns the price per $100 face value of a security with an odd first period
+        ce.RegisterAddIn("ODDFYIELD", 8, 9, OddFirstYield, FunctionFlags.Scalar); // Returns the yield of a security with an odd first period
+        ce.RegisterAddIn("ODDLPRICE", 7, 8, OddLastPrice, FunctionFlags.Scalar); // Returns the price per $100 face value of a security with an odd last period
+        ce.RegisterAddIn("ODDLYIELD", 7, 8, OddLastYield, FunctionFlags.Scalar); // Returns the yield of a security with an odd last period
     }
 
     /// <summary>
