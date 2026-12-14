@@ -189,33 +189,13 @@ internal static class AutoFilterWriter
                     values.Add(text);
                     break;
 
-                case DateTime time:
-                    dateGroups.Add(CreateDateGroup(filter, time));
+                case XLDateGroupCriteria group:
+                    dateGroups.Add(group);
                     break;
             }
         }
 
         return new XLValuesFilterCriteria { Values = values, DateGroups = dateGroups };
-    }
-
-    /// <summary>
-    /// A date truncated to the filter's grouping. The parts finer than the grouping are left out
-    /// rather than written as the zeroes the <see cref="DateTime"/> carries, because Excel reads
-    /// a present part as one the filter matches on.
-    /// </summary>
-    private static XLDateGroupCriteria CreateDateGroup(XLFilter filter, DateTime time)
-    {
-        var grouping = filter.DateTimeGrouping;
-        return new XLDateGroupCriteria
-        {
-            Grouping = grouping,
-            Year = (ushort)time.Year,
-            Month = grouping >= XLDateTimeGrouping.Month ? (ushort)time.Month : null,
-            Day = grouping >= XLDateTimeGrouping.Day ? (ushort)time.Day : null,
-            Hour = grouping >= XLDateTimeGrouping.Hour ? (ushort)time.Hour : null,
-            Minute = grouping >= XLDateTimeGrouping.Minute ? (ushort)time.Minute : null,
-            Second = grouping >= XLDateTimeGrouping.Second ? (ushort)time.Second : null,
-        };
     }
 
     private static XLColorFilterCriteria? CreateColorFilter(XLFilterColumn xlFilterColumn, SaveContext context)

@@ -621,57 +621,9 @@ internal static class WorksheetElementReader
 
         foreach (var dateGroup in values.DateGroups)
         {
-            LoadDateGroupItem(xlFilterColumn, dateGroup);
+            if (dateGroup.HasPartsOfItsGrouping)
+                xlFilterColumn.AddFilter(XLFilter.CreateDateGroupFilter(dateGroup));
         }
-    }
-
-    private static void LoadDateGroupItem(XLFilterColumn xlFilterColumn, XLDateGroupCriteria dateGroupItem)
-    {
-        var xlGrouping = dateGroupItem.Grouping;
-        var year = 1900;
-        var month = 1;
-        var day = 1;
-        var hour = 0;
-        var minute = 0;
-        var second = 0;
-
-        var valid = true;
-
-        ReadGroupedDatePart(xlGrouping, XLDateTimeGrouping.Year, dateGroupItem.Year, ref year, ref valid);
-        ReadGroupedDatePart(xlGrouping, XLDateTimeGrouping.Month, dateGroupItem.Month, ref month, ref valid);
-        ReadGroupedDatePart(xlGrouping, XLDateTimeGrouping.Day, dateGroupItem.Day, ref day, ref valid);
-        ReadGroupedDatePart(xlGrouping, XLDateTimeGrouping.Hour, dateGroupItem.Hour, ref hour, ref valid);
-        ReadGroupedDatePart(xlGrouping, XLDateTimeGrouping.Minute, dateGroupItem.Minute, ref minute, ref valid);
-        ReadGroupedDatePart(xlGrouping, XLDateTimeGrouping.Second, dateGroupItem.Second, ref second, ref valid);
-
-        if (valid)
-        {
-            var date = new DateTime(year, month, day, hour, minute, second, DateTimeKind.Unspecified);
-            var xlDateGroupFilter = XLFilter.CreateDateGroupFilter(date, xlGrouping);
-            xlFilterColumn.AddFilter(xlDateGroupFilter);
-        }
-    }
-
-    private static bool TryGetDatePart(ushort? value, ref int result)
-    {
-        if (value is { } part)
-        {
-            result = part;
-            return true;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Reads one date part when the grouping is at least as fine as <paramref name="level"/>,
-    /// clearing <paramref name="valid"/> if that part is missing.
-    /// </summary>
-    private static void ReadGroupedDatePart(XLDateTimeGrouping grouping, XLDateTimeGrouping level,
-        ushort? value, ref int result, ref bool valid)
-    {
-        if (grouping >= level)
-            valid = TryGetDatePart(value, ref result) && valid;
     }
 
     private static void LoadTop10Filter(XLFilterColumn xlFilterColumn, XLTop10Criteria top10)

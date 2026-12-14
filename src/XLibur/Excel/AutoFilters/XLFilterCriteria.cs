@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace XLibur.Excel.AutoFilters;
@@ -66,6 +67,37 @@ internal sealed class XLDateGroupCriteria
     internal ushort? Minute { get; init; }
 
     internal ushort? Second { get; init; }
+
+    /// <summary>
+    /// <paramref name="date"/> truncated to <paramref name="grouping"/>. The parts finer than the
+    /// grouping are left out rather than set to the zeroes the <see cref="DateTime"/> carries,
+    /// because Excel reads a present part as one the filter matches on.
+    /// </summary>
+    internal static XLDateGroupCriteria FromDate(DateTime date, XLDateTimeGrouping grouping)
+    {
+        return new XLDateGroupCriteria
+        {
+            Grouping = grouping,
+            Year = (ushort)date.Year,
+            Month = grouping >= XLDateTimeGrouping.Month ? (ushort)date.Month : null,
+            Day = grouping >= XLDateTimeGrouping.Day ? (ushort)date.Day : null,
+            Hour = grouping >= XLDateTimeGrouping.Hour ? (ushort)date.Hour : null,
+            Minute = grouping >= XLDateTimeGrouping.Minute ? (ushort)date.Minute : null,
+            Second = grouping >= XLDateTimeGrouping.Second ? (ushort)date.Second : null,
+        };
+    }
+
+    /// <summary>
+    /// Whether every part down to <see cref="Grouping"/> is present. Only <c>year</c> is required
+    /// by the schema, so an item can name a grouping it has no value for.
+    /// </summary>
+    internal bool HasPartsOfItsGrouping =>
+        Year.HasValue
+        && (Grouping < XLDateTimeGrouping.Month || Month.HasValue)
+        && (Grouping < XLDateTimeGrouping.Day || Day.HasValue)
+        && (Grouping < XLDateTimeGrouping.Hour || Hour.HasValue)
+        && (Grouping < XLDateTimeGrouping.Minute || Minute.HasValue)
+        && (Grouping < XLDateTimeGrouping.Second || Second.HasValue);
 }
 
 /// <summary>

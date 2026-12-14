@@ -63,7 +63,7 @@ internal sealed class XLFilterColumn : IXLFilterColumn, IXLFilteredColumn, IEnum
     public IXLFilteredColumn AddDateGroupFilter(DateTime date, XLDateTimeGrouping dateTimeGrouping, bool reapply = true)
     {
         SwitchFilter(XLFilterType.Regular);
-        AddFilter(XLFilter.CreateDateGroupFilter(date, dateTimeGrouping), reapply);
+        AddFilter(XLFilter.CreateDateGroupFilter(XLDateGroupCriteria.FromDate(date, dateTimeGrouping)), reapply);
         return this;
     }
 
