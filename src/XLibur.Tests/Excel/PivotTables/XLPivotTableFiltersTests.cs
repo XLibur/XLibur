@@ -1,10 +1,13 @@
+using System;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel;
+using CacheField = DocumentFormat.OpenXml.Spreadsheet.CacheField;
 using Field = DocumentFormat.OpenXml.Spreadsheet.Field;
+using Item = DocumentFormat.OpenXml.Spreadsheet.Item;
 using PageField = DocumentFormat.OpenXml.Spreadsheet.PageField;
 using PivotField = DocumentFormat.OpenXml.Spreadsheet.PivotField;
 
@@ -31,6 +34,83 @@ public class XLPivotTableFiltersTests
 
         // true is not among the data values, but should still be allowed as a filter selection
         await Assert.That(() => filter.AddSelectedValue(true)).ThrowsNothing();
+    }
+
+    /// <summary>
+    /// Saved by Excel. Each page field lists its items sorted, not in pivot cache order, and ends
+    /// with a default item. The Name filter shows Pie, its third item (<c>pageField@item="2"</c>),
+    /// which is the first shared item in the cache. The Date filter shows all.
+    /// </summary>
+    private const string PageFieldItemsFixture = @"Other\PivotTableReferenceFiles\PageFieldItems\input.xlsx";
+
+    [Test]
+    [Property("Description", "#1195: pageField@item is a position in the field's items, but XLibur wrote the shared item index, so Excel showed another value")]
+    public async Task Selecting_a_cached_value_points_the_page_field_at_its_item()
+    {
+        using var saved = SaveFixtureAfter(pt => pt.ReportFilters.Get("Date").AddSelectedValue(new DateTime(2023, 3, 17)));
+
+        await Assert.That(SavedPageField(saved, "Date"))
+            .IsEqualTo("items=2023-03-15,2023-03-16,2023-03-17,default page=2023-03-17");
+    }
+
+    [Test]
+    [Property("Description", "#1195: a value not in the cache was added after the default item, and the page field pointed at the default item, so Excel could not open the file")]
+    public async Task Selecting_a_value_not_in_the_cache_adds_its_item_before_the_default_item()
+    {
+        using var saved = SaveFixtureAfter(pt => pt.ReportFilters.Get("Date").AddSelectedValue(new DateTime(2036, 11, 21)));
+
+        await Assert.That(SavedPageField(saved, "Date"))
+            .IsEqualTo("items=2023-03-15,2023-03-16,2023-03-17,2036-11-21,default page=2036-11-21");
+    }
+
+    [Test]
+    [Property("Description", "#1195: switching a loaded single selection to several read pageField@item as a shared item index, so the wrong value stayed selected")]
+    public async Task Adding_a_second_value_keeps_the_value_Excel_selected()
+    {
+        using var saved = SaveFixtureAfter(pt => pt.ReportFilters.Get("Name").AddSelectedValue("Zed"));
+
+        await Assert.That(SavedPageField(saved, "Name"))
+            .IsEqualTo("items=Bun(hidden),Cake(hidden),Pie,Zed,default page=");
+    }
+
+    private static MemoryStream SaveFixtureAfter(Action<IXLPivotTable> change)
+    {
+        using var fixture = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(PageFieldItemsFixture));
+        using var wb = new XLWorkbook(fixture);
+        change(wb.Worksheet("Data").PivotTables.Single());
+        var saved = new MemoryStream();
+        wb.SaveAs(saved);
+        return saved;
+    }
+
+    /// <summary>
+    /// The items of a page field as the saved file lists them, each by the value of its shared item,
+    /// and the value the page field selects, as Excel resolves <c>pageField@item</c>: a position in
+    /// the items.
+    /// </summary>
+    private static string SavedPageField(Stream package, string fieldName)
+    {
+        package.Position = 0;
+        using var document = SpreadsheetDocument.Open(package, false);
+        var cacheFields = document.WorkbookPart!.PivotTableCacheDefinitionParts.Single()
+            .PivotCacheDefinition!.CacheFields!.Elements<CacheField>().ToList();
+        var fieldIndex = cacheFields.FindIndex(f => f.Name == fieldName);
+        var sharedItems = cacheFields[fieldIndex].SharedItems!.ChildElements
+            .Select(e => e.GetAttribute("v", "").Value!)
+            .Select(v => v.EndsWith("T00:00:00", StringComparison.Ordinal) ? v[..^9] : v)
+            .ToList();
+
+        var definition = document.WorkbookPart.WorksheetParts
+            .SelectMany(part => part.PivotTableParts)
+            .Single().PivotTableDefinition!;
+        var items = definition.PivotFields!.Elements<PivotField>().ElementAt(fieldIndex).Items!.Elements<Item>()
+            .Select(i => i.Index is { } x
+                ? sharedItems[checked((int)x.Value)] + (i.Hidden?.Value == true ? "(hidden)" : "")
+                : i.ItemType!.InnerText)
+            .ToList();
+        var pageField = definition.PageFields!.Elements<PageField>().Single(p => p.Field!.Value == fieldIndex);
+        var page = pageField.Item is { } item ? items[checked((int)item.Value)] : "";
+        return $"items={string.Join(",", items)} page={page}";
     }
 
     [Test]
