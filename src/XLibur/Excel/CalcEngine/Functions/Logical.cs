@@ -10,7 +10,7 @@ internal static class Logical
     {
         ce.RegisterFunction("AND", 1, int.MaxValue, And, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("FALSE", 0, 0, Adapt(False), FunctionFlags.Scalar);
-        ce.RegisterFunction("IF", 2, 3, AdaptLastOptional(If, false), FunctionFlags.Range, AllowRange.Only, 1, 2);
+        ce.RegisterFunction("IF", 2, 3, If, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All);
         ce.RegisterFunction("IFERROR", 2, 2, IfError, FunctionFlags.TakesFunctionValue);
         ce.RegisterFunction("IFNA", 2, 2, IfNa, FunctionFlags.TakesFunctionValue); // Returns the value you specify if the expression resolves to #N/A
         ce.RegisterFunction("IFS", 2, 254, Ifs, FunctionFlags.Scalar); // Returns the value for the first TRUE condition
@@ -68,12 +68,33 @@ internal static class Logical
     }
 #pragma warning restore S3400
 
-    private static AnyValue If(ScalarValue condition, AnyValue valueIfTrue, AnyValue valueIfFalse)
+    /// <summary>
+    /// <c>IF(logical_test, value_if_true, [value_if_false])</c>. The picked branch is returned as it
+    /// came, so a reference stays a reference. In an array formula a condition with many values, or
+    /// an array of one, picks for each element, so <c>{=IF(A1:A2,B1:B2)}</c> takes B1 or B2 as A1 or
+    /// A2 decides, as <c>CHOOSE</c> does with an array index.
+    /// </summary>
+    private static AnyValue If(CalcContext ctx, Span<AnyValue> args)
+    {
+        var valueIfFalse = args.Length > 2 ? args[2] : false;
+        ScalarValue condition;
+        if (!ctx.IsArrayCalculation)
+            condition = args[0].ReduceToScalar(ctx);
+        else if (!args[0].TryPickSingleOrMultiValue(out condition, out var conditions, ctx))
+            return ChosenArray.Of(ctx, conditions!, [args[1], valueIfFalse], PickBranch);
+
+        if (!PickBranch(condition).TryPickT0(out var branch, out var error))
+            return error;
+
+        return branch == 0 ? args[1] : valueIfFalse;
+    }
+
+    private static OneOf<int, XLError> PickBranch(ScalarValue condition)
     {
         if (!condition.TryCoerceLogicalOrBlankOrNumberOrText(out var value, out var error))
             return error;
 
-        return value ? valueIfTrue : valueIfFalse;
+        return value ? 0 : 1;
     }
 
     private static AnyValue IfError(CalcContext ctx, Span<AnyValue> args)

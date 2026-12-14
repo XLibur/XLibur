@@ -854,59 +854,18 @@ internal static class Lookup
     /// </summary>
     private static AnyValue ChooseEach(CalcContext ctx, Array index, Span<AnyValue> values)
     {
-        var choices = new Array[values.Length];
-        for (var i = 0; i < values.Length; i++)
+        var count = values.Length;
+        return ChosenArray.Of(ctx, index, values, indexValue =>
         {
-            if (values[i].TryPickScalar(out var scalar, out var collection))
-                choices[i] = new ScalarArray(scalar, 1, 1);
-            else if (collection.TryPickT0(out var array, out var reference))
-                choices[i] = array;
-            else if (reference.AreaCount == 1)
-                choices[i] = new ReferenceArray(reference[0], ctx);
-            else
+            if (!indexValue.ToNumber(ctx.Culture).TryPickT0(out var number, out var error))
+                return error;
+
+            number = Math.Truncate(number);
+            if (number < 1 || number > count)
                 return XLError.IncompatibleValue;
-        }
 
-        return new ChosenArray(index, choices, ctx);
-    }
-
-    private sealed class ChosenArray(Array index, Array[] choices, CalcContext ctx) : Array
-    {
-        public override int Width { get; } = choices.Append(index).Max(a => a.Width);
-
-        public override int Height { get; } = choices.Append(index).Max(a => a.Height);
-
-        public override ScalarValue this[int y, int x]
-        {
-            get
-            {
-                if (!TryGet(index, y, x, out var indexValue))
-                    return XLError.NoValueAvailable;
-
-                if (!indexValue.ToNumber(ctx.Culture).TryPickT0(out var number, out var error))
-                    return error;
-
-                number = Math.Truncate(number);
-                if (number < 1 || number > choices.Length)
-                    return XLError.IncompatibleValue;
-
-                return TryGet(choices[(int)number - 1], y, x, out var value) ? value : XLError.NoValueAvailable;
-            }
-        }
-
-        private static bool TryGet(Array array, int y, int x, out ScalarValue value)
-        {
-            var row = array.Height == 1 ? 0 : y;
-            var column = array.Width == 1 ? 0 : x;
-            if (row >= array.Height || column >= array.Width)
-            {
-                value = default;
-                return false;
-            }
-
-            value = array[row, column];
-            return true;
-        }
+            return (int)number - 1;
+        });
     }
 
     /// <summary>
