@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Threading.Tasks;
@@ -81,6 +82,96 @@ public class XLPivotCacheDateTests
         await Assert.That(saved.SharedItems).IsEquivalentTo(excel.SharedItems, CollectionOrdering.Matching);
         await Assert.That(saved.Records).IsEquivalentTo(excel.Records, CollectionOrdering.Matching);
         await Assert.That(saved.MinDate).IsEqualTo(excel.MinDate);
+        await Assert.That(saved.MaxDate).IsEqualTo(excel.MaxDate);
+    }
+
+    /// <summary>
+    /// Excel 16 writes <c>maxDate</c> as the day after the latest date when that date has no time
+    /// of day, and as the latest value itself when it has one, but never past 9999-12-31.
+    /// <c>minDate</c> is always the earliest value. The expected values were recorded from Excel
+    /// over the same cells.
+    /// </summary>
+    [Test]
+    [Arguments(new[] { 44931, 45005, 44960d }, "2023-01-05T00:00:00", "2023-03-21T00:00:00")]
+    [Arguments(new[] { 44931.25, 45005.75, 44960.5 }, "2023-01-05T06:00:00", "2023-03-20T18:00:00")]
+    [Arguments(new[] { 44931.25, 45005, 44960.75 }, "2023-01-05T06:00:00", "2023-03-21T00:00:00")]
+    [Arguments(new[] { 44931, 44960, 45005.5 }, "2023-01-05T00:00:00", "2023-03-20T12:00:00")]
+    [Arguments(new[] { 44931, 2958465, 44960d }, "2023-01-05T00:00:00", "9999-12-31T00:00:00")]
+    [Arguments(new[] { 44931, 2958465.5, 44960d }, "2023-01-05T00:00:00", "9999-12-31T12:00:00")]
+    public async Task Date_range_is_written_as_Excel_writes_it(double[] serials, string expectedMin, string expectedMax)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Data");
+        ws.Cell("A1").Value = "Date";
+        ws.Cell("B1").Value = "Amount";
+        for (var i = 0; i < serials.Length; i++)
+        {
+            ws.Cell(i + 2, 1).Value = XLCellValue.FromSerialDateTime(serials[i]);
+            ws.Cell(i + 2, 2).Value = i + 1;
+        }
+
+        var pt = ws.PivotTables.Add("pt", ws.Cell("E2"), ws.Range("A1:B4"));
+        pt.RowLabels.Add("Date");
+        pt.Values.Add("Amount");
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        var saved = ReadCacheField(ms, "Date");
+
+        await Assert.That(saved.MinDate).IsEqualTo(DateTime.Parse(expectedMin, CultureInfo.InvariantCulture));
+        await Assert.That(saved.MaxDate).IsEqualTo(DateTime.Parse(expectedMax, CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// Loading a cache Excel wrote and saving it unchanged keeps the <c>maxDate</c> Excel wrote, both
+    /// for a field with shared items and for one whose dates are only in the records.
+    /// </summary>
+    [Test]
+    [Arguments("Date")]
+    [Arguments("Modern")]
+    public async Task Excel_max_date_survives_load_and_save(string fieldName)
+    {
+        using var fixture = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(ExcelFixture));
+        var excel = ReadCacheField(fixture, fieldName);
+
+        fixture.Position = 0;
+        using var wb = new XLWorkbook(fixture);
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        var saved = ReadCacheField(ms, fieldName);
+
+        await Assert.That(saved.MinDate).IsEqualTo(excel.MinDate);
+        await Assert.That(saved.MaxDate).IsEqualTo(excel.MaxDate);
+    }
+
+    /// <summary>
+    /// An older XLibur wrote the latest date itself as <c>maxDate</c>. The records still hold the
+    /// latest date, so saving such a file writes the value Excel would. An out-of-range attribute
+    /// must not stop the file from loading.
+    /// </summary>
+    [Test]
+    [Arguments("2023-03-15T00:00:00")]
+    [Arguments("0001-01-01T00:00:00")]
+    public async Task Stale_max_date_is_corrected_from_the_records(string staleMaxDate)
+    {
+        using var fixture = new MemoryStream();
+        using (var resource = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(ExcelFixture)))
+            resource.CopyTo(fixture);
+
+        using (var document = SpreadsheetDocument.Open(fixture, true))
+        {
+            var definition = document.WorkbookPart!.PivotTableCacheDefinitionParts.Single().PivotCacheDefinition!;
+            var date = definition.CacheFields!.Elements<CacheField>().Single(f => f.Name == "Date");
+            date.SharedItems!.MaxDate = DateTime.Parse(staleMaxDate, CultureInfo.InvariantCulture);
+        }
+
+        fixture.Position = 0;
+        using var wb = new XLWorkbook(fixture);
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        var saved = ReadCacheField(ms, "Date");
+
+        await Assert.That(saved.MaxDate).IsEqualTo(new DateTime(2023, 3, 16, 0, 0, 0));
     }
 
     [Test]
@@ -137,8 +228,8 @@ public class XLPivotCacheDateTests
             });
         }
 
-        return new SavedCacheField(sharedDates, records, sharedItems.MinDate?.Value);
+        return new SavedCacheField(sharedDates, records, sharedItems.MinDate?.Value, sharedItems.MaxDate?.Value);
     }
 
-    private sealed record SavedCacheField(List<DateTime> SharedItems, List<DateTime> Records, DateTime? MinDate);
+    private sealed record SavedCacheField(List<DateTime> SharedItems, List<DateTime> Records, DateTime? MinDate, DateTime? MaxDate);
 }

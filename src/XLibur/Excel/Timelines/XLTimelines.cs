@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using XLibur.Excel.Drawings;
+using XLibur.Excel.IO;
 
 namespace XLibur.Excel;
 
@@ -74,13 +75,18 @@ internal sealed class XLTimelines : IXLTimelines
                 nameof(dateFieldName));
         }
 
+        // Excel ends a timeline at the year after the cache's maxDate attribute, not after the
+        // latest date: a field whose latest date is 2023-12-31 has maxDate 2024-01-01 and ends at
+        // 2025-01-01.
+        var maxDateAttribute = PivotCacheMaxDate.ToAttribute(maxDate);
         var cache = new XLTimelineCache(NextCacheName(dateFieldName), dateFieldName)
         {
             IsNew = true,
             PivotCache = pivotCache,
 
             // Excel rounds the field's range outward to whole years — the round-trip fixture's field
-            // runs 1998-05-19 to 2004-02-06 and its bounds read 1998-01-01 to 2005-01-01.
+            // runs 1998-05-19 to 2004-02-06 and its bounds read 1998-01-01 to 2005-01-01. Each bound
+            // keeps the time of day of the date it was rounded from.
             //
             // Unspecified, stated rather than defaulted: a serial date in a workbook is wall-clock
             // with no zone, so converting one is always wrong. DateTime.MaxValue below is
@@ -88,13 +94,13 @@ internal sealed class XLTimelines : IXLTimelines
             //
             // S125 reads the DateTime.MaxValue sentence below as commented-out code.
 #pragma warning disable S125
-            // A field whose last date falls in year 9999 has no next-year boundary to round up to;
+            // A field whose maxDate falls in year 9999 has no next-year boundary to round up to;
             // DateTime.MaxValue is the outermost bound there is, so it stands in rather than letting
             // the constructor throw on year 10000.
-            BoundsStart = new DateTime(minDate.Year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified),
+            BoundsStart = new DateTime(minDate.Year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified) + minDate.TimeOfDay,
 #pragma warning restore S125
-            BoundsEnd = maxDate.Year < 9999
-                ? new DateTime(maxDate.Year + 1, 1, 1, 0, 0, 0, DateTimeKind.Unspecified)
+            BoundsEnd = maxDateAttribute.Year < 9999
+                ? new DateTime(maxDateAttribute.Year + 1, 1, 1, 0, 0, 0, DateTimeKind.Unspecified) + maxDateAttribute.TimeOfDay
                 : DateTime.MaxValue,
         };
         cache.PivotTables.Add(pivotTable);
