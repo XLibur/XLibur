@@ -134,9 +134,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             // apply an operator to their own arguments from inside the body — SWITCH compares with
             // AnyValue.IsEqual — and an operator reached that way is not a top-level operator of
             // the formula, whatever the enclosing context was. The finally restores it.
+            var writtenEmpty = WrittenEmpty(parameters);
             return !context.IsArrayCalculation
-                ? fn!.CallFunction(context, args)
-                : fn!.CallAsArray(context, args);
+                ? fn!.CallFunction(context, args, writtenEmpty)
+                : fn!.CallAsArray(context, args, writtenEmpty);
         }
         finally
         {
@@ -328,6 +329,22 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// The arguments written empty, as in <c>EDATE(,1)</c>, a bit by index. The parser makes each a
+    /// blank constant, which no other formula text can be.
+    /// </summary>
+    private static uint WrittenEmpty(IReadOnlyList<ValueNode> parameters)
+    {
+        var writtenEmpty = 0u;
+        for (var i = 0; i < parameters.Count; ++i)
+        {
+            if (parameters[i] is ScalarNode { Value.IsBlank: true })
+                writtenEmpty = MissingArguments.With(writtenEmpty, i);
+        }
+
+        return writtenEmpty;
     }
 
     /// <summary>
@@ -533,8 +550,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             return XLError.IncompatibleValue;
 
         var values = new AnyValue[arguments.Length];
+        var writtenEmpty = 0u;
         for (var i = 0; i < values.Length; ++i)
+        {
             values[i] = arguments[i] ?? AnyValue.Blank;
+            if (arguments[i] is null)
+                writtenEmpty = MissingArguments.With(writtenEmpty, i);
+        }
 
         var outerIntersectOperands = context.IntersectOperands;
         try
@@ -542,8 +564,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             // As a call by the function's name: in an array formula it takes an array element by element.
             context.IntersectOperands = false;
             return context.IsArrayCalculation
-                ? function.CallAsArray(context, values)
-                : function.CallFunction(context, values);
+                ? function.CallAsArray(context, values, writtenEmpty)
+                : function.CallFunction(context, values, writtenEmpty);
         }
         finally
         {

@@ -14,7 +14,9 @@ internal static class Financial
         // AMORLINC are in FrenchDepreciation, and the bonds with an odd first or last period in OddBonds.
         // Excel reads the basis of DISC, INTRATE, PRICEDISC, PRICEMAT, RECEIVED, YIELDDISC and YIELDMAT
         // before their other arguments, so DISC(NA(),d,p,r,TRUE) is #VALUE!. ACCRINTM reads them in order.
-        ce.RegisterRejectingRanges("ACCRINTM", 4, 5, AccrIntMWithDefaultPar, [0, 1, 2, 3, 4], FunctionFlags.Scalar); // Returns the accrued interest for a security that pays interest at maturity
+        // Excel reads a par written empty, as in ACCRINTM(i,s,r,), as 1000, but a written 0 stays #NUM!.
+        ce.RegisterStrictNumeric("ACCRINTM", 4, 5, AdaptLastOptional(AccrIntM, 0), [0, 1, 2, 3, 4], FunctionFlags.Scalar,
+            new MissingArguments(3, new Dictionary<int, double> { [3] = 1000 })); // Returns the accrued interest for a security that pays interest at maturity
         ce.RegisterFunction("CUMIPMT", 6, 6, Adapt(CumIpmt), FunctionFlags.Scalar); // Returns the cumulative interest paid between two periods
         ce.RegisterFunction("CUMPRINC", 6, 6, Adapt(CumPrinc), FunctionFlags.Scalar); // Returns the cumulative principal paid on a loan between two periods
         ce.RegisterFunction("DB", 4, 5, AdaptLastOptional(Db, 12), FunctionFlags.Scalar); // Returns the depreciation of an asset for a specified period by using the fixed-declining balance method
@@ -985,17 +987,6 @@ internal static class Financial
 
         var paid = price / 100 + years.IssueToSettlement * rate;
         return (1 + years.IssueToMaturity * rate - paid) / paid / years.SettlementToMaturity;
-    }
-
-    private static readonly CalcEngineFunction AccrIntMAdapted = FunctionRegistry.StrictNumeric(AdaptLastOptional(AccrIntM, 0), [0, 1, 2, 3, 4], required: 3);
-
-    private static AnyValue AccrIntMWithDefaultPar(CalcContext ctx, Span<AnyValue> args)
-    {
-        // Excel reads an empty par, as in ACCRINTM(i,s,r,), as 1000, but a written 0 stays #NUM!.
-        if (Functions.ArgumentsExtensions.IsOmitted(args, 3))
-            args[3] = 1000;
-
-        return AccrIntMAdapted(ctx, args);
     }
 
     /// <summary>Interest accrued by a maturity-paying security: <c>par × rate × yearFraction</c>, with an issue date equal to settlement accruing nothing.</summary>

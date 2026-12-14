@@ -47,7 +47,7 @@ internal static class Engineering
         ce.RegisterStrictNumeric("DEC2HEX", 1, 2, AdaptLastOptionalLastFirst(Dec2Hex), [1, 0], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("DEC2OCT", 1, 2, AdaptLastOptionalLastFirst(Dec2Oct), [1, 0], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("DELTA", 1, 2, AdaptLastOptionalLastFirst(Delta, 0), [1, 0], FunctionFlags.Scalar); // Tests whether two values are equal
-        ce.RegisterRejectingRanges("ERF", 1, 2, FunctionRegistry.StrictNumeric(AdaptLastOptional(Erf), [0, 1], required: 2), [0, 1], FunctionFlags.Scalar); // Returns the error function
+        ce.RegisterStrictNumeric("ERF", 1, 2, AdaptLastOptional(Erf), [0, 1], FunctionFlags.Scalar, new MissingArguments(2)); // Returns the error function
         ce.RegisterFunction("ERF.PRECISE", 1, 1, Adapt(ErfPrecise), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the error function
         ce.RegisterStrictNumeric("ERFC", 1, 1, Adapt(Erfc), [0], FunctionFlags.Scalar); // Returns the complementary error function
         ce.RegisterFunction("ERFC.PRECISE", 1, 1, Adapt(Erfc), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the complementary ERF function integrated between x and infinity
