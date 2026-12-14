@@ -11,8 +11,7 @@ internal static class Financial
     public static void Register(FunctionRegistry ce)
     {
         // The functions for a bond that pays a regular coupon, and ACCRINT, are in Bonds. AMORDEGRC and
-        // AMORLINC are in FrenchDepreciation. The bond functions still missing are ODDFPRICE,
-        // ODDFYIELD, ODDLPRICE and ODDLYIELD.
+        // AMORLINC are in FrenchDepreciation, and the bonds with an odd first or last period in OddBonds.
         // Excel reads the basis of DISC, INTRATE, PRICEDISC, PRICEMAT, RECEIVED, YIELDDISC and YIELDMAT
         // before their other arguments, so DISC(NA(),d,p,r,TRUE) is #VALUE!. ACCRINTM reads them in order.
         ce.RegisterStrictNumeric("ACCRINTM", 4, 5, AccrIntMWithDefaultPar, [0, 1, 2, 3, 4], FunctionFlags.Scalar); // Returns the accrued interest for a security that pays interest at maturity
