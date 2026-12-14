@@ -29,8 +29,15 @@ internal sealed class FunctionDefinition
     /// </summary>
     private readonly IReadOnlyCollection<int> _rejectRangeParams;
 
+    /// <summary>
+    /// How the function reads an argument written empty. Null when it reads it as a blank value.
+    /// </summary>
+    private readonly MissingArguments? _missingArguments;
+
+#pragma warning disable S107 // The registration data of a function, which the registry passes whole
     public FunctionDefinition(int minParams, int maxParams, CalcEngineFunction function, FunctionFlags flags, AllowRange allowRanges, IReadOnlyCollection<int> markedParams,
-        IReadOnlyCollection<int>? rejectRangeParams = null)
+        IReadOnlyCollection<int>? rejectRangeParams = null, MissingArguments? missingArguments = null)
+#pragma warning restore S107
     {
         if (allowRanges == AllowRange.None && markedParams.Count > 0)
             throw new ArgumentException("Marked params must be empty when AllowRange is None.", nameof(markedParams));
@@ -40,6 +47,7 @@ internal sealed class FunctionDefinition
         _allowRanges = allowRanges;
         _markedParams = markedParams;
         _rejectRangeParams = rejectRangeParams ?? [];
+        _missingArguments = missingArguments;
         _function = function;
         _flags = flags;
     }
@@ -48,8 +56,15 @@ internal sealed class FunctionDefinition
 
     public int MaxParams { get; }
 
-    public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args)
+    /// <param name="ctx">The context of the call.</param>
+    /// <param name="args">The value of each argument.</param>
+    /// <param name="writtenEmpty">
+    /// The arguments the formula writes empty, as in <c>EDATE(,1)</c>, a bit by index. A blank value
+    /// is not one.
+    /// </param>
+    public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args, uint writtenEmpty = 0)
     {
+        args = PassMissing(args, writtenEmpty);
         RejectRanges(args);
         if (CalcContext.UseImplicitIntersection)
             IntersectArguments(ctx, args);
@@ -60,8 +75,9 @@ internal sealed class FunctionDefinition
     /// <summary>
     /// Evaluate the function with array formula semantic.
     /// </summary>
-    public AnyValue CallAsArray(CalcContext ctx, Span<AnyValue> args)
+    public AnyValue CallAsArray(CalcContext ctx, Span<AnyValue> args, uint writtenEmpty = 0)
     {
+        args = PassMissing(args, writtenEmpty);
         RejectRanges(args);
         if (_flags.HasFlag(FunctionFlags.ReturnsArray) && _allowRanges == AllowRange.All)
             return _function(ctx, args);
@@ -79,6 +95,9 @@ internal sealed class FunctionDefinition
 
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
     }
+
+    private Span<AnyValue> PassMissing(Span<AnyValue> args, uint writtenEmpty)
+        => _missingArguments is null || writtenEmpty == 0 ? args : _missingArguments.Pass(args, writtenEmpty);
 
     /// <summary>
     /// Replace each rejected range with <c>#VALUE!</c> in its own place, so the function meets it

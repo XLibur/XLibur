@@ -1287,3 +1287,132 @@ CHOOSE	lookup	A1=TRUE;A2=1;A3=0;B1=5;B2=7;B3="x";C1==1/0;C2=2;C3=3	{=SUM(CHOOSE(
 EDATE	date	A1=1;A2=2	{=EDATE(INDEX(A1:B2,1,1),1)}	32	number	issue 1197: array formula, INDEX of one cell is a value
 EDATE	date	A1=1;A2=2	{=EDATE(INDIRECT("A1:A2"),1)}	#VALUE!	error	issue 1197: array formula, INDIRECT returns a range
 SUM	math	B1=5;C2=2	{=SUM((B1,C2))}	7	number	issue 1217: array formula, SUM reads every area of a multi-area reference
+EDATE	date		=EDATE(,1)	#N/A	error	issue 1214: argument 1 left empty
+EDATE	date		=EDATE(DATE(2011,1,15),)	#N/A	error	issue 1214: argument 2 left empty
+EDATE	date		=EDATE(#DIV/0!,)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+EDATE	date		=EDATE(,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+EOMONTH	date		=EOMONTH(,1)	#N/A	error	issue 1214: argument 1 left empty
+EOMONTH	date		=EOMONTH(DATE(2011,1,1),)	#N/A	error	issue 1214: argument 2 left empty
+EOMONTH	date		=EOMONTH(#DIV/0!,)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+EOMONTH	date		=EOMONTH(,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+NETWORKDAYS	date		=NETWORKDAYS(,DATE(2013,3,1),DATE(2012,11,22))	#N/A	error	issue 1214: argument 1 left empty
+NETWORKDAYS	date		=NETWORKDAYS(DATE(2012,10,1),,DATE(2012,11,22))	#N/A	error	issue 1214: argument 2 left empty
+NETWORKDAYS	date		=NETWORKDAYS(DATE(2012,10,1),DATE(2013,3,1),)	110	number	issue 1214: argument 3 left empty
+NETWORKDAYS	date		=NETWORKDAYS(#DIV/0!,,DATE(2012,11,22))	#DIV/0!	error	issue 1214: an error before the empty argument wins
+NETWORKDAYS	date		=NETWORKDAYS(,DATE(2013,3,1),#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+WEEKNUM	date		=WEEKNUM(,2)	#N/A	error	issue 1214: argument 1 left empty
+WEEKNUM	date		=WEEKNUM(DATE(2012,3,9),)	10	number	issue 1214: argument 2 left empty
+WEEKNUM	date		=WEEKNUM(,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+WORKDAY	date		=WORKDAY(,151,DATE(2008,11,26))	#N/A	error	issue 1214: argument 1 left empty
+WORKDAY	date		=WORKDAY(DATE(2008,10,1),,DATE(2008,11,26))	#N/A	error	issue 1214: argument 2 left empty
+WORKDAY	date		=WORKDAY(DATE(2008,10,1),151,)	39933	number	issue 1214: argument 3 left empty
+WORKDAY	date		=WORKDAY(#DIV/0!,,DATE(2008,11,26))	#DIV/0!	error	issue 1214: an error before the empty argument wins
+WORKDAY	date		=WORKDAY(,151,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+YEARFRAC	date		=YEARFRAC(,DATE(2012,7,30),3)	#N/A	error	issue 1214: argument 1 left empty
+YEARFRAC	date		=YEARFRAC(DATE(2012,1,1),,3)	#N/A	error	issue 1214: argument 2 left empty
+YEARFRAC	date		=YEARFRAC(DATE(2012,1,1),DATE(2012,7,30),)	0.5805555555555556	number	issue 1214: argument 3 left empty
+YEARFRAC	date		=YEARFRAC(#DIV/0!,,3)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+YEARFRAC	date		=YEARFRAC(,#DIV/0!,3)	#N/A	error	issue 1214: the empty argument wins over an error after it
+DISC	financial		=DISC(,DATE(2007,6,15),97.975,100,1)	#N/A	error	issue 1214: argument 1 left empty
+DISC	financial		=DISC(DATE(2007,1,25),,97.975,100,1)	#N/A	error	issue 1214: argument 2 left empty
+DISC	financial		=DISC(DATE(2007,1,25),DATE(2007,6,15),,100,1)	#N/A	error	issue 1214: argument 3 left empty
+DISC	financial		=DISC(DATE(2007,1,25),DATE(2007,6,15),97.975,,1)	#N/A	error	issue 1214: argument 4 left empty
+DISC	financial		=DISC(DATE(2007,1,25),DATE(2007,6,15),97.975,100,)	0.05207142857142884	number	issue 1214: argument 5 left empty
+DISC	financial		=DISC(#DIV/0!,DATE(2007,6,15),97.975,,1)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+DISC	financial		=DISC(,DATE(2007,6,15),97.975,#DIV/0!,1)	#N/A	error	issue 1214: the empty argument wins over an error after it
+ACCRINTM	financial		=ACCRINTM(,DATE(2008,6,15),0.1,1000,3)	#N/A	error	issue 1214: argument 1 left empty
+ACCRINTM	financial		=ACCRINTM(DATE(2008,4,1),,0.1,1000,3)	#N/A	error	issue 1214: argument 2 left empty
+ACCRINTM	financial		=ACCRINTM(DATE(2008,4,1),DATE(2008,6,15),,1000,3)	#N/A	error	issue 1214: argument 3 left empty
+ACCRINTM	financial		=ACCRINTM(DATE(2008,4,1),DATE(2008,6,15),0.1,,3)	20.54794520547945	number	issue 1214: argument 4 left empty
+ACCRINTM	financial		=ACCRINTM(DATE(2008,4,1),DATE(2008,6,15),0.1,1000,)	20.555555555555554	number	issue 1214: argument 5 left empty
+ACCRINTM	financial		=ACCRINTM(#DIV/0!,DATE(2008,6,15),,1000,3)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+ACCRINTM	financial		=ACCRINTM(,DATE(2008,6,15),0.1,1000,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+BIN2HEX	engineering		=BIN2HEX(,4)	#N/A	error	issue 1214: argument 1 left empty
+BIN2HEX	engineering		=BIN2HEX(11111011,)	FB	text	issue 1214: argument 2 left empty
+BIN2HEX	engineering		=BIN2HEX(,#DIV/0!)	#DIV/0!	error	issue 1214: the empty argument wins over an error after it
+COMPLEX	engineering		=COMPLEX(,4,"j")	#N/A	error	issue 1214: argument 1 left empty
+COMPLEX	engineering		=COMPLEX(3,,"j")	#N/A	error	issue 1214: argument 2 left empty
+COMPLEX	engineering		=COMPLEX(3,4,)	3+4i	text	issue 1214: argument 3 left empty
+COMPLEX	engineering		=COMPLEX(#DIV/0!,,"j")	#DIV/0!	error	issue 1214: an error before the empty argument wins
+COMPLEX	engineering		=COMPLEX(,#DIV/0!,"j")	#N/A	error	issue 1214: the empty argument wins over an error after it
+CONVERT	engineering		=CONVERT(,"lbm","kg")	#N/A	error	issue 1214: argument 1 left empty
+CONVERT	engineering		=CONVERT(1,,"kg")	#N/A	error	issue 1214: argument 2 left empty
+CONVERT	engineering		=CONVERT(1,"lbm",)	#N/A	error	issue 1214: argument 3 left empty
+CONVERT	engineering		=CONVERT(#DIV/0!,"lbm",)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+CONVERT	engineering		=CONVERT(,"lbm",#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+DEC2BIN	engineering		=DEC2BIN(,4)	#N/A	error	issue 1214: argument 1 left empty
+DEC2BIN	engineering		=DEC2BIN(9,)	1001	text	issue 1214: argument 2 left empty
+DEC2BIN	engineering		=DEC2BIN(,#DIV/0!)	#DIV/0!	error	issue 1214: the empty argument wins over an error after it
+DEC2HEX	engineering		=DEC2HEX(,4)	#N/A	error	issue 1214: argument 1 left empty
+DEC2HEX	engineering		=DEC2HEX(100,)	64	text	issue 1214: argument 2 left empty
+DEC2HEX	engineering		=DEC2HEX(,#DIV/0!)	#DIV/0!	error	issue 1214: the empty argument wins over an error after it
+DEC2OCT	engineering		=DEC2OCT(,3)	#N/A	error	issue 1214: argument 1 left empty
+DEC2OCT	engineering		=DEC2OCT(58,)	72	text	issue 1214: argument 2 left empty
+DEC2OCT	engineering		=DEC2OCT(,#DIV/0!)	#DIV/0!	error	issue 1214: the empty argument wins over an error after it
+DELTA	engineering		=DELTA(,4)	#N/A	error	issue 1214: argument 1 left empty
+DELTA	engineering		=DELTA(5,)	0	number	issue 1214: argument 2 left empty
+DELTA	engineering		=DELTA(,#DIV/0!)	#DIV/0!	error	issue 1214: the empty argument wins over an error after it
+ERF	engineering		=ERF(,1)	#N/A	error	issue 1214: argument 1 left empty
+ERF	engineering		=ERF(0,)	#N/A	error	issue 1214: argument 2 left empty
+ERF	engineering		=ERF(#DIV/0!,)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+ERF	engineering		=ERF(,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+GESTEP	engineering		=GESTEP(,4)	#N/A	error	issue 1214: argument 1 left empty
+GESTEP	engineering		=GESTEP(5,)	1	number	issue 1214: argument 2 left empty
+GESTEP	engineering		=GESTEP(,#DIV/0!)	#DIV/0!	error	issue 1214: the empty argument wins over an error after it
+HEX2BIN	engineering		=HEX2BIN(,8)	#N/A	error	issue 1214: argument 1 left empty
+HEX2BIN	engineering		=HEX2BIN("F",)	1111	text	issue 1214: argument 2 left empty
+HEX2BIN	engineering		=HEX2BIN(,#DIV/0!)	#DIV/0!	error	issue 1214: the empty argument wins over an error after it
+EFFECT	financial		=EFFECT(,4)	#N/A	error	issue 1214: argument 1 left empty
+EFFECT	financial		=EFFECT(0.0525,)	#N/A	error	issue 1214: argument 2 left empty
+EFFECT	financial		=EFFECT(#DIV/0!,)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+EFFECT	financial		=EFFECT(,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+NOMINAL	financial		=NOMINAL(,4)	#N/A	error	issue 1214: argument 1 left empty
+NOMINAL	financial		=NOMINAL(0.053543,)	#N/A	error	issue 1214: argument 2 left empty
+NOMINAL	financial		=NOMINAL(#DIV/0!,)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+NOMINAL	financial		=NOMINAL(,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+MROUND	math		=MROUND(,3)	#N/A	error	issue 1214: argument 1 left empty
+MROUND	math		=MROUND(10,)	#N/A	error	issue 1214: argument 2 left empty
+MROUND	math		=MROUND(#DIV/0!,)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+MROUND	math		=MROUND(,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+QUOTIENT	math		=QUOTIENT(,2)	#N/A	error	issue 1214: argument 1 left empty
+QUOTIENT	math		=QUOTIENT(5,)	#N/A	error	issue 1214: argument 2 left empty
+QUOTIENT	math		=QUOTIENT(#DIV/0!,)	#DIV/0!	error	issue 1214: an error before the empty argument wins
+QUOTIENT	math		=QUOTIENT(,#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+# Issues 1214 and 1215: an empty required argument is #N/A at its place in the reading order, as NA() written there is.
+DISC	financial		=DISC(,DATE(2007,6,15),97.975,100,TRUE)	#VALUE!	error	issues 1214 and 1215: empty settlement, basis is read first
+DISC	financial		=DISC(NA(),DATE(2007,6,15),97.975,100,TRUE)	#VALUE!	error	issues 1214 and 1215: NA() settlement, basis is read first
+DISC	financial		=DISC(,DATE(2007,6,15),97.975,100,#DIV/0!)	#DIV/0!	error	issues 1214 and 1215: empty settlement, an error in basis is read first
+YEARFRAC	date		=YEARFRAC(,DATE(2012,7,30),TRUE)	#VALUE!	error	issues 1214 and 1215: empty start_date, basis is read first
+YEARFRAC	date		=YEARFRAC(NA(),DATE(2012,7,30),TRUE)	#VALUE!	error	issues 1214 and 1215: NA() start_date, basis is read first
+YEARFRAC	date		=YEARFRAC(,DATE(2012,7,30))	#N/A	error	issues 1214 and 1215: empty start_date, no basis
+YEARFRAC	date		=YEARFRAC(,TRUE,1)	#N/A	error	issues 1214 and 1215: empty start_date before a boolean end_date
+COMPLEX	engineering		=COMPLEX(,4,TRUE)	#VALUE!	error	issues 1214 and 1215: empty real_num, the suffix is read first
+COMPLEX	engineering		=COMPLEX(NA(),4,TRUE)	#VALUE!	error	issues 1214 and 1215: NA() real_num, the suffix is read first
+COMPLEX	engineering		=COMPLEX(,4)	#N/A	error	issues 1214 and 1215: empty real_num, no suffix
+EDATE	date		=EDATE(,TRUE)	#N/A	error	issues 1214 and 1215: empty start_date before a boolean
+EDATE	date		=EDATE(TRUE,)	#VALUE!	error	issues 1214 and 1215: a boolean before an empty argument
+EDATE	date	A1=1;A2=2	=EDATE(A1:A2,)	#VALUE!	error	issues 1214 and 1215: a multi-cell range before an empty argument
+EDATE	date	A1=1;A2=2	=EDATE(,A1:A2)	#N/A	error	issues 1214 and 1215: an empty argument before a multi-cell range
+YEARFRAC	date	A1=1;A2=2	=YEARFRAC(,A1:A2)	#N/A	error	issues 1214 and 1215: an empty start_date before a multi-cell range
+YEARFRAC	date	A1=1;A2=2	=YEARFRAC(A1:A2,)	#VALUE!	error	issues 1214 and 1215: a multi-cell range before an empty end_date
+# Issue 1214: only an argument written empty is missing. A blank value, such as an empty cell read through VLOOKUP, IFERROR or an array formula, is not.
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(VLOOKUP(2,A1:B3,2,FALSE),1)	31	number	issue 1214: VLOOKUP of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(HLOOKUP(2,D1:F2,2,FALSE),1)	31	number	issue 1214: HLOOKUP of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(LOOKUP(2,A1:A3,B1:B3),1)	31	number	issue 1214: LOOKUP of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(XLOOKUP(2,A1:A3,B1:B3),1)	31	number	issue 1214: XLOOKUP of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(IFERROR(B2,0),1)	31	number	issue 1214: IFERROR of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(IFNA(B2,0),1)	31	number	issue 1214: IFNA of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	{=EDATE(B2,1)}	31	number	issue 1214: array formula, an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	{=EDATE(VLOOKUP(2,A1:B3,2,FALSE),)}	#N/A	error	issue 1214: array formula, a blank value before an argument left empty
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=LET(f,EDATE,f(,1))	#N/A	error	issue 1214: an argument left empty in a call of EDATE by value
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=LET(f,EDATE,f(IFERROR(B2,0),1))	31	number	issue 1214: a blank value in a call of EDATE by value
+EOMONTH	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=INDEX(MAP(B1:B3,LAMBDA(x,EOMONTH(x,0))),2)	31	number	issue 1214: MAP passes an empty cell as a blank value, not a missing argument
+PRICE	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=PRICE(IFERROR(B2,0),45000,0.05,0.06,100,2)	#NUM!	error	issue 1214: IFERROR of an empty cell is a blank value, not a missing argument
+PRICE	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=PRICE(VLOOKUP(2,A1:B3,2,FALSE),45000,0.05,0.06,100,2)	#NUM!	error	issue 1214: VLOOKUP of an empty cell is a blank value, not a missing argument
+PRICE	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=PRICE(39493,45000,0.05,0.06,100,2,IFERROR(B2,0))	90.16088665484753	number	issue 1214: a blank basis is basis 0
+TBILLPRICE	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=TBILLPRICE(IFERROR(B2,0),45000,0.05)	#NUM!	error	issue 1214: IFERROR of an empty cell is a blank value, not a missing argument
+ACCRINTM	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=ACCRINTM(39539,39614,0.1,IFERROR(B2,0))	#NUM!	error	issue 1214: a blank par is not a par left empty
+WEEKNUM	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=WEEKNUM(43900,XLOOKUP(2,A1:A3,B1:B3))	#NUM!	error	issue 1214: XLOOKUP of an empty cell is a blank return_type, not a missing argument
+DEC2BIN	engineering	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=DEC2BIN(9,IFNA(B2,0))	#NUM!	error	issue 1214: IFNA of an empty cell is a blank places, not a missing argument
+ERF	engineering	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=ERF(1,IFERROR(B2,0))	-0.8427007929497149	number	issue 1214: IFERROR of an empty cell is a blank upper_limit, not a missing argument
+YEARFRAC	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=YEARFRAC(IFERROR(B2,0),43900)	120.19444444444444	number	issue 1214: IFERROR of an empty cell is a blank start_date, not a missing argument

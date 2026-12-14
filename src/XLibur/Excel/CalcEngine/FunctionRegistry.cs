@@ -140,7 +140,8 @@ internal sealed class FunctionRegistry
     /// List <paramref name="numericParams"/> in the order Excel reads them, which puts a last
     /// optional argument such as basis first. An error in the first of them that is present, or
     /// the first logical value, decides the result; <paramref name="fn"/> must read the rest in
-    /// list order. A multi-cell range counts as the error <c>#VALUE!</c>.
+    /// list order. A multi-cell range counts as the error <c>#VALUE!</c>, and a required argument
+    /// written empty as <c>#N/A</c>, as for <see cref="RegisterAddIn"/>.
     /// </summary>
 #pragma warning disable S107 // The RegisterFunction parameters plus the list of numeric parameters
     public void RegisterStrictNumeric(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
@@ -148,12 +149,37 @@ internal sealed class FunctionRegistry
 #pragma warning restore S107
     {
         _func.Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, numericParams), flags,
-            allowRanges, markedParams, numericParams));
+            allowRanges, markedParams, numericParams, new MissingArguments(minParams)));
+    }
+
+    /// <summary>
+    /// Add a function as <see cref="RegisterStrictNumeric(string,int,int,CalcEngineFunction,int[],FunctionFlags,AllowRange,int[])"/>
+    /// does, for one whose arguments written empty <paramref name="missing"/> describes rather than
+    /// its fewest arguments. ACCRINTM's par must be written but takes 1000 when written empty, and
+    /// ERF's upper limit can be left out but is <c>#N/A</c> when written empty, as it has no default.
+    /// </summary>
+    public void RegisterStrictNumeric(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
+        int[] numericParams, FunctionFlags flags, MissingArguments missing)
+    {
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, numericParams), flags,
+            AllowRange.None, [], numericParams, missing));
+    }
+
+    /// <summary>
+    /// Add a function of the Analysis ToolPak that reads its own arguments. Excel passes such a
+    /// function an argument written empty as missing, so <c>PRICE(,m,r,y,p,2)</c> is <c>#N/A</c>.
+    /// See <see cref="MissingArguments"/>.
+    /// </summary>
+    public void RegisterAddIn(string functionName, int minParams, int maxParams, CalcEngineFunction fn, FunctionFlags flags)
+    {
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [],
+            missingArguments: new MissingArguments(minParams)));
     }
 
     /// <summary>
     /// Add a function whose listed parameters give <c>#VALUE!</c> for a reference of more than one
-    /// cell, as <see cref="RegisterStrictNumeric"/> does, but that rejects a logical value itself.
+    /// cell, as <see cref="RegisterStrictNumeric(string,int,int,CalcEngineFunction,int[],FunctionFlags,AllowRange,int[])"/>
+    /// does, but that rejects a logical value itself.
     /// Use it when Excel range checks some arguments before it reads later ones, so that
     /// <c>ACCRINT(-1,f,s,TRUE,p,2)</c> is <c>#NUM!</c> and not the <c>#VALUE!</c> of the boolean.
     /// </summary>

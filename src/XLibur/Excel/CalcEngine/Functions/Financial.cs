@@ -14,7 +14,9 @@ internal static class Financial
         // AMORLINC are in FrenchDepreciation, and the bonds with an odd first or last period in OddBonds.
         // Excel reads the basis of DISC, INTRATE, PRICEDISC, PRICEMAT, RECEIVED, YIELDDISC and YIELDMAT
         // before their other arguments, so DISC(NA(),d,p,r,TRUE) is #VALUE!. ACCRINTM reads them in order.
-        ce.RegisterStrictNumeric("ACCRINTM", 4, 5, AccrIntMWithDefaultPar, [0, 1, 2, 3, 4], FunctionFlags.Scalar); // Returns the accrued interest for a security that pays interest at maturity
+        // Excel reads a par written empty, as in ACCRINTM(i,s,r,), as 1000, but a written 0 stays #NUM!.
+        ce.RegisterStrictNumeric("ACCRINTM", 4, 5, AdaptLastOptional(AccrIntM, 0), [0, 1, 2, 3, 4], FunctionFlags.Scalar,
+            new MissingArguments(3, new Dictionary<int, double> { [3] = 1000 })); // Returns the accrued interest for a security that pays interest at maturity
         ce.RegisterFunction("CUMIPMT", 6, 6, Adapt(CumIpmt), FunctionFlags.Scalar); // Returns the cumulative interest paid between two periods
         ce.RegisterFunction("CUMPRINC", 6, 6, Adapt(CumPrinc), FunctionFlags.Scalar); // Returns the cumulative principal paid on a loan between two periods
         ce.RegisterFunction("DB", 4, 5, AdaptLastOptional(Db, 12), FunctionFlags.Scalar); // Returns the depreciation of an asset for a specified period by using the fixed-declining balance method
@@ -44,9 +46,9 @@ internal static class Financial
         ce.RegisterFunction("RRI", 3, 3, Adapt(Rri), FunctionFlags.Scalar | FunctionFlags.Future); // Returns an equivalent interest rate for the growth of an investment
         ce.RegisterFunction("SLN", 3, 3, Adapt(Sln), FunctionFlags.Scalar); // Returns the straight-line depreciation of an asset for one period
         ce.RegisterFunction("SYD", 4, 4, Adapt(Syd), FunctionFlags.Scalar); // Returns the sum-of-years' digits depreciation of an asset for a specified period
-        ce.RegisterFunction("TBILLEQ", 3, 3, Adapt(TBillEq), FunctionFlags.Scalar); // Returns the bond-equivalent yield for a Treasury bill
-        ce.RegisterFunction("TBILLPRICE", 3, 3, Adapt(TBillPrice), FunctionFlags.Scalar); // Returns the price per $100 face value for a Treasury bill
-        ce.RegisterFunction("TBILLYIELD", 3, 3, Adapt(TBillYield), FunctionFlags.Scalar); // Returns the yield for a Treasury bill
+        ce.RegisterAddIn("TBILLEQ", 3, 3, Adapt(TBillEq), FunctionFlags.Scalar); // Returns the bond-equivalent yield for a Treasury bill
+        ce.RegisterAddIn("TBILLPRICE", 3, 3, Adapt(TBillPrice), FunctionFlags.Scalar); // Returns the price per $100 face value for a Treasury bill
+        ce.RegisterAddIn("TBILLYIELD", 3, 3, Adapt(TBillYield), FunctionFlags.Scalar); // Returns the yield for a Treasury bill
         ce.RegisterFunction("VDB", 5, 7, AdaptLastTwoOptional(Vdb, 2, false), FunctionFlags.Scalar); // Returns the depreciation of an asset for a specified or partial period by using a declining balance method
         ce.RegisterFunction("XIRR", 2, 3, XIrr, FunctionFlags.Range, AllowRange.Only, 0, 1); // Returns the internal rate of return for a schedule of cash flows that is not necessarily periodic
         ce.RegisterFunction("XNPV", 3, 3, XNpv, FunctionFlags.Range, AllowRange.Only, 1, 2); // Returns the net present value for a schedule of cash flows that is not necessarily periodic
@@ -985,17 +987,6 @@ internal static class Financial
 
         var paid = price / 100 + years.IssueToSettlement * rate;
         return (1 + years.IssueToMaturity * rate - paid) / paid / years.SettlementToMaturity;
-    }
-
-    private static readonly CalcEngineFunction AccrIntMAdapted = AdaptLastOptional(AccrIntM, 0);
-
-    private static AnyValue AccrIntMWithDefaultPar(CalcContext ctx, Span<AnyValue> args)
-    {
-        // Excel reads an empty par, as in ACCRINTM(i,s,r,), as 1000, but a written 0 stays #NUM!.
-        if (Functions.ArgumentsExtensions.IsOmitted(args, 3))
-            args[3] = 1000;
-
-        return AccrIntMAdapted(ctx, args);
     }
 
     /// <summary>Interest accrued by a maturity-paying security: <c>par × rate × yearFraction</c>, with an issue date equal to settlement accruing nothing.</summary>
