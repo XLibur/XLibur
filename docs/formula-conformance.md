@@ -254,6 +254,48 @@ where Excel returns a number (for example `PMT(0.05,1000000,1000)` is -50 in Exc
    `DATE(1900,0,31)`, `ROMAN` with a boolean form, `SUMPRODUCT` with an error, `TYPE` of a range, the
    unsorted approximate `VLOOKUP`.
 
+## Excel's `ODDFYIELD` iteration (#1213)
+
+`ODDFYIELD` differs from Excel when the first period is long, the first coupon is on the last day of a
+month and maturity is one coupon period after it. Excel's answer there is not a yield: its own `ODDFPRICE`
+at that yield does not return the price. `known-diffs.tsv` pins 15 such rows. The decision for `RATE` and
+`IRR` above applies here too: **XLibur does not copy the iteration**.
+
+What Excel does, measured over COM on build 16.0.20527 for the bond
+`ODDFYIELD(s,DATE(2013,5,31),DATE(2011,1,10),DATE(2012,11,30),rate,pr,100,2,2)`:
+
+- **The step.** `y - (ODDFPRICE(y) - pr) / slope(y)`, where the slope is the analytic slope of a regular
+  bond's price: `n` coupons at `k + DSC/E` periods, `k` from 0, and the redemption with the last. `n` is
+  the count of regular coupon dates from settlement to maturity. It is not the slope of `ODDFPRICE`. With
+  no coupon, at a price of 130, 100 such steps give Excel's answer to 1.5e-13.
+- **The stop.** Excel stops when a step is smaller than 1e-10 and answers the yield before that step. So
+  an answer can be about 1e-10 from the root. The gaps of up to 1.6e-10 in the #1188 rows fit that; the
+  rows themselves were not traced.
+- **The cap.** Excel takes at most 100 steps and then answers the last yield, converged or not. If the step
+  first becomes smaller than 1e-10 on the 100th step, it answers `#NUM!`. For a rate of 0.02 and
+  settlement on 1 November 2012, it answers a yield at a price of 90.46, `#NUM!` from 90.48 to 90.68, and
+  a yield again from 90.70.
+- **The guess.** `f * (c + (R - pr) / T) / (R + (pr - R) * (T + 1) / (2T))`, with `c` the coupon for one
+  period, `R` the redemption, `f` the frequency and `T` the periods from settlement to maturity (211 days
+  over 180 for this bond).
+
+Why the region fails: `ODDFPRICE` counts one more quasi-coupon period to the first coupon when the first
+coupon is at a month end and settlement is not (see `WholeQuasiCoupons`). The regular slope does not. With
+one coupon after the first, the true slope is then 1.8 to 1.95 times the slope Excel divides by (measured
+from the size of successive errors). Each step overshoots the root by almost its own distance, the error
+shrinks by 5% to 20% a step or grows, and 100 steps are not enough. With two or three coupons after the
+first the ratio is 3/2 or 4/3 and the iteration converges, which is why only this region differs.
+
+How far the model fits. It reproduces all 911 probes of the bond above to a relative 1e-9, including the
+`#NUM!` band and answers such as 0.4332 where the yield is 0.0237. It also gives `#NUM!` for the 11
+`#1188` rows where Excel does. On 1,800 probes with other frequencies and bases, it agrees with Excel on
+1,718 at 1e-8, where XLibur agrees on 1,686: it reproduces 46 of the 114 differences and loses 14 rows
+that agree today. Those 14 are yields below 0.015 in magnitude, where both the model and XLibur are within
+about 1.2e-10 of Excel, so they are lost only because the corpus tolerance is relative with no absolute
+floor. The cost that remains is in the rest of the differences. The day counts of `DSC/E` and `T` for the other bases are not worked out. Where the
+error grows at each step, a change in the last digit of one step changes the answer, so a full match would
+need Excel's arithmetic digit for digit.
+
 ## What the pilot does not cover
 
 - Array and spilling results. The recorder enters formulas with `Range.Formula`, which does not spill, and
