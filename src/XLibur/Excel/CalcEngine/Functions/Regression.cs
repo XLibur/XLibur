@@ -866,7 +866,7 @@ internal static class Regression
         if (scalar.TryPickError(out error))
             return false;
 
-        return scalar.ToNumber(ctx.Culture).TryPickT0(out value, out error);
+        return scalar.ToNumber(ctx).TryPickT0(out value, out error);
     }
 
     /// <summary>

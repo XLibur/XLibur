@@ -19,6 +19,7 @@ public static class FormulaConformance
     internal const string ResourceMarker = ".FormulaConformance.";
     public const string KnownDiffsFile = "known-diffs.tsv";
     private const string StampPrefix = "# excel_build:";
+    private const string Date1904Directive = "# date1904: true";
     private const string FormulaCell = "K1";
 
     internal static readonly string[] Types = ["number", "text", "bool", "error", "empty", "rejected"];
@@ -26,11 +27,12 @@ public static class FormulaConformance
     /// <summary>
     /// A formula and what Excel computed for it. The value is stored the way the recorder writes it:
     /// a round-trip number, text with <c>\\ \t \n \r</c> escaped, <c>TRUE</c>/<c>FALSE</c>, or an
-    /// error code.
+    /// error code. <paramref name="Date1904"/> is the date system of the workbook the case was
+    /// recorded in, and is evaluated in.
     /// </summary>
     public sealed record Case(
         string Function, string Family, string Setup, string Formula,
-        string ExcelValue, string ExcelType, string Note, string Id)
+        string ExcelValue, string ExcelType, string Note, string Id, bool Date1904 = false)
     {
         public override string ToString() => $"{Id} {Formula}";
     }
@@ -72,9 +74,15 @@ public static class FormulaConformance
     /// Reads one corpus file. A file with no Excel build stamp, or a row with no recorded answer,
     /// is rejected: the stored answers must come from Excel, never from XLibur.
     /// </summary>
+    /// <remarks>
+    /// A file with the line <c># date1904: true</c> holds cases for a workbook in the 1904 date
+    /// system. Their ids are counted apart, as <c>YEAR@1904#1</c>, so rows appended to another file
+    /// do not renumber them.
+    /// </remarks>
     internal static List<Case> ReadCases(string fileName, TextReader reader, Dictionary<string, int> ordinals)
     {
         var stamped = false;
+        var date1904 = false;
         var cases = new List<Case>();
         var lineNumber = 0;
         while (reader.ReadLine() is { } line)
@@ -87,6 +95,7 @@ public static class FormulaConformance
             {
                 stamped |= line.StartsWith(StampPrefix, StringComparison.Ordinal)
                            && line.Length > StampPrefix.Length + 1;
+                date1904 |= line.TrimEnd() == Date1904Directive;
                 continue;
             }
 
@@ -97,8 +106,9 @@ public static class FormulaConformance
             if (!Types.Contains(f[5]))
                 throw new CorpusFileException($"{fileName}:{lineNumber} has no recorded Excel answer (type '{f[5]}'). Run the recorder.");
 
-            ordinals[f[0]] = ordinals.GetValueOrDefault(f[0]) + 1;
-            cases.Add(new Case(f[0], f[1], f[2], f[3], f[4], f[5], f[6], $"{f[0]}#{ordinals[f[0]]}"));
+            var counted = date1904 ? f[0] + "@1904" : f[0];
+            ordinals[counted] = ordinals.GetValueOrDefault(counted) + 1;
+            cases.Add(new Case(f[0], f[1], f[2], f[3], f[4], f[5], f[6], $"{counted}#{ordinals[counted]}", date1904));
         }
 
         if (!stamped)
@@ -210,6 +220,7 @@ public static class FormulaConformance
     internal static Answer Evaluate(Case c)
     {
         using var wb = new XLWorkbook();
+        wb.Use1904DateSystem = c.Date1904;
         var ws = wb.AddWorksheet();
         ApplySetup(ws, c.Setup);
         var cell = ws.Cell(FormulaCell);

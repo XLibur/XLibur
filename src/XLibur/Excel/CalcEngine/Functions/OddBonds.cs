@@ -61,7 +61,7 @@ internal static class OddBonds
         {
             DayCountBasis.Us30360 => DateAndTime.UsDays360(start, end),
             DayCountBasis.European30360 => DateAndTime.EuropeanDays360(start, end),
-            _ => end.SerialDate - start.SerialDate,
+            _ => end.Serial1900 - start.Serial1900,
         };
     }
 

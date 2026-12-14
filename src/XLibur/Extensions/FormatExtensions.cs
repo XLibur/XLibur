@@ -10,9 +10,9 @@ internal static class FormatExtensions
     // distinct format string instead of re-parsing on every cell formatted for display.
     private static readonly ConcurrentDictionary<string, NumberFormat> FormatCache = new();
 
-    public static string ToExcelFormat(this object o, string format, CultureInfo culture)
+    public static string ToExcelFormat(this object o, string format, CultureInfo culture, bool isDate1904 = false)
     {
         var nf = FormatCache.GetOrAdd(format, static f => new NumberFormat(f));
-        return !nf.IsValid ? format : nf.Format(o, culture);
+        return !nf.IsValid ? format : nf.Format(o, culture, isDate1904);
     }
 }

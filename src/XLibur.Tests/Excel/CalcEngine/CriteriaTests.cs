@@ -14,8 +14,8 @@ internal class CriteriaTests
     [MethodDataSource(nameof(CriteriaTestCases))]
     public async Task Selection_criteria_uses_type_and_comparator_to_match_values(ScalarValue selectionCriteria, XLCellValue value, bool expectedResult)
     {
-        var criteria = Criteria.Create(selectionCriteria, CultureInfo.CurrentCulture);
-        var matchResult = criteria.Match(value);
+        var criteria = Criteria.Create(selectionCriteria, CultureInfo.CurrentCulture, DateSystem.Excel1900);
+        var matchResult = criteria.Match(ScalarValue.FromCell(value, DateSystem.Excel1900));
         await Assert.That(matchResult).IsEqualTo(expectedResult);
 
         // TallyCriteria skips unused (=blank) cells as an optimization (e.g. SUMIF over whole column/sheet),

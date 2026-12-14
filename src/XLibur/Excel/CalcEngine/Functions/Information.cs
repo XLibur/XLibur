@@ -63,7 +63,7 @@ internal static class Information
             if (scalar.IsLogical)
                 return XLError.IncompatibleValue;
 
-            if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var number, out var error))
+            if (!scalar.ToNumber(ctx).TryPickT0(out var number, out var error))
                 return error;
 
             return Math.Truncate(number) % 2 == 0;
@@ -97,7 +97,7 @@ internal static class Information
             if (scalar.IsLogical)
                 return XLError.IncompatibleValue;
 
-            if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var number, out var error))
+            if (!scalar.ToNumber(ctx).TryPickT0(out var number, out var error))
                 return error;
 
             return Math.Truncate(number) % 2 != 0;

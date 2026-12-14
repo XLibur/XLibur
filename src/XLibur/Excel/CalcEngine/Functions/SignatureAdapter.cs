@@ -1375,14 +1375,14 @@ internal static class SignatureAdapter
     internal static OneOf<double, XLError> ToNumber(in AnyValue value, CalcContext ctx)
     {
         if (value.TryPickScalar(out var scalar, out var collection))
-            return scalar.ToNumber(ctx.Culture);
+            return scalar.ToNumber(ctx);
 
         // When user specifies array as an argument in an array formula for a scalar function, use [0,0]
         if (collection.TryPickT0(out var array, out var reference))
-            return array[0, 0].ToNumber(ctx.Culture);
+            return array[0, 0].ToNumber(ctx);
 
         if (reference.TryGetSingleCellValue(out var scalarValue, ctx))
-            return scalarValue.ToNumber(ctx.Culture);
+            return scalarValue.ToNumber(ctx);
 
         throw new UnsupportedFeatureException("Array formulas not implemented.");
     }
@@ -1430,7 +1430,7 @@ internal static class SignatureAdapter
             if (scalar.IsLogical)
                 return XLError.IncompatibleValue;
 
-            if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var number, out var error))
+            if (!scalar.ToNumber(ctx).TryPickT0(out var number, out var error))
                 return error;
 
             return new ScalarArray(number, 1, 1);

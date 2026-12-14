@@ -854,10 +854,10 @@ internal static class Distributions
     {
         a = 0;
         b = 0;
-        if (!left.ToNumber(ctx.Culture).TryPickT0(out a, out error))
+        if (!left.ToNumber(ctx).TryPickT0(out a, out error))
             return false;
 
-        return right.ToNumber(ctx.Culture).TryPickT0(out b, out error);
+        return right.ToNumber(ctx).TryPickT0(out b, out error);
     }
 
     #endregion

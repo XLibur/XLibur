@@ -634,7 +634,7 @@ internal static class MathTrig
             return false;
         }
 
-        if (!scalar.ToNumber(ctx.Culture).TryPickT0(out number, out error))
+        if (!scalar.ToNumber(ctx).TryPickT0(out number, out error))
             return false;
 
         if (number is < 0 or > MaxDoubleInt)
@@ -874,7 +874,7 @@ internal static class MathTrig
         if (scalar.IsLogical)
             return false;
 
-        if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var number, out _))
+        if (!scalar.ToNumber(ctx).TryPickT0(out var number, out _))
             return false;
 
         if (number < 0)
@@ -891,7 +891,7 @@ internal static class MathTrig
         if (scalar.IsLogical)
             return XLError.IncompatibleValue;
 
-        if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var number, out var error))
+        if (!scalar.ToNumber(ctx).TryPickT0(out var number, out var error))
             return error;
 
         if (number < 0)
@@ -994,13 +994,13 @@ internal static class MathTrig
     /// </summary>
     private static ScalarValue Roman(CalcContext ctx, ScalarValue numberValue, ScalarValue formValue)
     {
-        if (!numberValue.ToNumber(ctx.Culture).TryPickT0(out var number, out var numberError))
+        if (!numberValue.ToNumber(ctx).TryPickT0(out var number, out var numberError))
             return numberError;
 
         double formNumber;
         if (formValue.TryPickLogical(out var classic))
             formNumber = classic ? 0 : 4;
-        else if (!formValue.ToNumber(ctx.Culture).TryPickT0(out formNumber, out var formError))
+        else if (!formValue.ToNumber(ctx).TryPickT0(out formNumber, out var formError))
             return formError;
 
         if (number == 0)
