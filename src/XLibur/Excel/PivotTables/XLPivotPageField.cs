@@ -22,7 +22,8 @@ internal sealed class XLPivotPageField
     internal int Field { get; }
 
     /// <summary>
-    /// If a single item is selected, item index. Null, if nothing selected or multiple selected.
+    /// If a single item is selected, its position in <see cref="XLPivotTableField.Items"/>, not an
+    /// index to the pivot cache shared items. Null, if nothing selected or multiple selected.
     /// Multiple selected values are indicated directly in <see cref="XLPivotTableField.Items"/>
     /// through <see cref="XLPivotFieldItem.Hidden"/> flags. Items that are not selected are hidden,
     /// rest isn't.
