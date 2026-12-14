@@ -1,6 +1,10 @@
 using System;
+using System.IO;
 using System.Linq;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel;
+using XLibur.Excel.AutoFilters;
 using System.Threading.Tasks;
 using TUnit.Assertions.Enums;
 
@@ -63,6 +67,44 @@ public class RegularFilterTests
 
         var visible = ws.Rows(2, serials.Length + 1).Select(row => !row.IsHidden);
         await Assert.That(visible).IsEquivalentTo(expectedVisible, CollectionOrdering.Matching);
+    }
+
+    /// <summary>
+    /// A <c>dateGroupItem</c> without the part its grouping names says nothing about which dates
+    /// to keep, so it is dropped on load rather than kept as a filter that matches nothing.
+    /// </summary>
+    [Test]
+    [Arguments(XLDateTimeGrouping.Year, "year")]
+    [Arguments(XLDateTimeGrouping.Month, "month")]
+    [Arguments(XLDateTimeGrouping.Day, "day")]
+    [Arguments(XLDateTimeGrouping.Hour, "hour")]
+    [Arguments(XLDateTimeGrouping.Minute, "minute")]
+    [Arguments(XLDateTimeGrouping.Second, "second")]
+    public async Task Date_group_item_missing_the_part_of_its_grouping_is_dropped_on_load(XLDateTimeGrouping grouping, string part)
+    {
+        using var file = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Cell("A1").InsertData(new object[] { "Date", new DateTime(2015, 8, 25, 10, 20, 30, DateTimeKind.Unspecified) })!
+                .SetAutoFilter().Column(1)
+                .AddDateGroupFilter(new DateTime(2015, 8, 25, 10, 20, 30, DateTimeKind.Unspecified), grouping);
+            wb.SaveAs(file);
+        }
+
+        using (var doc = SpreadsheetDocument.Open(file, true))
+        {
+            var worksheet = doc.WorkbookPart!.WorksheetParts.Single().Worksheet!;
+            var item = worksheet.Descendants<DateGroupItem>().Single();
+            item.RemoveAttribute(part, string.Empty);
+            worksheet.Save();
+        }
+
+        file.Position = 0;
+        using var loaded = new XLWorkbook(file);
+        var column = (XLFilterColumn)loaded.Worksheet(1).AutoFilter.Column(1);
+
+        await Assert.That(column.Count()).IsEqualTo(0);
     }
 
     [Test]
