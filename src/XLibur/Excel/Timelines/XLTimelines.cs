@@ -97,10 +97,10 @@ internal sealed class XLTimelines : IXLTimelines
             // A field whose maxDate falls in year 9999 has no next-year boundary to round up to;
             // DateTime.MaxValue is the outermost bound there is, so it stands in rather than letting
             // the constructor throw on year 10000.
-            BoundsStart = new DateTime(minDate.Year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified) + minDate.TimeOfDay,
+            BoundsStart = StartOfExcelYear(ExcelYear(minDate)) + minDate.TimeOfDay,
 #pragma warning restore S125
-            BoundsEnd = maxDateAttribute.Year < 9999
-                ? new DateTime(maxDateAttribute.Year + 1, 1, 1, 0, 0, 0, DateTimeKind.Unspecified) + maxDateAttribute.TimeOfDay
+            BoundsEnd = ExcelYear(maxDateAttribute) < 9999
+                ? StartOfExcelYear(ExcelYear(maxDateAttribute) + 1) + maxDateAttribute.TimeOfDay
                 : DateTime.MaxValue,
         };
         cache.PivotTables.Add(pivotTable);
@@ -110,6 +110,17 @@ internal sealed class XLTimelines : IXLTimelines
         return AddNew(cache, dateFieldName, XLSheetControlNames.DefaultPositionBeside(
             _worksheet, area.FirstPoint.Row, area.LastPoint.Column));
     }
+
+    // Cache dates and timeline bounds are plain OLE Automation dates, without the 1900 leap day,
+    // so Excel's January and February 1900 read a day early and its 1900-01-01 is 1899-12-31.
+    // Excel rounds bounds in its own serial space, where every serial below 61 is in 1900 (#1205).
+    private static readonly DateTime FirstDateAfterExcelLeapDay = new(1900, 3, 1, 0, 0, 0, DateTimeKind.Unspecified);
+
+    private static int ExcelYear(DateTime cacheDate) =>
+        cacheDate < FirstDateAfterExcelLeapDay ? 1900 : cacheDate.Year;
+
+    private static DateTime StartOfExcelYear(int year) =>
+        year == 1900 ? DateTime.FromOADate(1) : new DateTime(year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
     private XLTimeline AddNew(XLTimelineCache cache, string sourceName, IXLCell position)
     {

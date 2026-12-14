@@ -171,6 +171,50 @@ public class TimelineWriteTests
     }
 
     /// <summary>
+    /// Each row is what Excel 16 wrote for a timeline it added over a pivot table of date cells at
+    /// these serials (#1205). Bounds are plain OLE Automation dates, like the cache, so Excel's
+    /// 1900-01-01 (serial 1) is written 1899-12-31. Every serial below 61 is in Excel's year 1900.
+    /// </summary>
+    [Test]
+    [Arguments("1", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("59", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("60", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("61", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("0.5", "1899-12-31T12:00", "1901-01-01T12:00")]
+    [Arguments("1.25", "1899-12-31T06:00", "1901-01-01T06:00")]
+    [Arguments("20.75", "1899-12-31T18:00", "1901-01-01T18:00")]
+    [Arguments("2|3", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("65|153", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("1|59", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("1|60", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("1|60.5", "1899-12-31T00:00", "1901-01-01T12:00")]
+    [Arguments("1|61", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("1|365", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("1|366.5", "1899-12-31T00:00", "1901-01-01T12:00")]
+    [Arguments("1|366", "1899-12-31T00:00", "1902-01-01T00:00")]
+    [Arguments("366", "1899-12-31T00:00", "1902-01-01T00:00")]
+    [Arguments("365|367", "1899-12-31T00:00", "1902-01-01T00:00")]
+    [Arguments("367", "1901-01-01T00:00", "1902-01-01T00:00")]
+    public async Task A_created_timeline_over_dates_in_1900_gets_the_bounds_Excel_writes(
+        string serials, string expectedStart, string expectedEnd)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Data");
+        ws.Cell("A1").Value = "Date";
+        var values = serials.Split('|');
+        for (var i = 0; i < values.Length; i++)
+            ws.Cell(i + 2, 1).Value = XLCellValue.FromSerialDateTime(double.Parse(values[i], CultureInfo.InvariantCulture));
+
+        var pivotTable = ws.PivotTables.Add("pt", ws.Cell("C2"), ws.Range(1, 1, values.Length + 1, 1));
+        pivotTable.RowLabels.Add("Date");
+
+        var timeline = ws.Timelines.Add(pivotTable, "Date");
+
+        await Assert.That(timeline.BoundsStart).IsEqualTo(DateTime.Parse(expectedStart, CultureInfo.InvariantCulture));
+        await Assert.That(timeline.BoundsEnd).IsEqualTo(DateTime.Parse(expectedEnd, CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
     /// The latest date 9998-12-31 has maxDate 9999-01-01, and no year follows 9999. Excel 16 refuses
     /// a timeline over dates in 9998 or 9999 at all, so this pins only that XLibur does not throw.
     /// </summary>
