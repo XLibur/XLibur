@@ -25,12 +25,14 @@ internal sealed class Criteria
     private readonly Comparison _comparison;
     private readonly ScalarValue _value;
     private readonly CultureInfo _culture;
+    private readonly DateSystem _dateSystem;
 
-    private Criteria(Comparison comparison, ScalarValue value, CultureInfo culture)
+    private Criteria(Comparison comparison, ScalarValue value, CultureInfo culture, DateSystem dateSystem)
     {
         _comparison = comparison;
         _value = value;
         _culture = culture;
+        _dateSystem = dateSystem;
     }
 
     /// <summary>
@@ -54,7 +56,10 @@ internal sealed class Criteria
         }
     }
 
-    internal static Criteria Create(ScalarValue criteria, CultureInfo culture)
+    internal static Criteria Create(ScalarValue criteria, CalcContext ctx)
+        => Create(criteria, ctx.Culture, ctx.DateSystem);
+
+    internal static Criteria Create(ScalarValue criteria, CultureInfo culture, DateSystem dateSystem)
     {
         if (criteria.IsText)
         {
@@ -64,16 +69,16 @@ internal sealed class Criteria
             var criteriaText = criteria.GetText();
             var (prefix, comparison) = GetComparison(criteriaText);
             var operandText = criteriaText[prefix.Length..];
-            var operand = ScalarValue.Parse(operandText, culture);
-            return new Criteria(comparison, operand, culture);
+            var operand = ScalarValue.Parse(operandText, culture, dateSystem);
+            return new Criteria(comparison, operand, culture, dateSystem);
         }
 
         // If criteria is real blank (either through cell reference or IF(TRUE,))
         // it is interpreted as number 0.
         if (criteria.IsBlank)
-            return new Criteria(Comparison.Equal, 0, culture);
+            return new Criteria(Comparison.Equal, 0, culture, dateSystem);
 
-        return new Criteria(Comparison.None, criteria, culture);
+        return new Criteria(Comparison.None, criteria, culture, dateSystem);
 
         static (string Prefix, Comparison Comparison) GetComparison(string criteriaText)
         {
@@ -138,7 +143,7 @@ internal sealed class Criteria
         {
             number = value.GetNumber();
         }
-        else if (value.IsText && ScalarValue.TextToNumber(value.GetText(), _culture).TryPickT0(out var parsedNumber, out _))
+        else if (value.IsText && ScalarValue.TextToNumber(value.GetText(), _culture, _dateSystem).TryPickT0(out var parsedNumber, out _))
         {
             number = parsedNumber;
         }

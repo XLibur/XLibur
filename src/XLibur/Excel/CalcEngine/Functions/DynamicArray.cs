@@ -306,7 +306,7 @@ internal static class DynamicArray
     private static bool TryResolveChosenLine(CalcContext ctx, ScalarValue index, int count, out int line, out XLError error)
     {
         line = 0;
-        if (!index.ToNumber(ctx.Culture).TryPickT0(out var number, out error))
+        if (!index.ToNumber(ctx).TryPickT0(out var number, out error))
             return false;
 
         var oneBased = (int)Math.Truncate(number);

@@ -168,7 +168,7 @@ internal static class FrenchDepreciation
             {
                 DayCountBasis.Us30360 => DateAndTime.UsDays360(purchased, firstPeriodEnd),
                 DayCountBasis.European30360 => DateAndTime.Days360(ctx, Purchased, FirstPeriodEnd, true),
-                _ => FromLeapFebruary28(firstPeriodEnd).SerialDate - FromLeapFebruary28(purchased).SerialDate,
+                _ => FromLeapFebruary28(firstPeriodEnd).Serial1900 - FromLeapFebruary28(purchased).Serial1900,
             };
             var daysInYear = Basis switch
             {

@@ -91,7 +91,11 @@ internal readonly struct ScalarValue
 
     public static implicit operator ScalarValue(XLError error) => From(error);
 
-    public static implicit operator ScalarValue(XLCellValue cellValue)
+    /// <summary>
+    /// The value a formula reads in a cell that holds <paramref name="cellValue"/>. A date is the
+    /// serial of the workbook's date system.
+    /// </summary>
+    internal static ScalarValue FromCell(XLCellValue cellValue, DateSystem dateSystem)
     {
         return cellValue.Type switch
         {
@@ -100,7 +104,7 @@ internal readonly struct ScalarValue
             XLDataType.Number => cellValue.GetNumber(),
             XLDataType.Text => cellValue.GetText(),
             XLDataType.Error => cellValue.GetError(),
-            XLDataType.DateTime => cellValue.GetUnifiedNumber(),
+            XLDataType.DateTime => dateSystem.FromModelSerial(cellValue.GetUnifiedNumber()),
             XLDataType.TimeSpan => cellValue.GetTimeSpan().ToSerialDateTime(),
             _ => throw new InvalidOperationException()
         };
@@ -198,14 +202,16 @@ internal readonly struct ScalarValue
     /// <summary>
     /// Convert value to number. Error is not convertible.
     /// </summary>
-    public OneOf<double, XLError> ToNumber(CultureInfo culture)
+    public OneOf<double, XLError> ToNumber(CalcContext ctx) => ToNumber(ctx.Culture, ctx.DateSystem);
+
+    public OneOf<double, XLError> ToNumber(CultureInfo culture, DateSystem dateSystem)
     {
         return _index switch
         {
             BlankValue => 0,
             LogicalValue => _logical ? 1.0 : 0.0,
             NumberValue => _number,
-            TextValue => TextToNumber(Text, culture),
+            TextValue => TextToNumber(Text, culture, dateSystem),
             ErrorValue => _error,
             _ => throw new InvalidOperationException()
         };
@@ -216,8 +222,9 @@ internal readonly struct ScalarValue
     /// </summary>
     /// <param name="text">Text to parse.</param>
     /// <param name="culture">Culture used for parsing numbers or dates.</param>
+    /// <param name="dateSystem">The date system a date in the text becomes a serial of.</param>
     /// <returns>Parsed scalar value.</returns>
-    public static ScalarValue Parse(string text, CultureInfo culture)
+    public static ScalarValue Parse(string text, CultureInfo culture, DateSystem dateSystem)
     {
         if (text is null)
             return Blank;
@@ -227,7 +234,7 @@ internal readonly struct ScalarValue
             return true;
         if (StringComparer.OrdinalIgnoreCase.Equals("FALSE", text))
             return false;
-        if (TextToNumber(text, culture).TryPickT0(out var number, out _))
+        if (TextToNumber(text, culture, dateSystem).TryPickT0(out var number, out _))
             return number;
         if (XLErrorParser.TryParseError(text, out var error))
             return error;
@@ -235,7 +242,7 @@ internal readonly struct ScalarValue
         return text;
     }
 
-    public static OneOf<double, XLError> TextToNumber(string text, CultureInfo culture)
+    public static OneOf<double, XLError> TextToNumber(string text, CultureInfo culture, DateSystem dateSystem)
     {
         if (string.IsNullOrWhiteSpace(text))
             return XLError.IncompatibleValue;
@@ -254,13 +261,13 @@ internal readonly struct ScalarValue
         // don't. Only reached once the parse above has already refused the text as it stands.
         var withoutSignWhitespace = RemoveWhitespaceAfterLeadingSign(text, culture);
         if (withoutSignWhitespace is not null)
-            return TextToNumber(withoutSignWhitespace, culture);
+            return TextToNumber(withoutSignWhitespace, culture, dateSystem);
 
         // Excel reads a value in braces as negative even when the braces contain whitespace or a
         // percent sign, neither of which NumberStyles.AllowParentheses accepts.
         var bracketedValue = RemoveNegatingBraces(text, culture);
         if (bracketedValue is not null)
-            return Negate(TextToNumber(bracketedValue, culture));
+            return Negate(TextToNumber(bracketedValue, culture, dateSystem));
 
         // Percents. Percent sign can be at both sides.
         // Format 9 '0%'
@@ -274,7 +281,7 @@ internal readonly struct ScalarValue
         if (FractionParser.TryParse(text, out var fraction))
             return fraction;
 
-        if (ToSerialDateTime(text, culture, out var serialDateTime))
+        if (ToSerialDateTime(text, culture, dateSystem, out var serialDateTime))
             return serialDateTime;
 
         return XLError.IncompatibleValue;
@@ -380,9 +387,9 @@ internal readonly struct ScalarValue
                string.CompareOrdinal(text, index, value, 0, value.Length) == 0;
     }
 
-    public static bool ToSerialDateTime(string text, CultureInfo culture, out double serialDateTime)
+    public static bool ToSerialDateTime(string text, CultureInfo culture, DateSystem dateSystem, out double serialDateTime)
     {
-        if (TryParseDatePatterns(text, culture, out serialDateTime))
+        if (TryParseDatePatterns(text, culture, dateSystem, out serialDateTime))
             return true;
 
         // Excel accepts a month name of anything from three letters up to the full name ('1-marc'),
@@ -390,17 +397,17 @@ internal readonly struct ScalarValue
         // to a name .NET knows and try once more. Done as a second pass so that every input the
         // patterns already handle keeps taking the untouched path above.
         var expandedMonthName = DateTimeParser.ExpandMonthNamePrefix(text, culture);
-        return expandedMonthName is not null && TryParseDatePatterns(expandedMonthName, culture, out serialDateTime);
+        return expandedMonthName is not null && TryParseDatePatterns(expandedMonthName, culture, dateSystem, out serialDateTime);
     }
 
-    private static bool TryParseDatePatterns(string text, CultureInfo culture, out double serialDateTime)
+    private static bool TryParseDatePatterns(string text, CultureInfo culture, DateSystem dateSystem, out double serialDateTime)
     {
         // Excel refuses a leading space on every date and time but format 16 'd-mmm', which
         // TryParseMonthNameDate handles on its own (#831). VALUE skips leading spaces before this.
         if (text.Length > 0 && char.IsWhiteSpace(text[0]))
         {
             serialDateTime = default;
-            return TryParseMonthNameDate(text, culture, out var dayAndMonthName) && ToSerialDate(dayAndMonthName, out serialDateTime);
+            return TryParseMonthNameDate(text, culture, out var dayAndMonthName) && ToSerialDate(dayAndMonthName, dateSystem, out serialDateTime);
         }
 
         // Excel wants an AM/PM designator apart from the digits: '10:30am' and '10am' are not times.
@@ -415,27 +422,27 @@ internal readonly struct ScalarValue
         // Format 22 : short date + hours (for en 'm/d/yyyy h:mm')
         if (DateTimeParser.TryParseCultureDate(text, culture, out var dateFormat14Or22))
         {
-            return ToSerialDate(dateFormat14Or22, out serialDateTime);
+            return ToSerialDate(dateFormat14Or22, dateSystem, out serialDateTime);
         }
 
         // Excel lets one component of the time overflow its normal range and carries the excess into
         // the date, e.g. '11/30/2022 24:59' is one minute to one in the morning of December 1st. No
         // DateTime pattern can express that, so split the text and let TimeSpanParser, which already
         // models Excel's overflow rules, handle the time half.
-        if (TryParseDateWithOverflowTime(text, culture, out serialDateTime))
+        if (TryParseDateWithOverflowTime(text, culture, dateSystem, out serialDateTime))
         {
             return true;
         }
 
         if (TryParseNumericDayMonthOrMonthYear(text, culture, out var numericDate))
         {
-            return ToSerialDate(numericDate, out serialDateTime);
+            return ToSerialDate(numericDate, dateSystem, out serialDateTime);
         }
 
         // Formats 15, 16 and 17: dates with names of months.
         if (TryParseMonthNameDate(text, culture, out var monthNameDate))
         {
-            return ToSerialDate(monthNameDate, out serialDateTime);
+            return ToSerialDate(monthNameDate, dateSystem, out serialDateTime);
         }
 
         // Format 18 'h:mm AM/PM', works for both localized and AM/PM literal
@@ -592,7 +599,7 @@ internal readonly struct ScalarValue
         return DateTime.TryParseExact(text, ["MMM-y", "MMMM-y", "MMM y", "MMMM y"], DateTimeParser.WithExcelTwoDigitYears(culture), dateStyle, out date);
     }
 
-    private static bool TryParseDateWithOverflowTime(string text, CultureInfo culture, out double serialDateTime)
+    private static bool TryParseDateWithOverflowTime(string text, CultureInfo culture, DateSystem dateSystem, out double serialDateTime)
     {
         serialDateTime = default;
 
@@ -604,7 +611,7 @@ internal readonly struct ScalarValue
             if (!TrySplitDateAndTime(text, i, culture, out var date, out var time))
                 continue;
 
-            if (!ToSerialDate(date, out var serialDate))
+            if (!ToSerialDate(date, dateSystem, out var serialDate))
                 return false;
 
             serialDateTime = serialDate + time.ToSerialDateTime();
@@ -641,7 +648,11 @@ internal readonly struct ScalarValue
         return monthIndex >= 0 && dayIndex >= 0 && monthIndex < dayIndex;
     }
 
-    private static bool ToSerialDate(DateTime dateTime, out double serialDate)
+    /// <summary>
+    /// The serial of a date read from text. Text is no date before 1900, and none before the first
+    /// day of the date system: <c>DATEVALUE("1903-12-31")</c> is <c>#VALUE!</c> in a 1904 workbook.
+    /// </summary>
+    private static bool ToSerialDate(DateTime dateTime, DateSystem dateSystem, out double serialDate)
     {
         if (dateTime.Year < 1900)
         {
@@ -649,12 +660,8 @@ internal readonly struct ScalarValue
             return false;
         }
 
-        // Excel says 1900 was a leap year  :( Replicate an incorrect behavior thanks
-        // to Lotus 1-2-3 decision from 1983...
-        var oDate = dateTime.ToOADate();
-        const int nonExistent1900Feb29SerialDate = 60;
-        serialDate = oDate <= nonExistent1900Feb29SerialDate ? oDate - 1 : oDate;
-        return true;
+        serialDate = dateSystem.FromSerial1900(dateTime.ToSerialDateTime());
+        return serialDate >= 0;
     }
 
     public bool TryPickLogical(out bool logical)

@@ -216,7 +216,7 @@ internal static class Financial
         // NPV(0.1,"x") is #VALUE!.
         if (arg.TryPickScalar(out var direct, out _))
         {
-            if (!direct.ToNumber(ctx.Culture).TryPickT0(out var number, out error))
+            if (!direct.ToNumber(ctx).TryPickT0(out var number, out error))
                 return false;
 
             return TryAddDiscounted(number, rate, ref npv, ref period, out error);
@@ -1100,7 +1100,7 @@ internal static class Financial
                 return scalar.GetError();
             if (scalar.IsBlank)
                 continue;
-            if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var rate, out var rateError))
+            if (!scalar.ToNumber(ctx).TryPickT0(out var rate, out var rateError))
                 return rateError;
 
             value *= 1 + rate;
@@ -1355,7 +1355,7 @@ internal static class Financial
                 return false;
             }
 
-            if (!scalar.ToNumber(ctx.Culture).TryPickT0(out var number, out error))
+            if (!scalar.ToNumber(ctx).TryPickT0(out var number, out error))
                 return false;
 
             numbers.Add(truncate ? Math.Truncate(number) : number);

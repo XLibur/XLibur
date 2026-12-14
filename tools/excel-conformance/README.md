@@ -27,6 +27,10 @@ One TSV row per case, seven columns:
 The first lines are `# excel_build:` and `# recorded:`, written by the recorder. The runner rejects a file
 without the build stamp and a row without a recorded type.
 
+A file with the line `# date1904: true` holds cases for a workbook in the 1904 date system. The recorder sets
+`Workbook.Date1904` for that file, and the runner sets `Use1904DateSystem`. The ids of its cases are counted
+apart, as `YEAR@1904#1`, so rows appended to another file do not renumber them.
+
 Ids are positional. Append new cases at the end of a function's rows and never reorder or delete, or the
 ids in `known-diffs.tsv` stop matching.
 

@@ -274,7 +274,7 @@ public readonly struct XLCellValue : IEquatable<XLCellValue>, IEquatable<Blank>,
             return true;
         if (StringComparer.OrdinalIgnoreCase.Equals("FALSE", text))
             return false;
-        if (ScalarValue.TextToNumber(text, culture).TryPickT0(out var number, out _))
+        if (ScalarValue.TextToNumber(text, culture, DateSystem.Excel1900).TryPickT0(out var number, out _))
             return number;
         if (XLErrorParser.TryParseError(text, out var error))
             return error;
@@ -590,7 +590,7 @@ public readonly struct XLCellValue : IEquatable<XLCellValue>, IEquatable<Blank>,
                 return true;
             case XLDataType.Text:
                 {
-                    var coercionResult = ScalarValue.TextToNumber(GetText(), culture);
+                    var coercionResult = ScalarValue.TextToNumber(GetText(), culture, DateSystem.Excel1900);
                     if (coercionResult.TryPickT0(out var number, out _))
                     {
                         value = number;

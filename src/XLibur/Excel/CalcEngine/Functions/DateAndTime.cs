@@ -34,11 +34,11 @@ internal static class DateAndTime
         ce.RegisterFunction("MONTH", 1, 1, Adapt(GetMonth), FunctionFlags.Scalar); // Converts a serial number to a month
         ce.RegisterStrictNumeric("NETWORKDAYS", 2, 3, AdaptLastOptional(NetWorkDays), [0, 1], FunctionFlags.Range, AllowRange.Only, 2); // Returns the number of whole workdays between two dates
         ce.RegisterFunction("NETWORKDAYS.INTL", 2, 4, NetWorkDaysIntl, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 3); // Whole workdays between two dates, with a configurable weekend
-        ce.RegisterFunction("NOW", 0, 0, Adapt(Now), FunctionFlags.Scalar | FunctionFlags.Volatile); // Returns the serial number of the current date and time
+        ce.RegisterFunction("NOW", 0, 0, Now, FunctionFlags.Scalar | FunctionFlags.Volatile); // Returns the serial number of the current date and time
         ce.RegisterFunction("SECOND", 1, 1, Adapt(Second), FunctionFlags.Scalar); // Converts a serial number to a second
         ce.RegisterFunction("TIME", 3, 3, Adapt(Time), FunctionFlags.Scalar); // Returns the serial number of a particular time
         ce.RegisterFunction("TIMEVALUE", 1, 1, Adapt(timeValue), FunctionFlags.Scalar); // Converts a time in the form of text to a serial number
-        ce.RegisterFunction("TODAY", 0, 0, Adapt(Today), FunctionFlags.Scalar | FunctionFlags.Volatile); // Returns the serial number of today's date
+        ce.RegisterFunction("TODAY", 0, 0, Today, FunctionFlags.Scalar | FunctionFlags.Volatile); // Returns the serial number of today's date
         // An omitted return_type is 1, but a blank cell is 0, which is #NUM!: WEEKDAY(43831,A1).
         var weekday = AdaptLastOptional(Weekday);
         ce.RegisterFunction("WEEKDAY", 1, 2, (ctx, args) => args.Length > 1 ? weekday(ctx, args) : weekday(ctx, [args[0], 1d]), FunctionFlags.Scalar); // Converts a serial number to a day of the week
@@ -86,7 +86,7 @@ internal static class DateAndTime
         if (year < 1900 || year > 9999)
             return XLError.NumberInvalid;
 
-        var startOfMonth = new DateTime((int)year, (int)month, 1, 0, 0, 0, DateTimeKind.Unspecified).ToSerialDateTime();
+        var startOfMonth = ctx.DateSystem.FromSerial1900(new DateParts((int)year, (int)month, 1).Serial1900);
         var serialDate = startOfMonth + day - 1;
         if (serialDate < 0 || serialDate >= ctx.DateSystemUpperLimit)
             return XLError.NumberInvalid;
@@ -113,9 +113,9 @@ internal static class DateAndTime
             "Y" => DateDifYears(startDate, endDate),
             "M" => DateDifMonths(startDate, endDate),
             "D" => endSerialDate - startSerialDate,
-            "MD" => DateDifDaysIgnoringMonths(startDate, endDate, endSerialDate),
+            "MD" => DateDifDaysIgnoringMonths(startDate, endDate),
             "YM" => DateDifMonthsIgnoringYears(startDate, endDate),
-            "YD" => DateDifDaysIgnoringYears(startDate, endDate, startSerialDate),
+            "YD" => DateDifDaysIgnoringYears(startDate, endDate),
             _ => XLError.NumberInvalid
         };
     }
@@ -135,7 +135,7 @@ internal static class DateAndTime
         return (endDate.Year - startDate.Year) * 12 + endDate.Month - startDate.Month - (isLastMonthComplete ? 0 : 1);
     }
 
-    private static int DateDifDaysIgnoringMonths(DateParts startDate, DateParts endDate, int endSerialDate)
+    private static int DateDifDaysIgnoringMonths(DateParts startDate, DateParts endDate)
     {
         // The difference between the days in startDate and endDate, ignore year and month
         // of startDate, only days are used
@@ -147,7 +147,7 @@ internal static class DateAndTime
             Month = (endDate.Month - 2 + 12) % 12 + 1,
             Year = endDate.Month > 1 ? endDate.Year : endDate.Year - 1
         };
-        return endSerialDate - adjacentStartDate.SerialDate;
+        return endDate.Serial1900 - adjacentStartDate.Serial1900;
     }
 
     private static int DateDifMonthsIgnoringYears(DateParts startDate, DateParts endDate)
@@ -158,16 +158,16 @@ internal static class DateAndTime
         return (endDate.Month + 12 - startDate.Month - (isLastMonthComplete ? 0 : 1)) % 12;
     }
 
-    private static int DateDifDaysIgnoringYears(DateParts startDate, DateParts endDate, int startSerialDate)
+    private static int DateDifDaysIgnoringYears(DateParts startDate, DateParts endDate)
     {
         var endFollowsStart = endDate.Month > startDate.Month || (endDate.Month == startDate.Month && endDate.Day >= startDate.Day);
         var newEndYear = startDate.Year + (endFollowsStart ? 0 : 1);
         var newEndDate = endDate with { Year = newEndYear };
-        var daysDiff = newEndDate.SerialDate - startSerialDate;
+        var daysDiff = newEndDate.Serial1900 - startDate.Serial1900;
 
         // If start date is in 1900 jan/feb, there are sometimes errors. I couldn't decipher actual logic,
         // only condition when it happens. Based on the Excel vs XLibur comparisons, it seems to work.
-        if (startSerialDate <= 60 && endDate is { Year: > 1900, Month: 3 } && endDate.Day < startDate.Day)
+        if (startDate.Serial1900 <= 60 && endDate is { Year: > 1900, Month: 3 } && endDate.Day < startDate.Day)
             daysDiff--;
 
         return daysDiff;
@@ -180,7 +180,7 @@ internal static class DateAndTime
 
         // Like VALUE, DATEVALUE skips leading spaces, which text-to-number coercion refuses on a
         // date (#831).
-        if (!ScalarValue.ToSerialDateTime(text!.TrimStart(' '), ctx.Culture, out var serialDateTime))
+        if (!ScalarValue.ToSerialDateTime(text!.TrimStart(' '), ctx.Culture, ctx.DateSystem, out var serialDateTime))
             return XLError.IncompatibleValue;
 
         return Math.Truncate(serialDateTime);
@@ -268,7 +268,7 @@ internal static class DateAndTime
 
         var startDate = DateParts.From(ctx, startSerial);
         var endDate = startDate.AddMonths(months);
-        return endDate.ToSerialDate()
+        return endDate.ToSerialDate(ctx)
             .Match<ScalarValue>(d => d, e => e);
     }
 
@@ -283,7 +283,7 @@ internal static class DateAndTime
         var startDate = DateParts.From(ctx, startSerial);
         var endDate = startDate.AddMonths(months);
         var endOfMonth = endDate.EndOfMonth();
-        return endOfMonth.ToSerialDate()
+        return endOfMonth.ToSerialDate(ctx)
             .Match<ScalarValue>(d => d, e => e);
     }
 
@@ -360,7 +360,7 @@ internal static class DateAndTime
         if (!TryGetHolidays(ctx, holidays, SaturdaySundayWeekend, out var holidayDates, out var holidaysError))
             return holidaysError;
 
-        return CountNetWorkdays(startSerialDate, endSerialDate, SaturdaySundayWeekend, holidayDates);
+        return CountNetWorkdays(ctx.DateSystem, startSerialDate, endSerialDate, SaturdaySundayWeekend, holidayDates);
     }
 
     #region Configurable weekends
@@ -438,7 +438,7 @@ internal static class DateAndTime
         }
 
         error = XLError.NumberInvalid;
-        return scalar.ToNumber(ctx.Culture).TryPickT0(out var number, out _)
+        return scalar.ToNumber(ctx).TryPickT0(out var number, out _)
                && TryGetWeekendMaskFromCode((int)Math.Truncate(number), out mask);
     }
 
@@ -469,9 +469,9 @@ internal static class DateAndTime
     }
 
     /// <summary>Day of the week of a serial date as a bit index, 0 = Monday … 6 = Sunday.</summary>
-    private static int WeekdayBit(int serialDate) => (WeekdayCalc(serialDate) + 5) % 7;
+    private static int WeekdayBit(DateSystem dates, int serialDate) => (dates.Weekday(serialDate) + 5) % 7;
 
-    private static bool IsWeekend(int serialDate, int mask) => (mask & (1 << WeekdayBit(serialDate))) != 0;
+    private static bool IsWeekend(DateSystem dates, int serialDate, int mask) => (mask & (1 << WeekdayBit(dates, serialDate))) != 0;
 
     /// <summary>
     /// Collect the holidays argument into distinct serial dates, dropping the ones that already
@@ -487,7 +487,7 @@ internal static class DateAndTime
             if (!TryGetDate(ctx, holidayValue, out var holidayDate, out error))
                 return false;
 
-            if (!IsWeekend(holidayDate, mask))
+            if (!IsWeekend(ctx.DateSystem, holidayDate, mask))
                 dates.Add(holidayDate);
         }
 
@@ -513,7 +513,7 @@ internal static class DateAndTime
         if (!TryGetHolidays(ctx, OptionalArg(args, 3), mask, out var holidays, out var holidaysError))
             return holidaysError;
 
-        return CountNetWorkdays(startDate, endDate, mask, holidays);
+        return CountNetWorkdays(ctx.DateSystem, startDate, endDate, mask, holidays);
     }
 
     private static AnyValue OptionalArg(Span<AnyValue> args, int index)
@@ -524,14 +524,14 @@ internal static class DateAndTime
     /// less the <paramref name="holidays"/> between them. The shared core of NETWORKDAYS and
     /// NETWORKDAYS.INTL.
     /// </summary>
-    private static int CountNetWorkdays(int startDate, int endDate, int mask, HashSet<int> holidays)
+    private static int CountNetWorkdays(DateSystem dates, int startDate, int endDate, int mask, HashSet<int> holidays)
     {
         // Counting backwards gives the same magnitude with the opposite sign.
         var reversed = startDate > endDate;
         if (reversed)
             (startDate, endDate) = (endDate, startDate);
 
-        var total = CountWorkdays(startDate, endDate, mask) - CountHolidaysBetween(holidays, startDate, endDate);
+        var total = CountWorkdays(dates, startDate, endDate, mask) - CountHolidaysBetween(holidays, startDate, endDate);
         return reversed ? -total : total;
     }
 
@@ -551,7 +551,7 @@ internal static class DateAndTime
     /// Working days in an inclusive date range. Whole weeks contribute a fixed number, so only the
     /// days that spill past the last whole week have to be looked at one by one.
     /// </summary>
-    private static int CountWorkdays(int startDate, int endDate, int mask)
+    private static int CountWorkdays(DateSystem dates, int startDate, int endDate, int mask)
     {
         var weekendDaysPerWeek = System.Numerics.BitOperations.PopCount((uint)mask);
         var days = endDate - startDate + 1;
@@ -560,7 +560,7 @@ internal static class DateAndTime
         var total = days - wholeWeeks * weekendDaysPerWeek;
         for (var day = startDate + wholeWeeks * 7; day <= endDate; day++)
         {
-            if (IsWeekend(day, mask))
+            if (IsWeekend(dates, day, mask))
                 total--;
         }
 
@@ -591,7 +591,7 @@ internal static class DateAndTime
         if (!TryGetDate(ctx, startDateScalar, out var startDate, out var startDateError))
             return startDateError;
 
-        if (!offsetScalar.ToNumber(ctx.Culture).TryPickT0(out var offsetNumber, out var offsetError))
+        if (!offsetScalar.ToNumber(ctx).TryPickT0(out var offsetNumber, out var offsetError))
             return offsetError;
 
         var offset = Math.Floor(offsetNumber);
@@ -607,7 +607,7 @@ internal static class DateAndTime
         if (!TryGetHolidays(ctx, holidays, mask, out var holidayDates, out var holidaysError))
             return holidaysError;
 
-        return StepWorkdays(startDate, offset, mask, holidayDates);
+        return StepWorkdays(ctx.DateSystem, startDate, offset, mask, holidayDates);
     }
 
     /// <summary>
@@ -632,7 +632,7 @@ internal static class DateAndTime
             return false;
         }
 
-        return holiday.ToNumber(ctx.Culture).TryPickT0(out _, out error);
+        return holiday.ToNumber(ctx).TryPickT0(out _, out error);
     }
 
     /// <summary>
@@ -645,7 +645,7 @@ internal static class DateAndTime
     /// at once, taking off the holidays passed over. Only the last week or so is walked day by day,
     /// which keeps a large offset from costing one step per calendar day.
     /// </remarks>
-    private static ScalarValue StepWorkdays(int startDate, double offset, int mask, HashSet<int> holidays)
+    private static ScalarValue StepWorkdays(DateSystem dates, int startDate, double offset, int mask, HashSet<int> holidays)
     {
         // Each working day moves the date on by at least one day, so an offset this large cannot
         // land inside the range; checking here also keeps the cast to int safe.
@@ -664,7 +664,7 @@ internal static class DateAndTime
         {
             var weeks = (remaining - 1) / workdaysPerWeek;
             var landing = date + step * 7L * weeks;
-            if (landing < 0 || landing > Year10K)
+            if (landing < 0 || landing >= dates.UpperLimit)
                 return XLError.NumberInvalid;
 
             date = (int)landing;
@@ -675,10 +675,10 @@ internal static class DateAndTime
         while (remaining > 0)
         {
             date += step;
-            if (date < 0 || date > Year10K)
+            if (date < 0 || date >= dates.UpperLimit)
                 return XLError.NumberInvalid;
 
-            if (!IsWeekend(date, mask) && !holidays.Contains(date))
+            if (!IsWeekend(dates, date, mask) && !holidays.Contains(date))
                 remaining--;
         }
 
@@ -723,9 +723,9 @@ internal static class DateAndTime
 
     #endregion
 
-    private static ScalarValue Now()
+    private static AnyValue Now(CalcContext ctx, Span<AnyValue> args)
     {
-        return DateTime.Now.ToSerialDateTime();
+        return ctx.DateSystem.FromSerial1900(DateTime.Now.ToSerialDateTime());
     }
 
     private static ScalarValue Second(CalcContext ctx, double serialDate)
@@ -772,15 +772,15 @@ internal static class DateAndTime
             return error;
 
         // Like VALUE, TIMEVALUE skips leading spaces (#831).
-        if (!ScalarValue.ToSerialDateTime(text!.TrimStart(' '), ctx.Culture, out var serialDateTime))
+        if (!ScalarValue.ToSerialDateTime(text!.TrimStart(' '), ctx.Culture, ctx.DateSystem, out var serialDateTime))
             return XLError.IncompatibleValue;
 
         return serialDateTime % 1.0;
     }
 
-    private static ScalarValue Today()
+    private static AnyValue Today(CalcContext ctx, Span<AnyValue> args)
     {
-        return DateTime.Today.ToSerialDateTime();
+        return ctx.DateSystem.FromSerial1900(DateTime.Today.ToSerialDateTime());
     }
 
     private static ScalarValue Weekday(CalcContext ctx, ScalarValue date, ScalarValue flag)
@@ -788,10 +788,10 @@ internal static class DateAndTime
         if (!TryGetDate(ctx, date, out var serialDate, out var dateError, acceptLogical: true))
             return dateError;
 
-        if (!flag.ToNumber(ctx.Culture).TryPickT0(out var flagValue, out var flagError))
+        if (!flag.ToNumber(ctx).TryPickT0(out var flagValue, out var flagError))
             return flagError;
 
-        var result = Weekday(serialDate, (int)Math.Truncate(flagValue));
+        var result = Weekday(ctx.DateSystem, serialDate, (int)Math.Truncate(flagValue));
 
         if (!result.TryPickT0(out var weekday, out var weekdayError))
             return weekdayError;
@@ -799,7 +799,7 @@ internal static class DateAndTime
         return weekday;
     }
 
-    private static OneOf<int, XLError> Weekday(int serialDate, int startFlag)
+    private static OneOf<int, XLError> Weekday(DateSystem dates, int serialDate, int startFlag)
     {
         // There are two offsets:
         // - what is the starting day
@@ -825,16 +825,7 @@ internal static class DateAndTime
 
         // Because we don't go below 1900, there is no need to deal with UTC vs Gregorian calendar.
         // It is affected by 1900 bug, so no accurate weekdays before 1900-02-29. It was Wednesday BTW :)
-        var weekday = WeekdayCalc(serialDate, weekStartOffset.Value, numberOffset);
-        return weekday;
-    }
-
-    /// <summary>
-    /// Calculate week day. No checks. The default form is form 3 (week starts at Sun, range 1..7).
-    /// </summary>
-    private static int WeekdayCalc(int serialDate, int weekStartOffset = 0, int numberOffset = 1)
-    {
-        return (serialDate + 6 + weekStartOffset) % 7 + numberOffset;
+        return dates.Weekday(serialDate, weekStartOffset.Value, numberOffset);
     }
 
     private static ScalarValue WeekNum(CalcContext ctx, double serialDateTime, double weekStartFlag = 1)
@@ -866,11 +857,11 @@ internal static class DateAndTime
             return IsoWeekNum(ctx, serialDateTime);
 
         // When checking all values against Excel, there were two cases when week is 0
-        if (serialDate == 0 && firstDayOfWeek == DayOfWeek.Sunday)
+        var date = DateParts.From(ctx, serialDate);
+        if (date.Serial1900 == 0 && firstDayOfWeek == DayOfWeek.Sunday)
             return 0;
 
-        var date = DateParts.From(ctx, serialDate);
-        var startOfYearDate = (int)(new DateTime(date.Year, 1, 1, 0, 0, 0, DateTimeKind.Unspecified).ToSerialDateTime());
+        var startOfYearDate = new DateParts(date.Year, 1, 1).Serial1900;
         var startOfYearDayOfWeek = (DayOfWeek)((startOfYearDate + 6) % 7);
         var startOfWeekAdjust = firstDayOfWeek - startOfYearDayOfWeek;
 
@@ -881,7 +872,7 @@ internal static class DateAndTime
             startOfWeekAdjust -= 7;
 
         var firstWeekStartDate = startOfYearDate + startOfWeekAdjust;
-        var weekNum = (serialDate - firstWeekStartDate) / 7;
+        var weekNum = (date.Serial1900 - firstWeekStartDate) / 7;
         return weekNum + 1;
     }
 
@@ -991,13 +982,13 @@ internal static class DateAndTime
             return false;
         }
 
-        if (!value.ToNumber(ctx.Culture).TryPickT0(out var serialDateTime, out error))
+        if (!value.ToNumber(ctx).TryPickT0(out var serialDateTime, out error))
         {
             serialDate = default;
             return false;
         }
 
-        if (serialDateTime is < 0 or > Year10K)
+        if (serialDateTime < 0 || serialDateTime > ctx.DateSystemUpperLimit - 1)
         {
             serialDate = default;
             error = XLError.NumberInvalid;
@@ -1056,9 +1047,13 @@ internal static class DateAndTime
 
         private static readonly DateParts Feb29 = new(1900, 2, 29);
 
-        internal int SerialDate => (int)(new DateTime(Year, Month, 1, 0, 0, 0, DateTimeKind.Unspecified).ToSerialDateTime()) + Day - 1;
+        /// <summary>
+        /// The serial of the date in the 1900 date system, whatever the workbook's date system. Use
+        /// it for the days between two dates. A serial for a formula is <see cref="ToSerial"/>.
+        /// </summary>
+        internal int Serial1900 => (int)(new DateTime(Year, Month, 1, 0, 0, 0, DateTimeKind.Unspecified).ToSerialDateTime()) + Day - 1;
 
-        public DayOfWeek DayOfWeek => (DayOfWeek)((WeekdayCalc(SerialDate) + 7 - 1) % 7);
+        public DayOfWeek DayOfWeek => (DayOfWeek)((DateSystem.Excel1900.Weekday(Serial1900) + 7 - 1) % 7);
 
         /// <summary>
         /// Return day of year, starting from 1 to 365/366. Counts 1900 as 366 leap year.
@@ -1068,17 +1063,13 @@ internal static class DateAndTime
             get
             {
                 var startOfYear = new DateParts(Year, 1, 1);
-                return SerialDate - startOfYear.SerialDate + 1;
+                return Serial1900 - startOfYear.Serial1900 + 1;
             }
         }
 
         internal static DateParts From(CalcContext ctx, int serialDate)
         {
-            if (ctx.Use1904DateSystem)
-            {
-                var date1904 = DateTime.FromOADate(serialDate + 1462);
-                return From(date1904);
-            }
+            serialDate = ctx.DateSystem.ToSerial1900(serialDate);
 
             // Return value for 1900-01-00
             if (serialDate == 0)
@@ -1144,12 +1135,15 @@ internal static class DateAndTime
             return this with { Day = DaysInMonth(Year, Month) };
         }
 
-        internal OneOf<int, XLError> ToSerialDate()
+        /// <summary>The serial of the date in the date system of the formula's workbook.</summary>
+        internal int ToSerial(CalcContext ctx) => ctx.DateSystem.FromSerial1900(Serial1900);
+
+        internal OneOf<int, XLError> ToSerialDate(CalcContext ctx)
         {
             if (Year is > 9999 or < 1900)
                 return XLError.NumberInvalid;
 
-            return SerialDate;
+            return ToSerial(ctx);
         }
     }
 }

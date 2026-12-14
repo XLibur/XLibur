@@ -130,6 +130,8 @@ try {
 
     foreach ($file in $Path) {
         $lines = [System.IO.File]::ReadAllLines($file)
+        # A file with the line '# date1904: true' is recorded in a workbook in the 1904 date system.
+        $wb.Date1904 = [bool]($lines | Where-Object { $_.TrimEnd() -eq '# date1904: true' })
         $out = New-Object System.Collections.Generic.List[string]
         $out.Add("# excel_build: $stamp")
         $out.Add("# recorded: $today")
