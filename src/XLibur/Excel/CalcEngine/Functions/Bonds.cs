@@ -668,8 +668,9 @@ internal static class Bonds
         /// That part is divided by the length of the period that ends on first_interest, whichever
         /// period settlement is in, and it is negative when settlement is before that date. Each
         /// earlier period back to issue adds 1, or 0 when calc_method is FALSE, and the period that
-        /// holds issue adds the part of it after issue. False is <c>#NUM!</c>: the period that holds
-        /// issue starts before the date system.
+        /// holds issue adds the part of it after issue. False is <c>#NUM!</c>: first_interest is 0, or a
+        /// date the count needs falls before 1900. That is the start of the period that holds issue
+        /// and, with basis 1, the date before first_interest.
         /// </summary>
         public bool TryCountAccruedPeriods(CalcContext ctx, int issue, int settlement, bool fromIssue, out double periods)
         {
@@ -699,13 +700,17 @@ internal static class Bonds
                     periods += Days(issueDate, periodEnd) / Length(periodStart, periodEnd);
             }
 
-            return Serial(periodStart) > 0;
+            return FirstSerial > 0 && Serial(periodStart) > 0 && (Basis != DayCountBasis.ActualActual || Serial(beforeFirst) > 0);
         }
 
+        /// <summary>
+        /// Excel takes 28 February 1900 as the last day of its month here, so ACCRINT(i,59,s,r,p,4)
+        /// has its coupons on 31 May, 31 August and so on.
+        /// </summary>
         private DateParts Step(DateParts date, int coupons)
         {
             var stepped = date.AddMonths(coupons * 12 / Frequency);
-            return First.IsLastDayOfMonth() ? stepped.EndOfMonth() : stepped;
+            return First.IsLastDayOfMonth() || First.IsLastDayOfFebruary() ? stepped.EndOfMonth() : stepped;
         }
 
         /// <summary>DateParts counts days in the 1900 date system. The distance to first_interest is the same in both.</summary>

@@ -111,8 +111,10 @@ internal static class FrenchDepreciation
     private readonly record struct Asset(double Cost, int Purchased, int FirstPeriodEnd, double Salvage, double Period, double Rate, DayCountBasis Basis)
     {
         /// <summary>
-        /// Excel reads the first six arguments before it checks any of them, and the basis after it
-        /// has checked them, so <c>AMORLINC(-1,d,f,s,p,r,TRUE)</c> is <c>#NUM!</c>. It has no basis 2.
+        /// Excel reads the first six arguments in order and checks each date as it reads it, so
+        /// <c>AMORLINC(c,-1,f,s,p,"x")</c> is <c>#NUM!</c>. It checks the other four and the order of
+        /// the dates once it has read all six, so <c>AMORLINC(c,d,f,-1,TRUE,r)</c> is <c>#VALUE!</c>,
+        /// and the basis last, so <c>AMORLINC(-1,d,f,s,p,r,TRUE)</c> is <c>#NUM!</c>. It has no basis 2.
         /// </summary>
         public static bool TryRead(CalcContext ctx, Span<AnyValue> args, out Asset asset, out XLError error)
         {
@@ -122,6 +124,12 @@ internal static class FrenchDepreciation
             {
                 if (!TryGetRequiredNumber(ctx, args, i, out numbers[i], out error))
                     return false;
+
+                if (i is 1 or 2 && !IsDate(ctx, numbers[i]))
+                {
+                    error = XLError.NumberInvalid;
+                    return false;
+                }
             }
 
             var (cost, purchased, firstPeriodEnd, salvage, period, rate) = (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4], numbers[5]);
@@ -129,7 +137,7 @@ internal static class FrenchDepreciation
             if (cost <= 0 || salvage < 0 || salvage > cost || period < 0 || rate <= 0)
                 return false;
 
-            if (!IsDate(ctx, purchased) || !IsDate(ctx, firstPeriodEnd) || Math.Truncate(purchased) > Math.Truncate(firstPeriodEnd))
+            if (Math.Truncate(purchased) > Math.Truncate(firstPeriodEnd))
                 return false;
 
             if (!TryGetBasis(ctx, args, 6, out var basis, out error))
