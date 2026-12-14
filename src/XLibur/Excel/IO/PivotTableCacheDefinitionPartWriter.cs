@@ -422,7 +422,7 @@ internal static class PivotTableCacheDefinitionPartWriter
 
         // @minDate/@maxDate can be present, only if at least one child is a d element.
         sharedItems.MinDate = minDateTicks is not null ? new DateTime(minDateTicks.Value, DateTimeKind.Unspecified) : null;
-        sharedItems.MaxDate = maxDateTicks is not null ? new DateTime(maxDateTicks.Value, DateTimeKind.Unspecified) : null;
+        sharedItems.MaxDate = maxDateTicks is not null ? PivotCacheMaxDate.ToAttribute(new DateTime(maxDateTicks.Value, DateTimeKind.Unspecified)) : null;
     }
 
     private static void WriteSharedItemNumberStats(SharedItems sharedItems, in XLPivotCacheValuesStats stats)
