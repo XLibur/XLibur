@@ -1,5 +1,10 @@
-using XLibur.Excel;
+using System;
+using System.IO;
+using System.Linq;
 using System.Threading.Tasks;
+using DocumentFormat.OpenXml.Packaging;
+using DocumentFormat.OpenXml.Spreadsheet;
+using XLibur.Excel;
 
 namespace XLibur.Tests.Excel.PivotTables.Style;
 
@@ -206,5 +211,86 @@ internal class XLPivotFieldStyleFormatsTests
                 .AndWith(flavorField, x => x.IsText && x.GetText() == "Peach" || x.GetText() == "Chocolate")
                 .Style.Fill.BackgroundColor = XLColor.LightBlue;
         }, @"Other\PivotTable\Style\Style_data_cells_at_intersection_of_value_field_and_axis_field_with_specific_values.xlsx");
+    }
+
+    /// <summary>
+    /// Saved by Excel. The Name field lists its items sorted (Bun, Cake, Pie), not in pivot cache
+    /// order (Pie, Cake, Bun), and ends with a default item.
+    /// </summary>
+    private const string PageFieldItemsFixture = @"Other\PivotTableReferenceFiles\PageFieldItems\input.xlsx";
+
+    [Test]
+    [Property("Description", "#1207: a style format named an item by its shared item index, but Excel reads a position in the field's items, so it styled Bun instead of Pie")]
+    public async Task Style_format_names_an_item_by_its_position_in_the_field()
+    {
+        using var saved = SaveFixtureWithNameOnRows((_, name) =>
+            name.StyleFormats.DataValuesFormat
+                .AndWith(name, v => v.IsText && v.GetText() == "Pie")
+                .Style.Fill.BackgroundColor = XLColor.Yellow);
+
+        await Assert.That(SavedNameItemsAndStyledItems(saved))
+            .IsEqualTo("items=Bun,Cake,Pie,default styled=Pie");
+    }
+
+    [Test]
+    [Property("Description", "#1207: a style format on a value the field had no item for added the item after the default item, so Excel could not open the file")]
+    public async Task Style_format_on_a_value_the_field_has_no_item_for_adds_it_before_the_default_item()
+    {
+        using var saved = SaveFixtureWithNameOnRows((pt, name) =>
+        {
+            // A second pivot table on the same cache adds Zed to the cache, but not to the Name
+            // field of the first one.
+            var other = pt.Worksheet.PivotTables.Add("other", pt.Worksheet.Cell("J4"), pt.PivotCache);
+            other.Values.Add("Amount");
+            other.ReportFilters.Add("Name").AddSelectedValue("Zed");
+
+            name.StyleFormats.DataValuesFormat
+                .AndWith(name, v => v.IsText && v.GetText() == "Zed")
+                .Style.Fill.BackgroundColor = XLColor.Yellow;
+        });
+
+        await Assert.That(SavedNameItemsAndStyledItems(saved))
+            .IsEqualTo("items=Bun,Cake,Pie,Zed,default styled=Zed");
+    }
+
+    private static MemoryStream SaveFixtureWithNameOnRows(Action<IXLPivotTable, IXLPivotField> change)
+    {
+        using var fixture = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(PageFieldItemsFixture));
+        using var wb = new XLWorkbook(fixture);
+        var pt = wb.Worksheet("Data").PivotTables.Single();
+        pt.ReportFilters.Remove("Name");
+        change(pt, pt.RowLabels.Add("Name"));
+        var saved = new MemoryStream();
+        wb.SaveAs(saved);
+        return saved;
+    }
+
+    /// <summary>
+    /// The items of the Name field of the pivot table <c>pt</c>, each by the value of its shared
+    /// item, and the items its style format names, as Excel resolves a <c>pivotArea</c> reference:
+    /// a position in the field's items.
+    /// </summary>
+    private static string SavedNameItemsAndStyledItems(Stream package)
+    {
+        package.Position = 0;
+        using var document = SpreadsheetDocument.Open(package, false);
+        var cacheFields = document.WorkbookPart!.PivotTableCacheDefinitionParts.Single()
+            .PivotCacheDefinition!.CacheFields!.Elements<CacheField>().ToList();
+        var fieldIndex = cacheFields.FindIndex(f => f.Name == "Name");
+        var sharedItems = cacheFields[fieldIndex].SharedItems!.Elements<StringItem>().Select(s => s.Val!.Value!).ToList();
+
+        var definition = document.WorkbookPart.WorksheetParts
+            .SelectMany(part => part.PivotTableParts)
+            .Select(part => part.PivotTableDefinition!)
+            .Single(d => d.Name == "pt");
+        var items = definition.PivotFields!.Elements<PivotField>().ElementAt(fieldIndex).Items!.Elements<Item>()
+            .Select(i => i.Index is { } x ? sharedItems[checked((int)x.Value)] : i.ItemType!.InnerText)
+            .ToList();
+        var styled = definition.Formats!.Elements<Format>().Single().PivotArea!.PivotAreaReferences!
+            .Elements<PivotAreaReference>()
+            .Where(r => r.Field?.Value == (uint)fieldIndex)
+            .SelectMany(r => r.Elements<FieldItem>())
+            .Select(x => items[checked((int)x.Val!.Value)]);
+        return $"items={string.Join(",", items)} styled={string.Join(",", styled)}";
     }
 }
