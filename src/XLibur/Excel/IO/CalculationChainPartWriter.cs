@@ -13,10 +13,8 @@ internal static class CalculationChainPartWriter
         if (workbookPart.CalculationChainPart == null)
             workbookPart.AddNewPart<CalculationChainPart>(context.RelIdGenerator.GetNext(RelType.Workbook));
 
-        workbookPart.CalculationChainPart!.CalculationChain ??= new CalculationChain();
-
-        var calculationChain = workbookPart.CalculationChainPart.CalculationChain;
-        calculationChain.RemoveAllChildren<CalculationCell>();
+        var calculationChain = new CalculationChain();
+        workbookPart.CalculationChainPart!.CalculationChain = calculationChain;
 
         foreach (var worksheet in workbook.WorksheetsInternal)
         {
