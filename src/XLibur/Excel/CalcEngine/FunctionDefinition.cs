@@ -75,6 +75,12 @@ internal sealed class FunctionDefinition
 
         var (totalRows, totalColumns) = GetScalarArgsMaxSize(args);
         NormalizeArguments(ctx, args, totalRows, totalColumns);
+
+        // With nothing to lift the function is called once, and Excel keeps its whole result:
+        // the range INDEX, INDIRECT or OFFSET returns, the array FILTERXML returns.
+        if (totalRows == 1 && totalColumns == 1)
+            return CallElement(ctx, args, new AnyValue[args.Length], 0, 0);
+
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
     }
 
@@ -108,15 +114,21 @@ internal sealed class FunctionDefinition
 
     /// <summary>
     /// Normalize arguments. Single params are broadcast to the total array size,
-    /// multi params are converted from scalars to 1x1 arrays.
+    /// multi params are converted from scalars to 1x1 arrays and references are kept.
     /// </summary>
     private void NormalizeArguments(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
     {
         for (var i = 0; i < args.Length; ++i)
         {
             ref var arg = ref args[i];
+            var isSingleParam = IsParameterSingleValue(i);
+
+            // A reference stays one, so that INDEX(A1:B2,0,1) returns the range A1:A2.
+            if (!isSingleParam && arg.IsReference)
+                continue;
+
             var argIsSingle = arg.TryPickSingleOrMultiValue(out var single, out var multi, ctx);
-            if (IsParameterSingleValue(i))
+            if (isSingleParam)
             {
                 arg = argIsSingle
                     ? new ScalarArray(single, totalColumns, totalRows)
@@ -156,7 +168,7 @@ internal sealed class FunctionDefinition
     /// by its element at <paramref name="row"/>, <paramref name="column"/>; multi-value arguments
     /// are passed whole.
     /// </summary>
-    private ScalarValue EvaluateSingleElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column)
+    private AnyValue CallElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column)
     {
         for (var i = 0; i < itemArgs.Length; ++i)
         {
@@ -166,10 +178,16 @@ internal sealed class FunctionDefinition
                 : arg;
         }
 
-        var itemResult = _function(ctx, itemArgs);
+        return _function(ctx, itemArgs);
+    }
 
-        // Even if function returns an array, only the top-left value of array is used
-        // as a result for the item, per tests with FILTERXML.
+    private ScalarValue EvaluateSingleElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column)
+    {
+        var itemResult = CallElement(ctx, args, itemArgs, row, column);
+
+        // Excel keeps only the top-left value of each element's array result: FILTERXML lifted
+        // over two documents gives the first node of each. Excel keeps a reference result whole,
+        // which XLibur cannot hold in an array (#1222).
         return itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx)
             ? scalarResult
             : arrayResult![0, 0];
