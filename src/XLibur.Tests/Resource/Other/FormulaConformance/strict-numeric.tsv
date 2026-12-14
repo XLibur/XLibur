@@ -60,3 +60,28 @@ ACCRINTM	financial		=ACCRINTM(DATE(2007,11,11),DATE(2008,2,16),0.1,{TRUE})	#VALU
 QUOTIENT	math		=QUOTIENT(5,{TRUE})	#VALUE!	error	denominator array constant holds TRUE
 QUOTIENT	math		=QUOTIENT(5,{FALSE})	#VALUE!	error	denominator array constant holds FALSE
 QUOTIENT	math		=QUOTIENT(5,{TRUE,1})	#VALUE!	error	denominator array constant, TRUE then a number
+EDATE	date	A1=TRUE;A2=1	{=EDATE(IF(A1:A2,A1:A2),1)}	#VALUE!	error	issue 1191: array formula, IF lifted over a range, first element TRUE
+EDATE	date	A1=TRUE;A2=1	{=INDEX(EDATE(IF(A1:A2,A1:A2),1),2)}	32	number	issue 1191: array formula, IF lifted over a range, second element 1
+EDATE	date	A1=1;A2=TRUE	{=EDATE(IF(A1:A2,A1:A2),1)}	32	number	array formula, IF lifted over a range, first element 1
+EDATE	date	A1=1;A2=2	{=INDEX(EDATE(IF(A1:A2,A1:A2),1),2)}	33	number	array formula, IF takes each cell of its branch
+EDATE	date	A1=TRUE;A2=1;B1=5;B2=7	{=INDEX(EDATE(IF(A1:A2,B1:B2),1),2)}	38	number	array formula, IF branch is another range
+EDATE	date	A1=TRUE;A2=1	{=INDEX(EDATE(IF(A1:A2,{1;2}),1),2)}	33	number	array formula, IF branch is an array constant
+EDATE	date	A1=1;A2=2	{=INDEX(EDATE(IF({TRUE},A1:A2),1),2)}	33	number	array formula, a 1x1 array condition still lifts IF
+EDATE	date	A1=1;A2=2	{=EDATE(IF(TRUE,A1:A2),1)}	#VALUE!	error	array formula, a single condition returns the range itself
+EDATE	date	A1=1;A2=2	{=EDATE(IF(A1,A1:A2),1)}	#VALUE!	error	array formula, a one-cell condition returns the range itself
+EDATE	date	A1=1;A2=2	{=EDATE(A1:A2,1)}	#VALUE!	error	array formula, a range is rejected
+EDATE	date	A1=TRUE;A2=1	{=INDEX(EDATE(CHOOSE({1;1},A1:A2),1),2)}	32	number	array formula, CHOOSE lifted over a range
+EDATE	date	A1=1;A2=2	{=EDATE(CHOOSE(1,A1:A2),1)}	#VALUE!	error	array formula, a single CHOOSE index returns the range itself
+EDATE	date	A1=1;A2=2	{=EDATE(INDEX(A1:B2,0,1),1)}	#VALUE!	error	array formula, INDEX returns a range
+QUOTIENT	math	A1=TRUE;A2=7	{=QUOTIENT(IF(A1:A2,A1:A2),2)}	#VALUE!	error	array formula, IF lifted over a range, first element TRUE
+QUOTIENT	math	A1=TRUE;A2=7	{=INDEX(QUOTIENT(IF(A1:A2,A1:A2),2),2)}	3	number	array formula, IF lifted over a range, second element 7
+NETWORKDAYS	date	A1=TRUE;A2=40000	{=NETWORKDAYS(IF(A1:A2,A1:A2),40100)}	#VALUE!	error	array formula, IF lifted over a range, first element TRUE
+NETWORKDAYS	date	A1=TRUE;A2=40000	{=INDEX(NETWORKDAYS(IF(A1:A2,A1:A2),40100),2)}	73	number	array formula, IF lifted over a range, second element 40000
+IF	logical	A1=1;A2=2	{=SUM(IF(A1:A2>0,A1:A2))}	3	number	array formula, IF lifted over a range inside SUM
+IF	logical	A1=1;A2=2	{=SUM(IF(TRUE,A1:A2))}	3	number	array formula, a single condition returns the whole range to SUM
+IF	logical	A1=1;A2=2	{=ROWS(IF({TRUE},A1:A2))}	2	number	array formula, the lifted IF is as tall as its branch
+IF	logical	A1=1;A2=2;B1=5;B2=6	{=INDEX(IF({1;0;1},A1:A2,B1:B3),2)}	6	number	array formula, IF lifted over both branches
+IF	logical	A1=1;A2=2;B1=5;B2=6	{=INDEX(IF({1;0;1},A1:A2,B1:B3),3)}	#N/A	error	array formula, a branch shorter than the condition
+IF	logical	A1=1;A2=2	{=INDEX(IF({TRUE;FALSE;TRUE},{1;2}),2)}	FALSE	bool	array formula, no false branch
+IF	logical	A1=1;A2=2	{=IF({"x";1},A1:A2)}	#VALUE!	error	array formula, a text condition element
+IF	logical	A1=1;A2=2	=IF(A1:A2,A1:A2)	1	number	legacy formula, the condition is intersected

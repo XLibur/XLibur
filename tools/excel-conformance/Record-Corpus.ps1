@@ -4,7 +4,8 @@
 
 .DESCRIPTION
     Windows only, needs desktop Excel. For each case row it builds the setup cells in a scratch
-    workbook, enters the formula with Range.Formula (legacy semantics, no spilling), forces a full
+    workbook, enters the formula with Range.Formula (legacy semantics, no spilling), or with
+    Range.FormulaArray when it is written {=...}, as a single-cell array formula, forces a full
     calculation and writes back the value and type Excel produced. The file is stamped with the Excel
     build so the CI runner can reject a corpus that did not come from Excel.
 
@@ -160,7 +161,12 @@ try {
 
             $target = $ws.Range('K1')
             $rejected = $false
-            try { $target.Formula = $formula } catch { $rejected = $true }
+            $isArrayFormula = $formula.StartsWith('{=') -and $formula.EndsWith('}')
+            try {
+                if ($isArrayFormula) { $target.FormulaArray = $formula.Substring(1, $formula.Length - 2) }
+                else { $target.Formula = $formula }
+            }
+            catch { $rejected = $true }
             if ($rejected) {
                 $value = ''; $type = 'rejected'
             }
