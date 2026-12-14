@@ -179,4 +179,18 @@ public class ArrayFormulaCalculationTests
         await Assert.That(ws.Cell("A2").Value).IsEqualTo(4);
         await Assert.That(ws.Cell("B2").Value).IsEqualTo(9);
     }
+
+    [Test]
+    public async Task If_over_a_range_condition_takes_each_cell_of_its_branch_range()
+    {
+        // #1191, recorded in Excel 16: {#VALUE!;32}.
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = true;
+        ws.Cell("A2").Value = 1;
+        ws.Range("D1:D2").FormulaArrayA1 = "EDATE(IF(A1:A2,A1:A2),1)";
+
+        await Assert.That(ws.Cell("D1").Value).IsEqualTo(XLError.IncompatibleValue);
+        await Assert.That(ws.Cell("D2").Value).IsEqualTo(32);
+    }
 }
