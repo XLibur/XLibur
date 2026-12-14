@@ -36,6 +36,8 @@ namespace XLibur.Tests.Excel;
 /// and whose second Pears point is filled green. The second has Region, Product and Date on rows
 /// with a label filter (Region begins with "N"), a value filter (top 2 Products by Sum of Amount)
 /// and a date filter (Date after 2025-06-30).
+/// <c>AutoFilterFeb29DateGroup.xlsx</c> has the serials 59 to 62 in A2:A5 under an autofilter that
+/// keeps the day 1900-02-29 (serial 60), as a standard <c>dateGroupItem</c> Excel wrote on a resave.
 /// </remarks>
 public class ExcelAuthoredFixtureTests
 {
@@ -391,6 +393,36 @@ public class ExcelAuthoredFixtureTests
 
         await Assert.That(XNode.DeepEquals(xlibur, excel)).IsTrue()
             .Because($"Excel wrote{Environment.NewLine}{excel}{Environment.NewLine}XLibur wrote{Environment.NewLine}{xlibur}");
+    }
+
+    #endregion
+
+    #region Auto filters
+
+    [Test]
+    public async Task DateGroupFilterOn1900_02_29LoadsAndKeepsOnlySerial60()
+    {
+        using var source = Open("AutoFilterFeb29DateGroup.xlsx");
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet(1);
+
+        ws.AutoFilter.Reapply();
+
+        var visible = ws.Rows(2, 5).Select(row => !row.IsHidden);
+        await Assert.That(visible).IsEquivalentTo([false, true, false, false], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task DateGroupFilterOn1900_02_29SurvivesARoundTrip()
+    {
+        using var saved = Resave("AutoFilterFeb29DateGroup.xlsx");
+        using var doc = SpreadsheetDocument.Open(saved, false);
+        var item = doc.WorkbookPart!.WorksheetParts.Single().Worksheet!
+            .Descendants<DocumentFormat.OpenXml.Spreadsheet.DateGroupItem>().Single();
+
+        await Assert.That((item.Year?.Value, item.Month?.Value, item.Day?.Value, item.Hour?.Value))
+            .IsEqualTo(((ushort?)1900, (ushort?)2, (ushort?)29, (ushort?)null));
+        await Assert.That(item.DateTimeGrouping?.Value).IsEqualTo(DocumentFormat.OpenXml.Spreadsheet.DateTimeGroupingValues.Day);
     }
 
     #endregion

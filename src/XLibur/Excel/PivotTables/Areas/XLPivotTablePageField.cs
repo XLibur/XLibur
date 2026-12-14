@@ -54,19 +54,18 @@ internal sealed class XLPivotTablePageField : XLPivotFieldBase
         if (nothingSelected)
         {
             var fieldItem = pivotField.GetOrAddItem(value);
-            _filterField.ItemIndex = fieldItem.ItemIndex;
+            _filterField.ItemIndex = pivotField.IndexOf(fieldItem);
             return this;
         }
 
-        var oneItemSelected = _filterField.ItemIndex is not null && !pivotField.MultipleItemSelectionAllowed;
-        if (oneItemSelected)
+        if (_filterField.ItemIndex is { } selectedPosition && !pivotField.MultipleItemSelectionAllowed)
         {
             // Switch to multiple
             pivotField.MultipleItemSelectionAllowed = true;
             foreach (var item in pivotField.Items.Where(x => x.ItemType == XLPivotItemType.Data))
                 item.Hidden = true;
 
-            var selectedItem = pivotField.Items.Single(i => i.ItemIndex == _filterField.ItemIndex);
+            var selectedItem = pivotField.Items[selectedPosition];
             selectedItem.Hidden = false;
             _filterField.ItemIndex = null;
             var fieldItem = pivotField.GetOrAddItem(value);

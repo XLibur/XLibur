@@ -19,7 +19,7 @@ One TSV row per case, seven columns:
 | function | function under test; the case id is `function#n`, n counting rows of that function in file order |
 | family | math, text, logical, information, lookup, statistical, date |
 | setup | cells to fill, `A1=5;A2="x";A3=#N/A;A4=TRUE;A5==SUM(1,2)`. Nothing after `=` is an empty cell. Use cells A to J |
-| formula | entered in `K1` |
+| formula | entered in `K1`. Written `{=...}`, it is entered as an array formula over `K1` alone, so the case records its top-left value |
 | excel_value | recorded. Numbers as a round-trip string, text with `\\ \t \n \r` escaped (a lone surrogate as `\uXXXX`), `TRUE`/`FALSE`, or an error code |
 | excel_type | recorded: `number`, `text`, `bool`, `error`, `empty`, `rejected` (Excel refused the formula at entry) |
 | note | free text |
@@ -38,8 +38,9 @@ ids in `known-diffs.tsv` stop matching.
 4. Run `dotnet test src/XLibur.Tests/XLibur.Tests.csproj -f net10.0 --treenode-filter "/*/*/FormulaConformanceTests/*"`.
 5. For each failure, fix XLibur, or add a row to `known-diffs.tsv` with a reason that states what was observed.
 
-The recorder enters formulas with `Range.Formula` (legacy semantics, no spilling), so array results are not
-covered yet. It refuses to run if Excel's decimal and thousands separators are not `.` and `,`.
+The recorder enters formulas with `Range.Formula` (legacy semantics, no spilling), so a spilled array result is
+not covered. A `{=...}` formula is entered with `Range.FormulaArray` over `K1` alone, so only its top-left value
+is recorded; wrap it in `INDEX(...,n)` to record another element. It refuses to run if Excel's decimal and thousands separators are not `.` and `,`.
 
 ## Generate cases for a function family
 
