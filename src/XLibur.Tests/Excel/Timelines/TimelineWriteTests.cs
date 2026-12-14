@@ -129,6 +129,11 @@ public class TimelineWriteTests
 
         await Assert.That(timeline.BoundsStart).IsEqualTo(new DateTime(2023, 1, 1, 6, 0, 0));
         await Assert.That(timeline.BoundsEnd).IsEqualTo(new DateTime(2025, 1, 1));
+
+        using var saved = new MemoryStream();
+        wb.SaveAs(saved);
+        await Assert.That(saved.ReadPart("xl/timelineCaches/timelineCache.xml"))
+            .Contains("startDate=\"2023-01-01T06:00:00\" endDate=\"2025-01-01T00:00:00\"");
     }
 
     /// <summary>
@@ -163,6 +168,26 @@ public class TimelineWriteTests
 
         await Assert.That(timeline.BoundsStart).IsEqualTo(DateTime.Parse(expectedStart, CultureInfo.InvariantCulture));
         await Assert.That(timeline.BoundsEnd).IsEqualTo(DateTime.Parse(expectedEnd, CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// The latest date 9998-12-31 has maxDate 9999-01-01, and no year follows 9999. Excel 16 refuses
+    /// a timeline over dates in 9998 or 9999 at all, so this pins only that XLibur does not throw.
+    /// </summary>
+    [Test]
+    public async Task A_timeline_whose_maxDate_falls_in_year_9999_ends_at_the_last_representable_date()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Data");
+        ws.Cell("A1").Value = "Date";
+        ws.Cell("A2").Value = new DateTime(9998, 12, 31);
+        var pivotTable = ws.PivotTables.Add("pt", ws.Cell("C2"), ws.Range("A1:A2"));
+        pivotTable.RowLabels.Add("Date");
+
+        var timeline = ws.Timelines.Add(pivotTable, "Date");
+
+        await Assert.That(timeline.BoundsStart).IsEqualTo(new DateTime(9998, 1, 1));
+        await Assert.That(timeline.BoundsEnd).IsEqualTo(DateTime.MaxValue);
     }
 
     [Test]
