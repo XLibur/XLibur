@@ -1395,3 +1395,24 @@ EDATE	date	A1=1;A2=2	=EDATE(A1:A2,)	#VALUE!	error	issues 1214 and 1215: a multi-
 EDATE	date	A1=1;A2=2	=EDATE(,A1:A2)	#N/A	error	issues 1214 and 1215: an empty argument before a multi-cell range
 YEARFRAC	date	A1=1;A2=2	=YEARFRAC(,A1:A2)	#N/A	error	issues 1214 and 1215: an empty start_date before a multi-cell range
 YEARFRAC	date	A1=1;A2=2	=YEARFRAC(A1:A2,)	#VALUE!	error	issues 1214 and 1215: a multi-cell range before an empty end_date
+# Issue 1214: only an argument written empty is missing. A blank value, such as an empty cell read through VLOOKUP, IFERROR or an array formula, is not.
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(VLOOKUP(2,A1:B3,2,FALSE),1)	31	number	issue 1214: VLOOKUP of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(HLOOKUP(2,D1:F2,2,FALSE),1)	31	number	issue 1214: HLOOKUP of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(LOOKUP(2,A1:A3,B1:B3),1)	31	number	issue 1214: LOOKUP of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(XLOOKUP(2,A1:A3,B1:B3),1)	31	number	issue 1214: XLOOKUP of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(IFERROR(B2,0),1)	31	number	issue 1214: IFERROR of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=EDATE(IFNA(B2,0),1)	31	number	issue 1214: IFNA of an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	{=EDATE(B2,1)}	31	number	issue 1214: array formula, an empty cell is a blank value, not a missing argument
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	{=EDATE(VLOOKUP(2,A1:B3,2,FALSE),)}	#N/A	error	issue 1214: array formula, a blank value before an argument left empty
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=LET(f,EDATE,f(,1))	#N/A	error	issue 1214: an argument left empty in a call of EDATE by value
+EDATE	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=LET(f,EDATE,f(IFERROR(B2,0),1))	31	number	issue 1214: a blank value in a call of EDATE by value
+EOMONTH	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=INDEX(MAP(B1:B3,LAMBDA(x,EOMONTH(x,0))),2)	31	number	issue 1214: MAP passes an empty cell as a blank value, not a missing argument
+PRICE	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=PRICE(IFERROR(B2,0),45000,0.05,0.06,100,2)	#NUM!	error	issue 1214: IFERROR of an empty cell is a blank value, not a missing argument
+PRICE	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=PRICE(VLOOKUP(2,A1:B3,2,FALSE),45000,0.05,0.06,100,2)	#NUM!	error	issue 1214: VLOOKUP of an empty cell is a blank value, not a missing argument
+PRICE	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=PRICE(39493,45000,0.05,0.06,100,2,IFERROR(B2,0))	90.16088665484753	number	issue 1214: a blank basis is basis 0
+TBILLPRICE	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=TBILLPRICE(IFERROR(B2,0),45000,0.05)	#NUM!	error	issue 1214: IFERROR of an empty cell is a blank value, not a missing argument
+ACCRINTM	financial	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=ACCRINTM(39539,39614,0.1,IFERROR(B2,0))	#NUM!	error	issue 1214: a blank par is not a par left empty
+WEEKNUM	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=WEEKNUM(43900,XLOOKUP(2,A1:A3,B1:B3))	#NUM!	error	issue 1214: XLOOKUP of an empty cell is a blank return_type, not a missing argument
+DEC2BIN	engineering	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=DEC2BIN(9,IFNA(B2,0))	#NUM!	error	issue 1214: IFNA of an empty cell is a blank places, not a missing argument
+ERF	engineering	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=ERF(1,IFERROR(B2,0))	-0.8427007929497149	number	issue 1214: IFERROR of an empty cell is a blank upper_limit, not a missing argument
+YEARFRAC	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=YEARFRAC(IFERROR(B2,0),43900)	120.19444444444444	number	issue 1214: IFERROR of an empty cell is a blank start_date, not a missing argument
