@@ -31,7 +31,11 @@ internal sealed class XLPivotTablePageField : XLPivotFieldBase
     {
         get
         {
-            var shownItems = GetField().Items.Where(i => !i.Hidden);
+            var pivotField = GetField();
+            if (!pivotField.MultipleItemSelectionAllowed && _filterField.ItemIndex is { } position)
+                return pivotField.Items.ElementAtOrDefault(position)?.GetValue() is { } value ? [value] : [];
+
+            var shownItems = pivotField.Items.Where(i => !i.Hidden);
             var selectedValues = new List<XLCellValue>();
             foreach (var selectedItem in shownItems)
             {

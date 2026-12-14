@@ -41,7 +41,7 @@ internal static class Engineering
         ce.RegisterFunction("BITOR", 2, 2, Adapt(BitOr), FunctionFlags.Scalar | FunctionFlags.Future); // Returns a bitwise 'Or' of two numbers
         ce.RegisterFunction("BITRSHIFT", 2, 2, Adapt(BitRShift), FunctionFlags.Scalar | FunctionFlags.Future); // Returns a number shifted right by shift_amount bits
         ce.RegisterFunction("BITXOR", 2, 2, Adapt(BitXor), FunctionFlags.Scalar | FunctionFlags.Future); // Returns a bitwise 'Exclusive Or' of two numbers
-        ce.RegisterStrictNumeric("COMPLEX", 2, 3, AdaptLastOptional(Complex, "i"), [0, 1], FunctionFlags.Scalar); // Converts real and imaginary coefficients into a complex number
+        ce.RegisterStrictNumeric("COMPLEX", 2, 3, AdaptLastOptional(Complex, "i"), [2, 0, 1], FunctionFlags.Scalar); // Converts real and imaginary coefficients into a complex number
         ce.RegisterStrictNumeric("CONVERT", 3, 3, Adapt(ConvertUnit), [0, 1, 2], FunctionFlags.Scalar); // Converts a number from one measurement system to another
         ce.RegisterStrictNumeric("DEC2BIN", 1, 2, AdaptLastOptionalLastFirst(Dec2Bin), [1, 0], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("DEC2HEX", 1, 2, AdaptLastOptionalLastFirst(Dec2Hex), [1, 0], FunctionFlags.Scalar);

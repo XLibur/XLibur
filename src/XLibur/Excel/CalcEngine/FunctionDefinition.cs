@@ -50,9 +50,7 @@ internal sealed class FunctionDefinition
 
     public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args)
     {
-        if (HasRejectedRange(args))
-            return XLError.IncompatibleValue;
-
+        RejectRanges(args);
         if (CalcContext.UseImplicitIntersection)
             IntersectArguments(ctx, args);
 
@@ -64,9 +62,7 @@ internal sealed class FunctionDefinition
     /// </summary>
     public AnyValue CallAsArray(CalcContext ctx, Span<AnyValue> args)
     {
-        if (HasRejectedRange(args))
-            return XLError.IncompatibleValue;
-
+        RejectRanges(args);
         if (_flags.HasFlag(FunctionFlags.ReturnsArray) && _allowRanges == AllowRange.All)
             return _function(ctx, args);
 
@@ -78,17 +74,19 @@ internal sealed class FunctionDefinition
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
     }
 
-    private bool HasRejectedRange(Span<AnyValue> args)
+    /// <summary>
+    /// Replace each rejected range with <c>#VALUE!</c> in its own place, so the function meets it
+    /// in its reading order and an error in an argument read before it still wins, as in Excel.
+    /// </summary>
+    private void RejectRanges(Span<AnyValue> args)
     {
         foreach (var index in _rejectRangeParams)
         {
             if (index < args.Length
                 && args[index].TryPickReference(out var reference, out _)
                 && (reference!.AreaCount > 1 || reference[0].NumberOfCells > 1))
-                return true;
+                args[index] = XLError.IncompatibleValue;
         }
-
-        return false;
     }
 
     /// <summary>

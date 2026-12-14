@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using XLibur.Extensions;
 
 namespace XLibur.Excel;
 
@@ -38,10 +37,10 @@ internal sealed class XLPivotValueStyleFormat : XLPivotStyleFormatBase, IXLPivot
         if (predicate is null)
             return AndWith(field);
 
+        // A reference names an item by its position in the field's items, not by its shared item.
         var pivotField = PivotTable.PivotFields[fieldIndex];
         var filteredItems = pivotField.GetAllItems(predicate)
-            .WhereNotNull(fieldItem => fieldItem.ItemIndex)
-            .Select(itemIndex => (uint)itemIndex)
+            .Select(fieldItem => checked((uint)pivotField.IndexOf(fieldItem)))
             .ToList();
 
         _fieldReferences.Add(new FieldReference((FieldIndex)field.Offset, filteredItems));
