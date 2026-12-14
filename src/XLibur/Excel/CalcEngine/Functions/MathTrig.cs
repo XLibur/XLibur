@@ -1033,7 +1033,10 @@ internal static class MathTrig
     /// Excel rounds the 15-significant-digit decimal form of the value, the number it shows, not the
     /// binary double: 1.005 is stored as 1.00499999999999989..., but <c>ROUND(1.005,2)</c> is 1.01.
     /// </summary>
-    private static ScalarValue Round(CalcContext ctx, double value, double digits)
+    private static ScalarValue Round(CalcContext ctx, double value, double digits) => Round(value, digits);
+
+    /// <summary>ROUND: the 15 significant digit form of the value rounded half away from zero.</summary>
+    internal static double Round(double value, double digits)
     {
         digits = Math.Truncate(digits);
         var magnitude = Math.Abs(value);
