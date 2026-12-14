@@ -309,7 +309,7 @@ internal sealed class XLPivotTableField
 
     /// <summary>
     /// Get the item that refers to the shared item at <paramref name="sharedItemIndex"/> in the pivot
-    /// cache, and add one at the end of <see cref="Items"/> if the field has none.
+    /// cache, and add one before the subtotal items at the end of <see cref="Items"/> if the field has none.
     /// </summary>
     internal XLPivotFieldItem GetOrAddItemByCacheIndex(int sharedItemIndex)
     {
@@ -320,7 +320,7 @@ internal sealed class XLPivotTableField
             return existingItem;
 
         var newItem = new XLPivotFieldItem(this, sharedItemIndex);
-        _items.Add(newItem);
+        _items.Insert(SubtotalItemsStart(), newItem);
         return newItem;
     }
 
@@ -348,11 +348,20 @@ internal sealed class XLPivotTableField
                 missingItems.Add(new XLPivotFieldItem(this, i));
         }
 
-        var subtotalItemsStart = _items.Count;
-        while (subtotalItemsStart > 0 && _items[subtotalItemsStart - 1].ItemIndex is null)
-            subtotalItemsStart--;
+        _items.InsertRange(SubtotalItemsStart(), missingItems);
+    }
 
-        _items.InsertRange(subtotalItemsStart, missingItems);
+    /// <summary>
+    /// Position of the first of the subtotal items at the end of <see cref="Items"/>, which must stay
+    /// last (see <see cref="Subtotals"/>), or the item count if there are none.
+    /// </summary>
+    private int SubtotalItemsStart()
+    {
+        var start = _items.Count;
+        while (start > 0 && _items[start - 1].ItemIndex is null)
+            start--;
+
+        return start;
     }
 
     /// <summary>

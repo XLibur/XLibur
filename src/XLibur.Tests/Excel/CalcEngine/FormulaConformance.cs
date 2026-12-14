@@ -198,7 +198,8 @@ public static class FormulaConformance
 
     /// <summary>
     /// Evaluates a case in XLibur through the public API: the setup cells, the formula in
-    /// <c>K1</c>, then the cell's value. A formula the parser refuses, at either step, is
+    /// <c>K1</c> (an array formula over <c>K1</c> when it is written <c>{=...}</c>), then the
+    /// cell's value. A formula the parser refuses, at either step, is
     /// <c>rejected</c>, the counterpart of Excel refusing the entry. Any other exception is
     /// <c>throws</c>.
     /// </summary>
@@ -211,7 +212,11 @@ public static class FormulaConformance
 
         try
         {
-            cell.FormulaA1 = c.Formula;
+            if (c.Formula.StartsWith("{=", StringComparison.Ordinal) && c.Formula.EndsWith('}'))
+                ws.Range(FormulaCell).FormulaArrayA1 = c.Formula[1..^1];
+            else
+                cell.FormulaA1 = c.Formula;
+
             return Encode(cell.Value);
         }
         catch (ExpressionParseException)
