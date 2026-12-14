@@ -195,7 +195,7 @@ public class XLPivotCacheDateTests
         filter.AddSelectedValue(XLCellValue.FromSerialDateTime(60));
 
         var items = filter.SelectedValues.Select(v => v.GetUnifiedNumber()).ToList();
-        await Assert.That(items).IsEquivalentTo([59.0, 60.0, 61.0], CollectionOrdering.Matching);
+        await Assert.That(items).IsEquivalentTo([60.0]);
 
         using var ms = new MemoryStream();
         wb.SaveAs(ms);

@@ -137,16 +137,17 @@ internal sealed class FunctionRegistry
     /// functions read TRUE as 1 and intersect or lift a range, so they are registered with
     /// <see cref="RegisterFunction"/>. An array is accepted: Excel uses its first element, or lifts
     /// the function over it in an array formula, so a logical first element is <c>#VALUE!</c> too.
-    /// List <paramref name="numericParams"/> in the order <paramref name="fn"/> converts them: the
-    /// first of them that is a logical value or an error decides the result, so an error that
-    /// <paramref name="fn"/> meets first wins over a logical value after it.
+    /// List <paramref name="numericParams"/> in the order Excel reads them, which puts a last
+    /// optional argument such as basis first. An error in the first of them that is present, or
+    /// the first logical value, decides the result; <paramref name="fn"/> must read the rest in
+    /// list order. A multi-cell range counts as the error <c>#VALUE!</c>.
     /// </summary>
 #pragma warning disable S107 // The RegisterFunction parameters plus the list of numeric parameters
     public void RegisterStrictNumeric(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
         int[] numericParams, FunctionFlags flags, AllowRange allowRanges = AllowRange.None, params int[] markedParams)
 #pragma warning restore S107
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, RejectLogical(fn, numericParams), flags,
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, numericParams), flags,
             allowRanges, markedParams, numericParams));
     }
 
@@ -162,21 +163,31 @@ internal sealed class FunctionRegistry
         _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [], scalarParams));
     }
 
-    private static CalcEngineFunction RejectLogical(CalcEngineFunction f, int[] numericParams)
+    /// <remarks>
+    /// <see cref="FunctionDefinition"/> has already replaced a multi-cell range with <c>#VALUE!</c>.
+    /// Only an error in the first argument read wins outright. Excel checks each value as it reads
+    /// it, so a later error loses to a value before it that is out of range or a text that does
+    /// not convert, which only <paramref name="f"/> knows: <c>NETWORKDAYS(-1,#DIV/0!)</c> is
+    /// <c>#NUM!</c>.
+    /// </remarks>
+    private static CalcEngineFunction ReadInOrder(CalcEngineFunction f, int[] numericParams)
     {
         return (ctx, args) =>
         {
+            var firstRead = true;
             foreach (var index in numericParams)
             {
                 if (index >= args.Length)
                     continue;
 
                 var arg = ValueSeen(ctx, args[index]);
-                if (arg.IsError)
-                    break;
+                if (arg.TryPickError(out var error))
+                    return firstRead ? error : f(ctx, args);
 
                 if (arg.IsLogical)
                     return XLError.IncompatibleValue;
+
+                firstRead = false;
             }
 
             return f(ctx, args);

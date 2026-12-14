@@ -73,6 +73,61 @@ public class XLPivotTableFiltersTests
             .IsEqualTo("items=Bun(hidden),Cake(hidden),Pie,Zed,default page=");
     }
 
+    [Test]
+    [Property("Description", "#1206: SelectedValues ignored pageField@item, so Excel's single selection Pie read back as every item")]
+    public async Task Selected_values_of_a_loaded_single_selection_is_the_item_it_points_at()
+    {
+        using var fixture = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(PageFieldItemsFixture));
+        using var wb = new XLWorkbook(fixture);
+        var name = wb.Worksheet("Data").PivotTables.Single().ReportFilters.Get("Name");
+
+        await Assert.That(name.SelectedValues.Select(v => v.ToString())).IsEquivalentTo(["Pie"]);
+    }
+
+    [Test]
+    [Property("Description", "#1206: pageField@item of another producer can point at an item without a value")]
+    [Arguments(3u)]
+    [Arguments(9u)]
+    public async Task Selected_values_are_empty_when_the_single_selection_points_at_no_value(uint position)
+    {
+        using var fixture = new MemoryStream();
+        using (var resource = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(PageFieldItemsFixture)))
+            resource.CopyTo(fixture);
+
+        using (var document = SpreadsheetDocument.Open(fixture, true))
+        {
+            // Position 3 is the default item, and position 9 is past the end of the items.
+            var definition = document.WorkbookPart!.WorksheetParts.Single().PivotTableParts.Single().PivotTableDefinition!;
+            definition.PageFields!.Elements<PageField>().Single(p => p.Field!.Value == 1).Item = position;
+        }
+
+        using var wb = new XLWorkbook(fixture);
+        var name = wb.Worksheet("Data").PivotTables.Single().ReportFilters.Get("Name");
+
+        await Assert.That(name.SelectedValues).IsEmpty();
+    }
+
+    [Test]
+    [Property("Description", "#1206: a multi-select filter selects the items that are not hidden")]
+    public async Task Selected_values_of_a_loaded_multi_select_are_the_items_not_hidden()
+    {
+        using var saved = SaveFixtureAfter(pt => pt.ReportFilters.Get("Name").AddSelectedValue("Cake"));
+        using var wb = new XLWorkbook(saved);
+        var name = wb.Worksheet("Data").PivotTables.Single().ReportFilters.Get("Name");
+
+        await Assert.That(name.SelectedValues.Select(v => v.ToString())).IsEquivalentTo(["Cake", "Pie"]);
+    }
+
+    [Test]
+    [Property("Description", "#1206: CopyTo took every visible item of a single selection, so the copy showed (All) instead of Pie")]
+    public async Task Copy_of_a_pivot_table_keeps_the_single_selection_of_its_report_filter()
+    {
+        using var saved = SaveFixtureAfter(pt => pt.CopyTo(pt.Worksheet.Cell("A10")));
+
+        await Assert.That(SavedPageField(saved, "Name", pivotTableName: "pt1"))
+            .IsEqualTo("items=Pie,Cake,Bun,default page=Pie");
+    }
+
     private static MemoryStream SaveFixtureAfter(Action<IXLPivotTable> change)
     {
         using var fixture = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(PageFieldItemsFixture));
@@ -80,6 +135,7 @@ public class XLPivotTableFiltersTests
         change(wb.Worksheet("Data").PivotTables.Single());
         var saved = new MemoryStream();
         wb.SaveAs(saved);
+        saved.Position = 0;
         return saved;
     }
 
@@ -88,7 +144,7 @@ public class XLPivotTableFiltersTests
     /// and the value the page field selects, as Excel resolves <c>pageField@item</c>: a position in
     /// the items.
     /// </summary>
-    private static string SavedPageField(Stream package, string fieldName)
+    private static string SavedPageField(Stream package, string fieldName, string pivotTableName = "pt")
     {
         package.Position = 0;
         using var document = SpreadsheetDocument.Open(package, false);
@@ -102,7 +158,8 @@ public class XLPivotTableFiltersTests
 
         var definition = document.WorkbookPart.WorksheetParts
             .SelectMany(part => part.PivotTableParts)
-            .Single().PivotTableDefinition!;
+            .Select(part => part.PivotTableDefinition!)
+            .Single(d => d.Name == pivotTableName);
         var items = definition.PivotFields!.Elements<PivotField>().ElementAt(fieldIndex).Items!.Elements<Item>()
             .Select(i => i.Index is { } x
                 ? sharedItems[checked((int)x.Value)] + (i.Hidden?.Value == true ? "(hidden)" : "")
