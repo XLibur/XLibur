@@ -61,7 +61,7 @@ internal static class Bonds
     }
 
     /// <summary>A number from an argument. Excel does not take a logical value for a bond argument.</summary>
-    private static bool TryGetNumber(CalcContext ctx, in AnyValue value, out double number, out XLError error)
+    internal static bool TryGetNumber(CalcContext ctx, in AnyValue value, out double number, out XLError error)
     {
         number = 0;
         if (!value.TryReduceToScalar(ctx, out var scalar, out error))
@@ -77,7 +77,7 @@ internal static class Bonds
     }
 
     /// <summary>The basis at <paramref name="index"/>, or US 30/360 when the argument is left out.</summary>
-    private static bool TryGetBasis(CalcContext ctx, Span<AnyValue> args, int index, out DayCountBasis basis, out XLError error)
+    internal static bool TryGetBasis(CalcContext ctx, Span<AnyValue> args, int index, out DayCountBasis basis, out XLError error)
     {
         basis = DayCountBasis.Us30360;
         error = default;
@@ -155,7 +155,7 @@ internal static class Bonds
         }
     }
 
-    private static bool IsAfter(DateParts date, DateParts other)
+    internal static bool IsAfter(DateParts date, DateParts other)
         => (date.Year, date.Month, date.Day).CompareTo((other.Year, other.Month, other.Day)) > 0;
 
     /// <summary>
@@ -226,12 +226,14 @@ internal static class Bonds
     /// the second date is the end of its month.
     /// </summary>
     private static int UsDaysInPeriod(CalcContext ctx, CouponPeriod period)
+        => UsDaysInPeriod(DateParts.From(ctx, period.Previous), DateParts.From(ctx, period.Next));
+
+    internal static int UsDaysInPeriod(DateParts previous, DateParts next)
     {
-        var next = DateParts.From(ctx, period.Next);
         if (next.Day == 31 || next.IsLastDayOfFebruary())
             next = next with { Day = 30 };
 
-        return DateAndTime.UsDays360(DateParts.From(ctx, period.Previous), next);
+        return DateAndTime.UsDays360(previous, next);
     }
 
     /// <summary>COUPDAYS: days in the coupon period that contains settlement.</summary>
@@ -299,7 +301,7 @@ internal static class Bonds
     /// the days to the next coupon as the days in the period minus the days passed, not as
     /// COUPDAYSNC, so with basis 2 or 3 the time to the next coupon can be negative.
     /// </summary>
-    private readonly record struct CouponTiming(int Frequency, int Coupons, double DaysPassed, double DaysInPeriod)
+    internal readonly record struct CouponTiming(int Frequency, int Coupons, double DaysPassed, double DaysInPeriod)
     {
         public double Passed => DaysPassed / DaysInPeriod;
 
@@ -444,25 +446,38 @@ internal static class Bonds
     }
 
     /// <summary>
-    /// The yield at which <see cref="PriceAt"/> gives <paramref name="price"/>. The price falls as
-    /// the yield rises, and it has no value at or below a yield of <c>-frequency</c>, where the
-    /// discount factor is zero. Newton's method from the coupon rate finds a root near par in a few
-    /// steps. A root far from it, such as a negative yield for a price far above par, is bracketed
-    /// and bisected.
+    /// The yield at which <see cref="PriceAt"/> gives <paramref name="price"/>. The price has no
+    /// value at or below a yield of <c>-frequency</c>, where the discount factor is zero.
     /// </summary>
     private static bool TrySolveYield(CouponTiming timing, double rate, double price, double redemption, out double yld)
     {
         var coupon = 100 * rate / timing.Frequency;
         var target = price + coupon * timing.Passed;
-        double floor = -timing.Frequency;
+        return TrySolveYield(Excess, rate, -timing.Frequency, out yld);
 
-        if (Financial.TryNewtonRoot(Excess, rate, out yld, floor) && yld > floor)
+        (double Value, double Derivative) Excess(double candidate)
+        {
+            var (value, slope) = DiscountedPayments(timing, coupon, candidate, redemption);
+            return (value - target, slope);
+        }
+    }
+
+    /// <summary>
+    /// The yield above <paramref name="floor"/> at which <paramref name="excess"/>, the discounted
+    /// payments less what the buyer pays, is zero. The excess falls as the yield rises. Newton's
+    /// method from <paramref name="guess"/>, the coupon rate, finds a root near par in a few steps.
+    /// A root far from it, such as a negative yield for a price far above par, is bracketed and
+    /// bisected.
+    /// </summary>
+    internal static bool TrySolveYield(Func<double, (double Value, double Derivative)> excess, double guess, double floor, out double yld)
+    {
+        if (Financial.TryNewtonRoot(excess, guess, out yld, floor) && yld > floor)
             return true;
 
         // A yield at or below the floor has no price, so a value that is not a number counts as too low.
         var low = floor;
         var high = 1.0;
-        while (!(Excess(high).Value <= 0))
+        while (!(excess(high).Value <= 0))
         {
             high *= 2;
             if (double.IsInfinity(high))
@@ -475,16 +490,10 @@ internal static class Bonds
             if (yld <= low || yld >= high)
                 return true;
 
-            if (Excess(yld).Value <= 0)
+            if (excess(yld).Value <= 0)
                 high = yld;
             else
                 low = yld;
-        }
-
-        (double Value, double Derivative) Excess(double candidate)
-        {
-            var (value, slope) = DiscountedPayments(timing, coupon, candidate, redemption);
-            return (value - target, slope);
         }
     }
 
@@ -541,5 +550,5 @@ internal static class Bonds
         }
     }
 
-    private static AnyValue FiniteOrNumberError(double value) => double.IsFinite(value) ? value : XLError.NumberInvalid;
+    internal static AnyValue FiniteOrNumberError(double value) => double.IsFinite(value) ? value : XLError.NumberInvalid;
 }

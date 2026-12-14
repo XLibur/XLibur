@@ -137,7 +137,10 @@ public static class FormulaConformance
     /// largest gap observed (1.4e-10) and still fails on a wrong root. Excel stops <c>YIELD</c> up
     /// to 1e-10 below the yield that gives the price: 9.97e-11 at the largest in 916 cases (#1167).
     /// 1e-9 covers that for a yield of 0.1 or more. A case with a smaller yield can miss it, and
-    /// is then a known difference.
+    /// is then a known difference. Excel stops <c>ODDFYIELD</c> up to 1.6e-10 from the yield that
+    /// gives the price, above it or below it: 1.51e-10 at the largest in 666 cases (#1188). Most of
+    /// those yields are under 0.1, so <c>ODDFYIELD</c> is compared within relative 1e-8, which
+    /// covers the gap for a yield of 0.016 or more.
     /// </summary>
     private static readonly Dictionary<string, double> IterativeTolerance = new(StringComparer.Ordinal)
     {
@@ -145,6 +148,7 @@ public static class FormulaConformance
         ["IRR"] = 1e-9,
         ["XIRR"] = 1e-9,
         ["YIELD"] = 1e-9,
+        ["ODDFYIELD"] = 1e-8,
     };
 
     internal static double ToleranceFor(string function) => IterativeTolerance.GetValueOrDefault(function, DefaultTolerance);
