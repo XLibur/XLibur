@@ -85,6 +85,29 @@ public class XLPivotTableFiltersTests
     }
 
     [Test]
+    [Property("Description", "#1206: pageField@item of another producer can point at an item without a value")]
+    [Arguments(3u)]
+    [Arguments(9u)]
+    public async Task Selected_values_are_empty_when_the_single_selection_points_at_no_value(uint position)
+    {
+        using var fixture = new MemoryStream();
+        using (var resource = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(PageFieldItemsFixture)))
+            resource.CopyTo(fixture);
+
+        using (var document = SpreadsheetDocument.Open(fixture, true))
+        {
+            // Position 3 is the default item, and position 9 is past the end of the items.
+            var definition = document.WorkbookPart!.WorksheetParts.Single().PivotTableParts.Single().PivotTableDefinition!;
+            definition.PageFields!.Elements<PageField>().Single(p => p.Field!.Value == 1).Item = position;
+        }
+
+        using var wb = new XLWorkbook(fixture);
+        var name = wb.Worksheet("Data").PivotTables.Single().ReportFilters.Get("Name");
+
+        await Assert.That(name.SelectedValues).IsEmpty();
+    }
+
+    [Test]
     [Property("Description", "#1206: a multi-select filter selects the items that are not hidden")]
     public async Task Selected_values_of_a_loaded_multi_select_are_the_items_not_hidden()
     {
