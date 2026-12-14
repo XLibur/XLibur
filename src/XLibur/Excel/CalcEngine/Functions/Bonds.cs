@@ -723,12 +723,15 @@ internal static class Bonds
 
         /// <summary>
         /// Excel takes 28 February 1900 as the last day of its month here, so ACCRINT(i,59,s,r,p,4)
-        /// has its coupons on 31 May, 31 August and so on.
+        /// has its coupons on 31 May, 31 August and so on. It does not take serial 60, the
+        /// 29 February 1900 that the calendar lacks, as one: ACCRINT(i,60,s,r,p,4) has its coupons on
+        /// 29 May, 29 August and 29 November, then on 28 February 1901 and the 28th from there on.
+        /// A step back from 29 May 1900 is 28 February, serial 59, not first_interest.
         /// </summary>
         private DateParts Step(DateParts date, int coupons)
         {
             var stepped = date.AddMonths(coupons * 12 / Frequency);
-            return First.IsLastDayOfMonth() || First.IsLastDayOfFebruary() ? stepped.EndOfMonth() : stepped;
+            return First == First.EndOfMonth() ? stepped.EndOfMonth() : stepped;
         }
 
         /// <summary>The distance to first_interest is the same in both date systems.</summary>
