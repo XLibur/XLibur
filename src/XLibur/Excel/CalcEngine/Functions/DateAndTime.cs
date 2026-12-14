@@ -230,6 +230,14 @@ internal static class DateAndTime
         return 360 * (endYear - startYear) + 30 * (endMonth - startMonth) + (endDay - startDay);
     }
 
+    /// <summary>Days between two dates by the European 30/360 rule, as DAYS360 counts them.</summary>
+    internal static int EuropeanDays360(DateParts start, DateParts end)
+    {
+        var (startDay, endDay) = (start.Day, end.Day);
+        AdjustEuropeanDays360(ref startDay, ref endDay);
+        return 360 * (end.Year - start.Year) + 30 * (end.Month - start.Month) + (endDay - startDay);
+    }
+
     private static void AdjustEuropeanDays360(ref int startDay, ref int endDay)
     {
         if (startDay == 31)

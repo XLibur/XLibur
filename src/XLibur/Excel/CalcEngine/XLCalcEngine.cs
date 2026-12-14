@@ -1345,6 +1345,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         DateAndTime.Register(fr);
         Financial.Register(fr);
         Bonds.Register(fr);
+        OddBonds.Register(fr);
         DynamicArray.Register(fr);
         LambdaHelpers.Register(fr);
     }
