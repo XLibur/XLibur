@@ -290,7 +290,9 @@ How far the model fits. It reproduces all 911 probes of the bond above to a rela
 `#NUM!` band and answers such as 0.4332 where the yield is 0.0237. It also gives `#NUM!` for the 11
 `#1188` rows where Excel does. On 1,800 probes with other frequencies and bases, it agrees with Excel on
 1,718 at 1e-8, where XLibur agrees on 1,686: it reproduces 46 of the 114 differences and loses 14 rows
-that agree today. The day counts of `DSC/E` and `T` for the other bases are not worked out. Where the
+that agree today. Those 14 are yields below 0.015 in magnitude, where both the model and XLibur are within
+about 1.2e-10 of Excel, so they are lost only because the corpus tolerance is relative with no absolute
+floor. The cost that remains is in the rest of the differences. The day counts of `DSC/E` and `T` for the other bases are not worked out. Where the
 error grows at each step, a change in the last digit of one step changes the answer, so a full match would
 need Excel's arithmetic digit for digit.
 
