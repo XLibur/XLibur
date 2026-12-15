@@ -16,6 +16,8 @@ internal static class DateAndTime
     /// </summary>
     private const int Year10K = 2958465;
 
+    internal const int SecondsPerDay = 86400;
+
     public static void Register(FunctionRegistry ce)
     {
         var dateValue = DateValue;
@@ -188,7 +190,7 @@ internal static class DateAndTime
 
     private static ScalarValue GetDay(CalcContext ctx, double serialDateTime)
     {
-        if (!TryGetDate(ctx, serialDateTime, out var serialDate))
+        if (!TryGetDayOf(ctx, serialDateTime, out var serialDate))
             return XLError.NumberInvalid;
 
         return DateParts.From(ctx, serialDate).Day;
@@ -339,7 +341,7 @@ internal static class DateAndTime
 
     private static ScalarValue GetMonth(CalcContext ctx, double serialDateTime)
     {
-        if (!TryGetDate(ctx, serialDateTime, out var serialDate))
+        if (!TryGetDayOf(ctx, serialDateTime, out var serialDate))
             return XLError.NumberInvalid;
 
         return DateParts.From(ctx, serialDate).Month;
@@ -785,7 +787,7 @@ internal static class DateAndTime
 
     private static ScalarValue Weekday(CalcContext ctx, ScalarValue date, ScalarValue flag)
     {
-        if (!TryGetDate(ctx, date, out var serialDate, out var dateError, acceptLogical: true))
+        if (!TryGetDate(ctx, date, out var serialDate, out var dateError, acceptLogical: true, roundToSecond: true))
             return dateError;
 
         if (!flag.ToNumber(ctx).TryPickT0(out var flagValue, out var flagError))
@@ -885,7 +887,7 @@ internal static class DateAndTime
 
     private static ScalarValue GetYear(CalcContext ctx, double serialDateTime)
     {
-        if (!TryGetDate(ctx, serialDateTime, out var serialDate))
+        if (!TryGetDayOf(ctx, serialDateTime, out var serialDate))
             return XLError.NumberInvalid;
 
         return DateParts.From(ctx, serialDate).Year;
@@ -971,7 +973,7 @@ internal static class DateAndTime
         return 360 * (end.Year - start.Year) + 30 * (end.Month - start.Month) + (endDay - startDay);
     }
 
-    private static bool TryGetDate(CalcContext ctx, ScalarValue value, out int serialDate, out XLError error, bool acceptLogical = false)
+    private static bool TryGetDate(CalcContext ctx, ScalarValue value, out int serialDate, out XLError error, bool acceptLogical = false, bool roundToSecond = false)
     {
         // For some reason, Excel dislikes logical for things that are "date" in functions.
         // Someone likely though it was a good idea 40yrs ago.
@@ -987,6 +989,9 @@ internal static class DateAndTime
             serialDate = default;
             return false;
         }
+
+        if (roundToSecond)
+            serialDateTime = RoundToSecond(serialDateTime);
 
         if (serialDateTime < 0 || serialDateTime > ctx.DateSystemUpperLimit - 1)
         {
@@ -1012,6 +1017,28 @@ internal static class DateAndTime
         return true;
     }
 
+    /// <summary>
+    /// The day DAY, MONTH and YEAR read: Excel rounds the serial to the second first, so
+    /// 23:59:59.5 is the next day. WEEKNUM, ISOWEEKNUM and date arithmetic (EDATE, DATEDIF) drop
+    /// the time without rounding it.
+    /// </summary>
+    private static bool TryGetDayOf(CalcContext ctx, double serialDateTime, out int serialDate)
+        => TryGetDate(ctx, RoundToSecond(serialDateTime), out serialDate);
+
+    /// <summary>
+    /// The serial rounded to the nearest second, as Excel reads the date and the time of a serial.
+    /// It rounds the time of day half to even, which matches Excel at an exact half second. A
+    /// negative serial is not a date, and is returned as it is.
+    /// </summary>
+    internal static double RoundToSecond(double serial)
+    {
+        if (serial < 0)
+            return serial;
+
+        var day = Math.Floor(serial);
+        return day + Math.Round((serial - day) * SecondsPerDay) / SecondsPerDay;
+    }
+
     private static bool TryGetMonthsOffset(double monthsOffset, out int months)
     {
         // Limit enough so integer math won't overflow when added to a date
@@ -1027,10 +1054,11 @@ internal static class DateAndTime
 
     private static ScalarValue GetTimeComponent(CalcContext ctx, double serialTime, Func<DateTime, int> component)
     {
-        if (serialTime < 0 || serialTime >= ctx.DateSystemUpperLimit)
+        var time = RoundToSecond(serialTime);
+        if (time < 0 || time >= ctx.DateSystemUpperLimit)
             return XLError.NumberInvalid;
 
-        return component(DateTime.FromOADate(serialTime));
+        return component(DateTime.FromOADate(time));
     }
 
     /// <summary>

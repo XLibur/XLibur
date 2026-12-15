@@ -419,3 +419,4 @@ TEXT	text		=TEXT(1E7,"[h].0")	#VALUE!	error	#1244 sub-seconds bring back the dat
 TEXT	text		=TEXT(1E7,"[h] AM/PM")	#VALUE!	error	#1244
 TEXT	text		=TEXT(1E7,"0 [h]")	#VALUE!	error	#1244
 TEXT	text		=TEXT(-1,"[h]:mm")	#VALUE!	error	#1244
+TEXT	text		=TEXT(-1,"[h];@")	-24	text	#1244 a text second section leaves the sign to the first
