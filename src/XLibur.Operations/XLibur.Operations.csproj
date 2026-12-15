@@ -14,6 +14,7 @@
     <ProjectReference Include="..\XLibur\XLibur.csproj" />
     <ProjectReference Include="..\XLibur.Fonts.PinataLabs\XLibur.Fonts.PinataLabs.csproj" />
     <ProjectReference Include="..\XLibur.Report\XLibur.Report.csproj" />
+    <PackageReference Include="XLibur.DocumentFormat.OpenXml" Version="$(XLiburOpenXmlVersion)" />
   </ItemGroup>
 
   <ItemGroup>

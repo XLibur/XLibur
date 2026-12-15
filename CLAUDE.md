@@ -117,8 +117,16 @@ Other notes:
   3.5.1 with allocation and read-path improvements ([source](https://github.com/XLibur/Open-XML-SDK),
   [upstream](https://github.com/dotnet/Open-XML-SDK)). Namespaces are unchanged (`DocumentFormat.OpenXml.*`),
   but the assemblies are renamed `XLibur.DocumentFormat.OpenXml*.dll` and replace both
-  `DocumentFormat.OpenXml` and `DocumentFormat.OpenXml.Framework`. A project that references Microsoft's
-  package as well as XLibur gets CS0433 on any OpenXml type, so XLibur's public API should not expose them
+  `DocumentFormat.OpenXml` and `DocumentFormat.OpenXml.Framework`. The version lives in
+  `XLiburOpenXmlVersion` in `Directory.Build.props`.
+  - **The XLibur package hides the fork from consumers' compilers** (`PrivateAssets="compile;..."` on the
+    reference, so the nuspec says `exclude="Compile,..."`). A consumer can then reference Microsoft's
+    `DocumentFormat.OpenXml` too without CS0433, and both load side by side. This holds only while the public
+    API exposes no OpenXml type: never add one to a public signature, or the type is unusable to consumers.
+  - Because of that, a project in this repo that names an OpenXml type (`XLibur.Tests`, `XLibur.Benchmarks`,
+    `XLibur.Fuzz`, `XLibur.Operations`) needs its own `<PackageReference Include="XLibur.DocumentFormat.OpenXml"
+    Version="$(XLiburOpenXmlVersion)" />`. A `ProjectReference` to XLibur does not carry it, and the build
+    fails with CS0246 on `DocumentFormat`.
 - **XLibur.ExcelNumberFormat** 1.2.3 - Excel number formatting; our fork of ExcelNumberFormat, same
   `ExcelNumberFormat` namespace ([source](https://github.com/XLibur/ExcelNumberFormat),
   [upstream](https://github.com/andersnm/ExcelNumberFormat))

@@ -3,6 +3,10 @@
 *REMOVED*override XLibur.Excel.XLAlignmentValue.Equals(object? obj) -> bool
 *REMOVED*override XLibur.Excel.XLAlignmentValue.GetHashCode() -> int
 *REMOVED*static XLibur.Excel.XLAlignmentValue.FromKey(ref XLibur.Excel.XLAlignmentKey key) -> XLibur.Excel.XLAlignmentValue!
+*REMOVED*static XLibur.Excel.XLWorkbook.GetAnchorFromImageId(DocumentFormat.OpenXml.Packaging.DrawingsPart! drawingsPart, string! relId) -> DocumentFormat.OpenXml.OpenXmlElement?
+*REMOVED*static XLibur.Excel.XLWorkbook.GetAnchorFromImageIndex(DocumentFormat.OpenXml.Packaging.WorksheetPart! worksheetPart, int index) -> DocumentFormat.OpenXml.OpenXmlElement?
+*REMOVED*static XLibur.Excel.XLWorkbook.GetImageRelIdFromAnchor(DocumentFormat.OpenXml.OpenXmlElement! anchor) -> string?
+*REMOVED*static XLibur.Excel.XLWorkbook.GetPropertiesFromAnchor(DocumentFormat.OpenXml.OpenXmlElement! anchor) -> DocumentFormat.OpenXml.Drawing.Spreadsheet.NonVisualDrawingProperties?
 *REMOVED*static XLibur.Graphics.DefaultGraphicEngine.CreateOnlyWithFonts(System.IO.Stream! fallbackFontStream, params System.IO.Stream![]! fontStreams) -> XLibur.Graphics.IXLGraphicEngine!
 *REMOVED*static XLibur.Graphics.DefaultGraphicEngine.CreateWithFontsAndSystemFonts(System.IO.Stream! fallbackFontStream, params System.IO.Stream![]! fontStreams) -> XLibur.Graphics.IXLGraphicEngine!
 *REMOVED*static XLibur.Graphics.DefaultGraphicEngine.Instance.get -> System.Lazy<XLibur.Graphics.DefaultGraphicEngine!>!
