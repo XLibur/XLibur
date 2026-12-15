@@ -159,8 +159,9 @@ internal sealed class XLFilter
         }
     }
 
+    // Excel trims only the shown text; a filter value saved with spaces matches nothing.
     private static bool ContentMatches(IXLCell cell, string filterValue)
-        => GetFormattedString(cell).Equals(filterValue, StringComparison.OrdinalIgnoreCase);
+        => GetFormattedString(cell).AsSpan().Trim(' ').Equals(filterValue, StringComparison.OrdinalIgnoreCase);
 
     // IXLCell.GetFormattedString() could trigger formula evaluation.
     private static string GetFormattedString(IXLCell cell) => ((XLCell)cell).GetFormattedString(cell.CachedValue);
