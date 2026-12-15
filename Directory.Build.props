@@ -4,6 +4,14 @@
     <SourceRoot>$(MSBuildThisFileDirectory)</SourceRoot>
   </PropertyGroup>
 
+  <!--
+    The OpenXml fork XLibur builds on. XLibur's package hides it from a consumer's compiler, so
+    each project here that names an OpenXml type references it directly, at this one version.
+  -->
+  <PropertyGroup>
+    <XLiburOpenXmlVersion>3.5.100</XLiburOpenXmlVersion>
+  </PropertyGroup>
+
   <!-- MinVer derives version from git tags (e.g. v0.105.0). Set tag prefix to 'v'. -->
   <PropertyGroup>
     <MinVerTagPrefix>v</MinVerTagPrefix>

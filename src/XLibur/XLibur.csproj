@@ -30,7 +30,12 @@
     </ItemGroup>
 
     <ItemGroup>
-        <PackageReference Include="DocumentFormat.OpenXml" Version="3.5.1" />
+        <!--
+          Runtime only for consumers: the public API exposes no OpenXml type, so a consumer's compiler
+          never sees the fork and a project may reference Microsoft's DocumentFormat.OpenXml as well
+          without CS0433. The assembly names differ, so both load side by side.
+        -->
+        <PackageReference Include="XLibur.DocumentFormat.OpenXml" Version="$(XLiburOpenXmlVersion)" PrivateAssets="compile;contentfiles;analyzers;build" />
         <PackageReference Include="XLibur.ExcelNumberFormat" Version="1.2.3" />
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
         <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="All" />

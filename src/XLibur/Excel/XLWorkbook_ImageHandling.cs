@@ -1,34 +1,12 @@
-using System;
 using System.Linq;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Drawing.Spreadsheet;
-using DocumentFormat.OpenXml.Packaging;
 
 namespace XLibur.Excel;
 
 public partial class XLWorkbook
 {
-    public static OpenXmlElement? GetAnchorFromImageId(DrawingsPart drawingsPart, string relId)
-    {
-        var matchingAnchor = drawingsPart.WorksheetDrawing!
-            .Where(wsdr => wsdr.Descendants<BlipFill>()
-                .Any(x => x.Blip?.Embed?.Value?.Equals(relId) ?? false)
-            );
-        return matchingAnchor.FirstOrDefault();
-    }
-
-    public static OpenXmlElement? GetAnchorFromImageIndex(WorksheetPart worksheetPart, int index)
-    {
-        var drawingsPart = worksheetPart.DrawingsPart;
-        var matchingAnchor = drawingsPart!.WorksheetDrawing!
-            .Where(wsdr => wsdr.Descendants<NonVisualDrawingProperties>()
-                .Any(x => x.Id!.Value.Equals(Convert.ToUInt32(index + 1)))
-            );
-
-        return matchingAnchor.FirstOrDefault();
-    }
-
-    public static NonVisualDrawingProperties? GetPropertiesFromAnchor(OpenXmlElement anchor)
+    internal static NonVisualDrawingProperties? GetPropertiesFromAnchor(OpenXmlElement anchor)
     {
         if (!IsAllowedAnchor(anchor))
             return null;
@@ -44,7 +22,7 @@ public partial class XLWorkbook
             .FirstOrDefault();
     }
 
-    public static string? GetImageRelIdFromAnchor(OpenXmlElement anchor)
+    internal static string? GetImageRelIdFromAnchor(OpenXmlElement anchor)
     {
         if (!IsAllowedAnchor(anchor))
             return null;

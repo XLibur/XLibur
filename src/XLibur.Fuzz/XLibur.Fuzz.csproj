@@ -12,6 +12,7 @@
     <ProjectReference Include="..\XLibur\XLibur.csproj" />
     <ProjectReference Include="..\XLibur.Fonts.PinataLabs\XLibur.Fonts.PinataLabs.csproj" />
     <PackageReference Include="SharpFuzz" Version="2.3.0" />
+    <PackageReference Include="XLibur.DocumentFormat.OpenXml" Version="$(XLiburOpenXmlVersion)" />
   </ItemGroup>
 
 </Project>
