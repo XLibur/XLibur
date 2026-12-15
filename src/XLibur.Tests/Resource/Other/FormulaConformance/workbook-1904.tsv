@@ -1,5 +1,5 @@
 # excel_build: 16.0.20527 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
-# recorded: 2026-12-14
+# recorded: 2026-12-16
 # date1904: true
 # Cases for a workbook in the 1904 date system (#1212). function, family, setup, formula, excel_value, excel_type, note.
 DATE	date1904		=DATE(2020,1,15)	42383	number	
@@ -465,3 +465,12 @@ PRICE	date1904		=PRICE(42383,2955541,0.05,0.06,100,2,1)	83.33038271741353	number
 PRICE	date1904		=PRICE(42383,2955542,0.05,0.06,100,2,1)	#NUM!	error	
 EDATE	date1904		=EDATE(2955530,1)	2955561	number	
 NETWORKDAYS	date1904		=NETWORKDAYS(2956990,2957003)	10	number	
+TEXT	date1904		=TEXT(2958465,"[h]")	71003160	text	#1244
+TEXT	date1904		=TEXT(2957004,"[mm]")	4258085760	text	#1244 first serial past the 1904 date limit
+TEXT	date1904		=TEXT(-3000000,"[h]")	-72000000	text	#1244
+TEXT	date1904		=TEXT(2957004,"[h]:mm")	#VALUE!	error	#1244
+TEXT	date1904		=TEXT(-1,"[h]:mm")	-24:00	text	#1244
+TEXT	date1904		=TEXT(0.9999943,"yyyy-mm-dd hh:mm:ss")	1904-01-02 00:00:00	text	#1229
+TEXT	date1904		=TEXT(-0.9999943,"yyyy-mm-dd hh:mm:ss")	-1904-01-02 00:00:00	text	#1229
+SECOND	date1904		=SECOND(0.7601)	33	number	#1229
+DAY	date1904		=DAY(42369.999995)	2	number	#1229
