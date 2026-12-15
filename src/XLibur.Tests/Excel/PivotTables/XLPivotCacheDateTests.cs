@@ -123,6 +123,79 @@ public class XLPivotCacheDateTests
     }
 
     /// <summary>
+    /// Excel 16 folds <c>maxDate</c> over the dates in row order (#1216). A date replaces it when the
+    /// date is not before it, and a date with no time of day is written as the day after it. So
+    /// 45000 then 45000.5 gives 45001, but 45000.5 then 45000 gives 45000.5. Each row was recorded
+    /// from Excel over date cells at these serials, in this order.
+    /// </summary>
+    [Test]
+    [Arguments(new[] { 45000, 45000.5 }, "2023-03-16T00:00:00")]
+    [Arguments(new[] { 45000.5, 45000 }, "2023-03-15T12:00:00")]
+    [Arguments(new[] { 45000, 45000.25, 44000 }, "2023-03-16T00:00:00")]
+    [Arguments(new[] { 1, 1.5 }, "1900-01-01T00:00:00")]
+    [Arguments(new[] { 45000, 45001d }, "2023-03-17T00:00:00")]
+    [Arguments(new[] { 45001, 45000d }, "2023-03-17T00:00:00")]
+    [Arguments(new[] { 45000.5, 45000, 45000.75 }, "2023-03-15T18:00:00")]
+    [Arguments(new[] { 45000.75, 45000.25, 45000 }, "2023-03-15T18:00:00")]
+    [Arguments(new[] { 45000, 45000d }, "2023-03-16T00:00:00")]
+    [Arguments(new[] { 45000.5, 45001 }, "2023-03-17T00:00:00")]
+    [Arguments(new[] { 45001.5, 45000 }, "2023-03-16T12:00:00")]
+    [Arguments(new[] { 45000, 45000.999 }, "2023-03-16T00:00:00")]
+    [Arguments(new[] { 45000, 45000.5, 45001 }, "2023-03-17T00:00:00")]
+    [Arguments(new[] { 45000, 45000.5, 45000.9, 45001.25 }, "2023-03-16T06:00:00")]
+    [Arguments(new[] { 59, 60d }, "1900-03-01T00:00:00")]
+    [Arguments(new[] { 60, 60.5 }, "1900-03-01T00:00:00")]
+    [Arguments(new[] { 60.5, 60 }, "1900-02-28T12:00:00")]
+    [Arguments(new[] { 60, 61d }, "1900-03-02T00:00:00")]
+    [Arguments(new[] { 59.5, 60 }, "1900-03-01T00:00:00")]
+    public async Task Max_date_depends_on_the_order_of_the_dates_as_in_Excel(double[] serials, string expectedMax)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Data");
+        ws.Cell("A1").Value = "Date";
+        for (var i = 0; i < serials.Length; i++)
+            ws.Cell(i + 2, 1).Value = XLCellValue.FromSerialDateTime(serials[i]);
+
+        var pt = ws.PivotTables.Add("pt", ws.Cell("E2"), ws.Range(1, 1, serials.Length + 1, 1));
+        pt.RowLabels.Add("Date");
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        var saved = ReadCacheField(ms, "Date");
+
+        await Assert.That(saved.MaxDate).IsEqualTo(DateTime.Parse(expectedMax, CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
+    /// A refresh folds <c>maxDate</c> again from the new row order, as Excel 16 does: rows 45000,
+    /// 45000.5 give 2023-03-16, and the same rows swapped and refreshed give 2023-03-15 12:00.
+    /// </summary>
+    [Test]
+    [Arguments(new[] { 45000, 45000.5 }, new[] { 45000.5, 45000 }, "2023-03-15T12:00:00")]
+    [Arguments(new[] { 45000.5, 45000 }, new[] { 45000, 45000.5 }, "2023-03-16T00:00:00")]
+    public async Task Refresh_folds_max_date_from_the_new_row_order(double[] serials, double[] reordered, string expectedMax)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Data");
+        ws.Cell("A1").Value = "Date";
+        for (var i = 0; i < serials.Length; i++)
+            ws.Cell(i + 2, 1).Value = XLCellValue.FromSerialDateTime(serials[i]);
+
+        var pt = ws.PivotTables.Add("pt", ws.Cell("E2"), ws.Range(1, 1, serials.Length + 1, 1));
+        pt.RowLabels.Add("Date");
+
+        for (var i = 0; i < reordered.Length; i++)
+            ws.Cell(i + 2, 1).Value = XLCellValue.FromSerialDateTime(reordered[i]);
+        wb.PivotCaches.Single().Refresh();
+
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms);
+        var saved = ReadCacheField(ms, "Date");
+
+        await Assert.That(saved.MaxDate).IsEqualTo(DateTime.Parse(expectedMax, CultureInfo.InvariantCulture));
+    }
+
+    /// <summary>
     /// Loading a cache Excel wrote and saving it unchanged keeps the <c>maxDate</c> Excel wrote, both
     /// for a field with shared items and for one whose dates are only in the records.
     /// </summary>

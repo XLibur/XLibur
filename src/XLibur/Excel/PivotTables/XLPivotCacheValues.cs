@@ -260,7 +260,7 @@ internal sealed class XLPivotCacheValues : IXLPivotCacheValueSink
         _containsDate = true;
         var dateTicks = dateTime.Ticks;
         _minDateTicks = _minDateTicks is null ? dateTicks : Math.Min(_minDateTicks.Value, dateTicks);
-        _maxDateTicks = _maxDateTicks is null ? dateTicks : Math.Max(_maxDateTicks.Value, dateTicks);
+        _maxDateTicks = PivotCacheMaxDate.Fold(_maxDateTicks, dateTime);
     }
 
     private void AdjustStatsForBooleanOrError()

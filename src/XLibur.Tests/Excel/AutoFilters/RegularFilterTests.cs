@@ -70,6 +70,151 @@ public class RegularFilterTests
     }
 
     /// <summary>
+    /// Excel shows serial 0 as 1900-01-00 and counts serials below 1 in January 1900, on no day
+    /// of it (#1237). Recorded with Excel 16.
+    /// </summary>
+    [Test]
+    [Arguments(XLDateTimeGrouping.Year, 1, 1, new[] { true, true, true, true, true, true, true, false })]
+    [Arguments(XLDateTimeGrouping.Month, 1, 1, new[] { true, true, true, true, false, false, false, false })]
+    [Arguments(XLDateTimeGrouping.Month, 2, 1, new[] { false, false, false, false, true, true, false, false })]
+    [Arguments(XLDateTimeGrouping.Day, 1, 1, new[] { false, false, true, false, false, false, false, false })]
+    [Arguments(XLDateTimeGrouping.Day, 1, 31, new[] { false, false, false, true, false, false, false, false })]
+    [Arguments(XLDateTimeGrouping.Hour, 1, 1, new[] { false, false, true, false, false, false, false, false })]
+    public async Task Date_group_filter_puts_serials_below_1_in_January_1900(XLDateTimeGrouping grouping, int month, int day, bool[] expectedVisible)
+    {
+        double[] serials = [0, 0.5, 1, 31, 32, 59, 366, 367];
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = "Date";
+        for (var i = 0; i < serials.Length; ++i)
+            ws.Cell(i + 2, 1).Value = XLCellValue.FromSerialDateTime(serials[i]);
+
+        ws.Range(1, 1, serials.Length + 1, 1).SetAutoFilter().Column(1)
+            .AddDateGroupFilter(new DateTime(1900, month, day, 0, 0, 0, DateTimeKind.Unspecified), grouping);
+
+        var visible = ws.Rows(2, serials.Length + 1).Select(row => !row.IsHidden);
+        await Assert.That(visible).IsEquivalentTo(expectedVisible, CollectionOrdering.Matching);
+    }
+
+    /// <summary>
+    /// Excel's "(Blanks)" keeps every cell whose shown text is empty or only spaces: a blank cell,
+    /// formatted or not, an empty text, a <c>=""</c> result and a value hidden by its format
+    /// (#1224). Recorded with Excel 16, which saves the item as <c>filters blank="1"</c>.
+    /// </summary>
+    [Test]
+    public async Task Values_filter_keeping_blanks_shows_blank_rows_after_reapply()
+    {
+        using var file = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Cell("A1").Value = "H";
+            ws.Cell("A2").Value = "a";
+            ws.Cell("A4").Value = "b";
+            ws.Cell("A5").Value = "c";
+            ws.Cell("A6").Style.Fill.BackgroundColor = XLColor.Red;
+            ws.Cell("A7").FormulaA1 = "\"\"";
+            ws.Cell("A8").Value = "  ";
+            ws.Cell("A9").FormulaA1 = "A3";
+            ws.Cell("A10").Value = 5;
+            ws.Cell("A10").Style.NumberFormat.Format = ";;;";
+            ws.Cell("A11").Value = "z";
+            ws.Range("A1:A11").SetAutoFilter().Column(1).AddFilter("a");
+            wb.RecalculateAllFormulas();
+            wb.SaveAs(file);
+        }
+
+        using (var doc = SpreadsheetDocument.Open(file, true))
+        {
+            var worksheet = doc.WorkbookPart!.WorksheetParts.Single().Worksheet!;
+            worksheet.Descendants<Filters>().Single().Blank = true;
+            worksheet.Save();
+        }
+
+        await AssertVisibleAfterReapply(file, [true, true, false, false, true, true, true, false, true, false]);
+    }
+
+    /// <summary>
+    /// A values filter with a date item is saved only in the <c>xlrd2</c> extension, where Excel
+    /// writes "(Blanks)" as a <c>filter</c> child with <c>blank="1"</c> (#1224). Excel 16 shows
+    /// the 2023-03-15 row and the blank rows.
+    /// </summary>
+    [Test]
+    public async Task Rich_data_values_filter_keeping_blanks_shows_blank_rows_after_reapply()
+    {
+        using var file = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Cell("A1").Value = "H";
+            ws.Cell("A2").Value = "a";
+            ws.Cell("A3").Value = XLCellValue.FromSerialDateTime(60);
+            ws.Cell("A4").Value = XLCellValue.FromSerialDateTime(45000);
+            ws.Cell("A6").Value = "b";
+            ws.Cell("A7").Value = XLCellValue.FromSerialDateTime(61);
+            ws.Cell("A8").Value = "z";
+            ws.Cell("A9").FormulaA1 = "\"\"";
+            ws.Cell("A10").Style.Fill.BackgroundColor = XLColor.Red;
+            ws.Range("A1:A10").SetAutoFilter();
+            wb.RecalculateAllFormulas();
+            wb.SaveAs(file);
+        }
+
+        using (var doc = SpreadsheetDocument.Open(file, true))
+        {
+            var worksheet = doc.WorkbookPart!.WorksheetParts.Single().Worksheet!;
+            worksheet.Descendants<AutoFilter>().Single().AppendChild(new FilterColumn(
+                """<x:filterColumn colId="0" xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><x:extLst><x:ext uri="{1AD28BCE-077C-4C59-8B6E-1921CE8616D4}" xmlns:xlrd2="http://schemas.microsoft.com/office/spreadsheetml/2017/richdata2"><xlrd2:filterColumn><xlrd2:filters><xlrd2:filter blank="1"/><xlrd2:dateGroupItem year="2023" month="3" day="15" dateTimeGrouping="day"/></xlrd2:filters></xlrd2:filterColumn></x:ext></x:extLst></x:filterColumn>"""));
+            worksheet.Save();
+        }
+
+        await AssertVisibleAfterReapply(file, [false, false, true, true, false, false, false, true, true]);
+    }
+
+    [Test]
+    public async Task Loaded_blanks_item_is_saved_after_the_column_changes()
+    {
+        using var file = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Cell("A1").InsertData(new object[] { "H", "a", "b" })!.SetAutoFilter().Column(1).AddFilter("a");
+            wb.SaveAs(file);
+        }
+
+        using (var doc = SpreadsheetDocument.Open(file, true))
+        {
+            var worksheet = doc.WorkbookPart!.WorksheetParts.Single().Worksheet!;
+            worksheet.Descendants<Filters>().Single().Blank = true;
+            worksheet.Save();
+        }
+
+        file.Position = 0;
+        using var resaved = new MemoryStream();
+        using (var wb = new XLWorkbook(file))
+        {
+            wb.Worksheet(1).AutoFilter.Column(1).AddFilter("b");
+            wb.SaveAs(resaved);
+        }
+
+        using var saved = SpreadsheetDocument.Open(resaved, false);
+        var filters = saved.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<Filters>().Single();
+        await Assert.That(filters.Blank?.Value).IsTrue();
+        await Assert.That(filters.Elements<Filter>().Select(f => f.Val!.Value!)).IsEquivalentTo(["a", "b"], CollectionOrdering.Matching);
+    }
+
+    private static async Task AssertVisibleAfterReapply(MemoryStream file, bool[] expectedVisible)
+    {
+        file.Position = 0;
+        using var loaded = new XLWorkbook(file);
+        var ws = loaded.Worksheet(1);
+        ws.AutoFilter.Reapply();
+
+        var visible = ws.Rows(2, expectedVisible.Length + 1).Select(row => !row.IsHidden);
+        await Assert.That(visible).IsEquivalentTo(expectedVisible, CollectionOrdering.Matching);
+    }
+
+    /// <summary>
     /// A <c>dateGroupItem</c> without the part its grouping names says nothing about which dates
     /// to keep, so it is dropped on load rather than kept as a filter that matches nothing.
     /// </summary>

@@ -253,6 +253,28 @@ internal class XLPivotFieldStyleFormatsTests
             .IsEqualTo("items=Bun,Cake,Pie,Zed,default styled=Zed");
     }
 
+    [Test]
+    [Property("Description", "#1239: a predicate that matched no item wrote a reference with no items, which Excel reads as every item of the field, so it styled every item")]
+    public async Task Style_format_with_a_predicate_that_matches_no_item_is_rejected()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var range = ws.Cell("A1").InsertData(new object[]
+        {
+            ("Name", "Price"),
+            ("Cake", 9),
+            ("Pie", 7),
+        });
+        var pt = ws.PivotTables.Add("pt", ws.Cell("E1"), range!);
+        var name = pt.RowLabels.Add("Name");
+        pt.Values.Add("Price");
+        var format = name.StyleFormats.DataValuesFormat;
+
+        var ex = await Assert.That(() => format.AndWith(name, v => v.IsText && v.GetText() == "Waffle"))
+            .Throws<ArgumentException>();
+        await Assert.That(ex!.ParamName).IsEqualTo("predicate");
+    }
+
     private static MemoryStream SaveFixtureWithNameOnRows(Action<IXLPivotTable, IXLPivotField> change)
     {
         using var fixture = TestHelper.GetStreamFromResource(TestHelper.GetResourcePath(PageFieldItemsFixture));

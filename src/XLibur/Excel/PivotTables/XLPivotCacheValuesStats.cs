@@ -39,6 +39,9 @@ internal readonly struct XLPivotCacheValuesStats
 
     internal DateTime? MinDate { get; init; }
 
+    /// <summary>
+    /// The <c>maxDate</c> attribute as Excel writes it, not the latest date, see <see cref="PivotCacheMaxDate"/>.
+    /// </summary>
     internal DateTime? MaxDate { get; init; }
 
     /// <summary>
