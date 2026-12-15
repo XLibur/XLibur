@@ -34,17 +34,8 @@ internal static class OddBonds
         out DayCountBasis basis, out XLError error)
     {
         basis = default;
-        for (var i = 0; i < numbers.Length; i++)
-        {
-            if (!TryGetNumber(ctx, args[i], out numbers[i], out error))
-                return false;
-
-            if (i < dateCount && (numbers[i] < 0 || numbers[i] >= ctx.DateSystemUpperLimit))
-            {
-                error = XLError.NumberInvalid;
-                return false;
-            }
-        }
+        if (!TryGetNumbers(ctx, args, dateCount, numbers, out error))
+            return false;
 
         if (!BondTerms.IsFrequency(numbers[^1]))
         {

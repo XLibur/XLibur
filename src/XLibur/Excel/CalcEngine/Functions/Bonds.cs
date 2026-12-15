@@ -10,6 +10,8 @@ namespace XLibur.Excel.CalcEngine.Functions;
 /// </summary>
 internal static class Bonds
 {
+    private const int SettlementAndMaturity = 2;
+
     public static void Register(FunctionRegistry ce)
     {
         ce.RegisterRejectingRanges("ACCRINT", 6, 8, AccruedInterest, [0, 1, 2, 3, 4, 5, 6, 7], FunctionFlags.Scalar); // Returns the accrued interest for a security that pays periodic interest
@@ -116,14 +118,25 @@ internal static class Bonds
         return true;
     }
 
-    /// <summary>The numbers of the first <paramref name="numbers"/>.Length arguments, or the first error among them.</summary>
-    private static bool TryGetNumbers(CalcContext ctx, Span<AnyValue> args, Span<double> numbers, out XLError error)
+    /// <summary>
+    /// The numbers of the first <paramref name="numbers"/>.Length arguments, of which the first
+    /// <paramref name="dateCount"/> are dates. Excel reads them from left to right and stops at the
+    /// first that is not a number or is a date outside the date system, so
+    /// <c>PRICE(-1,NA(),r,y,100,2)</c> is <c>#NUM!</c>.
+    /// </summary>
+    internal static bool TryGetNumbers(CalcContext ctx, Span<AnyValue> args, int dateCount, Span<double> numbers, out XLError error)
     {
         error = default;
         for (var i = 0; i < numbers.Length; i++)
         {
             if (!TryGetNumber(ctx, args[i], out numbers[i], out error))
                 return false;
+
+            if (i < dateCount && (numbers[i] < 0 || numbers[i] >= ctx.DateSystemUpperLimit))
+            {
+                error = XLError.NumberInvalid;
+                return false;
+            }
         }
 
         return true;
@@ -183,8 +196,8 @@ internal static class Bonds
     {
         return (ctx, args) =>
         {
-            Span<double> dates = stackalloc double[2];
-            if (!TryGetNumbers(ctx, args, dates, out var error))
+            Span<double> dates = stackalloc double[SettlementAndMaturity];
+            if (!TryGetNumbers(ctx, args, SettlementAndMaturity, dates, out var error))
                 return error;
 
             if (!BondTerms.AreDates(ctx, dates[0], dates[1]))
@@ -370,7 +383,7 @@ internal static class Bonds
             return error;
 
         Span<double> numbers = stackalloc double[6];
-        if (!TryGetNumbers(ctx, args, numbers, out error))
+        if (!TryGetNumbers(ctx, args, SettlementAndMaturity, numbers, out error))
             return error;
 
         var (rate, yld, redemption) = (numbers[2], numbers[3], numbers[4]);
@@ -435,7 +448,7 @@ internal static class Bonds
             return error;
 
         Span<double> numbers = stackalloc double[6];
-        if (!TryGetNumbers(ctx, args, numbers, out error))
+        if (!TryGetNumbers(ctx, args, SettlementAndMaturity, numbers, out error))
             return error;
 
         var (rate, price, redemption) = (numbers[2], numbers[3], numbers[4]);
@@ -534,22 +547,24 @@ internal static class Bonds
 
     /// <summary>
     /// DURATION and MDURATION(settlement, maturity, coupon, yld, frequency, [basis]). Unlike PRICE,
-    /// Excel reads the basis last, after it has checked the ranges of the other arguments.
+    /// Excel reads the basis last, after it has checked the frequency. It checks the coupon, the
+    /// yield and the order of the dates after the basis, so <c>DURATION(s,m,-1,y,2,NA())</c> is
+    /// <c>#N/A</c>.
     /// </summary>
     private static AnyValue DurationOf(CalcContext ctx, Span<AnyValue> args, bool modified)
     {
         Span<double> numbers = stackalloc double[5];
-        if (!TryGetNumbers(ctx, args, numbers, out var error))
+        if (!TryGetNumbers(ctx, args, SettlementAndMaturity, numbers, out var error))
             return error;
 
         var (settlement, maturity, coupon, yld, frequency) = (numbers[0], numbers[1], numbers[2], numbers[3], numbers[4]);
-        if (coupon < 0 || yld < 0 || !BondTerms.AreDates(ctx, settlement, maturity) || !BondTerms.IsFrequency(frequency))
+        if (!BondTerms.IsFrequency(frequency))
             return XLError.NumberInvalid;
 
         if (!TryGetBasis(ctx, args, 5, out var basis, out error))
             return error;
 
-        if (!TryGetPeriod(ctx, settlement, maturity, frequency, basis, out var terms, out var period))
+        if (coupon < 0 || yld < 0 || !TryGetPeriod(ctx, settlement, maturity, frequency, basis, out var terms, out var period))
             return XLError.NumberInvalid;
 
         var timing = CouponTiming.From(ctx, terms, period);
