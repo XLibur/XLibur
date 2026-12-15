@@ -550,3 +550,7 @@ DATE	date		=DATE(2020,-13,1)	43405	number	month far negative
 DATE	date		=DATE(2020,1,-400)	43430	number	day far negative
 DATE	date		=DATE(1900,-1,1)	#NUM!	error	epoch with negative month
 DATE	date		=DATE(1900,0,31)	#NUM!	error	before epoch via month
+ROWS	lookup		{=ROWS(NA())}	#N/A	error	issue 1241: array formula, a scalar error passed where a range goes
+ROWS	lookup		{=ROWS(1/0)}	#DIV/0!	error	issue 1241: array formula, a scalar error passed where a range goes
+COLUMNS	lookup		{=COLUMNS(NA())}	#N/A	error	issue 1241: array formula, a scalar error passed where a range goes
+MATCH	lookup		{=MATCH(1,1/0,0)}	#DIV/0!	error	issue 1241: array formula, a scalar error passed as the lookup array
