@@ -260,4 +260,34 @@ public class DateSystemTests
         await Assert.That(ws.Cell("B1").GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo("2020-01-15");
         await Assert.That(ws.Cell("C1").GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo("2020-01-15 06:00");
     }
+
+    // Excel 16.0.20527 shows 2020-01-15 06:00 as 1052286:00 in the 1900 date system, where its
+    // serial is 43845.25, and as 1017198:00 in the 1904 one, where it is 42383.25.
+    [Test]
+    [Arguments(false, "1052286:00")]
+    [Arguments(true, "1017198:00")]
+    public async Task An_elapsed_time_counts_from_the_first_day_of_the_workbook_date_system(bool use1904, string shown)
+    {
+        using var wb = new XLWorkbook();
+        wb.Use1904DateSystem = use1904;
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = Day.AddHours(6);
+        ws.Cell("B1").FormulaA1 = "=A1+0";
+        ws.Range("A1:B1").Style.DateFormat.Format = "[h]:mm";
+
+        await Assert.That(ws.Cell("A1").GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo(shown);
+        await Assert.That(ws.Cell("B1").GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo(shown);
+    }
+
+    [Test]
+    public async Task A_date_before_1904_is_shown_as_its_day_in_a_1904_workbook()
+    {
+        using var wb = new XLWorkbook();
+        wb.Use1904DateSystem = true;
+        var cell = wb.AddWorksheet().Cell("A1");
+        cell.Value = new DateTime(1903, 12, 31, 6, 0, 0, DateTimeKind.Unspecified);
+        cell.Style.DateFormat.Format = "yyyy-mm-dd hh:mm";
+
+        await Assert.That(cell.GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo("1903-12-31 06:00");
+    }
 }

@@ -153,6 +153,9 @@ public class CellNumberRoundTripTests
     [Arguments("42536.5128889537", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, false)]
     [Arguments("42536.5128889537", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, true)]
     [Arguments("30.75", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, true)]
+    [Arguments("1.5208333333333333", "[h]:mm", XLDataType.DateTime, true)]
+    [Arguments("0.1", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, true)]
+    [Arguments("-1361.3", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, true)]
     [Arguments("0.8333333333333335", "[h]:mm:ss", XLDataType.TimeSpan, false)]
     [Arguments("1.0000000000000002", "[h]:mm:ss", XLDataType.TimeSpan, false)]
     public async Task A_loaded_date_or_time_serial_is_written_back_unchanged(string serial, string format,
@@ -179,6 +182,37 @@ public class CellNumberRoundTripTests
         }
 
         await Assert.That(Values(resaved)).IsEquivalentTo([serial]);
+    }
+
+    /// <summary>
+    /// A 1904 serial is written back as the file had it also where the cell is not written from
+    /// its entry alone: the cached value of a formula, and a cell with a <c>ph</c> attribute. The
+    /// 1900 serial of 1.5208333333333333 is 1463.5208333333333, and 1462 less is 1.5208333333332575.
+    /// </summary>
+    [Test]
+    public async Task A_loaded_1904_serial_is_written_back_unchanged_with_a_formula_or_a_cell_attribute()
+    {
+        using var source = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            wb.Use1904DateSystem = true;
+            var ws = wb.AddWorksheet("S");
+            ws.Cell("A1").Value = 1.5208333333333333;
+            ws.Cell("A1").ShowPhonetic = true;
+            ws.Cell("B1").FormulaA1 = "=A1+0";
+            ws.Range("A1:B1").Style.NumberFormat.Format = "[h]:mm";
+            wb.RecalculateAllFormulas();
+            wb.SaveAs(source);
+        }
+
+        using var resaved = new MemoryStream();
+        using (var wb = new XLWorkbook(source))
+        {
+            await Assert.That(wb.Worksheet(1).Cell("B1").CachedValue.Type).IsEqualTo(XLDataType.DateTime);
+            wb.SaveAs(resaved, new SaveOptions { RewriteUnchangedSheets = true });
+        }
+
+        await Assert.That(Values(resaved)).IsEquivalentTo(["1.5208333333333333", "1.5208333333333333"]);
     }
 
     /// <summary>

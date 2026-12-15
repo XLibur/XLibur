@@ -1360,7 +1360,18 @@ public partial class XLWorkbook : IXLWorkbook
     }
 
 
-    public bool Use1904DateSystem { get => Graph.Use1904DateSystem; set => Graph.Use1904DateSystem = value; }
+    public bool Use1904DateSystem
+    {
+        get => Graph.Use1904DateSystem;
+        set
+        {
+            if (Graph.Use1904DateSystem == value)
+                return;
+
+            Graph.Use1904DateSystem = value;
+            CalcEngine.OnDateSystemChanged(this);
+        }
+    }
 
     public XLWorkbook SetUse1904DateSystem()
     {

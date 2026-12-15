@@ -142,8 +142,7 @@ internal sealed class XLFilter
     private static bool ContentMatches(IXLCell cell, string filterValue)
     {
         // IXLCell.GetFormattedString() could trigger formula evaluation.
-        var cachedValue = cell.CachedValue;
-        var formattedString = ((XLCell)cell).GetFormattedString(cachedValue);
+        var formattedString = ((XLCell)cell).GetCachedFormattedString();
         return formattedString.Equals(filterValue, StringComparison.OrdinalIgnoreCase);
     }
 
