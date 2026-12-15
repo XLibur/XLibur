@@ -43,6 +43,10 @@ internal sealed class XLPivotValueStyleFormat : XLPivotStyleFormatBase, IXLPivot
             .Select(fieldItem => checked((uint)pivotField.IndexOf(fieldItem)))
             .ToList();
 
+        // A reference with no items means every item of the field to Excel, not none.
+        if (filteredItems.Count == 0)
+            throw new ArgumentException("The predicate matches no item of the field.", nameof(predicate));
+
         _fieldReferences.Add(new FieldReference((FieldIndex)field.Offset, filteredItems));
         return this;
     }

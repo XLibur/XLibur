@@ -1,5 +1,5 @@
 # excel_build: 16.0.20527 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
-# recorded: 2026-12-12
+# recorded: 2026-12-16
 # Issue 1167 and 1176 cases. function, family, setup, formula, excel_value, excel_type, note.
 PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100)	99.78125	number	documented dates, basis omitted
 YIELDDISC	financial		=YIELDDISC(DATE(2008,2,16),DATE(2008,3,1),99.795,100)	0.04930106718773444	number	documented dates, basis omitted
@@ -388,3 +388,31 @@ TBILLYIELD	financial		=TBILLYIELD(DATE(2008,3,31),,98.45)	#N/A	error	issue 1214:
 TBILLYIELD	financial		=TBILLYIELD(DATE(2008,3,31),DATE(2008,6,1),)	#N/A	error	issue 1214: argument 3 left empty
 TBILLYIELD	financial		=TBILLYIELD(#DIV/0!,DATE(2008,6,1),)	#DIV/0!	error	issue 1214: an error before the empty argument wins
 TBILLYIELD	financial		=TBILLYIELD(,DATE(2008,6,1),#DIV/0!)	#N/A	error	issue 1214: the empty argument wins over an error after it
+TBILLEQ	financial		=TBILLEQ(DATE(2008,3,31),DATE(2008,3,31)+182,0.05)	0.052009119407238534	number	issue 1230: 182 days, the last day of the short-bill formula
+TBILLEQ	financial		=TBILLEQ(DATE(2008,3,31),DATE(2008,3,31)+183,0.05)	0.0520128354682795	number	issue 1230: 183 days, the first day of the formula for a bill over half a year
+TBILLEQ	financial		=TBILLEQ(DATE(2008,3,31),DATE(2008,3,31)+300,0.05)	0.052361626651950016	number	issue 1230: a bill over half a year
+TBILLEQ	financial		=TBILLEQ(DATE(2008,3,31),DATE(2008,3,31)+365,0.05)	0.05270709977197674	number	issue 1230: a full year to maturity
+TBILLEQ	financial		=TBILLEQ(DATE(2008,3,31),DATE(2008,3,31)+300,0.9)	2.462492377638834	number	issue 1230: a large discount over half a year
+TBILLEQ	financial		=TBILLEQ(10,300,0.05)	0.05231473945705843	number	issue 1230: the case from the issue
+TBILLEQ	financial		=TBILLEQ(DATE(2007,6,1),DATE(2007,6,1)+365,0.05)	0.05270709977197674	number	issue 1230: a span over 29 February still uses a 365-day year
+TBILLEQ	financial		=TBILLEQ(DATE(2008,3,31)+0.9,DATE(2008,3,31)+183.1,0.05)	0.0520128354682795	number	issue 1230: fractional dates are truncated before the day count
+TBILLEQ	financial		=TBILLEQ(DATE(2008,3,31),DATE(2008,3,31)+300,1.1999999)	8631.865823669665	number	issue 1230: a price just above 0
+TBILLEQ	financial		=TBILLEQ(DATE(2008,3,31),DATE(2008,3,31)+300,1.2)	#NUM!	error	issue 1230: a price of 0
+TBILLPRICE	financial		=TBILLPRICE(DATE(2008,3,31),DATE(2008,6,1),5.8)	0.11111111111111738	number	issue 1234: a price just above 0
+TBILLPRICE	financial		=TBILLPRICE(DATE(2008,3,31),DATE(2008,6,1),5.806451612903227)	1.1102230246251565E-13	number	issue 1234: the smallest positive price
+TBILLPRICE	financial		=TBILLPRICE(DATE(2008,3,31),DATE(2008,6,1),5.80645161290323)	#NUM!	error	issue 1234: a price of 0 or less
+TBILLPRICE	financial		=TBILLPRICE(DATE(2008,3,31),DATE(2008,6,1),5.81)	#NUM!	error	issue 1234: a negative price
+TBILLPRICE	financial		=TBILLPRICE(DATE(2008,3,31),DATE(2008,6,1),1E13)	#NUM!	error	issue 1234: a large negative price
+TBILLPRICE	financial		=TBILLPRICE(DATE(2008,3,31),DATE(2008,6,1),1E300)	#NUM!	error	issue 1234: a huge negative price
+XNPV	financial		=XNPV(0.05,{-100,110},{0,365})	#NUM!	error	issue 1231: a first date of 0
+XNPV	financial		=XNPV(0.05,{-100,110},{1,365})	4.7759093979833125	number	issue 1231: a first date of 1
+XNPV	financial		=XNPV(0.05,{-100,110},{0.5,365})	#NUM!	error	issue 1231: a first date that truncates to 0
+XNPV	financial		=XNPV(0.05,{-100,110},{0.99,365})	#NUM!	error	issue 1231: a first date that truncates to 0
+XNPV	financial		=XNPV(0.05,{-100,110},{1.5,365})	4.7759093979833125	number	issue 1231: a first date that truncates to 1
+XNPV	financial		=XNPV(0.05,{-100,110},{-0.5,365})	#NUM!	error	issue 1231: a negative first date
+XNPV	financial		=XNPV(0.05,{-100,110},{1,0})	#NUM!	error	issue 1231: a later date of 0
+XNPV	financial		=XNPV(0.05,{-100,110},{2,1.5})	#NUM!	error	issue 1231: a later date that truncates to before the first
+XNPV	financial		=XNPV(0.05,{-100,110},{10,365.9})	4.9020353994073815	number	issue 1231: a later date is truncated
+XNPV	financial		=XNPV(0.05,{-100,110},{0,0})	#NUM!	error	issue 1231: every date 0
+XIRR	financial		=XIRR({-100,110},{0,366})	0.0997135818004608	number	issue 1231: XIRR takes a first date of 0
+XIRR	financial		=XIRR({-100,110},{-1,366})	#NUM!	error	issue 1231: XIRR refuses a negative date
