@@ -245,6 +245,13 @@ Also verified against Excel, all at `C3` with `A1=42`, `B1=100`, `B2=7`, `B3=5`:
 
 ## Known gaps, deliberate
 
+**Gap 1 is closed by #1232.** Each parameter now has a context recorded from Excel
+(`ArgumentContexts`, checked by `ArgumentContextTests`): an argument inherits the context of the call,
+takes an array (`SUMPRODUCT`), or always intersects (`IF`, `CHOOSE`, the index of `INDEX`). A call inside
+an argument that takes an array is lifted over its arrays, so `=SUMPRODUCT(ABS(A1:A3-2))` adds three
+values. `TTest_MatchesTheTDistributionOfEachTestStatistic` now enters its statistic as an array formula.
+The rest of this section describes the state before #1232.
+
 1. **Inside a function argument, nothing intersects.** Excel intersects inside SUM, MIN, AVERAGE and
    every other range-accepting function; only array-typed parameters stop it. Closing this needs a
    per-parameter array/range classification and would change what

@@ -145,7 +145,8 @@ public class HypothesisTestTests
 
             // Type 1, paired: the mean difference over its own standard error, on n-1 degrees.
             ws.Cell("D1").FormulaA1 = "T.TEST(A1:A9, B1:B9, 2, 1)";
-            ws.Cell("D2").FormulaA1 = "AVERAGE(A1:A9 - B1:B9) / (STDEV.S(A1:A9 - B1:B9) / SQRT(9))";
+            // An array formula: a normal one intersects A1:A9 and B1:B9 with row 2, and is #DIV/0!.
+            ws.Range("D2:D2").FormulaArrayA1 = "AVERAGE(A1:A9 - B1:B9) / (STDEV.S(A1:A9 - B1:B9) / SQRT(9))";
             ws.Cell("D3").FormulaA1 = "T.DIST.2T(ABS(D2), 8)";
 
             // Type 2, equal variances: the pooled standard error on n1+n2-2 degrees.

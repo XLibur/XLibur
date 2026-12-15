@@ -92,6 +92,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
         RecalculateSheetId = recalculateSheetId;
         IsArrayCalculation = false;
         IntersectOperands = intersectOperands;
+        IntersectsAtRoot = intersectOperands;
         LetScope = null;
         LambdaDepth = 0;
         _recursiveCellValueCache = null;
@@ -222,12 +223,17 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// </para>
     /// <para>
     /// This is the per-position flag the formula-level <see cref="IsArrayCalculation"/> cannot be.
-    /// <see cref="CalculationVisitor"/> owns it: it is set once for the whole formula and cleared
-    /// while a function's arguments are evaluated, because the enclosing function supplies the
-    /// context there and several range-accepting functions need the array intact.
+    /// <see cref="CalculationVisitor"/> owns it: it is set once for the whole formula, and again
+    /// for each argument of a function, from the <see cref="ArgumentContext"/> of its parameter.
     /// </para>
     /// </summary>
     internal bool IntersectOperands { get; set; }
+
+    /// <summary>
+    /// The value <see cref="IntersectOperands"/> has at the root of the formula: set for the normal
+    /// formula of a cell. An argument with <see cref="ArgumentContext.Value"/> goes back to it.
+    /// </summary>
+    internal bool IntersectsAtRoot { get; private set; }
 
     /// <summary>
     /// The names the <c>LET</c> calls around the node being evaluated have bound, or <c>null</c>

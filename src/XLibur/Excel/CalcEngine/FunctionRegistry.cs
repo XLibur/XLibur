@@ -128,7 +128,10 @@ internal sealed class FunctionRegistry
     public void RegisterFunction(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
         FunctionFlags flags, AllowRange allowRanges = AllowRange.None, params int[] markedParams)
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams));
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams)
+        {
+            ParameterContexts = ArgumentContexts.Of(functionName),
+        });
     }
 
     /// <summary>

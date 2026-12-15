@@ -56,6 +56,20 @@ internal sealed class FunctionDefinition
 
     public int MaxParams { get; }
 
+    /// <summary>
+    /// The context of each parameter, the last one standing for every later parameter. Empty when
+    /// they all inherit. See <see cref="ArgumentContexts"/>.
+    /// </summary>
+    internal ArgumentContext[] ParameterContexts { get; init; } = [];
+
+    internal ArgumentContext ArgumentContextOf(int paramIndex)
+    {
+        var contexts = ParameterContexts;
+        return contexts.Length == 0
+            ? ArgumentContext.Inherit
+            : contexts[Math.Min(paramIndex, contexts.Length - 1)];
+    }
+
     /// <param name="ctx">The context of the call.</param>
     /// <param name="args">The value of each argument.</param>
     /// <param name="writtenEmpty">
@@ -245,7 +259,7 @@ internal sealed class FunctionDefinition
         return (maxRows, maxColumns);
     }
 
-    private bool IsParameterSingleValue(int paramIndex)
+    internal bool IsParameterSingleValue(int paramIndex)
     {
         var paramAllowsMultiValues = _allowRanges switch
         {

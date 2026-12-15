@@ -114,30 +114,30 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var pool = _argsPool.Rent(parameters.Count);
         var args = new Span<AnyValue>(pool, 0, parameters.Count);
 
-        // D38. An argument is evaluated in the context its function supplies, not the one the
-        // formula started in, so operand intersection stops at the argument boundary. Excel is
-        // finer-grained than this — it intersects inside SUM and MIN as well, and stops only at a
-        // genuinely array-typed parameter such as SUMPRODUCT's — but XLibur has no data telling
-        // SUM apart from SUMPRODUCT, and the suite's SUMPRODUCT/AVERAGE expectations are written
-        // for array semantics. See specs/53 for the evidence and what closing the gap would cost.
-        // Whatever the boundary, it must be restored rather than assumed false: a function call can
-        // appear inside an operand of a top-level operator (`=A1+SUM(B1:B3)*C1:C3`), and the
-        // operator after the call still has to intersect.
+        // D38. An argument is evaluated in the context its parameter supplies
+        // (FunctionDefinition.ArgumentContextOf), so the flag is set for each argument. It must be
+        // restored afterwards rather than assumed false: a function call can appear inside an
+        // operand of a top-level operator (`=A1+SUM(B1:B3)*C1:C3`), and the operator after the
+        // call still has to intersect.
         var outerIntersectOperands = context.IntersectOperands;
+
+        // Inside an argument that takes an array, a normal formula lifts a call over its arrays as
+        // an array formula does: `=SUMPRODUCT(ABS(A1:A3-2))` adds three values.
+        var liftsOverArrays = context.IsArrayCalculation || (context.IntersectsAtRoot && !outerIntersectOperands);
         try
         {
-            context.IntersectOperands = false;
-            if (EvaluateArguments(context, fn!, parameters, args) is { } pickedFunction)
+            if (EvaluateArguments(context, fn!, parameters, args, outerIntersectOperands) is { } pickedFunction)
                 return pickedFunction;
 
-            // The flag stays off for the call itself, not just for the arguments. A few functions
-            // apply an operator to their own arguments from inside the body — SWITCH compares with
-            // AnyValue.IsEqual — and an operator reached that way is not a top-level operator of
-            // the formula, whatever the enclosing context was. The finally restores it.
+            // The flag is off for the call itself. A few functions apply an operator to their own
+            // arguments from inside the body — SWITCH compares with AnyValue.IsEqual — and an
+            // operator reached that way is not a top-level operator of the formula, whatever the
+            // enclosing context was. The finally restores it.
+            context.IntersectOperands = false;
             var writtenEmpty = WrittenEmpty(parameters);
-            return !context.IsArrayCalculation
-                ? fn!.CallFunction(context, args, writtenEmpty)
-                : fn!.CallAsArray(context, args, writtenEmpty);
+            return liftsOverArrays
+                ? fn!.CallAsArray(context, args, writtenEmpty)
+                : fn!.CallFunction(context, args, writtenEmpty);
         }
         finally
         {
@@ -297,16 +297,22 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// Evaluates the arguments of a call of <paramref name="function"/> into <paramref name="args"/>.
     /// </summary>
     /// <remarks>
+    /// <para>
+    /// Each argument is evaluated in the <see cref="ArgumentContext"/> of its parameter, which
+    /// decides whether an operator in it intersects a range operand.
+    /// </para>
+    /// <para>
     /// <c>IF</c> evaluates only the branch its condition picks, as Excel does, so a <c>LAMBDA</c> that
     /// calls itself inside <c>IF</c> stops at its base case. A branch left out is blank, which <c>IF</c>
     /// never reads.
+    /// </para>
     /// </remarks>
     /// <returns>
     /// The function the branch <c>IF</c> picks holds, which is the result of the <c>IF</c>, as the array
     /// path, reading each argument as values, would make it <c>#VALUE!</c>; otherwise null.
     /// </returns>
     private AnyValue? EvaluateArguments(CalcContext context, FunctionDefinition function,
-        IReadOnlyList<ValueNode> parameters, Span<AnyValue> args)
+        IReadOnlyList<ValueNode> parameters, Span<AnyValue> args, bool outerIntersectOperands)
     {
         var isIf = ReferenceEquals(function, If);
         var unused = 0;
@@ -318,7 +324,20 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 continue;
             }
 
+            var intersects = function.ArgumentContextOf(i) switch
+            {
+                ArgumentContext.Array => false,
+                ArgumentContext.Value => context.IntersectsAtRoot,
+                _ => outerIntersectOperands,
+            };
+            context.IntersectOperands = intersects;
             args[i] = parameters[i].Accept(context, this);
+
+            // The call is lifted over its arrays, and this argument is not one: Excel stores
+            // `=SUMPRODUCT(VLOOKUP(A1:A3,B1:C3,2))` with `@A1:A3`.
+            if (intersects && !outerIntersectOperands && function.IsParameterSingleValue(i))
+                args[i] = args[i].ImplicitIntersection(context);
+
             if (!isIf)
                 continue;
 
