@@ -294,7 +294,7 @@ internal static class PivotTableCacheDefinitionPartReader
         var maxValue = sharedItems?.MaxValue?.Value;
         var containsDate = OpenXmlHelper.GetBooleanValueAsBool(sharedItems?.ContainsDate, false);
         var minDate = sharedItems?.MinDate?.Value;
-        var maxDate = sharedItems?.MaxDate?.Value is { } maxDateAttribute ? PivotCacheMaxDate.FromAttribute(maxDateAttribute) : (DateTime?)null;
+        var maxDate = sharedItems?.MaxDate?.Value;
         var containsString = OpenXmlHelper.GetBooleanValueAsBool(sharedItems?.ContainsString, true);
         var longText = OpenXmlHelper.GetBooleanValueAsBool(sharedItems?.LongText, false);
         var containsNonDate = OpenXmlHelper.GetBooleanValueAsBool(sharedItems?.ContainsNonDate, true);

@@ -147,6 +147,8 @@ public class TimelineWriteTests
     [Arguments("2023-06-15", "2023-01-01T00:00", "2024-01-01T00:00")]
     [Arguments("2023-01-05T06:00|2023-06-15T08:00", "2023-01-01T06:00", "2024-01-01T08:00")]
     [Arguments("1998-05-19|2004-02-06", "1998-01-01T00:00", "2005-01-01T00:00")]
+    [Arguments("2023-12-31|2023-12-31T12:00", "2023-01-01T00:00", "2025-01-01T00:00")]
+    [Arguments("2023-12-31T12:00|2023-12-31", "2023-01-01T00:00", "2024-01-01T12:00")]
     public async Task A_created_timeline_over_a_new_pivot_gets_the_bounds_Excel_writes(
         string dates, string expectedStart, string expectedEnd)
     {
@@ -195,6 +197,8 @@ public class TimelineWriteTests
     [Arguments("366", "1899-12-31T00:00", "1902-01-01T00:00")]
     [Arguments("365|367", "1899-12-31T00:00", "1902-01-01T00:00")]
     [Arguments("367", "1901-01-01T00:00", "1902-01-01T00:00")]
+    [Arguments("1|1.5", "1899-12-31T00:00", "1901-01-01T00:00")]
+    [Arguments("60.5|60", "1899-12-31T00:00", "1901-01-01T12:00")]
     public async Task A_created_timeline_over_dates_in_1900_gets_the_bounds_Excel_writes(
         string serials, string expectedStart, string expectedEnd)
     {

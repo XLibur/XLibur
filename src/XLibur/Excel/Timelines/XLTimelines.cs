@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using XLibur.Excel.Drawings;
-using XLibur.Excel.IO;
 
 namespace XLibur.Excel;
 
@@ -78,7 +77,6 @@ internal sealed class XLTimelines : IXLTimelines
         // Excel ends a timeline at the year after the cache's maxDate attribute, not after the
         // latest date: a field whose latest date is 2023-12-31 has maxDate 2024-01-01 and ends at
         // 2025-01-01.
-        var maxDateAttribute = PivotCacheMaxDate.ToAttribute(maxDate);
         var cache = new XLTimelineCache(NextCacheName(dateFieldName), dateFieldName)
         {
             IsNew = true,
@@ -99,8 +97,8 @@ internal sealed class XLTimelines : IXLTimelines
             // the constructor throw on year 10000.
             BoundsStart = StartOfExcelYear(ExcelYear(minDate)) + minDate.TimeOfDay,
 #pragma warning restore S125
-            BoundsEnd = ExcelYear(maxDateAttribute) < 9999
-                ? StartOfExcelYear(ExcelYear(maxDateAttribute) + 1) + maxDateAttribute.TimeOfDay
+            BoundsEnd = ExcelYear(maxDate) < 9999
+                ? StartOfExcelYear(ExcelYear(maxDate) + 1) + maxDate.TimeOfDay
                 : DateTime.MaxValue,
         };
         cache.PivotTables.Add(pivotTable);
