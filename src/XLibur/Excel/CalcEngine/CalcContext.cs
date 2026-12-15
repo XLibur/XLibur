@@ -215,6 +215,12 @@ internal sealed class CalcContext : IStructuredReferenceScope
     public bool IsArrayCalculation { get; set; }
 
     /// <summary>
+    /// Is the formula a dynamic array formula, whose result spills, and not an array formula
+    /// entered over a range? Both are an <see cref="IsArrayCalculation"/>.
+    /// </summary>
+    public bool IsDynamicArrayCalculation { get; init; }
+
+    /// <summary>
     /// <para>
     /// Should a reference operand of an operator be passed through implicit intersection before the
     /// operator sees it? Excel does this for a legacy formula: <c>=A1+B1:B3</c> in <c>C3</c> is
