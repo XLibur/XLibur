@@ -10,6 +10,13 @@ updates:
         update-types:
           - version-update:semver-minor
           - version-update:semver-major
+      # XLibur.Tests pins SqlClient per framework: 7.x on net8.0, 8.x on net10.0.
+      # SqlClient 8 has no net8.0 build and throws PlatformNotSupportedException
+      # there (#1056). Ignore rules cannot target one framework, so major bumps
+      # of either line are done by hand.
+      - dependency-name: Microsoft.Data.SqlClient
+        update-types:
+          - version-update:semver-major
     groups:
       # SkiaSharp checks at load time that its native library matches the
       # managed version. Bumped apart, the font engine fails to load on Linux.
