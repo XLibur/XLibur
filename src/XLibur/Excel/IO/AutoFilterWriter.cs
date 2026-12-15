@@ -178,6 +178,7 @@ internal static class AutoFilterWriter
 
     private static XLValuesFilterCriteria CreateRegularFilters(XLFilterColumn xlFilterColumn)
     {
+        var blank = false;
         var values = new List<string>();
         var dateGroups = new List<XLDateGroupCriteria>();
 
@@ -185,6 +186,10 @@ internal static class AutoFilterWriter
         {
             switch (filter.Value)
             {
+                case Blank:
+                    blank = true;
+                    break;
+
                 case string text:
                     values.Add(text);
                     break;
@@ -195,7 +200,7 @@ internal static class AutoFilterWriter
             }
         }
 
-        return new XLValuesFilterCriteria { Values = values, DateGroups = dateGroups };
+        return new XLValuesFilterCriteria { Blank = blank, Values = values, DateGroups = dateGroups };
     }
 
     private static XLColorFilterCriteria? CreateColorFilter(XLFilterColumn xlFilterColumn, SaveContext context)

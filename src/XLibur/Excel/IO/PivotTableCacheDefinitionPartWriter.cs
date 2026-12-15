@@ -415,14 +415,14 @@ internal static class PivotTableCacheDefinitionPartWriter
 
         // This is an exception to the "1900 is a leap year". Values are saved correctly, i.e starting at 1899-12-30.
         long? minValueAsDateTime = stats.MinValue is not null ? DateTime.FromOADate(stats.MinValue.Value).Ticks : null;
-        long? maxValueAsDateTime = stats.MaxValue is not null ? DateTime.FromOADate(stats.MaxValue.Value).Ticks : null;
+        long? maxValueAsDateTime = stats.MaxValue is not null ? PivotCacheMaxDate.ToAttribute(DateTime.FromOADate(stats.MaxValue.Value)).Ticks : null;
 
         var minDateTicks = NullableMin(stats.MinDate?.Ticks, minValueAsDateTime);
         var maxDateTicks = NullableMax(stats.MaxDate?.Ticks, maxValueAsDateTime);
 
         // @minDate/@maxDate can be present, only if at least one child is a d element.
         sharedItems.MinDate = minDateTicks is not null ? new DateTime(minDateTicks.Value, DateTimeKind.Unspecified) : null;
-        sharedItems.MaxDate = maxDateTicks is not null ? PivotCacheMaxDate.ToAttribute(new DateTime(maxDateTicks.Value, DateTimeKind.Unspecified)) : null;
+        sharedItems.MaxDate = maxDateTicks is not null ? new DateTime(maxDateTicks.Value, DateTimeKind.Unspecified) : null;
     }
 
     private static void WriteSharedItemNumberStats(SharedItems sharedItems, in XLPivotCacheValuesStats stats)

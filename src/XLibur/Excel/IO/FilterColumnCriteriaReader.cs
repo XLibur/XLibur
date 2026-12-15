@@ -61,8 +61,10 @@ internal static class FilterColumnCriteriaReader
     /// <remarks>
     /// Excel 16 writes a values filter there, and nowhere else, as soon as it holds a date item,
     /// text values included. The extension mirrors the standard <c>filters</c> element, so it is
-    /// moved into the main namespace and read as one. The extension itself is kept verbatim in
-    /// <see cref="XLFilterColumnCriteria.ExtensionListXml"/>, so this only feeds evaluation.
+    /// moved into the main namespace and read as one. Only "(Blanks)" is spelled differently, as a
+    /// <c>filter blank="1"</c> child rather than <c>filters blank="1"</c>. The extension itself is
+    /// kept verbatim in <see cref="XLFilterColumnCriteria.ExtensionListXml"/>, so this only feeds
+    /// evaluation.
     /// </remarks>
     internal static XLValuesFilterCriteria? ReadRichDataValuesFilter(FilterColumn filterColumn)
     {
@@ -80,6 +82,9 @@ internal static class FilterColumnCriteriaReader
         filters.Attributes().Where(attribute => attribute.IsNamespaceDeclaration).Remove();
         foreach (var element in filters.DescendantsAndSelf())
             element.Name = XName.Get(element.Name.LocalName, OpenXmlConst.Main2006SsNs);
+
+        if (filters.Elements().Any(element => element.Attribute("blank")?.Value is "1" or "true"))
+            filters.SetAttributeValue("blank", "1");
 
         return ReadValuesFilter(new Filters(filters.ToString(System.Xml.Linq.SaveOptions.DisableFormatting)));
 
