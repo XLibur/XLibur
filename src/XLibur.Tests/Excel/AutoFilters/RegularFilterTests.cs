@@ -120,6 +120,7 @@ public class RegularFilterTests
             ws.Cell("A10").Style.NumberFormat.Format = ";;;";
             ws.Cell("A11").Value = "z";
             ws.Range("A1:A11").SetAutoFilter().Column(1).AddFilter("a");
+            wb.RecalculateAllFormulas();
             wb.SaveAs(file);
         }
 
@@ -155,6 +156,7 @@ public class RegularFilterTests
             ws.Cell("A9").FormulaA1 = "\"\"";
             ws.Cell("A10").Style.Fill.BackgroundColor = XLColor.Red;
             ws.Range("A1:A10").SetAutoFilter();
+            wb.RecalculateAllFormulas();
             wb.SaveAs(file);
         }
 
@@ -167,6 +169,38 @@ public class RegularFilterTests
         }
 
         await AssertVisibleAfterReapply(file, [false, false, true, true, false, false, false, true, true]);
+    }
+
+    [Test]
+    public async Task Loaded_blanks_item_is_saved_after_the_column_changes()
+    {
+        using var file = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Cell("A1").InsertData(new object[] { "H", "a", "b" })!.SetAutoFilter().Column(1).AddFilter("a");
+            wb.SaveAs(file);
+        }
+
+        using (var doc = SpreadsheetDocument.Open(file, true))
+        {
+            var worksheet = doc.WorkbookPart!.WorksheetParts.Single().Worksheet!;
+            worksheet.Descendants<Filters>().Single().Blank = true;
+            worksheet.Save();
+        }
+
+        file.Position = 0;
+        using var resaved = new MemoryStream();
+        using (var wb = new XLWorkbook(file))
+        {
+            wb.Worksheet(1).AutoFilter.Column(1).AddFilter("b");
+            wb.SaveAs(resaved);
+        }
+
+        using var saved = SpreadsheetDocument.Open(resaved, false);
+        var filters = saved.WorkbookPart!.WorksheetParts.Single().Worksheet!.Descendants<Filters>().Single();
+        await Assert.That(filters.Blank?.Value).IsTrue();
+        await Assert.That(filters.Elements<Filter>().Select(f => f.Val!.Value!)).IsEquivalentTo(["a", "b"], CollectionOrdering.Matching);
     }
 
     private static async Task AssertVisibleAfterReapply(MemoryStream file, bool[] expectedVisible)
