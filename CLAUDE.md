@@ -113,7 +113,12 @@ Other notes:
 
 ## Key Dependencies
 
-- **DocumentFormat.OpenXml** 3.4.1 - Core OpenXML implementation ([source](https://github.com/dotnet/Open-XML-SDK))
+- **XLibur.DocumentFormat.OpenXml** 3.5.100 - Core OpenXML implementation; our fork of the Open XML SDK
+  3.5.1 with allocation and read-path improvements ([source](https://github.com/XLibur/Open-XML-SDK),
+  [upstream](https://github.com/dotnet/Open-XML-SDK)). Namespaces are unchanged (`DocumentFormat.OpenXml.*`),
+  but the assemblies are renamed `XLibur.DocumentFormat.OpenXml*.dll` and replace both
+  `DocumentFormat.OpenXml` and `DocumentFormat.OpenXml.Framework`. A project that references Microsoft's
+  package as well as XLibur gets CS0433 on any OpenXml type, so XLibur's public API should not expose them
 - **XLibur.ExcelNumberFormat** 1.2.3 - Excel number formatting; our fork of ExcelNumberFormat, same
   `ExcelNumberFormat` namespace ([source](https://github.com/XLibur/ExcelNumberFormat),
   [upstream](https://github.com/andersnm/ExcelNumberFormat))
