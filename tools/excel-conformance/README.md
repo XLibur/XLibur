@@ -65,6 +65,25 @@ Case ids are positional, so the script refuses to overwrite an existing file. `-
 answers. To add a function, add it to the signature table, move the existing family file aside, and put the
 new cases in a new file. Then run the recorder on that file.
 
+## Implicit intersection
+
+`Record-ImplicitIntersection.ps1` records where Excel 16 implicitly intersects a range inside a normal
+formula (#1232). A formula entered with `Range.Formula` has the semantics of Excel 2016, and
+`Range.Formula2` then shows an `@` at each place Excel intersects. The script records two files in
+`src/XLibur.Tests/Resource/Other/ImplicitIntersection/`, in place:
+
+- `grid.tsv` holds formulas, each with the cell it is in, because the result depends on the cell. The
+  recorded columns are the formula with the `@` Excel added, its value and its type. To add a case, add a
+  row with the cell and the formula.
+- `argument-contexts.tsv` holds a row for each function, with its minimum and maximum argument counts. The
+  two recorded columns have one character for each argument, for the function at the top of a formula and
+  inside `SUMPRODUCT`: `@` where Excel intersects an operator over a range, `-` where it keeps the array,
+  `R` where it refuses the operator. To add a function, add a row with its name and argument counts.
+
+`ArgumentContextTests` checks XLibur against both files. When a recorded pattern is not `@` at the top and
+`-` inside `SUMPRODUCT`, the function needs an entry in `ArgumentContexts`
+(`src/XLibur/Excel/CalcEngine/ArgumentContext.cs`).
+
 ## Comparison rules
 
 Numbers match within relative 1e-12 (absolute 1e-300 near zero). Text is ordinal. An error must be the same
