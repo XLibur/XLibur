@@ -1,6 +1,7 @@
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
@@ -21,6 +22,48 @@ public class CalculationChainSaveTests
         wb.SaveAs(saved);
 
         await Assert.That(ChainedCells(saved)).IsEquivalentTo(["A1"]);
+    }
+
+    [Test]
+    public async Task The_chain_lists_each_formula_cell_by_sheet_and_an_array_formula_cell_by_cell()
+    {
+        using var wb = new XLWorkbook();
+        var one = wb.AddWorksheet("One");
+        one.Cell("A1").FormulaA1 = "1+1";
+        one.Range("B2:C3").FormulaArrayA1 = "A1*2";
+        wb.AddWorksheet("Values").Cell("A1").Value = 1;
+        wb.AddWorksheet("Three").Cell("XFD1048576").FormulaA1 = "One!A1";
+
+        using var saved = new MemoryStream();
+        wb.SaveAs(saved);
+
+        await Assert.That(CalculationChainXml(saved)).IsEqualTo(
+            """<?xml version="1.0" encoding="utf-8"?><x:calcChain xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"""
+            + """<x:c r="A1" i="1" /><x:c r="B2" i="1" a="1" /><x:c r="B2" i="1" /><x:c r="C2" i="1" /><x:c r="B3" i="1" /><x:c r="C3" i="1" />"""
+            + """<x:c r="XFD1048576" i="3" /></x:calcChain>""");
+    }
+
+    [Test]
+    public async Task A_workbook_without_formulas_has_no_calculation_chain()
+    {
+        using var wb = new XLWorkbook();
+        wb.AddWorksheet("Sheet1").Cell("A1").Value = 1;
+
+        using var saved = new MemoryStream();
+        wb.SaveAs(saved);
+
+        using var zip = new ZipArchive(saved, ZipArchiveMode.Read);
+        await Assert.That(zip.GetEntry("xl/calcChain.xml")).IsNull();
+    }
+
+    private static string CalculationChainXml(MemoryStream saved)
+    {
+        saved.Position = 0;
+        using var zip = new ZipArchive(saved, ZipArchiveMode.Read, leaveOpen: true);
+        using var part = zip.GetEntry("xl/calcChain.xml")!.Open();
+        using var bytes = new MemoryStream();
+        part.CopyTo(bytes);
+        return Encoding.UTF8.GetString(bytes.ToArray());
     }
 
     private static byte[] WithUnreadableCalculationChain()
