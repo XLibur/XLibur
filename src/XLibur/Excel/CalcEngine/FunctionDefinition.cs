@@ -161,12 +161,13 @@ internal sealed class FunctionDefinition
                     ? new ScalarArray(single, totalColumns, totalRows)
                     : multi!.Broadcast(totalRows, totalColumns);
             }
-            else if (argIsSingle && !single.IsError)
+            else if (argIsSingle && !single.IsError && !single.IsBlank)
             {
                 // 18.17.2.4 When a function expects a multi-valued argument but a single-valued
                 // expression is passed, that single-valued argument is treated as a 1x1 array.
                 // Excel passes an error on as it is, as in a legacy formula: {=INDEX(NA(),2)}
-                // and {=ROWS(NA())} are #N/A, while {=INDEX({#N/A},2)} is #REF!.
+                // and {=ROWS(NA())} are #N/A, while {=INDEX({#N/A},2)} is #REF!. An argument
+                // written empty stays empty, so TEXTSPLIT("a",,) still sees no delimiter.
                 arg = new ScalarArray(single, 1, 1);
             }
         }

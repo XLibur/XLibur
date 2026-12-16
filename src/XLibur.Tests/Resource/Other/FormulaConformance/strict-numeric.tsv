@@ -1,5 +1,5 @@
 # excel_build: 16.0.20527 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
-# recorded: 2026-12-14
+# recorded: 2026-12-16
 # Issue 1176: a parameter registered with RegisterStrictNumeric rejects a logical in a cell. function, family, setup, formula, excel_value, excel_type, note.
 EDATE	date	A1=TRUE	=EDATE(A1,1)	#VALUE!	error	start_date cell holds a boolean
 EDATE	date	A1=TRUE	=EDATE(40000,A1)	#VALUE!	error	months cell holds a boolean
@@ -5642,6 +5642,29 @@ WEEKNUM	date		=WEEKNUM(2958465.5)	53	number	issue 1233: the last day of the date
 YEARFRAC	date		=YEARFRAC(43831,2958465.5,1)	7979.997262092852	number	issue 1233: the last day of the date system with a time of day
 YEARFRAC	date		=YEARFRAC(2958465.5,43831,3)	7985.2986301369865	number	issue 1233: the last day of the date system with a time of day
 DISC	financial		=DISC(39107,2958465.5,97.975,100,1)	2.533488478845806E-06	number	issue 1233: the last day of the date system with a time of day
+NETWORKDAYS	date		=NETWORKDAYS(43831,2958465.5)	2081883	number	issue 1269: the last day of the date system with a time of day
+NETWORKDAYS	date		=NETWORKDAYS(2958465.5,43831)	-2081883	number	issue 1269: the last day of the date system with a time of day
+NETWORKDAYS	date		=NETWORKDAYS(2958465.5,2958465.5)	1	number	issue 1269: the last day of the date system with a time of day
+NETWORKDAYS	date		=NETWORKDAYS(2958465.999,2958465.999)	1	number	issue 1269: the last day of the date system with a time of day
+NETWORKDAYS	date		=NETWORKDAYS(43831,43840,2958465.5)	8	number	issue 1269: the last day of the date system with a time of day, as a holiday
+NETWORKDAYS	date		=NETWORKDAYS(43831,2958466)	#NUM!	error	issue 1269: past the last day of the date system
+NETWORKDAYS.INTL	date		=NETWORKDAYS.INTL(43831,2958465.5)	2081883	number	issue 1269: the last day of the date system with a time of day
+NETWORKDAYS.INTL	date		=NETWORKDAYS.INTL(2958465.5,2958465.5)	1	number	issue 1269: the last day of the date system with a time of day
+NETWORKDAYS.INTL	date		=NETWORKDAYS.INTL(2958465.5,2958465.5,1,2958465.5)	0	number	issue 1269: the last day of the date system with a time of day, also as a holiday
+WORKDAY	date		=WORKDAY(2958465.5,0)	2958465	number	issue 1269: the last day of the date system with a time of day
+WORKDAY	date		=WORKDAY(2958465.5,-1)	2958464	number	issue 1269: the last day of the date system with a time of day
+WORKDAY	date		=WORKDAY(43831,1,2958465.5)	43832	number	issue 1269: the last day of the date system with a time of day, as a holiday
+WORKDAY.INTL	date		=WORKDAY.INTL(2958465.5,0)	2958465	number	issue 1269: the last day of the date system with a time of day
+WORKDAY.INTL	date		=WORKDAY.INTL(2958465.5,-1,1,2958465.5)	2958464	number	issue 1269: the last day of the date system with a time of day, also as a holiday
+WEEKDAY	date		=WEEKDAY(2958465.5)	6	number	issue 1269: the last day of the date system with a time of day
+WEEKDAY	date		=WEEKDAY(2958465.999,2)	5	number	issue 1269: the last day of the date system with a time of day
+WEEKDAY	date		=WEEKDAY(2958466)	#NUM!	error	issue 1269: past the last day of the date system
+DAY	date		=DAY(2958465.999)	31	number	issue 1269: the last day of the date system with a time of day
+ISOWEEKNUM	date		=ISOWEEKNUM(2958465.5)	52	number	issue 1269: the last day of the date system with a time of day
+DATEDIF	date		=DATEDIF(1000,2958465.5,"d")	2957465	number	issue 1269: the last day of the date system with a time of day
+DAYS	date		=DAYS(2958465.5,1000)	2957465	number	issue 1269: the last day of the date system with a time of day
+DAYS360	date		=DAYS360(1000,2958465.5)	2915015	number	issue 1269: the last day of the date system with a time of day
+HOUR	date		=HOUR(2958465.999)	23	number	issue 1269: the last day of the date system with a time of day
 IF	logical		=IF(TRUE,,1)+1	1	number	issue 1246: an operator reads a missing value as 0
 IF	logical		=IF(TRUE,,1)&"x"	x	text	issue 1246: an operator reads a missing value as empty text
 IF	logical		=IF(TRUE,,1)=0	TRUE	bool	issue 1246: a missing value equals 0
