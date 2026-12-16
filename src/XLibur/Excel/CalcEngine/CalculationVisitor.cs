@@ -123,9 +123,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         // call still has to intersect.
         var outerRanges = context.IntersectOperands;
         var outerConstants = context.IntersectConstants;
+        var outerReferenceConstants = context.IntersectReferenceConstants;
         try
         {
-            if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants) is { } pickedFunction)
+            if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants, outerReferenceConstants) is { } pickedFunction)
                 return pickedFunction;
 
             var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
@@ -142,13 +143,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 ? fn!.CallAsArray(context, args)
                 : fn!.CallFunction(context, args);
 
-            var intersectsResult = fn.ResultContext == CallResult.Operand ? outerRanges : outerConstants;
-            return intersectsResult ? TopLeft(result) : result;
+            return IntersectsResult(fn, outerRanges, outerConstants) ? TopLeft(result) : result;
         }
         finally
         {
             context.IntersectOperands = outerRanges;
             context.IntersectConstants = outerConstants;
+            context.IntersectReferenceConstants = outerReferenceConstants;
             _argsPool.Return(pool);
         }
     }
@@ -247,6 +248,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     private static AnyValue TopLeft(AnyValue value)
         => value.TryPickArray(out var array) ? array![0, 0].ToAnyValue() : value;
+
+    /// <summary>
+    /// Whether the array a call of <paramref name="function"/> returns is reduced to its top-left
+    /// element where the call is, by the context its <see cref="CallResult"/> follows.
+    /// </summary>
+    private static bool IntersectsResult(FunctionDefinition function, bool outerRanges, bool outerConstants)
+        => function.ResultContext == CallResult.Operand ? outerRanges : outerConstants;
 
     /// <summary>
     /// Whether a call is lifted over its arrays. A normal formula does it, as an array formula
@@ -369,6 +377,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// decides whether an operator in it intersects a range operand.
     /// </para>
     /// <para>
+    /// A constant with <see cref="ArgumentContext.AsRange"/> follows the ranges where the function
+    /// is called, <c>=SUM(VLOOKUP(2,A1:B3,{1,2},0))</c> is <c>VLOOKUP(2,A1:B3,@{1,2},0)</c>. For a
+    /// function that can return a reference it follows the array of the call around the function
+    /// instead (<see cref="CalcContext.IntersectReferenceConstants"/>): Excel keeps the constant of
+    /// <c>INDIRECT</c> in <c>=SUM(N(INDIRECT({"A1";"B2"})))</c>, as it keeps the array <c>N</c>
+    /// returns there.
+    /// </para>
+    /// <para>
     /// <c>IF</c> evaluates only the branch its condition picks, as Excel does, so a <c>LAMBDA</c> that
     /// calls itself inside <c>IF</c> stops at its base case. A branch left out is blank, which <c>IF</c>
     /// never reads.
@@ -379,9 +395,12 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// path, reading each argument as values, would make it <c>#VALUE!</c>; otherwise null.
     /// </returns>
     private AnyValue? EvaluateArguments(CalcContext context, FunctionDefinition function,
-        IReadOnlyList<ValueNode> parameters, Span<AnyValue> args, bool outerRanges, bool outerConstants)
+        IReadOnlyList<ValueNode> parameters, Span<AnyValue> args, bool outerRanges, bool outerConstants,
+        bool outerReferenceConstants)
     {
         var isIf = ReferenceEquals(function, If);
+        var constantsAsRange = function.ResultContext == CallResult.Reference ? outerReferenceConstants : outerRanges;
+        var intersectsResult = IntersectsResult(function, outerRanges, outerConstants);
         var unused = 0;
         for (var i = 0; i < parameters.Count; ++i)
         {
@@ -395,8 +414,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             var intersectsRanges = Intersects(context, parameter.Ranges, outerRanges);
             context.IntersectOperands = intersectsRanges;
             context.IntersectConstants = parameter.Constants == ArgumentContext.AsRange
-                ? outerRanges
+                ? constantsAsRange
                 : Intersects(context, parameter.Constants, outerConstants);
+            context.IntersectReferenceConstants = Intersects(context, parameter.Ranges, intersectsResult);
             args[i] = parameters[i].Accept(context, this);
 
             if (intersectsRanges && function.IsParameterSingleValue(i))

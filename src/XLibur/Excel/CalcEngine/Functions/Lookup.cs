@@ -557,11 +557,13 @@ internal static class Lookup
         var colNumber = 0;
         if (p.Count == 1)
         {
-            if (width == 1 || height > 1)
-                rowNumber = p[0];
-
+            // One index into one row picks an element of it, which is a value: TYPE(INDEX({1,2},1))
+            // is 1 in Excel. Into one column it picks a row, an array of one element:
+            // TYPE(INDEX({1;2},1)) is 64.
             if (height == 1)
-                colNumber = p[0];
+                (rowNumber, colNumber) = (1, p[0]);
+            else
+                rowNumber = p[0];
         }
 
         if (p.Count >= 2)

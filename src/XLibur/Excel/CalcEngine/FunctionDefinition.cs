@@ -266,6 +266,10 @@ internal sealed class FunctionDefinition
     {
         var itemResult = CallElement(ctx, args, itemArgs, row, column);
 
+        if (_flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.IsDynamicArrayCalculation
+            && TakesReferenceWhole(args) && !itemResult.TryPickError(out _))
+            return XLError.IncompatibleValue;
+
         // Excel keeps only the top-left value of each element's result: FILTERXML lifted over two
         // documents gives the first node of each, and INDEX lifted over two rows the first cell
         // of each. An array formula in Excel does more, which XLibur does not: unless the array
@@ -273,9 +277,6 @@ internal sealed class FunctionDefinition
         // through every function around the call (#1222).
         if (itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx))
             return scalarResult;
-
-        if (_flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.IsDynamicArrayCalculation && TakesReferenceWhole(args))
-            return XLError.IncompatibleValue;
 
         return arrayResult![0, 0];
     }
