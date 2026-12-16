@@ -30,7 +30,7 @@ internal sealed class FunctionDefinition
     private readonly IReadOnlyCollection<int> _rejectRangeParams;
 
     /// <summary>
-    /// How the function reads an argument written empty. Null when it reads it as a blank value.
+    /// How the function reads a missing argument. Null when it reads it as a blank value.
     /// </summary>
     private readonly MissingArguments? _missingArguments;
 
@@ -56,28 +56,25 @@ internal sealed class FunctionDefinition
 
     public int MaxParams { get; }
 
-    /// <param name="ctx">The context of the call.</param>
-    /// <param name="args">The value of each argument.</param>
-    /// <param name="writtenEmpty">
-    /// The arguments the formula writes empty, as in <c>EDATE(,1)</c>, a bit by index. A blank value
-    /// is not one.
-    /// </param>
-    public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args, uint writtenEmpty = 0)
+    public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args)
     {
-        args = PassMissing(args, writtenEmpty);
+        args = PassMissing(args);
         RejectRanges(args);
         if (CalcContext.UseImplicitIntersection)
             IntersectArguments(ctx, args);
 
-        return _function(ctx, args);
+        return Result(_function(ctx, args));
     }
 
     /// <summary>
     /// Evaluate the function with array formula semantic.
     /// </summary>
-    public AnyValue CallAsArray(CalcContext ctx, Span<AnyValue> args, uint writtenEmpty = 0)
+    public AnyValue CallAsArray(CalcContext ctx, Span<AnyValue> args)
+        => Result(LiftOverArrays(ctx, args));
+
+    private AnyValue LiftOverArrays(CalcContext ctx, Span<AnyValue> args)
     {
-        args = PassMissing(args, writtenEmpty);
+        args = PassMissing(args);
         RejectRanges(args);
         if (_flags.HasFlag(FunctionFlags.ReturnsArray) && _allowRanges == AllowRange.All)
             return _function(ctx, args);
@@ -100,8 +97,15 @@ internal sealed class FunctionDefinition
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
     }
 
-    private Span<AnyValue> PassMissing(Span<AnyValue> args, uint writtenEmpty)
-        => _missingArguments is null || writtenEmpty == 0 ? args : _missingArguments.Pass(args, writtenEmpty);
+    private Span<AnyValue> PassMissing(Span<AnyValue> args)
+        => _missingArguments is null ? args : _missingArguments.Pass(args);
+
+    /// <summary>
+    /// The result of the function, in which only a function with
+    /// <see cref="FunctionFlags.ReturnsMissing"/> keeps a missing value.
+    /// </summary>
+    private AnyValue Result(AnyValue result)
+        => result.IsMissing && !_flags.HasFlag(FunctionFlags.ReturnsMissing) ? AnyValue.Blank : result;
 
     /// <summary>
     /// Replace each rejected range with <c>#VALUE!</c> in its own place, so the function meets it
@@ -144,8 +148,9 @@ internal sealed class FunctionDefinition
             ref var arg = ref args[i];
             var isSingleParam = IsParameterSingleValue(i);
 
-            // A reference stays one, so that INDEX(A1:B2,0,1) returns the range A1:A2.
-            if (!isSingleParam && arg.IsReference)
+            // A reference stays one, so that INDEX(A1:B2,0,1) returns the range A1:A2. A missing
+            // argument stays missing, which no element of an array is.
+            if (isSingleParam ? arg.IsMissing : arg.IsReference)
                 continue;
 
             var argIsSingle = arg.TryPickSingleOrMultiValue(out var single, out var multi, ctx);
@@ -194,7 +199,7 @@ internal sealed class FunctionDefinition
         for (var i = 0; i < itemArgs.Length; ++i)
         {
             ref var arg = ref args[i];
-            itemArgs[i] = IsParameterSingleValue(i)
+            itemArgs[i] = IsParameterSingleValue(i) && !arg.IsMissing
                 ? arg.GetArray()[row, column].ToAnyValue()
                 : arg;
         }

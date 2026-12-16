@@ -56,5 +56,12 @@ internal enum FunctionFlags
     /// is no element of an array, so in an array formula a call that is passed one is made once, with
     /// the arguments as they are.
     /// </summary>
-    TakesFunctionValue = 32
+    TakesFunctionValue = 32,
+
+    /// <summary>
+    /// The function gives one of its arguments as it is, so a missing one stays missing
+    /// (<see cref="AnyValue.Missing"/>): <c>IF</c>, <c>CHOOSE</c>, <c>IFERROR</c> and <c>IFNA</c>.
+    /// The result of any other function is a blank value, as Excel gives <c>IFS</c> and <c>SWITCH</c>.
+    /// </summary>
+    ReturnsMissing = 64
 }

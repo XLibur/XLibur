@@ -97,7 +97,7 @@ internal static class Text
             AllowRange.Only, 1); // Returns the text after a delimiter
         ce.RegisterFunction("TEXTBEFORE", 2, 6, TextBefore, FunctionFlags.Range | FunctionFlags.Future,
             AllowRange.Only, 1); // Returns the text before a delimiter
-        ce.RegisterFunction("TEXTJOIN", 3, 255, Adapt(TextJoin), FunctionFlags.Range | FunctionFlags.Future,
+        ce.RegisterFunction("TEXTJOIN", 3, 255, TextJoin, FunctionFlags.Range | FunctionFlags.Future,
             AllowRange.Except, 0, 1); // Joins text via delimiter
         // AllowRange.All keeps the array-formula engine from broadcasting the arguments element by
         // element: TEXTSPLIT produces the array itself, and reduces its own arguments.
@@ -1218,7 +1218,21 @@ internal static class Text
         }
     }
 
-    private static ScalarValue TextJoin(CalcContext ctx, string delimiter, bool ignoreEmpty, List<AnyValue> texts)
+    private static readonly CalcEngineFunction JoinTextsOfArguments = Adapt(JoinTexts);
+
+    /// <summary>
+    /// <c>TEXTJOIN(delimiter, ignore_empty, text1, …)</c>. A missing <c>ignore_empty</c> is TRUE, where
+    /// a blank one, such as an empty cell, is FALSE: <c>TEXTJOIN(",",,A1:A3)</c> skips an empty A2.
+    /// </summary>
+    private static AnyValue TextJoin(CalcContext ctx, Span<AnyValue> args)
+    {
+        if (args[1].IsMissing)
+            args[1] = true;
+
+        return JoinTextsOfArguments(ctx, args);
+    }
+
+    private static ScalarValue JoinTexts(CalcContext ctx, string delimiter, bool ignoreEmpty, List<AnyValue> texts)
     {
         var first = true;
         var sb = new StringBuilder();
