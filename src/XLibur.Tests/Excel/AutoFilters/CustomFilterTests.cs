@@ -196,6 +196,46 @@ public class CustomFilterTests
             .AssertVisibility();
     }
 
+    // Recorded with Excel 16 over COM (#1282): a value with no * or ? is plain text, so each ~ is a tilde.
+    [Test]
+    public async Task Equal_text_without_wildcards_keeps_tildes_literal()
+    {
+        await new AutoFilterTester(f => f.EqualTo("a~b"))
+            .AddTrue("a~b", "A~B", " a~b ")
+            .AddFalse("ab", "a~~b")
+            .AssertVisibility();
+        await new AutoFilterTester(f => f.EqualTo("a~~b"))
+            .AddTrue("a~~b")
+            .AddFalse("a~b", "ab")
+            .AssertVisibility();
+        await new AutoFilterTester(f => f.EqualTo("a~"))
+            .AddTrue("a~")
+            .AddFalse("a", "a~~")
+            .AssertVisibility();
+        await new AutoFilterTester(f => f.NotEqualTo("a~b"))
+            .AddTrue("ab", "a~~b")
+            .AddFalse("a~b")
+            .AssertVisibility();
+    }
+
+    // With a * or ? anywhere, ~ escapes the next char, whatever it is.
+    [Test]
+    public async Task Equal_text_with_wildcards_drops_the_tilde_before_any_char()
+    {
+        await new AutoFilterTester(f => f.EqualTo("*~b"))
+            .AddTrue("ab", "a~b", "a~~b")
+            .AddFalse("ab~")
+            .AssertVisibility();
+        await new AutoFilterTester(f => f.EqualTo("a~~*b"))
+            .AddTrue("a~b", "a~~b", "a~cb")
+            .AddFalse("ab")
+            .AssertVisibility();
+        await new AutoFilterTester(f => f.BeginsWith("a~b"))
+            .AddTrue("ab", "abc")
+            .AddFalse("a~b")
+            .AssertVisibility();
+    }
+
     [Test]
     public async Task NotEqual_text_hides_only_the_whole_trimmed_text()
     {
