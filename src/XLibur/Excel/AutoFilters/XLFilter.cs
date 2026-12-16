@@ -56,7 +56,7 @@ internal sealed class XLFilter
         var testValue = XLCellValue.FromText(filterValue, CultureInfo.CurrentCulture);
         if (testValue.Type == XLDataType.Text)
         {
-            // Custom filter Equal matches strings with a pattern. Custom uses it mostly for filters like begin-with (e.g. `ABC*`).
+            // Custom filter Equal matches the whole trimmed text with a pattern. Custom uses it mostly for filters like begin-with (e.g. `ABC*`).
             var wildcard = filterValue;
             return new XLFilter
             {
@@ -78,15 +78,11 @@ internal sealed class XLFilter
                 : (c, _) => !CustomFilterSatisfied(c.CachedValue, XLFilterOperator.Equal, testValue, comparer),
         };
 
+        // Excel matches the cell's text, not its shown text, so a "pre "@ format is ignored.
         static bool TextMatchesWildcard(string pattern, IXLCell cell)
         {
             var cachedValue = cell.CachedValue;
-            if (!cachedValue.IsText)
-                return false;
-
-            var wildcard = new Wildcard(pattern);
-            var position = wildcard.Search(cachedValue.GetText().AsSpan());
-            return position >= 0;
+            return cachedValue.IsText && new Wildcard(pattern).Matches(cachedValue.GetText().AsSpan().Trim(' '));
         }
     }
 
@@ -159,11 +155,12 @@ internal sealed class XLFilter
         }
     }
 
+    // Excel trims only the shown text; a filter value saved with spaces matches nothing.
     private static bool ContentMatches(IXLCell cell, string filterValue)
-        => GetFormattedString(cell).Equals(filterValue, StringComparison.OrdinalIgnoreCase);
+        => GetFormattedString(cell).AsSpan().Trim(' ').Equals(filterValue, StringComparison.OrdinalIgnoreCase);
 
     // IXLCell.GetFormattedString() could trigger formula evaluation.
-    private static string GetFormattedString(IXLCell cell) => ((XLCell)cell).GetFormattedString(cell.CachedValue);
+    private static string GetFormattedString(IXLCell cell) => ((XLCell)cell).GetCachedFormattedString();
 
     private static bool CustomFilterSatisfied(XLCellValue cellValue, XLFilterOperator op, XLCellValue filterValue, StringComparer textComparer)
     {

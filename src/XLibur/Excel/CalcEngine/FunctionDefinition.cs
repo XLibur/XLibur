@@ -100,11 +100,15 @@ internal sealed class FunctionDefinition
             return CallFunction(ctx, args);
 
         var (totalRows, totalColumns) = GetScalarArgsMaxSize(args);
+        var liftsOverArrayOfOne = ctx.IsDynamicArrayCalculation && HasArrayForSingleValue(args);
         NormalizeArguments(ctx, args, totalRows, totalColumns);
 
         // With nothing to lift the function is called once, and Excel keeps its whole result:
-        // the range INDEX, INDIRECT or OFFSET returns, the array FILTERXML returns.
-        if (totalRows == 1 && totalColumns == 1)
+        // the range INDEX, INDIRECT or OFFSET returns, the array FILTERXML returns. An array of
+        // one element is nothing to lift in an array formula. A dynamic array formula lifts over
+        // it, so INDEX(A1:B3,0,{1}) is the value of A1 there, and the column A1:A3 in an array
+        // formula.
+        if (totalRows == 1 && totalColumns == 1 && !liftsOverArrayOfOne)
             return CallElement(ctx, args, new AnyValue[args.Length], 0, 0);
 
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
@@ -145,7 +149,7 @@ internal sealed class FunctionDefinition
 
     /// <summary>
     /// Normalize arguments. Single params are broadcast to the total array size,
-    /// multi params are converted from scalars to 1x1 arrays and references are kept.
+    /// multi params are converted from scalars other than an error to 1x1 arrays and references are kept.
     /// </summary>
     private void NormalizeArguments(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
     {
@@ -165,13 +169,13 @@ internal sealed class FunctionDefinition
                     ? new ScalarArray(single, totalColumns, totalRows)
                     : multi!.Broadcast(totalRows, totalColumns);
             }
-            else
+            else if (argIsSingle && !single.IsError)
             {
                 // 18.17.2.4 When a function expects a multi-valued argument but a single-valued
                 // expression is passed, that single-valued argument is treated as a 1x1 array.
-                arg = argIsSingle
-                    ? new ScalarArray(single, 1, 1)
-                    : multi!;
+                // Excel passes an error on as it is, as in a legacy formula: {=INDEX(NA(),2)}
+                // and {=ROWS(NA())} are #N/A, while {=INDEX({#N/A},2)} is #REF!.
+                arg = new ScalarArray(single, 1, 1);
             }
         }
     }
@@ -216,9 +220,11 @@ internal sealed class FunctionDefinition
     {
         var itemResult = CallElement(ctx, args, itemArgs, row, column);
 
-        // Excel keeps only the top-left value of each element's array result: FILTERXML lifted
-        // over two documents gives the first node of each. Excel keeps a reference result whole,
-        // which XLibur cannot hold in an array (#1222).
+        // Excel keeps only the top-left value of each element's result: FILTERXML lifted over two
+        // documents gives the first node of each, and INDEX lifted over two rows the first cell
+        // of each. An array formula in Excel does more, which XLibur does not: unless the array
+        // is written N(IF(1,...)), each cell of the formula gets the result for one element,
+        // through every function around the call (#1222).
         return itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx)
             ? scalarResult
             : arrayResult![0, 0];
@@ -257,6 +263,17 @@ internal sealed class FunctionDefinition
         }
 
         return (maxRows, maxColumns);
+    }
+
+    private bool HasArrayForSingleValue(Span<AnyValue> args)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (args[i].IsArray && IsParameterSingleValue(i))
+                return true;
+        }
+
+        return false;
     }
 
     internal bool IsParameterSingleValue(int paramIndex)
