@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
 using System.Text.RegularExpressions;
 using XLibur.Excel.CalcEngine.Functions;
@@ -981,9 +982,10 @@ internal static class DynamicArray
     /// <summary>
     /// XLOOKUP/XMATCH match mode 3: the first element, in search order, whose text the regular
     /// expression <paramref name="pattern"/> matches anywhere, case sensitive. A number is read as its
-    /// text, a blank as the empty text, and an error element is skipped. An invalid pattern, or one
+    /// text, a blank as the empty text, and an error element is skipped. An invalid pattern, or a scan
     /// that runs past <see cref="RegexBudget"/>, is <c>#VALUE!</c>, as Excel answers when PCRE2 gives
-    /// up on a catastrophic pattern. .NET reads the PCRE2 syntax Excel uses, except for constructs
+    /// up on a catastrophic pattern. The budget is checked before each element and also bounds each
+    /// match, so a scan ends within twice the budget. .NET reads the PCRE2 syntax Excel uses, except for constructs
     /// such as POSIX classes and possessive quantifiers (#1321).
     /// </summary>
     private static OneOf<int, XLError> FindRegexMatch(Array array, bool vertical, string pattern, int length, int searchMode, CalcContext ctx)
@@ -991,8 +993,12 @@ internal static class DynamicArray
         try
         {
             var regex = new Regex(pattern, RegexOptions.CultureInvariant, RegexBudget);
+            var start = Stopwatch.GetTimestamp();
             foreach (var i in SearchOrder(length, searchMode))
             {
+                if (Stopwatch.GetElapsedTime(start) > RegexBudget)
+                    return XLError.IncompatibleValue;
+
                 if (Element(array, vertical, i).ToText(ctx.Culture).TryPickT0(out var text, out _) && regex.IsMatch(text))
                     return i;
             }
