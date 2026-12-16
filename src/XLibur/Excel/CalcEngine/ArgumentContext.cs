@@ -141,7 +141,9 @@ internal static class ArgumentContexts
     /// <summary>
     /// Two letters a parameter, its context of ranges and then of constants: <c>A</c> array,
     /// <c>V</c> value, <c>I</c> inherit, <c>R</c> as a range. The last pair is also every later
-    /// parameter.
+    /// parameter. Excel refuses a constant in a parameter of <c>SUBTOTAL</c> or <c>SUMIF</c> that
+    /// takes only references, so the recording has none there; such a parameter keeps the array a
+    /// call returns, as <c>=SUBTOTAL(9,LET(r,{#N/A},r))</c> is <c>#VALUE!</c> (#1385).
     /// </summary>
     private static readonly Dictionary<string, string> Recorded = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -254,7 +256,9 @@ internal static class ArgumentContexts
         ["STDEVP"] = "IA",
         ["STDEVPA"] = "IA",
         ["STEYX"] = "AA",
+        ["SUBTOTAL"] = "IIIA",
         ["SUM"] = "IA",
+        ["SUMIF"] = "IAIIIA",
         ["SUMPRODUCT"] = "AA",
         ["SUMSQ"] = "IA",
         ["SUMX2MY2"] = "AA",

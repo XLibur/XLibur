@@ -1212,6 +1212,9 @@ internal static class Financial
             return rateError;
         if (rate <= -1)
             return XLError.NumberInvalid;
+        // A reference an array of references holds is a missing flow or date (#1373).
+        if (ArrayOfReferences.HoldsReference(args[1]) || ArrayOfReferences.HoldsReference(args[2]))
+            return XLError.NumberInvalid;
         // Excel's XNPV refuses a date before 1, where XIRR takes 0.
         if (!TryCollectSchedule(ctx, args[1], args[2], earliestDate: 1, out var schedule, out var scheduleError))
             return scheduleError;
