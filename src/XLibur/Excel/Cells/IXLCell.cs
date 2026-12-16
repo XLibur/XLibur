@@ -353,7 +353,8 @@ public interface IXLCell
     ///         - uses a logic of <see cref="XLCellValue.TryConvert(out Double, System.Globalization.CultureInfo)"/> and succeeds,
     ///         if the value fits into the target type.</item>
     ///   <item>String - sets the result to a text representation of a cell value (using current culture).</item>
-    ///   <item>DateTime - uses a logic of <see cref="XLCellValue.TryConvert(out DateTime)"/></item>
+    ///   <item>DateTime - uses a logic of <see cref="XLCellValue.TryConvert(out DateTime)"/>, but a number is a
+    ///         serial of the workbook's date system: 42383 is 2020-01-15 in a workbook that uses the 1904 date system.</item>
     ///   <item>TimeSpan - uses a logic of <see cref="XLCellValue.TryConvert(out TimeSpan, System.Globalization.CultureInfo)"/></item>
     ///   <item>XLError - if the value is of type <see cref="XLDataType.Error"/>, it will return the value.</item>
     ///   <item>Enum - tries to parse a value to a member by comparing the text of a cell value and a member name.</item>
