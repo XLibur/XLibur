@@ -154,14 +154,13 @@ public class ArrayShapingTests
     [Test]
     public async Task ToCol_WithEverythingIgnoredReturnsAnError()
     {
-        // Excel reports #CALC! here; XLibur still reports #VALUE!.
         var ws = NewSheet(out var wb);
         using (wb)
         {
             ws.Cell("A1").FormulaA1 = "1/0";
             ws.Cell("C1").FormulaA1 = "TOCOL(A1:A2, 3)";
 
-            await Assert.That(ws.Cell("C1").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("C1").Value).IsEqualTo(XLError.Calc);
         }
     }
 
@@ -365,7 +364,6 @@ public class ArrayShapingTests
     [Test]
     public async Task Drop_ThatLeavesNothingReturnsAnError()
     {
-        // Excel reports #CALC! here; XLibur still reports #VALUE!.
         var ws = NewSheet(out var wb);
         using (wb)
         {
@@ -373,8 +371,8 @@ public class ArrayShapingTests
             ws.Cell("E1").FormulaA1 = "DROP(A1:C2, 2)";
             ws.Cell("E2").FormulaA1 = "TAKE(A1:C2, 0)";
 
-            await Assert.That(ws.Cell("E1").Value).IsEqualTo(XLError.IncompatibleValue);
-            await Assert.That(ws.Cell("E2").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("E1").Value).IsEqualTo(XLError.Calc);
+            await Assert.That(ws.Cell("E2").Value).IsEqualTo(XLError.Calc);
         }
     }
 

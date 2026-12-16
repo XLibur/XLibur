@@ -101,9 +101,9 @@ public class LookupTests
         // If a single column is used, return the column number
         await Assert.That(ws.Cell("A2").SetFormulaA1("COLUMN(C:C)").Value).IsEqualTo(3);
 
-        // Return a horizontal array for multiple columns. Use SUM to verify content of an array since ROWS/COLUMNS don't work yet.
-        await Assert.That(ws.Cell("A3").SetFormulaA1("SUM(COLUMN(C:D))").Value).IsEqualTo(3 + 4);
-        await Assert.That(ws.Cell("A3").SetFormulaA1("SUM(COLUMN(E1:G10))").Value).IsEqualTo(5 + 6 + 7);
+        // Return a horizontal array for multiple columns. SUMPRODUCT takes the array, where Excel stores SUM(COLUMN(C:D)) as SUM(@COLUMN(C:D)).
+        await Assert.That(ws.Cell("A3").SetFormulaA1("SUMPRODUCT(COLUMN(C:D))").Value).IsEqualTo(3 + 4);
+        await Assert.That(ws.Cell("A3").SetFormulaA1("SUMPRODUCT(COLUMN(E1:G10))").Value).IsEqualTo(5 + 6 + 7);
 
         // Not contiguous range (multiple areas) returns #REF!
         await Assert.That(ws.Cell("A4").SetFormulaA1("COLUMN((D5:G10,I8:K12))").Value).IsEqualTo(XLError.CellReference);
@@ -620,9 +620,9 @@ public class LookupTests
         // If a full row reference to a single row is used, return the row number
         await Assert.That(ws.Cell("A2").SetFormulaA1("ROW(40:40)").Value).IsEqualTo(40);
 
-        // Return a vertical array for multiple rows. Use SUM to verify content of an array since ROWS/COLUMNS don't work yet.
-        await Assert.That(ws.Cell("A3").SetFormulaA1("SUM(ROW(4:7))").Value).IsEqualTo(4 + 5 + 6 + 7);
-        await Assert.That(ws.Cell("A4").SetFormulaA1("SUM(ROW(C2:Z4))").Value).IsEqualTo(2 + 3 + 4);
+        // Return a vertical array for multiple rows. SUMPRODUCT takes the array, where Excel stores SUM(ROW(4:7)) as SUM(@ROW(4:7)).
+        await Assert.That(ws.Cell("A3").SetFormulaA1("SUMPRODUCT(ROW(4:7))").Value).IsEqualTo(4 + 5 + 6 + 7);
+        await Assert.That(ws.Cell("A4").SetFormulaA1("SUMPRODUCT(ROW(C2:Z4))").Value).IsEqualTo(2 + 3 + 4);
 
         // Not contiguous range (multiple areas) returns #REF!
         await Assert.That(ws.Cell("A5").SetFormulaA1("ROW((D5:G10,I8:K12))").Value).IsEqualTo(XLError.CellReference);

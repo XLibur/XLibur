@@ -56,6 +56,26 @@ internal sealed class FunctionDefinition
 
     public int MaxParams { get; }
 
+    /// <summary>
+    /// The context of each parameter, the last one standing for every later parameter. Empty when
+    /// they all inherit. See <see cref="ArgumentContexts"/>.
+    /// </summary>
+    internal ParameterContext[] ParameterContexts { get; set; } = [];
+
+    /// <summary>
+    /// Which context decides whether the array a call returns is reduced to its top-left element.
+    /// See <see cref="ArgumentContexts"/>.
+    /// </summary>
+    internal CallResult ResultContext { get; set; }
+
+    internal ParameterContext ArgumentContextOf(int paramIndex)
+    {
+        var contexts = ParameterContexts;
+        return contexts.Length == 0
+            ? default
+            : contexts[Math.Min(paramIndex, contexts.Length - 1)];
+    }
+
     public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args)
     {
         args = PassMissing(TakeMissingElements(args));
@@ -121,10 +141,11 @@ internal sealed class FunctionDefinition
 
     /// <summary>
     /// The result of the function, in which only a function with
-    /// <see cref="FunctionFlags.ReturnsMissing"/> keeps a missing value.
+    /// <see cref="FunctionFlags.ReturnsMissing"/> keeps a missing value. Any other gives it as 0:
+    /// <c>IFS(TRUE,)</c> and <c>SWITCH(1,1,)</c> are the number 0 in Excel, not a blank.
     /// </summary>
     private AnyValue Result(AnyValue result)
-        => result.IsMissing && !_flags.HasFlag(FunctionFlags.ReturnsMissing) ? AnyValue.Blank : result;
+        => result.IsMissing && !_flags.HasFlag(FunctionFlags.ReturnsMissing) ? 0 : result;
 
     /// <summary>
     /// Replace each rejected range with <c>#VALUE!</c> in its own place, so the function meets it
@@ -305,6 +326,38 @@ internal sealed class FunctionDefinition
         return (maxRows, maxColumns);
     }
 
+    /// <summary>
+    /// Whether a reference of more than one cell for the parameter is <c>#VALUE!</c>, which no
+    /// implicit intersection may come before.
+    /// </summary>
+    internal bool RejectsRange(int paramIndex) => _rejectRangeParams.Contains(paramIndex);
+
+    /// <summary>
+    /// Whether a call can be lifted over an argument: an array for one value, or with
+    /// <paramref name="rangesToo"/> a reference of more than one cell for one value, or an array of
+    /// references the function runs once for each element of.
+    /// </summary>
+    internal bool HasManyToLiftOver(Span<AnyValue> args, bool rangesToo)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (TakenReferences(args[i]) is not null)
+                return true;
+
+            if (!IsParameterSingleValue(i))
+                continue;
+
+            if (args[i].IsArray)
+                return true;
+
+            if (rangesToo && args[i].TryPickReference(out var reference, out _)
+                          && (reference!.AreaCount > 1 || reference[0].NumberOfCells > 1))
+                return true;
+        }
+
+        return false;
+    }
+
     private bool HasArrayForSingleValue(Span<AnyValue> args)
     {
         for (var i = 0; i < args.Length; ++i)
@@ -324,7 +377,7 @@ internal sealed class FunctionDefinition
             ? references
             : null;
 
-    private bool IsParameterSingleValue(int paramIndex)
+    internal bool IsParameterSingleValue(int paramIndex)
     {
         var paramAllowsMultiValues = _allowRanges switch
         {
