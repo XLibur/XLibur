@@ -236,6 +236,7 @@ ISBLANK	1	1	@	-	@	-	-	@	-	@	-	---	@	C	-
 ISERR	1	1	@	-	@	-	-	@	-	@	-	---	@	C	-
 ISERROR	1	1	@	-	@	-	-	@	-	@	-	---	@	C	-
 ISEVEN	1	1	@	-	@	-	-	@	-	-	-	---	@	-	-
+ISFORMULA	1	1	R	R	R	R	R	R	R	-	-	@@@	@	-	-
 ISLOGICAL	1	1	@	-	@	-	-	@	-	@	-	---	@	C	-
 ISNA	1	1	@	-	@	-	-	@	-	@	-	---	@	C	-
 ISNONTEXT	1	1	@	-	@	-	-	@	-	@	-	---	@	C	-

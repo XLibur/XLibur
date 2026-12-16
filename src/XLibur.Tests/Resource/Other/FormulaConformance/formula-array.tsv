@@ -1192,3 +1192,26 @@ FORMULAARRAY	array	I1=="3+4i";I2=="3+4i"	K1:K3{=SUM(IMABS(INDEX(I1:I2,{1;2})))}	
 FORMULAARRAY	array	I1=="3+4i";I2=="3+4i"	K1:K3{=ROWS(IMABS(INDEX(I1:I2,{1;2})))}	number:1||number:1||error:#N/A	grid	issue 1222: IMABS parameter 1 under ROWS
 FORMULAARRAY	array	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	K1:K3{=SUM(INDEX(A1:A3,{1;2;3}),ABS((A1:A2,B1:B2)))}	error:#VALUE!||error:#VALUE!||error:#VALUE!	grid	issue 1222: a reference of two areas where a range is reduced
 FORMULAARRAY	array	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	K1:K3{=SUM(INDEX(A1:A3,{1;2;3}))+ABS((A1:A2,B1:B2))}	error:#VALUE!||error:#VALUE!||error:#VALUE!	grid	issue 1222: a reference of two areas where a range is reduced
+FORMULAARRAY	array	A1=1;A2==2;A3=3	K1:K3{=ISFORMULA(A1:A3)}	bool:FALSE||bool:TRUE||bool:FALSE	grid	issue 1407: ISFORMULA of a range
+FORMULAARRAY	array	A1=1;A2==2;A3=3	K1:K3{=ISFORMULA(INDEX(A1:A3,{1;2;3}))}	bool:FALSE||bool:TRUE||bool:FALSE	grid	issue 1407: ISFORMULA of INDEX under an array constant
+FORMULAARRAY	array	A1=1;A2=2;A3=3	K1:K3{=ISFORMULA(INDEX(A1:A3,{1;2;3}))}	bool:FALSE||bool:FALSE||bool:FALSE	grid	issue 1407: ISFORMULA of INDEX of constants
+FORMULAARRAY	array	A1=1;A2=2;A3=3;B1=10;B2==20;B3=30	K1:L3{=ISFORMULA(INDIRECT({"A1";"B2"}))}	bool:FALSE|bool:FALSE||bool:TRUE|bool:TRUE||error:#N/A|error:#N/A	grid	issue 1407: ISFORMULA of INDIRECT
+FORMULAARRAY	array	A1=1;A2=2;A3=3;B1=10;B2==20;B3=30	K1:L3{=SUM(--ISFORMULA(INDIRECT({"A1";"B2"})))}	number:1|number:1||number:1|number:1||number:1|number:1	grid	issue 1407: ISFORMULA of INDIRECT under SUM
+FORMULAARRAY	array	A1=1;A2=2;A3=3;B1=10;B2==20;B3=30	K1:L3{=ISFORMULA(INDEX(A1:B3,{1;2},0))}	bool:FALSE|bool:FALSE||bool:FALSE|bool:TRUE||error:#N/A|error:#N/A	grid	issue 1407: ISFORMULA of INDEX
+FORMULAARRAY	array	A1=1;A2=2;A3=3;B1==10;B2==20;B3=30	K1:L3{=SUM(--ISFORMULA(INDEX(A1:B3,{1;2},0)))}	number:1|number:1||number:1|number:1||error:#N/A|error:#N/A	grid	issue 1407: ISFORMULA of INDEX under SUM
+FORMULAARRAY	array	A1=1;A2=2;A3=3;B1=10;B2==20;B3=30	K1:L3{=ISFORMULA(XLOOKUP({2;3},A1:A3,A1:B3))}	bool:FALSE|bool:TRUE||bool:FALSE|bool:FALSE||error:#N/A|error:#N/A	grid	issue 1407: ISFORMULA of XLOOKUP
+FORMULAARRAY	array	A1=1;A2=2;A3=3;B1=10;B2==20;B3=30	K1:L3{=ISFORMULA(TAKE(A1:B3,{1;2}))}	bool:FALSE|bool:FALSE||bool:FALSE|bool:TRUE||error:#N/A|error:#N/A	grid	issue 1407: ISFORMULA of TAKE
+FORMULAARRAY	array	I1==A1;I2==A1	K1:K3{=SUM(ISFORMULA(INDEX(I1:I2,{1;2})))}	number:0||number:0||error:#N/A	grid	issue 1407: ISFORMULA parameter 1 under SUM
+FORMULAARRAY	array	I1==A1;I2==A1	K1:K3{=ROWS(ISFORMULA(INDEX(I1:I2,{1;2})))}	number:1||number:1||error:#N/A	grid	issue 1407: ISFORMULA parameter 1 under ROWS
+FORMULAARRAY	array	A1==1;A2=2;B1=3;B2==4	K1:L2{=ISFORMULA(A1:B2)}	bool:TRUE|bool:FALSE||bool:FALSE|bool:TRUE	grid	issue 1407: ISFORMULA of a range of several columns
+FORMULAARRAY	array	A1==1;A2=2;A3==3	K1:K3{=SUM(--ISFORMULA(A1:A3))}	number:2||number:2||number:2	grid	issue 1407: SUM over a range
+FORMULAARRAY	array	A1==1;A2=2;B1=3;B2==4	K1:L2{=ISFORMULA((A1:A2,B1:B2))}	bool:TRUE|bool:TRUE||bool:FALSE|bool:FALSE	grid	issue 1407: ISFORMULA of a reference of two areas
+FORMULAARRAY	array	A1==1;A2=2;A3=3;B1=3;B2==4	K1:K3{=ISFORMULA((A1:A3,B1:B2))}	bool:TRUE||bool:FALSE||bool:FALSE	grid	issue 1407: ISFORMULA of two areas of different sizes
+FORMULAARRAY	array	A1==1;A2=2	K1:K2{=ISFORMULA(Sheet1!A1:A2)}	bool:TRUE||bool:FALSE	grid	issue 1407: ISFORMULA of a range with its sheet
+FORMULAARRAY	array	A1==1;A2=2	K1:K2{=ISFORMULA(OFFSET(A1,0,0,2,1))}	bool:TRUE||bool:FALSE	grid	issue 1407: ISFORMULA of OFFSET
+FORMULAARRAY	array	A1==1;A2=2	K1:K2{=ISFORMULA(INDIRECT("A1:A2"))}	bool:TRUE||bool:FALSE	grid	issue 1407: ISFORMULA of INDIRECT of a range
+FORMULAARRAY	array	A1==1;A2=2;A3==3	K1:K3{=ISFORMULA(IF(TRUE,A1:A3))}	bool:TRUE||bool:FALSE||bool:TRUE	grid	issue 1407: ISFORMULA of IF that gives a range
+FORMULAARRAY	array	A1==1;A2=2;A3==3	K1:K3{=MAP(A1:A3,LAMBDA(v,ISFORMULA(v)))}	bool:TRUE||bool:FALSE||bool:TRUE	grid	issue 1407: ISFORMULA of an element passed to a LAMBDA
+FORMULAARRAY	array	A1==1;A2=2	K1:L3{=ISFORMULA(A1:A2)}	bool:TRUE|bool:TRUE||bool:FALSE|bool:FALSE||error:#N/A|error:#N/A	grid	issue 1407: ISFORMULA of a range smaller than the formula
+FORMULAARRAY	array	A1=1;A2==2;A3=3	K1:K3{=ISFORMULA(INDEX(A1:A3,{3;2;1}))}	bool:FALSE||bool:TRUE||bool:FALSE	grid	issue 1407: ISFORMULA of INDEX in another order
+FORMULAARRAY	array	A1=1;A2==2;A3=3	K1:K3{=ISFORMULA(INDEX(A1:A3,{1;2;3})+0)}		rejected	issue 1407: INDEX under an operator
