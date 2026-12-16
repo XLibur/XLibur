@@ -1410,3 +1410,4 @@ SUBTOTAL	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUBTOTAL(
 SUBTOTAL	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUBTOTAL(9,A1:A2,LET(r,{#N/A},r))	#VALUE!	error	issue 1385: a parameter that takes only references reads an array a call returns as #VALUE!
 SUBTOTAL	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUBTOTAL(9,IF(TRUE,{#N/A}))	#VALUE!	error	issue 1385: a parameter that takes only references reads an array a call returns as #VALUE!
 SUMIF	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMIF(LET(r,{#N/A},r),1)	#VALUE!	error	issue 1385: a parameter that takes only references reads an array a call returns as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(EDATE(LET(x,INDIRECT({"A1";"B2"}),x),0))	1	number	issue 1376: inside LET, Excel reduces the array INDIRECT returns to its first reference
