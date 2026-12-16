@@ -30,10 +30,10 @@ internal static class Engineering
     public static void Register(FunctionRegistry ce)
     {
         Func<CalcContext, ScalarValue, ScalarValue> imAbs = ImAbs;
-        ce.RegisterFunction("BESSELI", 2, 2, Adapt(BesselI), FunctionFlags.Scalar); // Returns the modified Bessel function In(x)
-        ce.RegisterFunction("BESSELJ", 2, 2, Adapt(BesselJ), FunctionFlags.Scalar); // Returns the Bessel function Jn(x)
-        ce.RegisterFunction("BESSELK", 2, 2, Adapt(BesselK), FunctionFlags.Scalar); // Returns the modified Bessel function Kn(x)
-        ce.RegisterFunction("BESSELY", 2, 2, Adapt(BesselY), FunctionFlags.Scalar); // Returns the Bessel function Yn(x)
+        ce.RegisterAddIn("BESSELI", 2, 2, Adapt(BesselI), FunctionFlags.Scalar); // Returns the modified Bessel function In(x)
+        ce.RegisterAddIn("BESSELJ", 2, 2, Adapt(BesselJ), FunctionFlags.Scalar); // Returns the Bessel function Jn(x)
+        ce.RegisterAddIn("BESSELK", 2, 2, Adapt(BesselK), FunctionFlags.Scalar); // Returns the modified Bessel function Kn(x)
+        ce.RegisterAddIn("BESSELY", 2, 2, Adapt(BesselY), FunctionFlags.Scalar); // Returns the Bessel function Yn(x)
         ce.RegisterStrictNumeric("BIN2DEC", 1, 1, Adapt(Bin2Dec), [AsText(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("BIN2HEX", 1, 2, AdaptLastOptionalLastFirst(Bin2Hex), [AsPlaces(1), AsText(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("BIN2OCT", 1, 2, AdaptLastOptionalLastFirst(Bin2Oct), [AsPlaces(1), AsText(0)], FunctionFlags.Scalar);
@@ -57,30 +57,30 @@ internal static class Engineering
         ce.RegisterStrictNumeric("HEX2DEC", 1, 1, Adapt(Hex2Dec), [AsText(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("HEX2OCT", 1, 2, AdaptLastOptionalLastFirst(Hex2Oct), [AsPlaces(1), AsText(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("IMABS", 1, 1, Adapt(imAbs), [AsText(0)], FunctionFlags.Scalar); // Returns the absolute value(modulus) of a complex number
-        ce.RegisterFunction("IMAGINARY", 1, 1, Adapt(ImAginary), FunctionFlags.Scalar); // Returns the imaginary coefficient of a complex number
-        ce.RegisterFunction("IMARGUMENT", 1, 1, Adapt(ImArgument), FunctionFlags.Scalar); // Returns the argument theta, an angle expressed in radians
-        ce.RegisterFunction("IMCONJUGATE", 1, 1, Adapt(ImConjugate), FunctionFlags.Scalar); // Returns the complex conjugate of a complex number
-        ce.RegisterFunction("IMCOS", 1, 1, Adapt(ImCos), FunctionFlags.Scalar); // Returns the cosine of a complex number
-        ce.RegisterFunction("IMCOSH", 1, 1, Adapt(ImCosh), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic cosine of a complex number
-        ce.RegisterFunction("IMCOT", 1, 1, Adapt(ImCot), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the cotangent of a complex number
-        ce.RegisterFunction("IMCSC", 1, 1, Adapt(ImCsc), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the cosecant of a complex number
-        ce.RegisterFunction("IMCSCH", 1, 1, Adapt(ImCsch), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic cosecant of a complex number
-        ce.RegisterFunction("IMDIV", 2, 2, Adapt(ImDiv), FunctionFlags.Scalar); // Returns the quotient of two complex numbers
-        ce.RegisterFunction("IMEXP", 1, 1, Adapt(ImExp), FunctionFlags.Scalar); // Returns the exponential of a complex number
-        ce.RegisterFunction("IMLN", 1, 1, Adapt(ImLn), FunctionFlags.Scalar); // Returns the natural logarithm of a complex number
-        ce.RegisterFunction("IMLOG10", 1, 1, Adapt(ImLog10), FunctionFlags.Scalar); // Returns the base - 10 logarithm of a complex number
-        ce.RegisterFunction("IMLOG2", 1, 1, Adapt(ImLog2), FunctionFlags.Scalar); // Returns the base - 2 logarithm of a complex number
-        ce.RegisterFunction("IMPOWER", 2, 2, Adapt(ImPower), FunctionFlags.Scalar); // Returns a complex number raised to an integer power
-        ce.RegisterFunction("IMPRODUCT", 1, 255, Adapt(ImProduct), FunctionFlags.Scalar); // Returns the product of from 2 to 255 complex numbers
-        ce.RegisterFunction("IMREAL", 1, 1, Adapt(ImReal), FunctionFlags.Scalar); // Returns the real coefficient of a complex number
-        ce.RegisterFunction("IMSEC", 1, 1, Adapt(ImSec), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the secant of a complex number
-        ce.RegisterFunction("IMSECH", 1, 1, Adapt(ImSech), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic secant of a complex number
-        ce.RegisterFunction("IMSIN", 1, 1, Adapt(ImSin), FunctionFlags.Scalar); // Returns the sine of a complex number
-        ce.RegisterFunction("IMSINH", 1, 1, Adapt(ImSinh), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic sine of a complex number
-        ce.RegisterFunction("IMSQRT", 1, 1, Adapt(ImSqrt), FunctionFlags.Scalar); // Returns the square root of a complex number
-        ce.RegisterFunction("IMSUB", 2, 2, Adapt(ImSub), FunctionFlags.Scalar); // Returns the difference between two complex numbers
-        ce.RegisterFunction("IMSUM", 1, 255, Adapt(ImSum), FunctionFlags.Scalar); // Returns the sum of complex numbers
-        ce.RegisterFunction("IMTAN", 1, 1, Adapt(ImTan), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the tangent of a complex number
+        ce.RegisterAddIn("IMAGINARY", 1, 1, Adapt(ImAginary), FunctionFlags.Scalar); // Returns the imaginary coefficient of a complex number
+        ce.RegisterAddIn("IMARGUMENT", 1, 1, Adapt(ImArgument), FunctionFlags.Scalar); // Returns the argument theta, an angle expressed in radians
+        ce.RegisterAddIn("IMCONJUGATE", 1, 1, Adapt(ImConjugate), FunctionFlags.Scalar); // Returns the complex conjugate of a complex number
+        ce.RegisterAddIn("IMCOS", 1, 1, Adapt(ImCos), FunctionFlags.Scalar); // Returns the cosine of a complex number
+        ce.RegisterAddIn("IMCOSH", 1, 1, Adapt(ImCosh), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic cosine of a complex number
+        ce.RegisterAddIn("IMCOT", 1, 1, Adapt(ImCot), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the cotangent of a complex number
+        ce.RegisterAddIn("IMCSC", 1, 1, Adapt(ImCsc), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the cosecant of a complex number
+        ce.RegisterAddIn("IMCSCH", 1, 1, Adapt(ImCsch), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic cosecant of a complex number
+        ce.RegisterAddIn("IMDIV", 2, 2, Adapt(ImDiv), FunctionFlags.Scalar); // Returns the quotient of two complex numbers
+        ce.RegisterAddIn("IMEXP", 1, 1, Adapt(ImExp), FunctionFlags.Scalar); // Returns the exponential of a complex number
+        ce.RegisterAddIn("IMLN", 1, 1, Adapt(ImLn), FunctionFlags.Scalar); // Returns the natural logarithm of a complex number
+        ce.RegisterAddIn("IMLOG10", 1, 1, Adapt(ImLog10), FunctionFlags.Scalar); // Returns the base - 10 logarithm of a complex number
+        ce.RegisterAddIn("IMLOG2", 1, 1, Adapt(ImLog2), FunctionFlags.Scalar); // Returns the base - 2 logarithm of a complex number
+        ce.RegisterAddIn("IMPOWER", 2, 2, Adapt(ImPower), FunctionFlags.Scalar); // Returns a complex number raised to an integer power
+        ce.RegisterVariadicAddIn("IMPRODUCT", 1, 255, Adapt(ImProduct), FunctionFlags.Scalar); // Returns the product of from 2 to 255 complex numbers
+        ce.RegisterAddIn("IMREAL", 1, 1, Adapt(ImReal), FunctionFlags.Scalar); // Returns the real coefficient of a complex number
+        ce.RegisterAddIn("IMSEC", 1, 1, Adapt(ImSec), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the secant of a complex number
+        ce.RegisterAddIn("IMSECH", 1, 1, Adapt(ImSech), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic secant of a complex number
+        ce.RegisterAddIn("IMSIN", 1, 1, Adapt(ImSin), FunctionFlags.Scalar); // Returns the sine of a complex number
+        ce.RegisterAddIn("IMSINH", 1, 1, Adapt(ImSinh), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic sine of a complex number
+        ce.RegisterAddIn("IMSQRT", 1, 1, Adapt(ImSqrt), FunctionFlags.Scalar); // Returns the square root of a complex number
+        ce.RegisterAddIn("IMSUB", 2, 2, Adapt(ImSub), FunctionFlags.Scalar); // Returns the difference between two complex numbers
+        ce.RegisterVariadicAddIn("IMSUM", 1, 255, Adapt(ImSum), FunctionFlags.Scalar); // Returns the sum of complex numbers
+        ce.RegisterAddIn("IMTAN", 1, 1, Adapt(ImTan), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the tangent of a complex number
         ce.RegisterStrictNumeric("OCT2BIN", 1, 2, AdaptLastOptionalLastFirst(Oct2Bin), [AsPlaces(1), AsText(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("OCT2DEC", 1, 1, Adapt(Oct2Dec), [AsText(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("OCT2HEX", 1, 2, AdaptLastOptionalLastFirst(Oct2Hex), [AsPlaces(1), AsText(0)], FunctionFlags.Scalar);
