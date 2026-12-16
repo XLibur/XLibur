@@ -916,12 +916,22 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             var range = formula.Range;
             var leftTopCorner = range.FirstPoint;
             var masterCell = sheet.Cell(leftTopCorner.Row, leftTopCorner.Column);
-            var array = EvaluateArrayFormula(formula.GetAst(this, leftTopCorner), masterCell, recalculateSheetId, demandDriven,
-                isDynamic: false, range.Height == 1 && range.Width == 1 ? ArrayReduction.TopLeft : ArrayReduction.None);
+            var ast = formula.GetAst(this, leftTopCorner);
+            var ctx = new CalcContext(this, _culture, masterCell)
+            {
+                IsArrayCalculation = true,
+                Reduction = ArrayReduction.Element,
+                ArrayFormulaRange = range,
+                IsEvaluatedWhole = range.Height > 1 || range.Width > 1,
+                RecalculateSheetId = recalculateSheetId,
+                DemandDriven = demandDriven,
+            };
 
             // The array from formula can be smaller or larger than the
             // range of cells it should fit into. Broadcast it to the size.
-            var result = array.Broadcast(range.Height, range.Width);
+            var result = EvaluateArrayFormula(ast, ctx).Broadcast(range.Height, range.Width);
+            if (ctx.KeepsReferencePerCell)
+                result = EvaluateForEachCell(ast, ctx, range);
 
             // Copy value to the value slice
             for (var rowIdx = 0; rowIdx < result.Height; ++rowIdx)
@@ -1066,22 +1076,35 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         return ToCellContentValue(result, ctx);
     }
 
-    private Array EvaluateArrayFormula(Formula formula, XLCell masterCell, uint? recalculateSheetId, bool demandDriven,
-        bool isDynamic, ArrayReduction reduction)
+    private Array EvaluateArrayFormula(Formula formula, CalcContext ctx)
     {
-        var ctx = new CalcContext(this, _culture, masterCell)
-        {
-            IsArrayCalculation = true,
-            IsDynamicArrayCalculation = isDynamic,
-            Reduction = reduction,
-            RecalculateSheetId = recalculateSheetId,
-            DemandDriven = demandDriven,
-        };
         var result = EvaluateFormula(formula, ctx);
         if (result.TryPickSingleOrMultiValue(out var single, out var multi, ctx))
             return new ScalarArray(single, 1, 1);
 
         return multi!;
+    }
+
+    /// <summary>
+    /// The values of an array formula over several cells that keeps a reference for each cell
+    /// (<see cref="CalcContext.KeepsReferencePerCell"/>). Excel evaluates it once for each cell, as
+    /// it does an array formula in one cell, and the cell shows the element at its own position of
+    /// what that gives.
+    /// </summary>
+    private ConstArray EvaluateForEachCell(Formula formula, CalcContext ctx, Area range)
+    {
+        ctx.IsEvaluatedWhole = false;
+        var values = new ScalarValue[range.Height, range.Width];
+        for (var row = 0; row < range.Height; ++row)
+        {
+            for (var column = 0; column < range.Width; ++column)
+            {
+                ctx.ElementPosition = (row, column);
+                values[row, column] = EvaluateArrayFormula(formula, ctx).Broadcast(range.Height, range.Width)[row, column];
+            }
+        }
+
+        return new ConstArray(values);
     }
 
     /// <summary>
@@ -1104,8 +1127,13 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         var formulaSlice = cells.FormulaSlice;
 
         var masterCell = sheet.Cell(anchor.Row, anchor.Column);
-        var array = EvaluateArrayFormula(formula.GetAst(this, anchor), masterCell, recalculateSheetId, demandDriven,
-            isDynamic: true, ArrayReduction.None);
+        var array = EvaluateArrayFormula(formula.GetAst(this, anchor), new CalcContext(this, _culture, masterCell)
+        {
+            IsArrayCalculation = true,
+            IsDynamicArrayCalculation = true,
+            RecalculateSheetId = recalculateSheetId,
+            DemandDriven = demandDriven,
+        });
         if (demandDriven)
         {
             // A reference (or an array wrapping one) reads its cells lazily, and a read can calculate a dirty precedent that

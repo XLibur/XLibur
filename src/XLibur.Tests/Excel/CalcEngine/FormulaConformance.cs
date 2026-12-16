@@ -22,13 +22,17 @@ public static class FormulaConformance
     private const string Date1904Directive = "# date1904: true";
     private const string FormulaCell = "K1";
 
-    internal static readonly string[] Types = ["number", "text", "bool", "error", "empty", "rejected"];
+    private const string Grid = "grid";
+
+    internal static readonly string[] Types = ["number", "text", "bool", "error", "empty", "rejected", Grid];
 
     /// <summary>
     /// A formula and what Excel computed for it. The value is stored the way the recorder writes it:
     /// a round-trip number, text with <c>\\ \t \n \r</c> escaped, <c>TRUE</c>/<c>FALSE</c>, or an
     /// error code. <paramref name="Date1904"/> is the date system of the workbook the case was
-    /// recorded in, and is evaluated in.
+    /// recorded in, and is evaluated in. A formula written <c>K1:L3{=...}</c> is an array formula over
+    /// that range, and its value is every cell of the range, each as <c>type:value</c>, the cells of a
+    /// row joined by <c>|</c> and the rows by <c>||</c>.
     /// </summary>
     public sealed record Case(
         string Function, string Family, string Setup, string Formula,
@@ -179,6 +183,9 @@ public static class FormulaConformance
         if (excel.Type != actual.Type)
             return false;
 
+        if (excel.Type == Grid)
+            return GridMatches(excel.Value, actual.Value, tolerance);
+
         if (excel.Type != "number")
             return string.Equals(excel.Value, actual.Value, StringComparison.Ordinal);
 
@@ -190,6 +197,38 @@ public static class FormulaConformance
         return Math.Abs(e - a) <= Math.Max(tolerance * Math.Max(Math.Abs(e), Math.Abs(a)), 1e-300);
     }
 
+    private static bool GridMatches(string excel, string actual, double tolerance)
+    {
+        var excelRows = excel.Split("||");
+        var actualRows = actual.Split("||");
+        if (excelRows.Length != actualRows.Length)
+            return false;
+
+        for (var row = 0; row < excelRows.Length; ++row)
+        {
+            var excelCells = excelRows[row].Split('|');
+            var actualCells = actualRows[row].Split('|');
+            if (excelCells.Length != actualCells.Length)
+                return false;
+
+            for (var i = 0; i < excelCells.Length; ++i)
+            {
+                if (!Matches(ParseAnswer(excelCells[i]), ParseAnswer(actualCells[i]), tolerance))
+                    return false;
+            }
+        }
+
+        return true;
+    }
+
+    private static Answer ParseAnswer(string recorded)
+    {
+        var split = recorded.IndexOf(':', StringComparison.Ordinal);
+        return split < 0
+            ? new Answer(recorded, string.Empty)
+            : new Answer(recorded[..split], recorded[(split + 1)..]);
+    }
+
     internal static Answer Stored(Case c) => new(c.ExcelType, c.ExcelValue);
 
     /// <summary>
@@ -199,12 +238,8 @@ public static class FormulaConformance
     /// </summary>
     public static bool IsRecordedAnswer(string recorded, Answer actual)
     {
-        var split = recorded.IndexOf(':', StringComparison.Ordinal);
-        var known = split < 0
-            ? new Answer(recorded, string.Empty)
-            : new Answer(recorded[..split], recorded[(split + 1)..]);
-
-        if (known.Type == "number" && actual.Type == "number")
+        var known = ParseAnswer(recorded);
+        if (known.Type == actual.Type && known.Type is "number" or Grid)
             return Matches(known, actual);
 
         return known.Type == actual.Type && string.Equals(known.Value, actual.Value, StringComparison.Ordinal);
@@ -212,8 +247,9 @@ public static class FormulaConformance
 
     /// <summary>
     /// Evaluates a case in XLibur through the public API: the setup cells, the formula in
-    /// <c>K1</c> (an array formula over <c>K1</c> when it is written <c>{=...}</c>), then the
-    /// cell's value. A formula the parser refuses, at either step, is
+    /// <c>K1</c> (an array formula over <c>K1</c> when it is written <c>{=...}</c>, and over a range
+    /// when it is written <c>K1:L3{=...}</c>), then the cell's value, or the value of every cell of
+    /// the range. A formula the parser refuses, at either step, is
     /// <c>rejected</c>, the counterpart of Excel refusing the entry. Any other exception is
     /// <c>throws</c>.
     /// </summary>
@@ -227,12 +263,16 @@ public static class FormulaConformance
 
         try
         {
-            if (c.Formula.StartsWith("{=", StringComparison.Ordinal) && c.Formula.EndsWith('}'))
-                ws.Range(FormulaCell).FormulaArrayA1 = c.Formula[1..^1];
-            else
+            var brace = c.Formula.StartsWith('=') ? -1 : c.Formula.IndexOf("{=", StringComparison.Ordinal);
+            if (brace < 0 || !c.Formula.EndsWith('}'))
+            {
                 cell.FormulaA1 = c.Formula;
+                return Encode(cell.Value);
+            }
 
-            return Encode(cell.Value);
+            var range = ws.Range(brace == 0 ? FormulaCell : c.Formula[..brace]);
+            range.FormulaArrayA1 = c.Formula[(brace + 1)..^1];
+            return brace == 0 ? Encode(cell.Value) : EncodeGrid(range);
         }
         catch (ExpressionParseException)
         {
@@ -242,6 +282,12 @@ public static class FormulaConformance
         {
             return new Answer("throws", ex.GetType().Name);
         }
+    }
+
+    private static Answer EncodeGrid(IXLRange range)
+    {
+        var rows = range.Rows().Select(row => string.Join('|', row.Cells().Select(x => Encode(x.Value).ToString())));
+        return new Answer(Grid, string.Join("||", rows));
     }
 
     internal static Answer Encode(XLCellValue value) => value.Type switch

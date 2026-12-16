@@ -55,7 +55,7 @@ internal static class Lookup
     private static AnyValue Column(CalcContext ctx, Span<AnyValue> p)
     {
         if (p.Length == 0)
-            return ctx.FormulaSheetPoint.Column;
+            return FormulaLines(ctx, columns: true);
 
         if (!p[0].TryPickArea(out var area, out var error))
             return error;
@@ -69,6 +69,23 @@ internal static class Lookup
         var array = new ScalarValue[1, span];
         for (var col = firstColumn; col <= lastColumn; col++)
             array[0, col - firstColumn] = col;
+
+        return new ConstArray(array);
+    }
+
+    /// <summary>
+    /// <c>ROW()</c> or <c>COLUMN()</c>: a number, or for an array formula over several cells an
+    /// array of them, a column of rows or a row of columns.
+    /// </summary>
+    private static AnyValue FormulaLines(CalcContext ctx, bool columns)
+    {
+        var (first, count) = ctx.FormulaLines(columns);
+        if (count == 1)
+            return first;
+
+        var array = columns ? new ScalarValue[1, count] : new ScalarValue[count, 1];
+        for (var i = 0; i < count; ++i)
+            array[columns ? 0 : i, columns ? i : 0] = first + i;
 
         return new ConstArray(array);
     }
@@ -394,7 +411,7 @@ internal static class Lookup
     private static AnyValue Row(CalcContext ctx, Span<AnyValue> p)
     {
         if (p.Length == 0)
-            return ctx.FormulaSheetPoint.Row;
+            return FormulaLines(ctx, columns: false);
 
         if (!p[0].TryPickArea(out var area, out var error))
             return error;

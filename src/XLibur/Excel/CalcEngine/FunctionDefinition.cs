@@ -77,6 +77,9 @@ internal sealed class FunctionDefinition
     /// </summary>
     internal CallResult ResultContext { get; set; }
 
+    /// <summary>See <see cref="ArgumentContexts.KeepsReferencePerCell"/>.</summary>
+    internal bool KeepsReferencePerCell { get; set; }
+
     internal ParameterContext ArgumentContextOf(int paramIndex)
     {
         var contexts = ParameterContexts;
@@ -313,15 +316,13 @@ internal sealed class FunctionDefinition
     {
         var itemResult = CallElement(ctx, args, itemArgs, row, column);
 
-        if (_flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.IsDynamicArrayCalculation
+        if (_flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && (ctx.IsDynamicArrayCalculation || ctx.IsEvaluatedWhole)
             && TakesReferenceWhole(args) && !itemResult.TryPickError(out _))
             return XLError.IncompatibleValue;
 
         // Excel keeps only the top-left value of each element's result: FILTERXML lifted over two
         // documents gives the first node of each, and INDEX lifted over two rows the first cell
-        // of each. An array formula over several cells does more in Excel, which XLibur does not:
-        // unless the array is written N(IF(1,...)), each cell of the formula gets the result for
-        // one element, through every function around the call (#1222).
+        // of each.
         if (itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx))
             return scalarResult;
 

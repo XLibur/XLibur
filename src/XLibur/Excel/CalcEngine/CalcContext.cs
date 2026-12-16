@@ -273,6 +273,96 @@ internal sealed class CalcContext : IStructuredReferenceScope
     }
 
     /// <summary>
+    /// The range of the array formula being calculated, on the sheet of the formula. An array formula
+    /// that is not dynamic has one.
+    /// </summary>
+    internal Area? ArrayFormulaRange { get; init; }
+
+    /// <summary>
+    /// The cell an array formula is evaluated for with <see cref="ArrayReduction.Element"/>, as its
+    /// row and column in the range of the formula, from 0.
+    /// </summary>
+    internal (int Row, int Column) ElementPosition { get; set; }
+
+    /// <summary>
+    /// Whether an array formula over several cells is evaluated once for all its cells. It reduces
+    /// nothing then, and notes where it would (<see cref="ReducedArray"/>), which finds whether it
+    /// has to be evaluated for each cell instead (<see cref="KeepsReferencePerCell"/>).
+    /// </summary>
+    internal bool IsEvaluatedWhole { get; set; }
+
+    /// <summary>
+    /// Whether the place being evaluated takes a reference: an argument for a parameter that does, or
+    /// an operand of an operator of references. <see cref="CalculationVisitor"/> owns it.
+    /// </summary>
+    internal bool TakesReference { get; set; }
+
+    /// <summary>
+    /// Whether an array, or a range of more than one cell, was reduced to one element since this was
+    /// last set to false. <see cref="CalculationVisitor"/> reads it around the arguments of a call.
+    /// An array of one element counts: <c>{=SUM(INDEX(A1:A3,{2}),VLOOKUP({2;3},A1:B3,2,0))}</c> over
+    /// K1:K3 is evaluated for each cell, and with <c>INDEX(A1:A3,2)</c> it is not.
+    /// </summary>
+    internal bool ReducedArray { get; set; }
+
+    /// <summary>
+    /// Whether the formula has a call that can return a reference, with an array reduced in its
+    /// arguments, in a place that takes a reference. Excel evaluates an array formula over several
+    /// cells that has one for each cell, as it keeps no array of references there:
+    /// <c>{=SUM(INDEX(A1:B3,{1;2},0))}</c> over K1:K3 adds row 1 for K1 and row 2 for K2.
+    /// </summary>
+    internal bool KeepsReferencePerCell { get; set; }
+
+    /// <summary>
+    /// The element of an array at <see cref="ElementPosition"/>, as the cell of an array formula
+    /// shows it: an array of one row or one column gives each row or column the same, and a cell
+    /// outside the array is <c>#N/A</c>. An element of an array of references is the reference. A
+    /// formula that <see cref="IsEvaluatedWhole"/> keeps the array.
+    /// </summary>
+    internal AnyValue ElementOf(Array array)
+    {
+        ReducedArray = true;
+        return IsEvaluatedWhole
+            ? array
+            : ArrayOfReferences.GetBroadcastElement(array, ElementPosition.Row, ElementPosition.Column);
+    }
+
+    /// <summary>
+    /// The cell of an area at <see cref="ElementPosition"/>, as <see cref="ElementOf(Array)"/> gives
+    /// the element of an array.
+    /// </summary>
+    internal AnyValue ElementOf(XLRangeAddress area)
+    {
+        var first = area.FirstAddress;
+        var height = area.LastAddress.RowNumber - first.RowNumber + 1;
+        var width = area.LastAddress.ColumnNumber - first.ColumnNumber + 1;
+        var row = height == 1 ? 0 : ElementPosition.Row;
+        var column = width == 1 ? 0 : ElementPosition.Column;
+        if (row >= height || column >= width)
+            return XLError.NoValueAvailable;
+
+        var cell = new Point(first.RowNumber + row, first.ColumnNumber + column);
+        return new Reference(XLRangeAddress.FromSheetRange(area.Sheet, new Area(cell, cell)));
+    }
+
+    /// <summary>
+    /// The rows of the sheet <c>ROW()</c> gives, or with <paramref name="columns"/> the columns
+    /// <c>COLUMN()</c> gives: the one of the cell of the formula, and for an array formula over
+    /// several cells those of its range. Evaluated for one of its cells, such a formula gives the
+    /// ones up to that cell, as Excel does: over K1:K3,
+    /// <c>{=SUM(SUM(INDEX(A1:A3,{1;2;3}))+ROW())}</c> is 2, 7 and 15.
+    /// </summary>
+    internal (int First, int Count) FormulaLines(bool columns)
+    {
+        if (ArrayFormulaRange is not { } range)
+            return (columns ? FormulaSheetPoint.Column : FormulaSheetPoint.Row, 1);
+
+        var position = columns ? ElementPosition.Column : ElementPosition.Row;
+        var count = columns ? range.Width : range.Height;
+        return (columns ? range.LeftColumn : range.TopRow, IsEvaluatedWhole ? count : position + 1);
+    }
+
+    /// <summary>
     /// The names the <c>LET</c> calls around the node being evaluated have bound, or <c>null</c>
     /// outside any. <see cref="CalculationVisitor"/> owns it. A defined name and another cell are
     /// evaluated in contexts of their own, so a <c>LET</c> name never reaches their formulas.

@@ -45,6 +45,8 @@ public class FormulaConformanceTests
     [Arguments("error:#NUM!", "error", "#NUM!", true)]
     [Arguments("error:#NUM!", "error", "#VALUE!", false)]
     [Arguments("rejected:", "error", "#NAME?", false)]
+    [Arguments("grid:number:10.469848430762868||error:#N/A", "grid", "number:10.469848430762866||error:#N/A", true)]
+    [Arguments("grid:number:1||error:#N/A", "grid", "number:1||error:#VALUE!", false)]
     public async Task A_recorded_xlibur_answer_tolerates_only_last_digit_noise(string recorded, string type, string value, bool expected)
     {
         await Assert.That(IsRecordedAnswer(recorded, new Answer(type, value))).IsEqualTo(expected);
@@ -99,6 +101,22 @@ public class FormulaConformanceTests
     }
 
     [Test]
+    public async Task A_formula_with_a_range_before_its_braces_gives_every_cell_of_the_range()
+    {
+        var c = new Case("FORMULAARRAY", "array", "A1=1;A2=2", "K1:L2{=A1:A2*{1,10}}", "", "grid", "", "FORMULAARRAY#x");
+
+        await Assert.That(Evaluate(c)).IsEqualTo(new Answer("grid", "number:1|number:10||number:2|number:20"));
+    }
+
+    [Test]
+    public async Task Braces_inside_a_normal_formula_do_not_make_it_an_array_formula()
+    {
+        var c = new Case("SUM", "math", "", "=SUM({1,2})&\"{=}\"", "", "text", "", "SUM#x");
+
+        await Assert.That(Evaluate(c)).IsEqualTo(new Answer("text", "3{=}"));
+    }
+
+    [Test]
     [Arguments("number", "0.3", "number", "0.30000000000000004", true)]
     [Arguments("number", "1", "number", "1.0000000001", false)]
     [Arguments("number", "1E-310", "number", "0", true)]
@@ -114,6 +132,12 @@ public class FormulaConformanceTests
     [Arguments("rejected", "", "number", "0", false)]
     [Arguments("rejected", "", "text", "", false)]
     [Arguments("error", "#N/A", "rejected", "", false)]
+    [Arguments("grid", "number:0.3|text:a||error:#N/A|empty:", "grid", "number:0.30000000000000004|text:a||error:#N/A|empty:", true)]
+    [Arguments("grid", "number:1|number:2", "grid", "number:1|number:3", false)]
+    [Arguments("grid", "number:1|number:2", "grid", "number:1|text:2", false)]
+    [Arguments("grid", "number:1|number:2", "grid", "number:1||number:2", false)]
+    [Arguments("grid", "number:1||number:2", "grid", "number:1|number:1||number:2|number:2", false)]
+    [Arguments("grid", "number:1", "number", "1", false)]
     public async Task Comparison_rules(string eType, string eValue, string aType, string aValue, bool expected)
     {
         await Assert.That(Matches(new Answer(eType, eValue), new Answer(aType, aValue))).IsEqualTo(expected);
