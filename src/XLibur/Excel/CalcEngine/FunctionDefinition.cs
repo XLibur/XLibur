@@ -130,35 +130,23 @@ internal sealed class FunctionDefinition
     }
 
     /// <summary>
-    /// Normalize arguments. Single params are broadcast to the total array size,
-    /// multi params are converted from scalars other than an error to 1x1 arrays and references are kept.
+    /// Normalize arguments. Single params are broadcast to the total array size, multi params are kept.
     /// </summary>
     private void NormalizeArguments(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            ref var arg = ref args[i];
-            var isSingleParam = IsParameterSingleValue(i);
-
-            // A reference stays one, so that INDEX(A1:B2,0,1) returns the range A1:A2.
-            if (!isSingleParam && arg.IsReference)
+            // A multi param keeps a reference, so that INDEX(A1:B2,0,1) returns the range A1:A2. It
+            // keeps a single value too, as in a legacy formula, instead of making it the 1x1 array
+            // of 18.17.2.4: {=MATCH(5,5,0)} is #N/A while {=MATCH(5,{5},0)} is 1, and
+            // {=INDEX(NA(),2)} is #N/A while {=INDEX({#N/A},2)} is #REF!.
+            if (!IsParameterSingleValue(i))
                 continue;
 
-            var argIsSingle = arg.TryPickSingleOrMultiValue(out var single, out var multi, ctx);
-            if (isSingleParam)
-            {
-                arg = argIsSingle
-                    ? new ScalarArray(single, totalColumns, totalRows)
-                    : multi!.Broadcast(totalRows, totalColumns);
-            }
-            else if (argIsSingle && !single.IsError)
-            {
-                // 18.17.2.4 When a function expects a multi-valued argument but a single-valued
-                // expression is passed, that single-valued argument is treated as a 1x1 array.
-                // Excel passes an error on as it is, as in a legacy formula: {=INDEX(NA(),2)}
-                // and {=ROWS(NA())} are #N/A, while {=INDEX({#N/A},2)} is #REF!.
-                arg = new ScalarArray(single, 1, 1);
-            }
+            ref var arg = ref args[i];
+            arg = arg.TryPickSingleOrMultiValue(out var single, out var multi, ctx)
+                ? new ScalarArray(single, totalColumns, totalRows)
+                : multi!.Broadcast(totalRows, totalColumns);
         }
     }
 
