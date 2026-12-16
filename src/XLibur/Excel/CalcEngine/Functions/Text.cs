@@ -1240,28 +1240,25 @@ internal static class Text
     private static TimeSpan ToWholeSeconds(double days)
         => TimeSpan.FromTicks(checked((long)Math.Round(days * DateAndTime.SecondsPerDay) * TimeSpan.TicksPerSecond));
 
-    private static readonly CalcEngineFunction JoinTextsOfArguments = Adapt(JoinTexts);
-
     /// <summary>
     /// <c>TEXTJOIN(delimiter, ignore_empty, text1, …)</c>. A missing <c>ignore_empty</c> is TRUE, where
     /// a blank one, such as an empty cell, is FALSE: <c>TEXTJOIN(",",,A1:A3)</c> skips an empty A2.
     /// </summary>
     private static AnyValue TextJoin(CalcContext ctx, Span<AnyValue> args)
     {
-        if (args[1].IsMissing)
-            args[1] = true;
+        if (!ToText(args[0], ctx).TryPickT0(out var delimiter, out var error))
+            return error;
 
-        return JoinTextsOfArguments(ctx, args);
-    }
+        var ignoreEmpty = true;
+        if (!args[1].IsMissing && !CoerceToLogical(args[1], ctx).TryPickT0(out ignoreEmpty, out error))
+            return error;
 
-    private static ScalarValue JoinTexts(CalcContext ctx, string delimiter, bool ignoreEmpty, List<AnyValue> texts)
-    {
         var first = true;
         var sb = new StringBuilder();
-        foreach (var textValue in texts)
+        foreach (var textValue in args[2..])
         {
             var result = TextJoinAppend(ctx, delimiter, ignoreEmpty, textValue, sb, ref first);
-            if (result.TryPickError(out var error))
+            if (result.TryPickError(out error))
                 return error;
         }
 
