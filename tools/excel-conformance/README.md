@@ -146,6 +146,13 @@ So `{=SUM(INDEX(A1:A3,{1;2;3}))}` over `K1:K3` gives 1, 2 and 3, and `{=SUM(ABS(
 gives 6 in each cell. `{=SUM(VLOOKUP({2;3},A1:B3,2,0))}` gives 50 in each cell, because `VLOOKUP` returns no
 reference. Next to a call that keeps a reference, its constant is reduced for each cell too.
 
+A formula with one of the nine IS functions lifted over an array or a range of more than one cell is
+evaluated for each cell too, wherever the call is (#1414). A cell outside that array reads `#N/A`:
+`{=ISNA(A3:A4)}` over `K1:K3` is TRUE, FALSE and TRUE, and `{=ISNA(A3:A4)+SUM(ROW())}` is 2, 3 and 7. An IS
+function over a single value does not: `{=SUM(ROW())+ISNA(5)}` is 6 in each cell. In the evaluation for a
+cell, an `Operand` call such as `IFERROR` is evaluated for the element at the cell alone, so
+`{=ISERROR(IFERROR(A2:A3,0))}` is FALSE in `K3`, and `{=IFERROR(ISNA(A3:A4),{5;6;7})}` is 7 there.
+
 Some rules hold in every array formula (#1405, #1406):
 
 - A call lifted over an array of one element gives an array of one element, not a value, so `SUM` skips
@@ -163,6 +170,10 @@ Some rules hold in every array formula (#1405, #1406):
   `{=N(SORT(INDIRECT({"B2";"A1"})))}` and `=SORT(INDIRECT({"B2";"A1"}))` are 1.
 - A `LET` at the root of the formula reduces its array as a `Constant` call does:
   `{=LET(x,SORT(INDIRECT({"B2";"A1"})),x)}` is `#VALUE!`, and the normal formula is 1 (#1412).
+- Inside a `LET`, in its values and its result, and in the arguments of a `LAMBDA` call, the constant of
+  `INDIRECT` or `OFFSET` is reduced wherever the formula reduces one, as Excel writes
+  `=SUMPRODUCT(LET(x,INDIRECT(@{"A1";"B2"}),IFERROR(@x,0)))`: `{=SUMPRODUCT(LET(x,INDIRECT({"A1";"B2"}),IFERROR(x,0)))}`
+  is 1, and over `K1:K2` it is 1 and 20 (#1415).
 - `TAKE` and `DROP` lifted over an array where they are given a reference give the range of each element,
   as `OFFSET` and `INDIRECT` do: `INDEX(TAKE(A1:B3,N(IF(1,{1;2}))),2,1)` is A1:B2, whose `ROWS` is 2 and
   whose `TYPE` is 64 in an array formula (#1409). Where the formula reduces that array, the range is
