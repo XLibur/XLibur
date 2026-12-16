@@ -9,7 +9,7 @@ namespace XLibur.Excel.CalcEngine.Exceptions;
 /// <remarks>
 /// <para>
 /// Thrown by <see cref="XLFunctionLibrary.TryInvoke"/> for the functions whose result depends on
-/// where they are — <c>ROW</c>, <c>COLUMN</c>, <c>OFFSET</c>, <c>INDIRECT</c> and the like. There
+/// where they are — <c>ROW</c>, <c>COLUMN</c>, <c>INDIRECT</c> and the like. There
 /// is no answer to give outside a grid, and returning one would be misleading, so these belong in
 /// a real cell formula.
 /// </para>

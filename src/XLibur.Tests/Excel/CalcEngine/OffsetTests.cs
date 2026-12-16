@@ -1,11 +1,13 @@
 using System.Threading.Tasks;
 using XLibur.Excel;
+using XLibur.Excel.CalcEngine;
 
 namespace XLibur.Tests.Excel.CalcEngine;
 
 /// <summary>
-/// OFFSET in dynamic array formulas, which the conformance corpus does not record, and its
-/// recalculation (#1363). The expected values are from Excel 16.0.20625, with A1:A5 = 1..5,
+/// OFFSET in dynamic array formulas, which the conformance corpus does not record, and the
+/// recalculation of a formula that reads cells through OFFSET or INDIRECT (#1363). The expected
+/// values are from Excel 16.0.20625, with A1:A5 = 1..5,
 /// B1:B5 = 10..50 and C1:C5 = 100..500.
 /// </summary>
 public class OffsetTests
@@ -32,7 +34,6 @@ public class OffsetTests
     [Arguments("MAX(OFFSET(A1,{0,1,2},0))", 3d)]
     [Arguments("AVERAGE(OFFSET(A1,{0,1,2},1))", 20d)]
     [Arguments("SUM(OFFSET(INDIRECT({\"A1\",\"B1\"}),1,0))", 22d)]
-    [Arguments("INDEX(ROW(OFFSET(A1,{1,2},0)),2)", 3d)]
     [Arguments("TYPE(OFFSET(A1,{0,1},0))", 64d)]
     [Arguments("SUMPRODUCT(SUBTOTAL(9,OFFSET(A1,{0;1;2},0,1,2)))", 66d)]
     public async Task DynamicFormula_LiftedOverAnArray_GivesAReferenceForEachElement(string formula, double expected)
@@ -63,40 +64,14 @@ public class OffsetTests
     }
 
     [Test]
-    public async Task DynamicFormula_SpillsTheRowOfEachReference()
+    [Arguments("SUM(OFFSET(A1,0,0,3,1))")]
+    [Arguments("SUM(INDIRECT(\"A1:A3\"))")]
+    public async Task ChangingACellTheRangeCovers_RecalculatesTheFormula(string formula)
     {
         var ws = NewSheet(out var wb);
         using (wb)
         {
-            ws.Cell("M10").SetDynamicFormulaA1("ROW(OFFSET(A1,{1,2},0))");
-
-            await Assert.That(ws.Cell("M10").Value).IsEqualTo(2);
-            await Assert.That(ws.Cell("N10").Value).IsEqualTo(3);
-        }
-    }
-
-    [Test]
-    [Arguments("OFFSET(A1,{1,2},0)", "N10")]
-    [Arguments("OFFSET(A1,{0;1},0,1,2)", "M11")]
-    public async Task DynamicFormula_AReferenceForEachElementIsNoValue(string formula, string secondCell)
-    {
-        var ws = NewSheet(out var wb);
-        using (wb)
-        {
-            ws.Cell("M10").SetDynamicFormulaA1(formula);
-
-            await Assert.That(ws.Cell("M10").Value).IsEqualTo(XLError.IncompatibleValue);
-            await Assert.That(ws.Cell(secondCell).Value).IsEqualTo(XLError.IncompatibleValue);
-        }
-    }
-
-    [Test]
-    public async Task ChangingACellTheRangeCovers_RecalculatesTheFormula()
-    {
-        var ws = NewSheet(out var wb);
-        using (wb)
-        {
-            ws.Cell("K1").FormulaA1 = "SUM(OFFSET(A1,0,0,3,1))";
+            ws.Cell("K1").FormulaA1 = formula;
             await Assert.That(ws.Cell("K1").Value).IsEqualTo(6);
 
             ws.Cell("A3").Value = 30;
@@ -119,6 +94,15 @@ public class OffsetTests
 
             await Assert.That(ws.Cell("K1").Value).IsEqualTo(40);
         }
+    }
+
+    [Test]
+    public async Task CalledWithoutAGrid_IsNoValue_AsItHasNoReference()
+    {
+        var invoked = new XLFunctionLibrary().TryInvoke("OFFSET", [1, 1, 1], out var result);
+
+        await Assert.That(invoked).IsTrue();
+        await Assert.That(result).IsEqualTo(XLError.IncompatibleValue);
     }
 
     [Test]

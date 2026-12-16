@@ -243,8 +243,6 @@ internal sealed class DependenciesVisitor : IFormulaVisitor<DependenciesContext,
     {
         // According to grammar, ref functions are: CHOOSE, IF, INDEX, INDIRECT, OFFSET
         // Only these functions are allowed to return references, per grammar.
-        // However, OFFSET and INDIRECT are volatile functions that always have to be
-        // recalculated (=are always marked dirty).
         if (XLHelper.FunctionComparer.Equals(name, "IF"))
             return ApplyIf(context, arguments);
 
@@ -254,9 +252,12 @@ internal sealed class DependenciesVisitor : IFormulaVisitor<DependenciesContext,
         if (XLHelper.FunctionComparer.Equals(name, "CHOOSE"))
             return ApplyChoose(context, arguments);
 
-        // INDIRECT references are dynamic — can't determine at parse time. The Volatile flag
-        // ensures recalculation. Accept args for their dependencies. All other functions can have
-        // references as arguments, but not as an output value.
+        // The cells INDIRECT and OFFSET read are known only when they run, so the formula is taken to
+        // read every cell, and any edit marks it dirty, as Excel recalculates a volatile function.
+        if (XLHelper.FunctionComparer.Equals(name, "INDIRECT") || XLHelper.FunctionComparer.Equals(name, "OFFSET"))
+            context.Dependencies.MarkPrecedentsUnknown();
+
+        // All other functions can have references as arguments, but not as an output value.
         for (var i = 0; i < arguments.Count; ++i)
             AddAreasIfReference(context, arguments.Evaluate(i));
 
