@@ -407,13 +407,13 @@ public class ArithmeticOperatorsTests
 
     /// <summary>
     /// The three places that keep array semantics: a dynamic-array formula, an expression with no
-    /// cell to intersect against, and a function's argument.
+    /// cell to intersect against, and an argument that takes an array.
     /// </summary>
     /// <remarks>
     /// D38. The middle one is forced — implicit intersection needs a row and a column, and
-    /// <c>Evaluate(expression)</c> supplies neither. The last one is narrower than Excel, which
-    /// intersects inside <c>SUM</c> too and would answer <c>5</c> to the third case; closing that
-    /// gap needs a per-parameter array/range classification XLibur does not have. See spec 53.
+    /// <c>Evaluate(expression)</c> supplies neither. The last one is Excel's: it intersects inside
+    /// <c>SUM</c>, which it stores as <c>=SUM(@B1:B3+0)</c>, and not inside <c>SUMPRODUCT</c>
+    /// (#1232).
     /// </remarks>
     [Test]
     public async Task ImplicitIntersection_DoesNotApplyWithoutAScalarContext()
@@ -428,8 +428,9 @@ public class ArithmeticOperatorsTests
         // No formula address: nothing to intersect against, so the array survives and reduces.
         await Assert.That(ws.Evaluate("A1+B1:B3")).IsEqualTo(142.0);
 
-        // Inside a function argument the enclosing function supplies the context.
-        await Assert.That(ws.Evaluate("SUM(B1:B3+0)", "C3")).IsEqualTo(112.0);
+        // The parameter supplies the context: SUMPRODUCT takes an array, SUM does not.
+        await Assert.That(ws.Evaluate("SUMPRODUCT(B1:B3+0)", "C3")).IsEqualTo(112.0);
+        await Assert.That(ws.Evaluate("SUM(B1:B3+0)", "C3")).IsEqualTo(5.0);
 
         // A dynamic-array formula spills, and each element keeps its own operand.
         ws.Cell("D3").SetDynamicFormulaA1("A1+B1:B3");

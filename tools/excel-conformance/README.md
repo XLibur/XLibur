@@ -65,6 +65,40 @@ Case ids are positional, so the script refuses to overwrite an existing file. `-
 answers. To add a function, add it to the signature table, move the existing family file aside, and put the
 new cases in a new file. Then run the recorder on that file.
 
+## Implicit intersection
+
+`Record-ImplicitIntersection.ps1` records where Excel 16 implicitly intersects a range inside a normal
+formula (#1232). A formula entered with `Range.Formula` has the semantics of Excel 2016, and
+`Range.Formula2` then shows an `@` at each place Excel intersects. The script records two files in
+`src/XLibur.Tests/Resource/Other/ImplicitIntersection/`, in place:
+
+- `grid.tsv` holds formulas, each with the cell it is in, because the result depends on the cell. The
+  recorded columns are the formula with the `@` Excel added, its value and its type. To add a case, add a
+  row with the cell and the formula.
+- `argument-contexts.tsv` holds a row for each function, with its minimum and maximum argument counts. To
+  add a function, add a row with its name and argument counts. Each recorded column but the last has one
+  character for each argument: `@` where Excel writes an `@` before the argument, `-` where it keeps the
+  array, `R` where it refuses the argument. The columns are, in order:
+
+  | Argument | Written as | The function is called |
+  | --- | --- | --- |
+  | A range under an operator | `A1:A3+1` | at the top of a formula, inside `SUMPRODUCT` |
+  | An array constant | `{1,91}` | at the top, inside `SUM`, inside `SUMPRODUCT` |
+  | A call that returns an array | `ROW(A1:A91)` | at the top, inside `SUMPRODUCT` |
+  | A range | `A1:A91` | at the top, inside `SUMPRODUCT` |
+
+  The last column, `as_argument`, has three characters for a call of the function itself, its arguments
+  ranges: whether Excel writes an `@` before it as an argument of `SUM`, as the index of `CHOOSE` inside
+  `SUMPRODUCT`, and as the row of `INDEX` inside `SUMPRODUCT`.
+
+`ArgumentContextTests` checks XLibur against both files. The tables in `ArgumentContexts`
+(`src/XLibur/Excel/CalcEngine/ArgumentContext.cs`) must agree with `argument-contexts.tsv`:
+
+- A parameter needs an entry when its operator columns are not `@-`, or its constant columns are not `@--`.
+- A function needs a call result when `as_argument` is `@@@` (`Operand`) or `-@@` (`Reference`).
+
+XLibur does not use the columns for a range yet (#1301).
+
 ## Comparison rules
 
 Numbers match within relative 1e-12 (absolute 1e-300 near zero). Text is ordinal. An error must be the same

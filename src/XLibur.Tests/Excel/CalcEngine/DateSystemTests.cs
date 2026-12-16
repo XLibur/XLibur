@@ -301,6 +301,12 @@ public class DateSystemTests
     [Arguments(-1, "yyyy-mm-dd\" a;b\"", "-1904-01-02 a;b")]
     [Arguments(-1, "yyyy-mm-dd\\;", "-1904-01-02;")]
     [Arguments(-1, "yyyy-mm-dd;0", "1")]
+    [Arguments(-1, "0;yyyy-mm-dd", "1904-01-02")]
+    [Arguments(-1, "yyyy-mm-dd;@", "-1904-01-02")]
+    [Arguments(-1.5, "0;[h]:mm", "36:00")]
+    [Arguments(-0.7601, "hh:mm:ss", "-18:14:33")]
+    [Arguments(-0.7601, "[h]:mm:ss;-[h]:mm:ss", "-18:14:33")]
+    [Arguments(-0.999995, "yyyy-mm-dd hh:mm:ss", "-1904-01-02 00:00:00")]
     public async Task A_negative_1904_serial_is_shown_as_Excel_shows_it(double fileSerial, string format, string shown)
     {
         using var loaded = Reload(Workbook1904With(fileSerial, format));
