@@ -353,15 +353,18 @@ internal static class Text
         if (args.IsOmitted(1) && args.IsOmitted(2))
             return XLError.IncompatibleValue;
 
+        if (columnDelimiters.Contains(string.Empty) || rowDelimiters.Contains(string.Empty))
+            return XLError.IncompatibleValue;
+
         if (!TryOptionalFlagArg(ctx, args, 3, out var ignoreEmpty, out var ignoreError))
             return ignoreError;
 
         if (!TryOptionalFlagArg(ctx, args, 4, out var ignoreCase, out var matchModeError))
             return matchModeError;
 
-        var padding = args.Length > 5 && !args.IsOmitted(5)
-            ? args[5].ReduceToScalar(ctx)
-            : ScalarValue.From(XLError.NoValueAvailable);
+        ScalarValue padding = XLError.NoValueAvailable;
+        if (args.Length > 5 && !args[5].TryReducePadding(ctx, out padding))
+            return XLError.IncompatibleValue;
 
         var rows = SplitToRows(text, rowDelimiters, columnDelimiters, ignoreCase, ignoreEmpty);
         if (rows.Count == 0)
@@ -485,9 +488,6 @@ internal static class Text
         bestLength = 0;
         foreach (var delimiter in delimiters)
         {
-            if (delimiter.Length == 0)
-                continue;
-
             var found = text.IndexOf(delimiter, position, comparison);
             if (found < 0)
                 continue;
@@ -503,13 +503,18 @@ internal static class Text
     private static bool IsBetterMatch(int found, int length, int bestStart, int bestLength)
         => bestStart < 0 || found < bestStart || (found == bestStart && length > bestLength);
 
-    /// <summary>Read a delimiter argument, which Excel lets you write as an array of alternatives.</summary>
+    /// <summary>
+    /// Read a delimiter argument, which Excel lets you write as an array of alternatives. An empty
+    /// cell is an empty delimiter. A legacy formula intersects a range, where an array formula
+    /// reads every cell of it.
+    /// </summary>
     private static bool TryGetDelimiters(CalcContext ctx, in AnyValue value, out List<string> delimiters, out XLError error)
     {
         delimiters = [];
         error = default;
 
-        if (value.TryPickScalar(out var scalar, out _))
+        var delimiter = !ctx.IsArrayCalculation && value.IsReference ? value.ReduceToScalar(ctx).ToAnyValue() : value;
+        if (delimiter.TryPickScalar(out var scalar, out _))
         {
             if (!scalar.ToText(ctx.Culture).TryPickT0(out var single, out error))
                 return false;
@@ -518,7 +523,7 @@ internal static class Text
             return true;
         }
 
-        if (!value.TryPickCollectionArray(out var array, ctx))
+        if (!delimiter.TryPickCollectionArray(out var array, ctx))
         {
             error = XLError.IncompatibleValue;
             return false;
