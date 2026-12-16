@@ -154,9 +154,11 @@ Some rules hold in every array formula (#1405, #1406):
   in row 2. `{=SUM(LEFT("ab",I1))}` is `#VALUE!`.
 - Where the formula reduces the array a call returns (`Operand` or `Constant` in `ArgumentContexts`), the
   call is evaluated for that element alone: `{=IFERROR(INDIRECT({"A1";"B2"}),0)}` is the value of A1, where
-  `{=SUM(IFERROR(INDIRECT({"A1";"B2"}),5))}` lifts `IFERROR` and is 10. The element a `Constant` call gives
-  there is read as a value, so a reference is `#VALUE!` unless the place takes a reference:
-  `{=SORT(INDIRECT({"B2";"A1"}))}` is `#VALUE!`, and `{=N(SORT(INDIRECT({"B2";"A1"})))}` is 1.
+  `{=SUM(IFERROR(INDIRECT({"A1";"B2"}),5))}` lifts `IFERROR` and is 10. At the root or an operator of the
+  formula, the element a `Constant` call gives there is read as a value, so a reference is `#VALUE!` unless
+  the operator takes a reference: `{=SORT(INDIRECT({"B2";"A1"}))}` and `{=SORT(INDIRECT({"B2";"A1"}))+0}` are
+  `#VALUE!`. A function reads the cell, as a normal formula does: `{=ABS(SORT(INDIRECT({"B2";"A1"})))}`,
+  `{=N(SORT(INDIRECT({"B2";"A1"})))}` and `=SORT(INDIRECT({"B2";"A1"}))` are 1.
 - `TAKE` and `DROP` lifted over an array where they are given a reference give for each element its cell at
   the position of the cell of the formula. Read as a value that is `#VALUE!`, and where a reference is taken
   it is the cell: `{=TAKE(A1:B3,N(IF(1,{1;2})))}` is `#VALUE!`, and `{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}` adds

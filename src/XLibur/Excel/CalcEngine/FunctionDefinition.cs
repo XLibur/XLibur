@@ -358,7 +358,7 @@ internal sealed class FunctionDefinition
     /// <c>#VALUE!</c>, where a reference is taken it is that cell: <c>{=TAKE(A1:B3,N(IF(1,{1;2})))}</c>
     /// is <c>#VALUE!</c>, and <c>{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}</c> adds A1 twice (#1406).
     /// </summary>
-    private bool GivesCellsWhenLifted(CalcContext ctx, Span<AnyValue> args)
+    internal bool GivesCellsWhenLifted(CalcContext ctx, Span<AnyValue> args)
         => _flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.Reduction == ArrayReduction.Element
            && !ctx.IsEvaluatedWhole && TakesReferenceWhole(args);
 
