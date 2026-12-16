@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using XLibur.Excel;
@@ -243,6 +244,39 @@ public class ArrayOfReferencesTests
     [Arguments("SUMX2PY2(VSTACK(INDIRECT({\"A1\";\"B2\"})),{1;1})", XLError.NumberInvalid)]
     [Arguments("CORREL({1;2;3},INDIRECT({\"A1\";\"B2\";\"A2\"}))", XLError.DivisionByZero)]
     public async Task DynamicFormula_PairedArraysReadAReferenceAsMissing(string formula, XLError expected)
+    {
+        await Assert.That(DynamicValue(formula)).IsEqualTo(expected);
+    }
+
+    /// <summary>
+    /// XIRR reads a reference to one cell as the value of the cell, in the flows and in the dates,
+    /// and a larger reference as #VALUE! (#1391). Excel 16.0.20625.
+    /// </summary>
+    [Test]
+    [Arguments("XIRR({-1;2},INDIRECT({\"A1\";\"B2\"}))", 606658.0093749999)]
+    [Arguments("XIRR({-1;2},VSTACK(INDIRECT({\"A1\";\"B2\"})))", 606658.0093749999)]
+    [Arguments("XIRR(INDIRECT({\"C2\";\"B2\"}),{1;20})", 368035158425.60004)]
+    [Arguments("XIRR(INDIRECT({\"C2\";\"B2\"}),INDIRECT({\"A1\";\"B2\"}))", 368035158425.60004)]
+    public async Task DynamicFormula_XirrReadsTheCellOfAReference(string formula, double expected)
+    {
+        var actual = DynamicValue(formula);
+        await Assert.That(actual.IsNumber).IsTrue();
+        await Assert.That(actual.GetNumber()).IsEqualTo(expected).Within(Math.Abs(expected) * 1e-9);
+    }
+
+    [Test]
+    [Arguments("XIRR(INDIRECT({\"A1\";\"B2\"}),{1;2})", XLError.NumberInvalid)]
+    [Arguments("XIRR(INDIRECT({\"C2\";\"B2\"}),{1;2})", XLError.NumberInvalid)]
+    [Arguments("XIRR(INDIRECT({\"A1\";\"B2\"}),{1;#DIV/0!})", XLError.DivisionByZero)]
+    [Arguments("XIRR(INDIRECT({\"A1\";\"B2\"}),{1;\"x\"})", XLError.IncompatibleValue)]
+    [Arguments("XIRR(INDIRECT({\"C2\";\"C3\"}),{1;2})", XLError.IncompatibleValue)]
+    [Arguments("XIRR(INDIRECT({\"C2:C3\";\"B2\"}),{1;2})", XLError.IncompatibleValue)]
+    [Arguments("XIRR({-1;2},INDIRECT({\"A1:A2\";\"B2\"}))", XLError.IncompatibleValue)]
+    [Arguments("XIRR({-1;2},INDIRECT({\"A1\";\"C3\"}))", XLError.IncompatibleValue)]
+    [Arguments("XIRR({-1;2},INDIRECT({\"B2\";\"A1\"}))", XLError.NumberInvalid)]
+    [Arguments("XIRR({-1;2},INDIRECT({\"A1\";\"J9\"}))", XLError.NumberInvalid)]
+    [Arguments("XIRR({-1;2},INDIRECT({\"A1\";\"zz zz\"}))", XLError.CellReference)]
+    public async Task DynamicFormula_XirrReadsTheCellOfAReferenceWithItsErrors(string formula, XLError expected)
     {
         await Assert.That(DynamicValue(formula)).IsEqualTo(expected);
     }
