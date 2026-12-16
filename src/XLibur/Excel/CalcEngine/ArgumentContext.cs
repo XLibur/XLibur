@@ -157,7 +157,7 @@ internal static class ArgumentContexts
     /// <c>V</c> value, <c>I</c> inherit, <c>R</c> as a range. The last pair is also every later
     /// parameter. Excel refuses a constant in a parameter that takes only references, so the
     /// recording has none there. Such a parameter of <c>SUBTOTAL</c>, the <c>*IF</c> and <c>*IFS</c>
-    /// functions, <c>RANK</c>, <c>COUNTBLANK</c> and <c>AREAS</c> keeps the array a call returns, as
+    /// functions, <c>RANK</c>, <c>COUNTBLANK</c>, <c>AREAS</c> and <c>ISFORMULA</c> keeps the array a call returns, as
     /// <c>=SUBTOTAL(9,LET(r,{#N/A},r))</c> and <c>=COUNTIF(LET(r,{#N/A},r),1)</c> are <c>#VALUE!</c>
     /// (#1385, #1390).
     /// </summary>
@@ -218,6 +218,7 @@ internal static class ArgumentContexts
         ["INDIRECT"] = "IR",
         ["INTERCEPT"] = "AA",
         ["IRR"] = "AAII",
+        ["ISFORMULA"] = "IA",
         ["ISREF"] = "IA",
         ["KURT"] = "IA",
         ["LARGE"] = "IAII",
@@ -420,6 +421,7 @@ internal static class ArgumentContexts
         ["IFS"] = CallResult.Constant,
         ["INDEX"] = CallResult.Reference,
         ["INDIRECT"] = CallResult.Reference,
+        ["ISFORMULA"] = CallResult.Operand,
         ["LINEST"] = CallResult.Constant,
         ["LOGEST"] = CallResult.Constant,
         ["MAKEARRAY"] = CallResult.Constant,
