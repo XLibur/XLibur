@@ -295,7 +295,7 @@ internal static class Text
             return before ? text[..cut] : text[cut..];
         }
 
-        var notFound = args.Length > 5 ? args[5] : AnyValue.From(XLError.NoValueAvailable);
+        var notFound = args.Length > 5 && !args[5].IsMissing ? args[5] : AnyValue.From(XLError.NoValueAvailable);
 
         var matches = FindDelimiters(text, delimiters, ignoreCase);
 

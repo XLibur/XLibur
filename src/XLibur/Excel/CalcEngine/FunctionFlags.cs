@@ -75,9 +75,9 @@ internal enum FunctionFlags
     /// <summary>
     /// The function gives one of its arguments, an element of an array or the result of a
     /// <c>LAMBDA</c> as it is, so a missing one stays missing (<see cref="AnyValue.Missing"/>):
-    /// <c>IF</c>, <c>CHOOSE</c>, <c>IFERROR</c>, <c>IFNA</c>, <c>INDEX</c>, <c>XLOOKUP</c> and
-    /// <c>REDUCE</c>. The result of any other function is a blank value, as Excel gives <c>IFS</c> and
-    /// <c>SWITCH</c>.
+    /// <c>IF</c>, <c>CHOOSE</c>, <c>IFERROR</c>, <c>IFNA</c>, <c>INDEX</c>, <c>VLOOKUP</c>,
+    /// <c>HLOOKUP</c>, <c>LOOKUP</c>, <c>XLOOKUP</c> and <c>REDUCE</c>. Any other function gives a
+    /// missing value as 0, as Excel gives <c>IFS</c> and <c>SWITCH</c>.
     /// </summary>
     ReturnsMissing = 256,
 
