@@ -384,3 +384,5 @@ T	text		=T("0")	0	text	arg 1 boundary "0"
 T	text		=T(0.5)		text	arg 1 boundary 0.5
 T	text		=T()		rejected	no arguments
 T	text		=T("abc","abc")		rejected	too many arguments
+EXACT	text	A1=1;B1=1.0000000000000038	=EXACT(A1,B1)	TRUE	bool	issue 1285: both numbers become the text 1
+EXACT	text	A1=1;B1=1.0000000000000053	=EXACT(A1,B1)	FALSE	bool	issue 1285: 1.0000000000000053 becomes the text 1.00000000000001
