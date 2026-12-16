@@ -349,11 +349,10 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         var use1904DateSystem = Worksheet.Workbook.Use1904DateSystem;
 
         // A date in a 1904 workbook shows its 1904 serial: an elapsed time such as [h]:mm counts
-        // from the first day of the date system. A day before 1904 has a negative serial, which
-        // Excel shows as a minus sign and another day; here it is shown as the day it is.
-        if (value.IsDateTime && use1904DateSystem
-            && _cellsCollection.ValueSlice.GetEntry(SheetPoint).DateSerial(use1904DateSystem: true) is >= 0 and var serial)
-            return serial.ToExcelFormat(format, culture, isDate1904: true);
+        // from the first day of the date system, and a day before 1904 has a negative serial.
+        if (value.IsDateTime && use1904DateSystem)
+            return _cellsCollection.ValueSlice.GetEntry(SheetPoint).DateSerial(use1904DateSystem: true)
+                .ToExcelFormat(format, culture, isDate1904: true);
 
         // A date is otherwise shown from its 1900 serial. Any other number is a serial of the
         // workbook's date system when its format shows a date, as a formula's result is.

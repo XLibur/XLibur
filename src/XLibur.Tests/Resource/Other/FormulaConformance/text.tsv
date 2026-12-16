@@ -384,3 +384,16 @@ T	text		=T("0")	0	text	arg 1 boundary "0"
 T	text		=T(0.5)		text	arg 1 boundary 0.5
 T	text		=T()		rejected	no arguments
 T	text		=T("abc","abc")		rejected	too many arguments
+COUNTIF	statistical	A1="ab";A2="a~b";A3="a~b"	=COUNTIF(A1:A3,"a~b")	2	number	criterion without wildcards keeps ~ as a tilde (#1282)
+COUNTIF	statistical	A1="a~b";A2="a~~b";A3="a~~b"	=COUNTIF(A1:A3,"a~~b")	2	number	criterion without wildcards keeps ~~ as two tildes (#1282)
+COUNTIF	statistical	A1="a";A2="a~";A3="a~"	=COUNTIF(A1:A3,"a~")	2	number	criterion without wildcards keeps a trailing ~ (#1282)
+COUNTIF	statistical	A1="ab";A2="a~b";A3="a~b"	=COUNTIF(A1:A3,"<>a~b")	1	number	not-equal criterion without wildcards keeps ~ as a tilde (#1282)
+COUNTIF	statistical	A1="ab";A2="a~b";A3="ab~"	=COUNTIF(A1:A3,"*~b")	2	number	criterion with a wildcard drops ~ before an ordinary char (#1282)
+COUNTIF	statistical	A1="a~b";A2="a~~b";A3="ab"	=COUNTIF(A1:A3,"a~~*b")	2	number	criterion with a wildcard reads ~~ as one tilde (#1282)
+COUNTIF	statistical	A1="a~*b";A2="a*b";A3="a~xb"	=COUNTIF(A1:A3,"a~~~*b")	1	number	criterion with ~~~* is a tilde then a literal star (#1282)
+COUNTIFS	statistical	A1="ab";A2="a~b";A3="a~b"	=COUNTIFS(A1:A3,"a~b")	2	number	criterion without wildcards keeps ~ as a tilde (#1282)
+SUMIF	statistical	A1="ab";A2="a~b";B1=1;B2=2	=SUMIF(A1:A2,"a~b",B1:B2)	2	number	criterion without wildcards keeps ~ as a tilde (#1282)
+MATCH	lookup	A1="a~b";A2="ab"	=MATCH("a~b",A1:A2,0)	2	number	lookup drops ~ before an ordinary char (#1282)
+MATCH	lookup	A1="a~~b";A2="a~b"	=MATCH("a~~b",A1:A2,0)	2	number	lookup reads ~~ as one tilde (#1282)
+XLOOKUP	lookup	A1="a~b";A2="ab"	=XLOOKUP("a~b",A1:A2,A1:A2,,2)	ab	text	wildcard mode drops ~ before an ordinary char (#1282)
+SEARCH	text	A1="xa~b";A2="xab"	=SEARCH("a~b",A2)	2	number	search drops ~ before an ordinary char (#1282)

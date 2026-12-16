@@ -2186,7 +2186,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
             return false;
         }
 
-        return XLCellValueConverter.TryConvert(currentValue, out value);
+        return XLCellValueConverter.TryConvert(currentValue, Workbook.Use1904DateSystem, out value);
     }
 
     /// <inheritdoc />
