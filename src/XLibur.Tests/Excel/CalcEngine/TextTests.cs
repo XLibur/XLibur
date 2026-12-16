@@ -1110,7 +1110,7 @@ public class TextTests
     [Arguments("DATE(2010, 1, 1)", "M/d/y", "1/1/10")]
     [Arguments("1234.567", "$0.00", "$1234.57")]
     [Arguments(".125", "$0.0%", "$12.5%")]
-    [Arguments("1234.567", "YYYY-MM-DD HH:MM:SS", "1903-05-18 13:36:28")] // Excel is one second off (29), but that is in the library
+    [Arguments("1234.567", "YYYY-MM-DD HH:MM:SS", "1903-05-18 13:36:29")]
     [Arguments("\"0.0245\"", "00%", "02%")]
     [Arguments("3000000", "#,##0.00", "3,000,000.00")] // Date limit applies only to date formats.
     [Arguments("2958466", "0", "2958466")]
