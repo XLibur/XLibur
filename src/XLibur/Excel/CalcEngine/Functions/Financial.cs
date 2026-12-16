@@ -1225,7 +1225,7 @@ internal static class Financial
     private static AnyValue XIrr(CalcContext ctx, Span<AnyValue> args)
     {
         // XIRR(values, dates, [guess]) — the rate at which XNPV of the schedule is zero.
-        if (!TryCollectSchedule(ctx, args[0], args[1], earliestDate: 0, out var schedule, out var scheduleError))
+        if (!TryCollectSchedule(ctx, WithSingleCellsRead(args[0]), WithSingleCellsRead(args[1]), earliestDate: 0, out var schedule, out var scheduleError))
             return scheduleError;
 
         var guess = 0.1;
@@ -1243,6 +1243,13 @@ internal static class Financial
         // Newton wandered off; fall back to bisecting a bracket found by scanning outwards.
         return XIrrByBisection(schedule);
     }
+
+    /// <summary>
+    /// Unlike XNPV, which reads a reference an array of references holds as missing (#1373), XIRR
+    /// reads the cell of each (#1391).
+    /// </summary>
+    private static AnyValue WithSingleCellsRead(in AnyValue arg)
+        => arg.TryPickArray(out var array) && array is ArrayOfReferences references ? references.WithSingleCellsRead() : arg;
 
     /// <summary>A rate of return only exists when the schedule has both an inflow and an outflow.</summary>
     private static bool HasPositiveAndNegativeAmounts(List<(double Amount, double Days)> schedule)

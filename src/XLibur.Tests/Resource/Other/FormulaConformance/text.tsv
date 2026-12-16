@@ -1623,3 +1623,9 @@ RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=A2:A3}	2	numb
 IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=IF(1,{4;5;6})}	4	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
 TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=N(TRANSPOSE(A2:A3))}	2	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
 SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=N(SEQUENCE(3,1,5))}	5	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=XIRR(INDIRECT({"A1";"B2"}),{1;2})	#NUM!	error	issue 1391: XIRR in a normal formula reads one reference, INDIRECT(@{"A1";"B2"})
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=XIRR(INDIRECT({"A1";"B2"}),{1;2})}	#NUM!	error	issue 1391: XIRR in an array formula reads the reference of the first element, as the normal formula does
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=XIRR({-1;2},INDIRECT({"A1";"B2"}))	#NUM!	error	issue 1391: XIRR in a normal formula reads one reference, INDIRECT(@{"A1";"B2"})
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=XIRR({-1;2},INDIRECT({"A1";"B2"}))}	#NUM!	error	issue 1391: XIRR in an array formula reads the reference of the first element, as the normal formula does
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=XIRR(INDIRECT({"C2";"B2"}),{1;20})	#NUM!	error	issue 1391: XIRR in a normal formula reads one reference, INDIRECT(@{"C2";"B2"})
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=XIRR(INDIRECT({"C2";"B2"}),{1;20})}	#NUM!	error	issue 1391: XIRR in an array formula reads the reference of the first element, as the normal formula does
