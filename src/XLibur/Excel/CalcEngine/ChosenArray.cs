@@ -7,7 +7,8 @@ namespace XLibur.Excel.CalcEngine;
 /// An array whose each element comes from one of several arrays, the one picked by the element of
 /// an index array at the same place: <c>CHOOSE</c> with an array index and <c>IF</c> with an array
 /// condition. A dimension of 1 is repeated, as in array arithmetic, and an element past the end of
-/// a smaller argument is #N/A.
+/// a smaller argument is #N/A. A blank element, of an empty cell or a missing argument, is 0, as an
+/// array holds no blank: <c>=COUNT(IF({1;0},,7))</c> is 2.
 /// </summary>
 internal sealed class ChosenArray : Array
 {
@@ -63,7 +64,10 @@ internal sealed class ChosenArray : Array
             if (!_pick(indexValue).TryPickT0(out var choice, out var error))
                 return error;
 
-            return TryGet(_choices[choice], y, x, out var value) ? value : XLError.NoValueAvailable;
+            if (!TryGet(_choices[choice], y, x, out var value))
+                return XLError.NoValueAvailable;
+
+            return value.IsBlank ? 0 : value;
         }
     }
 

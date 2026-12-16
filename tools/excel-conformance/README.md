@@ -186,6 +186,16 @@ Some rules hold in every array formula (#1405, #1406):
   before (#1417). The default of `SWITCH` is `#N/A` past its end, as a condition is:
   `{=ISNA(SWITCH({1;1;1},2,9,A3:A4))}` is TRUE, FALSE and TRUE. A missing branch is 0:
   `{=ISNUMBER(IF({1;1},,A3:A4))}` is TRUE.
+- Where `IF` or `CHOOSE` is evaluated for one element, a branch that is a reference of many areas makes the
+  element `#VALUE!`, whichever branch the condition picks: `{=IF({0;0},(A1:A2,B1:B2),5)}` is `#VALUE!`, and
+  over `K1:K3` `{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}` is FALSE, FALSE and TRUE, as a cell past the condition
+  stays `#N/A`. `IFS` and `SWITCH` pick the other branch, and a normal formula gives 5 (#1419).
+- A `LAMBDA` called in place, `LAMBDA(x,x)(A1:A3)`, has its body evaluated as a formula of its own. Evaluated
+  whole, nothing in the body has the formula evaluated for each cell: over `K1:K3`,
+  `{=LAMBDA(y,ISNUMBER(y))(A4:A5)}` is TRUE, FALSE and `#N/A`. Evaluated for one cell, the body is a formula in
+  that cell alone: `ROW()` there is the row of the cell, and where the formula reduces the result it takes the
+  top-left element, so `{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}` is the value of A1 in each cell. A `LAMBDA` called
+  by a name, as in `LET(f,LAMBDA(x,x),f(A1:A3))`, keeps the position of the cell (#1420).
 - `TAKE` and `DROP` lifted over an array where they are given a reference give the range of each element,
   as `OFFSET` and `INDIRECT` do: `INDEX(TAKE(A1:B3,N(IF(1,{1;2}))),2,1)` is A1:B2, whose `ROWS` is 2 and
   whose `TYPE` is 64 in an array formula (#1409). Where the formula reduces that array, the range is
@@ -209,6 +219,11 @@ Some rules hold in normal and array formulas alike (#1412):
   `=N(IF({1;1},A3:A4))` with no `@` (#1417). A `LET` value or result, an argument of a `LAMBDA` call and its
   body keep the array of `IF`, as Excel writes the `@` before the `LET`: `=ISNA(LET(x,1,IF({1;1},A3:A4)))`
   reads A3, and is TRUE. An operator or an argument for one value inside them still reduces it.
+- The array `IF`, `CHOOSE`, `IFS`, `SWITCH` or `IFERROR` gives holds 0 for a missing branch or an empty cell, as
+  an array holds no blank: `=COUNT(IF({1;0},,7))` is 2. A normal formula lifts the call, and a missing branch
+  is 0, only where no branch is a range of many cells or a call that can give a reference; otherwise Excel
+  writes the `@` before the condition, as in `=ISNUMBER(@IF(@{1;1},,A3:A4))`, and the branch stays blank:
+  `=ISNUMBER(IF({1;0},,INDIRECT("A3")))` is FALSE (#1419).
 - An IS function evaluated for each cell reads the reference at the position of the cell:
   `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` over `K1:K3` is FALSE, FALSE and TRUE. `ABS`, `LEN`, `N` and the
   other functions over the same array are evaluated whole.
@@ -256,8 +271,8 @@ answer changed, or when Excel's stored answer no longer matches the row.
 The recorder records with multithreaded calculation on, as Excel has it by default, so the corpus holds what
 users see. `-SingleThreaded` records every file with it off, to compare the two settings.
 
-The setting changes three of the 25.7k cases. Excel 16.0.20625, December 2026: one re-record of the whole
-corpus with it off, and three with it on (two in file order, one in reverse file order).
+The setting changes ten of the 25.7k cases. Excel 16.0.20625, December 2026: one re-record of the whole
+corpus with it off, and three with it on (two in file order, one in reverse file order) for the first three below.
 
 - `{=IFERROR(LEN(A2:A3),5)+SUM(ROW())}` over `K1:K3` (`FORMULAARRAY#1297`, #1417). With it on, it is 7, 11 and
   `#N/A`. With it off, `CalculateFull` gives 8 in K2, but the value Excel computes when the formula is entered is
@@ -266,5 +281,10 @@ corpus with it off, and three with it on (two in file order, one in reverse file
   it on, each gives 1 right after `=WEEKNUM(43831,2.5)`, in any cell or workbook of the instance, and only on
   some runs: 16 of 20 in #1302, 3 of 3 here. No clear of the cells, new workbook or full rebuild stops it. So
   `date.tsv` is recorded with it off (#1278).
+- Seven array formulas over `K1:K3` whose range holds `A3` as `#N/A` and is read by `IF`, `LAMBDA` or `LET` (#1419,
+  #1420), the last seven rows of `formula-array.tsv`. With it off, a cell of such a formula gets the value of the
+  first cell or `#VALUE!`: `{=LAMBDA(x,x)(A1:A3)}` is 1, x and 1. With it on, it is 1, x and `#N/A`, as XLibur
+  gives, and the corpus holds that. Two runs of the seven with it on agree. Each row's note names the cell the
+  setting changes.
 
-Every other case gives the same answer with the setting on or off, and the three runs with it on agree.
+Every other case in the corpus gives the same answer with the setting on or off, and the runs with it on agree.
