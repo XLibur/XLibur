@@ -129,7 +129,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants, outerReferenceConstants) is { } pickedFunction)
                 return pickedFunction;
 
-            var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
+            var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges);
             if (liftsOverArrays && context.IntersectsAtRoot)
                 IntersectRanges(context, fn!, args, outerRanges);
 
@@ -143,7 +143,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 ? fn!.CallAsArray(context, args)
                 : fn!.CallFunction(context, args);
 
-            return IntersectsResult(fn, outerRanges, outerConstants) ? TopLeft(result) : result;
+            return fn.ResultContext is CallResult.Constant or CallResult.Operand && IntersectsResult(fn, outerRanges, outerConstants)
+                ? TopLeft(result)
+                : result;
         }
         finally
         {
@@ -250,8 +252,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         => value.TryPickArray(out var array) ? array![0, 0].ToAnyValue() : value;
 
     /// <summary>
-    /// Whether the array a call of <paramref name="function"/> returns is reduced to its top-left
-    /// element where the call is, by the context its <see cref="CallResult"/> follows.
+    /// Whether the call of <paramref name="function"/> is where Excel reduces an array, by the context
+    /// its <see cref="CallResult"/> follows. The array a call with <see cref="CallResult.Constant"/> or
+    /// <see cref="CallResult.Operand"/> returns is reduced there.
     /// </summary>
     private static bool IntersectsResult(FunctionDefinition function, bool outerRanges, bool outerConstants)
         => function.ResultContext == CallResult.Operand ? outerRanges : outerConstants;
@@ -260,17 +263,18 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// Whether a call is lifted over its arrays. A normal formula does it, as an array formula
     /// does, inside an argument that takes an array, over arrays and ranges:
     /// <c>=SUMPRODUCT(ABS(A1:A3-2))</c> adds three values. Where only a constant keeps its array it
-    /// lifts over that: <c>=SUM(ABS({1,-2}))</c> is 3. A call with nothing to lift over is called
-    /// as on its own.
+    /// lifts over that: <c>=SUM(ABS({1,-2}))</c> is 3. Where both are reduced it lifts over an array
+    /// that is left, which a call that returns one value or a reference passes on:
+    /// <c>=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))))</c> is 6. A call with nothing to lift over is called as
+    /// on its own.
     /// </summary>
     private static bool LiftsOverArrays(CalcContext context, FunctionDefinition function, Span<AnyValue> args,
-        bool outerRanges, bool outerConstants)
+        bool outerRanges)
     {
         if (context.IsArrayCalculation)
             return true;
 
-        return context.IntersectsAtRoot && !(outerRanges && outerConstants) &&
-               function.HasManyToLiftOver(args, rangesToo: !outerRanges);
+        return context.IntersectsAtRoot && function.HasManyToLiftOver(args, rangesToo: !outerRanges);
     }
 
     /// <summary>
@@ -380,9 +384,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// A constant with <see cref="ArgumentContext.AsRange"/> follows the ranges where the function
     /// is called, <c>=SUM(VLOOKUP(2,A1:B3,{1,2},0))</c> is <c>VLOOKUP(2,A1:B3,@{1,2},0)</c>. For a
     /// function that can return a reference it follows the array of the call around the function
-    /// instead (<see cref="CalcContext.IntersectReferenceConstants"/>): Excel keeps the constant of
-    /// <c>INDIRECT</c> in <c>=SUM(N(INDIRECT({"A1";"B2"})))</c>, as it keeps the array <c>N</c>
-    /// returns there.
+    /// instead (<see cref="CalcContext.IntersectReferenceConstants"/>), by the
+    /// <see cref="ParameterContext.References"/> of the parameter it is given to: Excel keeps the
+    /// constant of <c>INDIRECT</c> in <c>=SUM(N(INDIRECT({"A1";"B2"})))</c>, as it keeps the array
+    /// <c>N</c> returns there, and reduces it in the array of <c>INDEX</c>.
     /// </para>
     /// <para>
     /// <c>IF</c> evaluates only the branch its condition picks, as Excel does, so a <c>LAMBDA</c> that
@@ -413,10 +418,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             var parameter = function.ArgumentContextOf(i);
             var intersectsRanges = Intersects(context, parameter.Ranges, outerRanges);
             context.IntersectOperands = intersectsRanges;
-            context.IntersectConstants = parameter.Constants == ArgumentContext.AsRange
-                ? constantsAsRange
-                : Intersects(context, parameter.Constants, outerConstants);
-            context.IntersectReferenceConstants = Intersects(context, parameter.Ranges, intersectsResult);
+            context.IntersectConstants = IntersectsConstants(context, parameter.Constants, constantsAsRange, outerConstants);
+            context.IntersectReferenceConstants = IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
             args[i] = parameters[i].Accept(context, this);
 
             if (intersectsRanges)
@@ -470,6 +473,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         ArgumentContext.Value => context.IntersectsAtRoot,
         _ => outer,
     };
+
+    /// <summary>
+    /// <see cref="Intersects"/> for the constants of a parameter, where
+    /// <see cref="ArgumentContext.AsRange"/> follows <paramref name="asRange"/>.
+    /// </summary>
+    private static bool IntersectsConstants(CalcContext context, ArgumentContext parameter, bool asRange, bool outer) =>
+        parameter == ArgumentContext.AsRange ? asRange : Intersects(context, parameter, outer);
 
     /// <summary>
     /// The branches of an <c>IF</c> its condition leaves unused, as bits by argument index: the false
