@@ -1221,34 +1221,8 @@ internal static class Financial
             return XLError.NumberInvalid;
         if (flowCells.Length != dateCells.Length)
             return XLError.NumberInvalid;
-
-        // Excel reads the first date and the first flow as values, where text or a logical is
-        // #VALUE!, and every later one as a strict number, where it is #NUM!.
-        if (!TryPickNumber(dateCells[0], XLError.IncompatibleValue, out var firstDate, out error))
+        if (!TryReadXNpvDays(flowCells, dateCells, out var days, out error))
             return error;
-        var start = Math.Truncate(firstDate);
-        // Excel's XNPV refuses a date before 1, where XIRR takes 0.
-        if (start < 1 || start > Functions.DateAndTime.Year10K)
-            return XLError.NumberInvalid;
-        if (!TryPickNumber(flowCells[0], XLError.IncompatibleValue, out _, out error))
-            return error;
-
-        foreach (var flow in flowCells)
-        {
-            if (flow.TryPickError(out error))
-                return error;
-        }
-
-        var days = new double[dateCells.Length];
-        for (var i = 1; i < dateCells.Length; i++)
-        {
-            if (!TryPickNumber(dateCells[i], XLError.NumberInvalid, out var date, out error))
-                return error;
-            date = Math.Truncate(date);
-            if (date < start || date > Functions.DateAndTime.Year10K)
-                return XLError.NumberInvalid;
-            days[i] = date - start;
-        }
 
         var total = 0d;
         for (var i = 0; i < flowCells.Length; i++)
@@ -1264,18 +1238,57 @@ internal static class Financial
         return total;
     }
 
+    /// <summary>
+    /// The day offset of each XNPV date from the first. Excel reads the first date and the first
+    /// flow as values, where text or a logical is #VALUE!, then looks for an error in the flows,
+    /// and then walks the later dates as strict numbers, where anything else is #NUM!.
+    /// </summary>
+    private static bool TryReadXNpvDays(ScalarValue[] flowCells, ScalarValue[] dateCells, out double[] days, out XLError error)
+    {
+        days = new double[dateCells.Length];
+        if (!TryPickNumber(dateCells[0], XLError.IncompatibleValue, out var firstDate, out error))
+            return false;
+        var start = Math.Truncate(firstDate);
+        // Excel's XNPV refuses a date before 1, where XIRR takes 0.
+        if (start < 1 || start > Functions.DateAndTime.Year10K)
+        {
+            error = XLError.NumberInvalid;
+            return false;
+        }
+
+        if (!TryPickNumber(flowCells[0], XLError.IncompatibleValue, out _, out error))
+            return false;
+
+        foreach (var flow in flowCells)
+        {
+            if (flow.TryPickError(out error))
+                return false;
+        }
+
+        for (var i = 1; i < dateCells.Length; i++)
+        {
+            if (!TryPickNumber(dateCells[i], XLError.NumberInvalid, out var date, out error))
+                return false;
+            date = Math.Truncate(date);
+            if (date < start || date > Functions.DateAndTime.Year10K)
+            {
+                error = XLError.NumberInvalid;
+                return false;
+            }
+
+            days[i] = date - start;
+        }
+
+        error = default;
+        return true;
+    }
+
     private static AnyValue XIrr(CalcContext ctx, Span<AnyValue> args)
     {
         // XIRR(values, dates, [guess]) — the rate at which XNPV of the schedule is zero.
         var guess = 0.1;
-        if (args.Length > 2)
-        {
-            if (!args[2].TryReduceToScalar(ctx, out var guessValue, out var guessError))
-                return guessError;
-            if (!TryCoerceToNumber(ctx, guessValue, out guess, out guessError))
-                return guessError;
-        }
-
+        if (args.Length > 2 && !TryReadXIrrGuess(ctx, args[2], out guess, out var guessError))
+            return guessError;
         if (!TryReadCells(ctx, WithSingleCellsRead(args[0]), out var flowCells, out var error))
             return error;
         if (!TryReadCells(ctx, WithSingleCellsRead(args[1]), out var dateCells, out error))
@@ -1286,32 +1299,8 @@ internal static class Financial
             return XLError.NumberInvalid;
         if (flowCells.Length == 1)
             return XLError.NoValueAvailable;
-
-        // Excel reads every date before any flow.
-        var dates = new double[dateCells.Length];
-        for (var i = 0; i < dateCells.Length; i++)
-        {
-            if (!TryCoerceToNumber(ctx, dateCells[i], out var date, out error))
-                return error;
-            if (date < 0 || Math.Truncate(date) > Functions.DateAndTime.Year10K)
-                return XLError.NumberInvalid;
-            dates[i] = Math.Truncate(date);
-        }
-
-        var schedule = new List<(double Amount, double Days)>(flowCells.Length);
-        for (var i = 0; i < flowCells.Length; i++)
-        {
-            if (!TryCoerceToNumber(ctx, flowCells[i], out var amount, out error))
-                return error;
-            schedule.Add((amount, dates[i] - dates[0]));
-        }
-
-        // Excel lets a flow of 0 fall before the first date, where it adds nothing.
-        foreach (var (amount, days) in schedule)
-        {
-            if (amount != 0 && days < 0)
-                return XLError.NumberInvalid;
-        }
+        if (!TryReadXIrrSchedule(ctx, flowCells, dateCells, out var schedule, out error))
+            return error;
 
         if (!HasPositiveAndNegativeAmounts(schedule))
             return XLError.NumberInvalid;
@@ -1321,6 +1310,54 @@ internal static class Financial
 
         // Newton wandered off; fall back to bisecting a bracket found by scanning outwards.
         return XIrrByBisection(schedule);
+    }
+
+    private static bool TryReadXIrrGuess(CalcContext ctx, in AnyValue arg, out double guess, out XLError error)
+    {
+        if (!arg.TryReduceToScalar(ctx, out var value, out error))
+        {
+            guess = default;
+            return false;
+        }
+
+        return TryCoerceToNumber(ctx, value, out guess, out error);
+    }
+
+    /// <summary>
+    /// Read the flows and dates of XIRR into amounts and day offsets from the first date. Excel
+    /// reads every date before any flow, and lets a flow of 0 fall before the first date.
+    /// </summary>
+    private static bool TryReadXIrrSchedule(CalcContext ctx, ScalarValue[] flowCells, ScalarValue[] dateCells, out List<(double Amount, double Days)> schedule, out XLError error)
+    {
+        schedule = new List<(double Amount, double Days)>(flowCells.Length);
+        var dates = new double[dateCells.Length];
+        for (var i = 0; i < dateCells.Length; i++)
+        {
+            if (!TryCoerceToNumber(ctx, dateCells[i], out var date, out error))
+                return false;
+            dates[i] = Math.Truncate(date);
+            if (date < 0 || dates[i] > Functions.DateAndTime.Year10K)
+            {
+                error = XLError.NumberInvalid;
+                return false;
+            }
+        }
+
+        for (var i = 0; i < flowCells.Length; i++)
+        {
+            if (!TryCoerceToNumber(ctx, flowCells[i], out var amount, out error))
+                return false;
+            schedule.Add((amount, dates[i] - dates[0]));
+        }
+
+        if (schedule.Exists(flow => flow.Amount != 0 && flow.Days < 0))
+        {
+            error = XLError.NumberInvalid;
+            return false;
+        }
+
+        error = default;
+        return true;
     }
 
     /// <summary>
