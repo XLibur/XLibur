@@ -67,8 +67,11 @@ internal static class DynamicArray
     /// array of one, so TAKE(5,1) is 5, but a single error is the result: VSTACK(1,NA()) is #N/A
     /// where VSTACK(1,{#N/A}) stacks it. A missing value is #VALUE!, as in TAKE(,1), unless
     /// <paramref name="missingIsBlank"/>: SORT, SORTBY, UNIQUE and EXPAND read it as a blank (#1319).
+    /// A reference of several areas is <paramref name="multiAreaError"/>, which is #REF! for
+    /// CHOOSECOLS, CHOOSEROWS and FILTER (#1335).
     /// </summary>
-    private static bool TryPickArrayArg(this in AnyValue value, CalcContext ctx, [NotNullWhen(true)] out Array? array, out XLError error, bool missingIsBlank = false)
+    private static bool TryPickArrayArg(this in AnyValue value, CalcContext ctx, [NotNullWhen(true)] out Array? array, out XLError error,
+        bool missingIsBlank = false, XLError multiAreaError = XLError.IncompatibleValue)
     {
         array = null;
         error = XLError.IncompatibleValue;
@@ -85,9 +88,36 @@ internal static class DynamicArray
         }
 
         if (!value.TryPickCollectionArray(out var collection, ctx))
+        {
+            if (value.IsReference)
+                error = multiAreaError;
+
             return false;
+        }
 
         array = collection!;
+        return true;
+    }
+
+    /// <summary>
+    /// Read an argument of VSTACK, HSTACK, TOCOL or TOROW into <paramref name="arrays"/>. Each area
+    /// of a reference of several areas is its own array, so VSTACK((A1,B1)) is VSTACK(A1,B1) (#1335).
+    /// </summary>
+    private static bool TryAddArrayArgs(this in AnyValue value, CalcContext ctx, List<Array> arrays, out XLError error)
+    {
+        if (value.TryPickReference(out var reference, out _) && reference!.AreaCount > 1)
+        {
+            for (var i = 0; i < reference.AreaCount; i++)
+                arrays.Add(new ReferenceArray(reference[i], ctx));
+
+            error = default;
+            return true;
+        }
+
+        if (!value.TryPickArrayArg(ctx, out var array, out error))
+            return false;
+
+        arrays.Add(array);
         return true;
     }
 
@@ -108,11 +138,12 @@ internal static class DynamicArray
         var parts = new List<Array>(args.Length);
         foreach (var arg in args)
         {
-            if (!arg.TryPickArrayArg(ctx, out var array, out var error))
+            if (!arg.TryAddArrayArgs(ctx, parts, out var error))
                 return error;
-
-            parts.Add(vertically ? array : new TransposedArray(array));
         }
+
+        if (!vertically)
+            parts = parts.ConvertAll(static part => (Array)new TransposedArray(part));
 
         var width = 0;
         var height = 0;
@@ -159,11 +190,13 @@ internal static class DynamicArray
 
     /// <summary>
     /// TOROW/TOCOL(array, [ignore], [scan_by_column]) — read every value in scan order, optionally
-    /// skipping blanks (1), errors (2) or both (3), and lay the result out along a single axis.
+    /// skipping blanks (1), errors (2) or both (3), and lay the result out along a single axis. The
+    /// areas of a reference of several areas are read one after another.
     /// </summary>
     private static AnyValue Flatten(CalcContext ctx, Span<AnyValue> args, bool intoRow)
     {
-        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError))
+        var arrays = new List<Array>(1);
+        if (!args[0].TryAddArrayArgs(ctx, arrays, out var arrayError))
             return arrayError;
 
         if (!TryGetFlattenOptions(ctx, args, out var ignore, out var byColumn, out var optionError))
@@ -172,9 +205,14 @@ internal static class DynamicArray
         var skipBlanks = (ignore & 1) != 0;
         var skipErrors = (ignore & 2) != 0;
 
-        // Scanning by column is the same walk over the transpose.
-        var source = byColumn ? new TransposedArray(array) : array;
-        var kept = KeepValues(source, skipBlanks, skipErrors);
+        var kept = new List<ScalarValue>();
+        foreach (var array in arrays)
+        {
+            // Scanning by column is the same walk over the transpose.
+            var source = byColumn ? new TransposedArray(array) : array;
+            KeepValues(source, skipBlanks, skipErrors, kept);
+        }
+
         if (kept.Count == 0)
             return EmptyResult;
 
@@ -207,10 +245,9 @@ internal static class DynamicArray
         return args.Length <= 2 || args[2].TryReduceToLogical(ctx, out byColumn, out error);
     }
 
-    /// <summary>The values of <paramref name="source"/> in scan order, less the skipped kinds.</summary>
-    private static List<ScalarValue> KeepValues(Array source, bool skipBlanks, bool skipErrors)
+    /// <summary>Add the values of <paramref name="source"/> to <paramref name="kept"/> in scan order, less the skipped kinds.</summary>
+    private static void KeepValues(Array source, bool skipBlanks, bool skipErrors, List<ScalarValue> kept)
     {
-        var kept = new List<ScalarValue>(source.Height * source.Width);
         foreach (var value in source)
         {
             if (skipBlanks && value.IsBlank)
@@ -220,8 +257,6 @@ internal static class DynamicArray
 
             kept.Add(value);
         }
-
-        return kept;
     }
 
     private static AnyValue WrapRows(CalcContext ctx, Span<AnyValue> args)
@@ -239,8 +274,11 @@ internal static class DynamicArray
         if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError))
             return arrayError;
 
-        // The input has to be a vector; a rectangle has no unambiguous reading order to wrap.
+        // The input has to be a vector; a rectangle has no unambiguous reading order to wrap. Excel
+        // also rejects a single empty cell, though it wraps an array of one blank (#1336).
         if (array.Width != 1 && array.Height != 1)
+            return XLError.IncompatibleValue;
+        if (!args[0].IsArray && array is { Width: 1, Height: 1 } && array[0, 0].IsBlank)
             return XLError.IncompatibleValue;
 
         if (!args[1].TryReduceToInt(ctx, 0, out var wrapCount, out var wrapCountError))
@@ -296,7 +334,7 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Choose(CalcContext ctx, Span<AnyValue> args, bool byRow)
     {
-        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError))
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, multiAreaError: XLError.CellReference))
             return arrayError;
 
         var source = byRow ? array : new TransposedArray(array);
@@ -522,12 +560,12 @@ internal static class DynamicArray
 
     private static AnyValue Sequence(CalcContext ctx, Span<AnyValue> args)
     {
-        var rows = 1;
-        if (IsGiven(args, 0) && !args[0].TryReduceToInt(ctx, 0, out rows, out var rowsError))
+        double rows = 1;
+        if (IsGiven(args, 0) && !args[0].TryReduceToNumber(ctx, out rows, out var rowsError))
             return rowsError;
 
-        var columns = 1;
-        if (IsGiven(args, 1) && !args[1].TryReduceToInt(ctx, 0, out columns, out var columnsError))
+        double columns = 1;
+        if (IsGiven(args, 1) && !args[1].TryReduceToNumber(ctx, out columns, out var columnsError))
             return columnsError;
 
         double start = 1;
@@ -538,10 +576,26 @@ internal static class DynamicArray
         if (IsGiven(args, 3) && !args[3].TryReduceToNumber(ctx, out step, out var stepError))
             return stepError;
 
-        if (rows < 1 || columns < 1 || rows > XLHelper.MaxRowNumber || columns > XLHelper.MaxColumnNumber)
-            return XLError.NumberInvalid;
+        if (CheckSequenceSize(rows, columns) is { } sizeError)
+            return sizeError;
 
-        return new ConstArray(SequenceData(rows, columns, start, step));
+        return new ConstArray(SequenceData((int)rows, (int)columns, start, step));
+    }
+
+    /// <summary>
+    /// The error for a SEQUENCE size, or <c>null</c> when it is fine. Excel truncates a size, but a
+    /// negative one, even -0.5, or one past 1048576 is #VALUE!, on either axis. That wins over a
+    /// size that truncates to 0, which is #CALC! (#1325).
+    /// </summary>
+    private static XLError? CheckSequenceSize(double rows, double columns)
+    {
+        const double limit = XLHelper.MaxRowNumber + 1;
+        if (rows is < 0 or >= limit || columns is < 0 or >= limit)
+            return XLError.IncompatibleValue;
+        if (rows < 1 || columns < 1)
+            return EmptyResult;
+
+        return null;
     }
 
     /// <summary>Numbers from <paramref name="start"/> by <paramref name="step"/>, row by row.</summary>
@@ -737,13 +791,17 @@ internal static class DynamicArray
         return true;
     }
 
+    /// <summary>
+    /// Add a sort index or order rounded down, as Excel reads it: order -0.5 is -1 and -1.5 is -2,
+    /// which is not an order (#1334).
+    /// </summary>
     private static bool TryAddSortNumber(List<int> numbers, double value)
     {
-        var truncated = Math.Truncate(value);
-        if (truncated is < int.MinValue or > int.MaxValue)
+        var floored = Math.Floor(value);
+        if (floored is < int.MinValue or > int.MaxValue)
             return false;
 
-        numbers.Add((int)truncated);
+        numbers.Add((int)floored);
         return true;
     }
 
@@ -796,23 +854,21 @@ internal static class DynamicArray
     }
 
     /// <summary>
-    /// Read a SORTBY sort order, which must be 1 (ascending) or -1 (descending). A missing one is 1,
-    /// as for SORT.
+    /// Read a SORTBY sort order, rounded down as for SORT, which must be 1 (ascending) or -1
+    /// (descending). A missing one is 1, as for SORT.
     /// </summary>
     private static bool TrySortOrderArg(CalcContext ctx, in AnyValue arg, out int order, out XLError error)
     {
         order = 1;
         error = default;
-        if (!arg.IsMissing && !arg.TryReduceToInt(ctx, 0, out order, out error))
+        if (arg.IsMissing)
+            return true;
+        if (!arg.TryReduceToNumber(ctx, out var number, out error))
             return false;
 
-        if (order != 1 && order != -1)
-        {
-            error = XLError.IncompatibleValue;
-            return false;
-        }
-
-        return true;
+        order = Math.Floor(number) switch { 1 => 1, -1 => -1, _ => 0 };
+        error = XLError.IncompatibleValue;
+        return order != 0;
     }
 
     /// <summary>Compare two rows by each SORTBY key in turn; the first key that differs decides.</summary>
@@ -830,9 +886,9 @@ internal static class DynamicArray
 
     private static AnyValue Filter(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError))
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, multiAreaError: XLError.CellReference))
             return arrayError;
-        if (!args[1].TryPickArrayArg(ctx, out var include, out var includeError))
+        if (!args[1].TryPickArrayArg(ctx, out var include, out var includeError, multiAreaError: XLError.CellReference))
             return includeError;
 
         if (!TryGetFilterDirection(include, array.Height, array.Width, out var filterRows))
@@ -1089,14 +1145,14 @@ internal static class DynamicArray
     /// text, a blank as the empty text, and an error element is skipped. An invalid pattern, or a scan
     /// that runs past <see cref="RegexBudget"/>, is <c>#VALUE!</c>, as Excel answers when PCRE2 gives
     /// up on a catastrophic pattern. The budget is checked before each element and also bounds each
-    /// match, so a scan ends within twice the budget. .NET reads the PCRE2 syntax Excel uses, except for constructs
-    /// such as POSIX classes and possessive quantifiers (#1321).
+    /// match, so a scan ends within twice the budget. The pattern is PCRE2 syntax, which
+    /// <see cref="Pcre2Pattern"/> rewrites for .NET.
     /// </summary>
     private static OneOf<int, XLError> FindRegexMatch(Array array, bool vertical, string pattern, int length, int searchMode, CalcContext ctx)
     {
         try
         {
-            var regex = new Regex(pattern, RegexOptions.CultureInvariant, RegexBudget);
+            var regex = new Regex(Pcre2Pattern.ToDotNet(pattern), RegexOptions.CultureInvariant, RegexBudget);
             var start = Stopwatch.GetTimestamp();
             foreach (var i in SearchOrder(length, searchMode))
             {
