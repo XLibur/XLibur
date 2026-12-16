@@ -322,7 +322,9 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// Whether the formula has a call that can return a reference, with an array reduced in its
     /// arguments, in a place that takes a reference. Excel evaluates an array formula over several
     /// cells that has one for each cell, as it keeps no array of references there:
-    /// <c>{=SUM(INDEX(A1:B3,{1;2},0))}</c> over K1:K3 adds row 1 for K1 and row 2 for K2.
+    /// <c>{=SUM(INDEX(A1:B3,{1;2},0))}</c> over K1:K3 adds row 1 for K1 and row 2 for K2. An IS
+    /// function lifted over an array or a range has it evaluated for each cell too:
+    /// <c>{=ISNA(A3:A4)}</c> over K1:K3 is TRUE in K3, which reads <c>#N/A</c> (#1414).
     /// </summary>
     internal bool KeepsReferencePerCell { get; set; }
 
