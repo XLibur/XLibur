@@ -17,7 +17,8 @@ namespace XLibur.Excel.CalcEngine.Functions;
 /// <see cref="ArgumentException"/>, as .NET does for a pattern it cannot read.
 /// </summary>
 /// <remarks>
-/// A newline is CR or LF, for <c>.</c>, <c>^</c>, <c>$</c> and <c>\Z</c> (#1343). Every set of
+/// A newline is CR, LF or CR LF, for <c>.</c>, <c>^</c>, <c>$</c> and <c>\Z</c> (#1343), unless a
+/// start option chooses another newline (#1381). Every set of
 /// characters, from <c>.</c> and <c>\w</c> to a class with nested classes and set operators, is
 /// computed as a <see cref="CodePointSet"/> and written out so that a code point above U+FFFF is
 /// one character (#1344).
@@ -73,12 +74,7 @@ internal static partial class Pcre2Pattern
 
     private static readonly ConcurrentDictionary<(string Name, bool Negated, bool Ascii), CodePointSet> NamedSets = new();
 
-    private static readonly CodePointSet NotNewline = CodePointSet.FromRanges([(0, '\n' - 1), ('\n' + 1, '\r' - 1), ('\r' + 1, 0x10FFFF)]);
-
     private static readonly CodePointSet AsciiSet = CodePointSet.FromRanges([(0, 0x7F)]);
-
-    /// <summary><c>$</c> outside multiline mode and <c>\Z</c>: the end, or before a newline that ends the text.</summary>
-    private const string EndOrFinalNewline = @"(?=(?:\r\n|[\r\n])?\z)";
 
     /// <summary><c>\R</c> under <c>(*BSR_ANYCRLF)</c>.</summary>
     private const string AnyCrlf = @"(?>\r\n|[\n\r])";
@@ -217,10 +213,68 @@ internal static partial class Pcre2Pattern
     }
 
     /// <summary>
+    /// A newline convention, which <c>.</c>, <c>\N</c>, <c>^</c>, <c>$</c>, <c>\Z</c> and the end of
+    /// a <c>#</c> comment follow. Excel's default is ANYCRLF, and a start option such as
+    /// <c>(*CR)</c> chooses another (#1381).
+    /// </summary>
+    private sealed class Newline
+    {
+        public static readonly Newline Default = new("\r\n", crlf: true);
+
+        public static readonly Dictionary<string, Newline> ByOption = new()
+        {
+            ["CR"] = new("\r", crlf: false),
+            ["LF"] = new("\n", crlf: false),
+            ["NUL"] = new("\0", crlf: false),
+            ["CRLF"] = new(string.Empty, crlf: true),
+            ["ANYCRLF"] = Default,
+            ["ANY"] = new("\n\v\f\r\u0085\u2028\u2029", crlf: true),
+        };
+
+        private readonly CodePointSet _chars;
+
+        /// <param name="chars">The characters that are a newline alone.</param>
+        /// <param name="crlf">Whether CR LF is one newline.</param>
+        private Newline(string chars, bool crlf)
+        {
+            _chars = CodePointSet.FromRanges(chars.Select(static c => ((int)c, (int)c)));
+            CrLf = crlf;
+            var sequence = (crlf, _chars.IsEmpty) switch
+            {
+                (false, _) => _chars.Pattern,
+                (true, true) => @"\r\n",
+                (true, false) => $@"\r\n|{_chars.Pattern}",
+            };
+            NotNewline = _chars.IsEmpty ? $@"(?:(?!\r\n){CodePointSet.All.Pattern})" : _chars.Complement().Pattern;
+            End = $"(?=(?:{sequence})?\\z)";
+            LineEnd = $"(?={sequence}|\\z)";
+            LineStart = $@"(?:\A|(?<={sequence}))";
+        }
+
+        /// <summary>Whether CR LF is one newline. PCRE2 then does not start a match between the CR and the LF.</summary>
+        public bool CrLf { get; }
+
+        /// <summary><c>.</c> outside dotall mode, and <c>\N</c>.</summary>
+        public string NotNewline { get; }
+
+        /// <summary><c>$</c> outside multiline mode and <c>\Z</c>: the end, or before a newline that ends the text.</summary>
+        public string End { get; }
+
+        /// <summary><c>$</c> in multiline mode.</summary>
+        public string LineEnd { get; }
+
+        /// <summary><c>^</c> in multiline mode.</summary>
+        public string LineStart { get; }
+
+        public bool StartsAt(string text, int i) =>
+            _chars.Contains(text[i]) || (CrLf && text[i] == '\r' && i + 1 < text.Length && text[i + 1] == '\n');
+    }
+
+    /// <summary>
     /// Whether every alternative of a group, or of the pattern, starts with a multiline <c>^</c> or
     /// with <c>.*</c> outside dotall mode, directly or through a group of such alternatives. PCRE2
-    /// calls such a pattern startline, and does not start a match between a CR and the LF after it,
-    /// even when the pattern names CR or LF (#1364).
+    /// calls such a pattern startline. Where CR LF is a newline, it does not start a match between
+    /// the CR and the LF, even when the pattern names CR or LF (#1364).
     /// </summary>
     private sealed class Startline
     {
@@ -271,10 +325,12 @@ internal static partial class Pcre2Pattern
         private Flags _flags;
 
         /// <summary>
-        /// Whether the pattern names CR or LF as a character. If not, PCRE2 does not try a match
-        /// that starts between a CR and the LF after it.
+        /// Whether the pattern names CR or LF as a character. If not, and CR LF is a newline, PCRE2
+        /// does not try a match that starts between a CR and the LF after it.
         /// </summary>
         private bool _namesNewline;
+
+        private Newline _newline = Newline.Default;
 
         private readonly Startline _top = new();
 
@@ -330,7 +386,7 @@ internal static partial class Pcre2Pattern
                     Read(c);
             }
 
-            return _namesNewline && !_top.Result ? _out.ToString() : $@"(?!(?<=\r)\n)(?:{_out})";
+            return !_newline.CrLf || (_namesNewline && !_top.Result) ? _out.ToString() : $@"(?!(?<=\r)\n)(?:{_out})";
         }
 
         private void Read(char c)
@@ -354,11 +410,11 @@ internal static partial class Pcre2Pattern
                     break;
                 case '^':
                     _i++;
-                    EmitAssertion(_flags.Multiline ? @"(?:\A|(?<=[\r\n]))" : @"\A", startline: _flags.Multiline);
+                    EmitAssertion(_flags.Multiline ? _newline.LineStart : @"\A", startline: _flags.Multiline);
                     break;
                 case '$':
                     _i++;
-                    EmitAssertion(_flags.Multiline ? @"(?=[\r\n]|\z)" : EndOrFinalNewline);
+                    EmitAssertion(_flags.Multiline ? _newline.LineEnd : _newline.End);
                     break;
                 case '.':
                     _i++;
@@ -384,8 +440,14 @@ internal static partial class Pcre2Pattern
 
         private void Dot()
         {
-            EmitSet(_flags.DotAll ? CodePointSet.All : NotNewline);
-            if (!_flags.DotAll && Lines.FirstAtom == _atom)
+            if (_flags.DotAll)
+            {
+                EmitSet(CodePointSet.All);
+                return;
+            }
+
+            EmitAtom(_newline.NotNewline);
+            if (Lines.FirstAtom == _atom)
                 Lines.FirstIsDot = true;
         }
 
@@ -410,10 +472,10 @@ internal static partial class Pcre2Pattern
         }
 
         /// <summary>
-        /// The options PCRE2 reads at the start of a pattern. Excel's PCRE2 has UTF and UCP on and
-        /// ANYCRLF newlines, and the options that tune matching do not change what matches.
-        /// <c>(*BSR_ANYCRLF)</c> limits <c>\R</c>. Other newline conventions and <c>(*NOTEMPTY)</c>
-        /// are left for <see cref="Verb"/> to reject.
+        /// The options PCRE2 reads at the start of a pattern. Excel's PCRE2 has UTF and UCP on, and
+        /// the options that tune matching do not change what matches. A newline option chooses the
+        /// newline, and <c>(*BSR_ANYCRLF)</c> limits <c>\R</c>; of two, the last wins.
+        /// <c>(*NOTEMPTY)</c> is left for <see cref="Verb"/> to reject.
         /// </summary>
         private void StartOptions()
         {
@@ -426,6 +488,8 @@ internal static partial class Pcre2Pattern
 
                 if (option.StartsWith("BSR_", StringComparison.Ordinal))
                     _anyCrlfR = option == "BSR_ANYCRLF";
+                else if (Newline.ByOption.TryGetValue(option, out var newline))
+                    _newline = newline;
 
                 _i = close + 1;
             }
@@ -433,7 +497,7 @@ internal static partial class Pcre2Pattern
 
         private static bool IsStartOption(string option)
         {
-            if (option is "UTF" or "UCP" or "NO_AUTO_POSSESS" or "NO_START_OPT" or "NO_DOTSTAR_ANCHOR" or "NO_JIT" or "ANYCRLF" or "BSR_ANYCRLF" or "BSR_UNICODE")
+            if (option is "UTF" or "UCP" or "NO_AUTO_POSSESS" or "NO_START_OPT" or "NO_DOTSTAR_ANCHOR" or "NO_JIT" or "BSR_ANYCRLF" or "BSR_UNICODE" || Newline.ByOption.ContainsKey(option))
                 return true;
 
             var equals = option.IndexOf('=');
@@ -461,7 +525,7 @@ internal static partial class Pcre2Pattern
             }
         }
 
-        /// <summary>Skips extended-mode whitespace and <c>#</c> comments, which end at CR or LF, and writes one space .NET also skips.</summary>
+        /// <summary>Skips extended-mode whitespace and <c>#</c> comments, which end at a newline, and writes one space .NET also skips.</summary>
         private void SkipExtendedSpace()
         {
             var skipped = false;
@@ -471,7 +535,7 @@ internal static partial class Pcre2Pattern
                 _i++;
                 if (c == '#')
                 {
-                    while (Peek() is { } d && d != '\n' && d != '\r')
+                    while (_i < pattern.Length && !_newline.StartsAt(pattern, _i))
                         _i++;
                 }
             }
@@ -613,7 +677,7 @@ internal static partial class Pcre2Pattern
                     break;
                 case 'N' when Peek(2) != '{' || BracesEnd(_i + 2, out _, out _, out _) >= 0:
                     _i += 2;
-                    EmitSet(NotNewline);
+                    EmitAtom(_newline.NotNewline);
                     break;
                 case 'X':
                     _i += 2;
@@ -647,7 +711,7 @@ internal static partial class Pcre2Pattern
                     break;
                 case 'Z':
                     _i += 2;
-                    EmitAssertion(EndOrFinalNewline);
+                    EmitAssertion(_newline.End);
                     break;
                 case 'A' or 'z' or 'G':
                     _i += 2;
