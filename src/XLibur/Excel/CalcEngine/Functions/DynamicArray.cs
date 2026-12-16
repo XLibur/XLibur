@@ -1,6 +1,8 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Linq;
+using System.Text.RegularExpressions;
 using XLibur.Excel.CalcEngine.Functions;
 
 namespace XLibur.Excel.CalcEngine;
@@ -31,6 +33,13 @@ internal static class DynamicArray
 
     /// <summary>The sort_order parameters of SORTBY, every second one after the first by_array.</summary>
     private static readonly int[] SortOrderParams = Enumerable.Range(1, 127).Select(static i => 2 * i).ToArray();
+
+    /// <summary>
+    /// How long one match mode 3 lookup may run over the whole lookup array. The pattern comes from
+    /// the workbook, so it is bounded. A timeout is wall-clock time, so it is long enough that a
+    /// thread paused mid-match does not reach it (#817).
+    /// </summary>
+    internal static TimeSpan RegexBudget { get; set; } = TimeSpan.FromSeconds(1);
 
     public static void Register(FunctionRegistry ce)
     {
@@ -818,7 +827,8 @@ internal static class DynamicArray
             : !(lookupArray.Height == 1 && lookupArray.Width > 1);
         var length = vertical ? lookupArray.Height : lookupArray.Width;
 
-        var index = FindMatch(lookupArray, vertical, lookupValue, matchMode, searchMode);
+        if (!FindMatch(lookupArray, vertical, lookupValue, matchMode, searchMode, ctx).TryPickT0(out var index, out var matchError))
+            return matchError;
         if (index < 0)
             return args.Length > 3 && !args[3].IsMissing ? args[3] : XLError.NoValueAvailable;
 
@@ -843,18 +853,45 @@ internal static class DynamicArray
 
     /// <summary>
     /// Read the optional <c>match_mode</c> and <c>search_mode</c> arguments at
-    /// <paramref name="matchModeIndex"/> and the one after it, in that order.
+    /// <paramref name="matchModeIndex"/> and the one after it, in that order. Excel reads both before
+    /// it checks either, so <c>XMATCH(5,{5,6},4,1/0)</c> is <c>#DIV/0!</c>. A match mode must be 0,
+    /// -1, 1, 2 or 3 and a search mode 1, -1, 2 or -2, and a wildcard or regex match cannot use a
+    /// binary search.
     /// </summary>
     private static bool TryGetMatchAndSearchMode(CalcContext ctx, Span<AnyValue> args, int matchModeIndex, out int matchMode, out int searchMode, out XLError error)
     {
         matchMode = 0;
         searchMode = 1;
-        error = default;
-        if (args.Length > matchModeIndex && !args[matchModeIndex].TryReduceToInt(ctx, 0, out matchMode, out error))
+        if (args.Length > matchModeIndex && !TryGetMode(ctx, args[matchModeIndex], 0, out matchMode, out error))
             return false;
 
         var searchModeIndex = matchModeIndex + 1;
-        return args.Length <= searchModeIndex || args[searchModeIndex].TryReduceToInt(ctx, 0, out searchMode, out error);
+        if (args.Length > searchModeIndex && !TryGetMode(ctx, args[searchModeIndex], 1, out searchMode, out error))
+            return false;
+
+        error = XLError.IncompatibleValue;
+        return matchMode is >= -1 and <= 3 && searchMode is (-2 or -1 or 1 or 2) && (matchMode < 2 || Math.Abs(searchMode) == 1);
+    }
+
+    /// <summary>
+    /// Read a mode rounded down, as Excel does: search mode -0.5 is -1. A mode written empty is
+    /// <paramref name="missingValue"/>, the default, but a blank one, such as an empty cell, is 0:
+    /// <c>XMATCH(5,{5,6},0,)</c> is 1 and <c>XMATCH(5,{5,6},0,J10)</c> is <c>#VALUE!</c>. A mode
+    /// beyond ±4 is read as ±4, which is as invalid as any value that far out.
+    /// </summary>
+    private static bool TryGetMode(CalcContext ctx, in AnyValue arg, int missingValue, out int mode, out XLError error)
+    {
+        mode = missingValue;
+        error = default;
+        if (arg.IsMissing)
+            return true;
+        if (!arg.TryReduceToScalar(ctx, out var scalar, out error))
+            return false;
+        if (!scalar.ToNumber(ctx).TryPickT0(out var number, out error))
+            return false;
+
+        mode = (int)Math.Clamp(Math.Floor(number), -4, 4);
+        return true;
     }
 
     /// <summary>
@@ -888,29 +925,34 @@ internal static class DynamicArray
         if (!ToLookupArray(args[1], ctx).TryPickT0(out var lookupArray, out var lookupArrayError))
             return lookupArrayError;
 
-        var matchMode = 0;
-        if (args.Length > 2 && !args[2].TryReduceToInt(ctx, 0, out matchMode, out var matchModeError))
-            return matchModeError;
-
-        var searchMode = 1;
-        if (args.Length > 3 && !args[3].TryReduceToInt(ctx, 0, out searchMode, out var searchModeError))
-            return searchModeError;
+        if (!TryGetMatchAndSearchMode(ctx, args, 2, out var matchMode, out var searchMode, out var modeError))
+            return modeError;
 
         var vertical = !(lookupArray.Height == 1 && lookupArray.Width > 1);
-        var index = FindMatch(lookupArray, vertical, lookupValue, matchMode, searchMode);
+        if (!FindMatch(lookupArray, vertical, lookupValue, matchMode, searchMode, ctx).TryPickT0(out var index, out var matchError))
+            return matchError;
+
         return index < 0 ? XLError.NoValueAvailable : index + 1;
     }
 
     /// <summary>
     /// Find the index of <paramref name="target"/> within a one-dimensional lookup array, honouring
     /// XLOOKUP/XMATCH match modes (0 exact, -1 exact-or-next-smaller, 1 exact-or-next-larger,
-    /// 2 wildcard) and search modes (1 first-to-last, -1 last-to-first; binary modes fall back to a
-    /// linear scan, which is correct if slower).
+    /// 2 wildcard, 3 regular expression) and search modes (1 first-to-last, -1 last-to-first; binary
+    /// modes fall back to a linear scan, which is correct if slower). The index is -1 when nothing
+    /// matches.
     /// </summary>
-    private static int FindMatch(Array array, bool vertical, ScalarValue target, int matchMode, int searchMode)
+    private static OneOf<int, XLError> FindMatch(Array array, bool vertical, ScalarValue target, int matchMode, int searchMode, CalcContext ctx)
     {
         var length = vertical ? array.Height : array.Width;
         var comparer = ScalarValueComparer.SortIgnoreCase;
+
+        if (matchMode == 3)
+        {
+            return target.ToText(ctx.Culture).TryPickT0(out var regexPattern, out var patternError)
+                ? FindRegexMatch(array, vertical, regexPattern, length, searchMode, ctx)
+                : patternError;
+        }
 
         if (matchMode == 2 && target.TryPickText(out var pattern, out _))
             return FindWildcardMatch(array, vertical, pattern!, length, searchMode);
@@ -948,6 +990,38 @@ internal static class DynamicArray
         }
 
         return -1;
+    }
+
+    /// <summary>
+    /// XLOOKUP/XMATCH match mode 3: the first element, in search order, whose text the regular
+    /// expression <paramref name="pattern"/> matches anywhere, case sensitive. A number is read as its
+    /// text, a blank as the empty text, and an error element is skipped. An invalid pattern, or a scan
+    /// that runs past <see cref="RegexBudget"/>, is <c>#VALUE!</c>, as Excel answers when PCRE2 gives
+    /// up on a catastrophic pattern. The budget is checked before each element and also bounds each
+    /// match, so a scan ends within twice the budget. .NET reads the PCRE2 syntax Excel uses, except for constructs
+    /// such as POSIX classes and possessive quantifiers (#1321).
+    /// </summary>
+    private static OneOf<int, XLError> FindRegexMatch(Array array, bool vertical, string pattern, int length, int searchMode, CalcContext ctx)
+    {
+        try
+        {
+            var regex = new Regex(pattern, RegexOptions.CultureInvariant, RegexBudget);
+            var start = Stopwatch.GetTimestamp();
+            foreach (var i in SearchOrder(length, searchMode))
+            {
+                if (Stopwatch.GetElapsedTime(start) > RegexBudget)
+                    return XLError.IncompatibleValue;
+
+                if (Element(array, vertical, i).ToText(ctx.Culture).TryPickT0(out var text, out _) && regex.IsMatch(text))
+                    return i;
+            }
+
+            return -1;
+        }
+        catch (Exception ex) when (ex is ArgumentException or RegexMatchTimeoutException)
+        {
+            return XLError.IncompatibleValue;
+        }
     }
 
     /// <summary>
