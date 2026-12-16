@@ -196,6 +196,18 @@ internal sealed class ConstArray : Array
 }
 
 /// <summary>
+/// The identity matrix of a dimension, read on access rather than stored: <c>MUNIT(5000)</c> is 25 million elements.
+/// </summary>
+internal sealed class IdentityArray(int dimension) : Array
+{
+    public override ScalarValue this[int y, int x] => y == x ? 1 : 0;
+
+    public override int Width => dimension;
+
+    public override int Height => dimension;
+}
+
+/// <summary>
 /// Array for array literal from a parser. It uses a 1D array of values as a storage.
 /// </summary>
 internal sealed class LiteralArray : Array

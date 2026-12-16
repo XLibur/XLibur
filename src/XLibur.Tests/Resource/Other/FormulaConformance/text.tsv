@@ -1629,6 +1629,71 @@ INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=XIRR({-1;
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=XIRR({-1;2},INDIRECT({"A1";"B2"}))}	#NUM!	error	issue 1391: XIRR in an array formula reads the reference of the first element, as the normal formula does
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=XIRR(INDIRECT({"C2";"B2"}),{1;20})	#NUM!	error	issue 1391: XIRR in a normal formula reads one reference, INDIRECT(@{"C2";"B2"})
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=XIRR(INDIRECT({"C2";"B2"}),{1;20})}	#NUM!	error	issue 1391: XIRR in an array formula reads the reference of the first element, as the normal formula does
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(1)	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(2)	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(3)	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=INDEX(MUNIT(3),1,1)	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=INDEX(MUNIT(3),2,2)	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=INDEX(MUNIT(3),1,2)	0	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=INDEX(MUNIT(3),3,3)	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=SUM(MUNIT(3))	3	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT(4))	4	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=COLUMNS(MUNIT(4))	4	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(0)	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(-1)	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(-0.5)	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(0.5)	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(1.9)	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT(2.9))	2	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=SUM(MUNIT(2.9))	2	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT("2")	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT("2"))	2	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT("a")	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(TRUE)	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT(TRUE))	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT("")	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(A1)	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT(A2))	2	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=SUM(MUNIT(A3))	3	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(#N/A)	#N/A	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT({1,2})	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT({2,3}))	2	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT({3})	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT({3}))	3	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT(1000))	1000	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=SUM(MUNIT(1000))	1000	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT(5000))	5000	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=SUM(MUNIT(5000))	5000	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT(16384))	0	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT(1048576))	0	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(1E6)	0	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(2^31)	0	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(1E300)	0	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(-1E300)	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(2)+5	6	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=SUM(MUNIT(2)+5)	22	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=-MUNIT(2)	-1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(2)=1	TRUE	bool	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT(2,1)		rejected	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=MUNIT()		rejected	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=INDEX(MUNIT(2),0,0)	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=INDEX(MUNIT(2),3,1)	#REF!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=SUM(MUNIT(2)*{1,2;3,4})	5	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=SUM(MUNIT(B1))	3	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	=ROWS(MUNIT(B2))	2	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT(2)}	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT(1)}	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=INDEX(MUNIT(2),2,2)}	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=SUM(MUNIT(3))}	3	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT(0)}	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT("a")}	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT(#N/A)}	#N/A	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT({1,2})}	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT(A2:A3)}	1	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT(A1)}	#VALUE!	error	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT(2)+5}	6	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=ROWS(MUNIT(3))}	3	number	
+MUNIT	math	A1=;A2=2;A3=3;B1=3;B2=2.9;C1="2"	{=MUNIT(2^31)}	0	number	
 SUBTOTAL	lookup	A1=1;A2=2;A3=3	{=SUBTOTAL(9,LET(r,{#N/A},r))}	#N/A	error	issue 1390: array formula, a references-only parameter lifts over an array a call gives
 SUBTOTAL	lookup	A1=1;A2=2;A3=3	{=SUBTOTAL(9,LET(r,{#N/A;1},r))}	#N/A	error	issue 1390: array formula, a references-only parameter lifts over an array a call gives
 SUBTOTAL	lookup	A1=1;A2=2;A3=3	{=INDEX(SUBTOTAL(9,LET(r,{#N/A;1},r)),2)}	#VALUE!	error	issue 1390: array formula, a references-only parameter lifts over an array a call gives
