@@ -283,8 +283,7 @@ internal static class SheetDataWriter
                 w.BooleanCell(point, cellStyleId, entry.Value != 0);
                 break;
             case XLDataType.DateTime:
-                w.NumberCell(point, cellStyleId,
-                    CellXmlWriter.ToFileSerialDateTime(entry.Value, ctx.Use1904DateSystem));
+                w.NumberCell(point, cellStyleId, entry.DateSerial(ctx.Use1904DateSystem));
                 break;
             default:
                 w.NumberCell(point, cellStyleId, entry.Value);
@@ -363,7 +362,7 @@ internal static class SheetDataWriter
         WriteFormulaElement(w, formula, point, ctx.SharedFormulas);
 
         if (writtenValue.Type != XLDataType.Blank)
-            WriteCachedFormulaValue(w, writtenValue, ctx.Use1904DateSystem);
+            WriteCachedFormulaValue(w, ref ctx, point, writtenValue);
 
         w.EndElement(Element.C);
     }
@@ -485,7 +484,8 @@ internal static class SheetDataWriter
     /// Write the cached value of a formula cell. Text is emitted inline; formulas can only
     /// store an inline-string text result, never a shared-string reference.
     /// </summary>
-    private static void WriteCachedFormulaValue(Utf8SheetDataWriter w, XLCellValue cellValue, bool use1904DateSystem)
+    private static void WriteCachedFormulaValue(Utf8SheetDataWriter w, ref CellWriteContext ctx, Point point,
+        XLCellValue cellValue)
     {
         switch (cellValue.Type)
         {
@@ -495,8 +495,27 @@ internal static class SheetDataWriter
                 CellXmlWriter.WriteStringValue(w, cellValue.GetText());
                 break;
             default:
-                CellXmlWriter.WriteNonTextValue(w, cellValue, use1904DateSystem);
+                WriteNonTextValue(w, ref ctx, point, cellValue);
                 break;
+        }
+    }
+
+    /// <summary>
+    /// Write the <c>v</c> element of the value the cell at <paramref name="point"/> holds, which is
+    /// no text. A date is written from the cell's entry, not from <paramref name="cellValue"/>: the
+    /// entry holds the serial of a loaded 1904 file to the bit (#1243).
+    /// </summary>
+    private static void WriteNonTextValue(Utf8SheetDataWriter w, ref CellWriteContext ctx, Point point,
+        XLCellValue cellValue)
+    {
+        if (cellValue.Type == XLDataType.DateTime)
+        {
+            ref readonly var entry = ref ctx.CellsCollection.ValueSlice.GetEntry(point);
+            CellXmlWriter.WriteNumberValue(w, entry.DateSerial(ctx.Use1904DateSystem));
+        }
+        else
+        {
+            CellXmlWriter.WriteNonTextValue(w, cellValue, ctx.Use1904DateSystem);
         }
     }
 
@@ -513,7 +532,7 @@ internal static class SheetDataWriter
 
         WriteStartCellDirect(w, point, dataType, cellStyleId,
             Meta(ref ctx, in misc, cellValue, point, misc.CellMetaIndex));
-        WriteCachedFormulaValue(w, cellValue, ctx.Use1904DateSystem);
+        WriteCachedFormulaValue(w, ref ctx, point, cellValue);
         w.EndElement(Element.C);
     }
 
@@ -525,8 +544,7 @@ internal static class SheetDataWriter
 
         WriteStartCellDirect(w, point, dataType, cellStyleId,
             Meta(ref ctx, in misc, cellValue, point, misc.CellMetaIndex));
-        WriteCellValueDirect(w, cellValue, shareString, point, ctx.CellsCollection, ctx.Use1904DateSystem,
-            ctx.SaveContext);
+        WriteCellValueDirect(w, ref ctx, cellValue, shareString, point);
         w.EndElement(Element.C);
     }
 
@@ -657,18 +675,18 @@ internal static class SheetDataWriter
         CellXmlWriter.WriteCellMetaAttributes(w, in meta);
     }
 
-    private static void WriteCellValueDirect(Utf8SheetDataWriter w, XLCellValue cellValue, bool shareString,
-        Point point, XLCellsCollection cellsCollection, bool use1904DateSystem, SaveContext context)
+    private static void WriteCellValueDirect(Utf8SheetDataWriter w, ref CellWriteContext ctx, XLCellValue cellValue,
+        bool shareString, Point point)
     {
         switch (cellValue.Type)
         {
             case XLDataType.Blank:
                 return;
             case XLDataType.Text:
-                WriteCellValueDirectText(w, cellValue, shareString, point, cellsCollection, context);
+                WriteCellValueDirectText(w, cellValue, shareString, point, ctx.CellsCollection, ctx.SaveContext);
                 break;
             default:
-                CellXmlWriter.WriteNonTextValue(w, cellValue, use1904DateSystem);
+                WriteNonTextValue(w, ref ctx, point, cellValue);
                 break;
         }
     }

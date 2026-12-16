@@ -1474,25 +1474,22 @@ internal static class WorksheetSheetDataReader
     }
 
     /// <summary>
-    /// Adjusts the cell value for the 1904 date system by adding 1462 days.
-    /// Must only be called for numeric serial date cells (t="n" or absent type attribute).
-    /// ISO 8601 date cells (t="d") are absolute and must not be adjusted.
+    /// Makes the date a numeric cell (t="n" or no type attribute) was just given one that counts
+    /// from 1904. An ISO 8601 date cell (t="d") names its day itself, and is left as it is.
     /// </summary>
     private static void Adjust1904DateSystem(in CellSlices slices, Point cellAddress)
     {
-        // The model counts dates in the 1900 date system. The serial is moved by arithmetic, not by
-        // way of a DateTime, which would round it to the millisecond (#741).
-        var cellValue = slices.ValueSlice.GetCellValue(cellAddress);
-        if (cellValue.Type == XLDataType.DateTime)
-        {
-            var fileSerial = cellValue.GetUnifiedNumber();
-            var serial = CellXmlWriter.FromFileSerialDateTime(fileSerial, use1904DateSystem: true);
+        ref readonly var loaded = ref slices.ValueSlice.GetEntry(cellAddress);
+        if (loaded.Type != XLDataType.DateTime)
+            return;
 
-            // A file serial near the end of the date range is past it once moved. Like any number
-            // no date can be made from, it stays a number (D39), and is written back as it was.
-            var value = serial.IsValidOADateNumber() ? XLCellValue.FromSerialDateTime(serial) : fileSerial;
-            slices.ValueSlice.SetCellValue(cellAddress, value);
-        }
+        // A file serial near the end of the date range is past it in the 1900 date system, the one
+        // XLCellValue counts in. Like any number no date can be made from, it stays a number (D39).
+        var fileSerial = loaded.Value;
+        if (CellXmlWriter.FromFileSerialDateTime(fileSerial, use1904DateSystem: true).IsValidOADateNumber())
+            slices.ValueSlice.CountDateFrom1904DuringLoad(cellAddress);
+        else
+            slices.ValueSlice.SetCellValue(cellAddress, fileSerial);
     }
 
     private static void EnsureStyleForBlankCell(in CellSlices slices, Point cellAddress,

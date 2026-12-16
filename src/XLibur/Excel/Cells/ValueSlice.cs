@@ -1,7 +1,9 @@
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using XLibur.Excel.CalcEngine;
 using XLibur.Excel.Coordinates;
+using XLibur.Excel.IO;
 using XLibur.Excel.RichText;
 
 #pragma warning disable S1244 // Intentional exact float comparison for Excel formula compatibility
@@ -98,11 +100,12 @@ internal sealed class ValueSlice : ISlice
 
     public void Swap(Point sp1, Point sp2) => _values.Swap(sp1, sp2);
 
-    internal XLCellValue GetCellValue(Point point)
+    internal XLCellValue GetCellValue(Point point) => ToCellValue(in _values[point]);
+
+    private XLCellValue ToCellValue(in XLValueSliceContent entry)
     {
-        ref readonly var cellValue = ref _values[point];
-        var type = cellValue.Type;
-        var value = cellValue.Value;
+        var type = entry.Type;
+        var value = entry.Value;
         return type switch
         {
             XLDataType.Blank => Blank.Value,
@@ -110,10 +113,22 @@ internal sealed class ValueSlice : ISlice
             XLDataType.Number => value,
             XLDataType.Text => _sst[(int)value],
             XLDataType.Error => (XLError)value,
-            XLDataType.DateTime => XLCellValue.FromSerialDateTime(value),
+            XLDataType.DateTime => XLCellValue.FromSerialDateTime(entry.DateSerial(use1904DateSystem: false)),
             XLDataType.TimeSpan => XLCellValue.FromSerialTimeSpan(value),
-            _ => throw new ArgumentOutOfRangeException(nameof(point), type, "Unexpected data type.")
+            _ => throw new ArgumentOutOfRangeException(nameof(entry), type, "Unexpected data type.")
         };
+    }
+
+    /// <summary>
+    /// The value a formula reads in the cell. A date is its serial in <paramref name="dateSystem"/>,
+    /// which is the number the file holds when the cell was loaded from a file of that date system.
+    /// </summary>
+    internal ScalarValue GetFormulaValue(Point point, DateSystem dateSystem)
+    {
+        ref readonly var entry = ref _values[point];
+        return entry.Type == XLDataType.DateTime
+            ? entry.DateSerial(dateSystem.Is1904)
+            : ScalarValue.FromCell(ToCellValue(in entry), dateSystem);
     }
 
     /// <param name="point">Cell address.</param>
@@ -247,6 +262,18 @@ internal sealed class ValueSlice : ISlice
     }
 
     /// <summary>
+    /// Turns the date a load has just set at <paramref name="point"/> into one that counts from
+    /// 1904. The cell keeps the serial the file holds, which a move to the 1900 date system would
+    /// round (#1243).
+    /// </summary>
+    internal void CountDateFrom1904DuringLoad(Point point)
+    {
+        ref readonly var loaded = ref _values[point];
+        var content = new XLValueSliceContent(loaded.Value, XLDataType.DateTime, loaded.Inline, counts1904: true);
+        _values.Set(point, in content);
+    }
+
+    /// <summary>
     /// The <see cref="SetCellValueDuringLoad"/> fast path for a text loaded from item
     /// <paramref name="fileIndex"/> of the file's shared string table. Records that index, so a
     /// save writes the text back at the same place.
@@ -308,19 +335,7 @@ internal sealed class ValueSlice : ISlice
     {
         ref readonly var cellValue = ref _values[point];
         shareString = !cellValue.Inline;
-        var type = cellValue.Type;
-        var value = cellValue.Value;
-        return type switch
-        {
-            XLDataType.Blank => Blank.Value,
-            XLDataType.Boolean => value != 0,
-            XLDataType.Number => value,
-            XLDataType.Text => _sst[(int)value],
-            XLDataType.Error => (XLError)value,
-            XLDataType.DateTime => XLCellValue.FromSerialDateTime(value),
-            XLDataType.TimeSpan => XLCellValue.FromSerialTimeSpan(value),
-            _ => throw new ArgumentOutOfRangeException(nameof(point), type, "Unexpected data type.")
-        };
+        return ToCellValue(in cellValue);
     }
 
     /// <summary>
@@ -400,7 +415,8 @@ internal sealed class ValueSlice : ISlice
 
     /// <summary>
     /// Layout: <c>[Value:8 bytes][_flags:1 byte]</c> where _flags packs
-    /// <see cref="XLDataType"/> in bits 0-3 and Inline flag in bit 4.
+    /// <see cref="XLDataType"/> in bits 0-3, the Inline flag in bit 4 and, for a date, the date
+    /// system its serial counts in in bit 5.
     /// </summary>
     /// <remarks>
     /// Without <c>Pack = 1</c> the double's alignment pads each array element to 16 bytes.
@@ -414,14 +430,14 @@ internal sealed class ValueSlice : ISlice
         internal readonly double Value;
 
         /// <summary>
-        /// Bits 0-3: <see cref="XLDataType"/>, bit 4: Inline flag.
+        /// Bits 0-3: <see cref="XLDataType"/>, bit 4: Inline flag, bit 5: a date counts from 1904.
         /// </summary>
         private readonly byte _flags;
 
-        internal XLValueSliceContent(double value, XLDataType type, bool inline)
+        internal XLValueSliceContent(double value, XLDataType type, bool inline, bool counts1904 = false)
         {
             Value = value;
-            _flags = (byte)((int)type | (inline ? 0x10 : 0));
+            _flags = (byte)((int)type | (inline ? 0x10 : 0) | (counts1904 ? 0x20 : 0));
         }
 
         /// <summary>
@@ -430,5 +446,26 @@ internal sealed class ValueSlice : ISlice
         internal XLDataType Type => (XLDataType)(_flags & 0x0F);
 
         internal bool Inline => (_flags & 0x10) != 0;
+
+        /// <summary>
+        /// Is <see cref="Value"/> a date serial that counts from 1904? A date loaded from a file in
+        /// the 1904 date system is, and every other date is a serial of the 1900 date system.
+        /// </summary>
+        private bool Counts1904 => (_flags & 0x20) != 0;
+
+        /// <summary>
+        /// The serial of the date in the 1900 or the 1904 date system. It is <see cref="Value"/>
+        /// itself, to the bit, in the date system the entry counts in. In the other one it is
+        /// moved by 1462 days, which can round its last bits.
+        /// </summary>
+        internal double DateSerial(bool use1904DateSystem)
+        {
+            if (Counts1904 == use1904DateSystem)
+                return Value;
+
+            return use1904DateSystem
+                ? CellXmlWriter.ToFileSerialDateTime(Value, use1904DateSystem: true)
+                : CellXmlWriter.FromFileSerialDateTime(Value, use1904DateSystem: true);
+        }
     }
 }

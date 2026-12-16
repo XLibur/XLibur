@@ -67,7 +67,7 @@ internal class AutoFilterTester
         {
             var row = i + 2;
             var value = ws.Cell(row, 1).CachedValue;
-            var formattedString = ((XLCell)ws.Cell(row, 1)).GetFormattedString(value);
+            var formattedString = ((XLCell)ws.Cell(row, 1)).GetCachedFormattedString();
             var actualVisible = !ws.Row(row).IsHidden;
             var expectedVisibility = _values[i].ExpectedVisibility;
             await Assert.That(actualVisible).IsEqualTo(expectedVisibility).Because($"Visibility differs at index {i} for value {value} (formatted '{formattedString}')");
