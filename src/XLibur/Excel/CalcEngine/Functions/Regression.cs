@@ -220,7 +220,7 @@ internal static class Regression
     /// Measured in Excel 16 (#1342), a missing element of the array written first is <c>#NUM!</c>,
     /// and one of the array written second is skipped with its pair, as any other non-number is.
     /// </summary>
-    private static bool TryGetPairs(CalcContext ctx, in AnyValue xArg, in AnyValue yArg, out List<double> xs, out List<double> ys, out XLError error, bool yWrittenFirst = false)
+    internal static bool TryGetPairs(CalcContext ctx, in AnyValue xArg, in AnyValue yArg, out List<double> xs, out List<double> ys, out XLError error, bool yWrittenFirst = false)
     {
         xs = [];
         ys = [];

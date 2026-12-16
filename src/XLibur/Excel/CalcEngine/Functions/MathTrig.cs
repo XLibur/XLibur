@@ -1516,7 +1516,7 @@ internal static class MathTrig
     }
 
     /// <summary>The first error of the array, where a missing element is <c>#NUM!</c> (#1342).</summary>
-    private static bool TryFindError(Array array, out XLError error)
+    internal static bool TryFindError(Array array, out XLError error)
     {
         foreach (var value in array)
         {

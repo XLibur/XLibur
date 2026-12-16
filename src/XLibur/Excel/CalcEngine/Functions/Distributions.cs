@@ -223,6 +223,11 @@ internal static class Distributions
         if (actual!.Height != expected!.Height || actual.Width != expected.Width)
             return XLError.NoValueAvailable;
 
+        // Measured in Excel 16 (#1362), the errors of the actual array come before those of the
+        // expected one, and a missing element is #NUM!.
+        if (MathTrig.TryFindError(actual, out var arrayError) || MathTrig.TryFindError(expected, out arrayError))
+            return arrayError;
+
         if (!TryChiSqStatistic(ctx, actual, expected, out var statistic, out var count, out var error))
             return error;
 
@@ -350,9 +355,9 @@ internal static class Distributions
     /// </summary>
     private static AnyValue FTest(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!TryGetSample(ctx, args[0], out var first, out var firstError))
+        if (!TryGetTestSample(ctx, args[0], out var first, out var firstError))
             return firstError;
-        if (!TryGetSample(ctx, args[1], out var second, out var secondError))
+        if (!TryGetTestSample(ctx, args[1], out var second, out var secondError))
             return secondError;
 
         if (first.Count < 2 || second.Count < 2)
@@ -444,10 +449,23 @@ internal static class Distributions
     /// </summary>
     private static AnyValue TTest(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!TryGetSample(ctx, args[0], out var first, out var firstError))
-            return firstError;
-        if (!TryGetSample(ctx, args[1], out var second, out var secondError))
-            return secondError;
+        // Measured in Excel 16 (#1362), type 1 reads the arrays in pairs, as CORREL does, so a pair
+        // with text or a missing element of the second array is skipped.
+        var paired = args[3].TryReduceToNumber(ctx, out var typePeek, out _) && Math.Truncate(typePeek) == 1;
+        List<double> first, second;
+        if (paired)
+        {
+            if (!Regression.TryGetPairs(ctx, args[0], args[1], out first, out second, out var pairsError))
+                return pairsError;
+        }
+        else
+        {
+            if (!TryGetTestSample(ctx, args[0], out first, out var firstError))
+                return firstError;
+            if (!TryGetTestSample(ctx, args[1], out second, out var secondError))
+                return secondError;
+        }
+
         if (!args[2].TryReduceToNumber(ctx, out var tailsValue, out var tailsError))
             return tailsError;
         if (!args[3].TryReduceToNumber(ctx, out var typeValue, out var typeError))
@@ -849,6 +867,21 @@ internal static class Distributions
 
     private static bool TryGetSample(CalcContext ctx, in AnyValue value, out List<double> numbers, out XLError error)
         => Statistical.TryGetNumbers(ctx, value, out numbers, out error);
+
+    /// <summary>
+    /// A sample of TTEST or FTEST. Measured in Excel 16 (#1362), a missing element of an array is
+    /// <c>#NUM!</c>, in order with the errors, where ZTEST and the one-array aggregates give #N/A.
+    /// </summary>
+    private static bool TryGetTestSample(CalcContext ctx, in AnyValue value, out List<double> numbers, out XLError error)
+    {
+        if (value.TryPickArray(out var array) && MathTrig.TryFindError(array!, out error))
+        {
+            numbers = [];
+            return false;
+        }
+
+        return TryGetSample(ctx, value, out numbers, out error);
+    }
 
     private static bool TryPairOfNumbers(CalcContext ctx, in ScalarValue left, in ScalarValue right, out double a, out double b, out XLError error)
     {
