@@ -103,10 +103,10 @@ internal sealed class ArrayOfReferences : Array
             return new TransposedArray(array);
 
         var copy = new ElementCopy(references.Width, references.Height, keepsReferences: true);
-        for (var y = 0; y < references.Height; ++y)
+        for (var row = 0; row < references.Height; ++row)
         {
-            for (var x = 0; x < references.Width; ++x)
-                copy.Copy(x, y, references, y, x);
+            for (var column = 0; column < references.Width; ++column)
+                copy.Copy(column, row, references, row, column);
         }
 
         return copy.ToArray();

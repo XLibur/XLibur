@@ -381,8 +381,8 @@ internal static class LambdaHelpers
             : _array switch
             {
                 ArrayOfReferences references => references.ElementAt(row, column),
-                not null => _array[row, column].ToAnyValue(),
                 null => _single,
+                _ => _array[row, column].ToAnyValue(),
             };
 
         internal AnyValue Row(int row)
