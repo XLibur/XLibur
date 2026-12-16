@@ -475,13 +475,11 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             var intersectsRanges = context.Reduction == ArrayReduction.TopLeft
                 ? reducesConstants
                 : Intersects(context, parameter.Ranges, outerRanges);
-            var keepsArray = context.Reduction == ArrayReduction.Intersection && KeepsArray(function, i, parameters[i], intersectsRanges);
+            var keepsArray = KeepsArray(context, function, i, parameters[i], intersectsRanges);
             context.IntersectOperands = intersectsRanges;
             context.IntersectConstants = !keepsArray && reducesConstants;
-            var liftsOverReferences = context.Reduction == ArrayReduction.TopLeft && !reducesConstants &&
-                                      LiftsOverReferences(function, i, parameter);
-            context.IntersectReferenceConstants = !liftsOverReferences
-                                                  && IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
+            context.IntersectReferenceConstants = !LiftsOverReferences(context, function, i, parameter, reducesConstants) &&
+                                                  IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
             args[i] = parameters[i].Accept(context, this);
 
             if (intersectsRanges)
@@ -536,6 +534,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// before the constant, <c>=ROWS(INDIRECT(@{"A1";"B2"}))</c>, the array formula reduces the
     /// constant too.
     /// </summary>
+    private static bool LiftsOverReferences(CalcContext context, FunctionDefinition function, int index,
+        ParameterContext parameter, bool reducesConstants)
+        => context.Reduction == ArrayReduction.TopLeft && !reducesConstants && LiftsOverReferences(function, index, parameter);
+
+    /// <summary>
+    /// <see cref="LiftsOverReferences(CalcContext,FunctionDefinition,int,ParameterContext,bool)"/> by the
+    /// parameter alone, which <c>ArgumentContextTests</c> compares with what Excel recorded.
+    /// </summary>
     internal static bool LiftsOverReferences(FunctionDefinition function, int index, ParameterContext parameter)
         => parameter.Constants != ArgumentContext.AsRange
            && (function.IsParameterSingleValue(index) || parameter.TakesValue);
@@ -544,8 +550,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// Whether an argument is given the whole array of a call that can return a reference, as a
     /// parameter that rejects a range is where it intersects (<see cref="CanReturnReference"/>).
     /// </summary>
-    private static bool KeepsArray(FunctionDefinition function, int index, ValueNode node, bool intersectsRanges)
-        => intersectsRanges && function.RejectsRange(index) && CanReturnReference(node);
+    private static bool KeepsArray(CalcContext context, FunctionDefinition function, int index, ValueNode node, bool intersectsRanges)
+        => context.Reduction == ArrayReduction.Intersection && intersectsRanges && function.RejectsRange(index) && CanReturnReference(node);
 
     /// <summary>
     /// The context of an argument. The last argument of a <c>SWITCH</c> that no result follows is
