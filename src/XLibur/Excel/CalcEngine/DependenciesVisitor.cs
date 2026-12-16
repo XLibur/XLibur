@@ -252,9 +252,11 @@ internal sealed class DependenciesVisitor : IFormulaVisitor<DependenciesContext,
         if (XLHelper.FunctionComparer.Equals(name, "CHOOSE"))
             return ApplyChoose(context, arguments);
 
-        // The cells INDIRECT and OFFSET read are known only when they run, so the formula is taken to
-        // read every cell, and any edit marks it dirty, as Excel recalculates a volatile function.
-        if (XLHelper.FunctionComparer.Equals(name, "INDIRECT") || XLHelper.FunctionComparer.Equals(name, "OFFSET"))
+        // The cells INDIRECT and OFFSET read, and the active cell CELL reads with no reference, are
+        // known only when they run, so the formula is taken to read every cell, and any edit marks it
+        // dirty, as Excel recalculates a volatile function.
+        if (XLHelper.FunctionComparer.Equals(name, "INDIRECT") || XLHelper.FunctionComparer.Equals(name, "OFFSET")
+            || XLHelper.FunctionComparer.Equals(name, "CELL"))
             context.Dependencies.MarkPrecedentsUnknown();
 
         // All other functions can have references as arguments, but not as an output value.

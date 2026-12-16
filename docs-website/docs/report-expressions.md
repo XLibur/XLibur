@@ -100,8 +100,9 @@ and total, not text that looks like a number.
 `INDIRECT`, `ROW`, `COLUMN` and the other context-dependent functions are registered
 like the rest, but a template expression is evaluated before there is a cell to be relative to.
 Calling one reports that it was used outside a worksheet rather than returning something
-misleading. `OFFSET` needs a reference, which a template expression cannot give it, so it is
-`#VALUE!`, as in Excel.
+misleading. `OFFSET`, `AREAS` and `CELL` need a reference, which a template expression cannot give
+them, so they are `#VALUE!`, as in Excel. `CELL` with no reference reads the active cell, so it
+reports that it was used outside a worksheet.
 
 Write a real Excel formula for those and let Excel evaluate it.
 :::

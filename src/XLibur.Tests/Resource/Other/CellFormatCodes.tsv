@@ -192,7 +192,7 @@ m/d/yyyy;[Red]m/d/yyyy	m/d/yyyy;[Red]m/d/yyyy	D4-	1	0
 \(0\)	(0)	F0()	0	1
 0_);0	0_);0	F0	0	0
 [Blue]0;[Red]0	[Blue]0;[Red]0	F0-	1	0
-0;[Red]0;0	0;[Red]0	F0-	1	0
+0;[Red]0;0	0;[Red]0;0	F0-	1	0
 [Red]General	[Red]General	G	0	0
 General;[Red]General	General;[Red]General	G-	1	0
 (General)	(General)	G()	0	1
@@ -237,3 +237,10 @@ _-[$$-409]* #,##0.00_ ;_-[$$-409]* -#,##0.00 ;_-[$$-409]* "-"??_ ;_-@_ 	_-[$$-40
 "x";0	"x";0	G	0	0
 @" x"	@" x"	G	0	0
 0.00E+00;0	0.00E+00;0	S2	0	0
+[Black]0;0	[Black]0;0	F0-	1	0
+[Green]0;0	[Green]0;0	F0-	1	0
+[White]0;0	[White]0;0	F0-	1	0
+[Cyan]0;0	[Cyan]0;0	F0-	1	0
+[Magenta]0;0	[Magenta]0;0	F0-	1	0
+[Yellow]0;0	[Yellow]0;0	F0-	1	0
+[red]0;0	[Red]0;0	F0-	1	0

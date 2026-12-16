@@ -99,6 +99,13 @@ formula (#1232). A formula entered with `Range.Formula` has the semantics of Exc
 
 XLibur does not use the columns for a range yet (#1301).
 
+## CELL format codes
+
+`Record-CellFormatCodes.ps1` records what `CELL("format")`, `CELL("color")` and `CELL("parentheses")` give
+for each number format in `src/XLibur.Tests/Resource/Other/CellFormatCodes.tsv`, which the corpus cannot set up
+(#1372). To add a format, add a row with the format alone and run the script. `CellFunctionTests` checks
+XLibur against the file.
+
 ## Comparison rules
 
 Numbers match within relative 1e-12 (absolute 1e-300 near zero). Text is ordinal. An error must be the same
@@ -115,7 +122,8 @@ answer changed, or when Excel's stored answer no longer matches the row.
 
 - Excel refuses a formula holding a literal above about 9.99E307 (`1E308`), so cases use `9E307`.
 - Keep locale-dependent text out of cases (`VALUE("1/2/2020")`). The corpus is en-US.
-- Volatile and environment functions (`TODAY`, `NOW`, `RAND`, `INFO`, `CELL("filename")`) are not for this corpus.
+- Volatile and environment functions (`TODAY`, `NOW`, `RAND`, `INFO`) are not for this corpus. `CELL("filename")` is
+  recorded only for the recorder's unsaved workbook, where it is empty.
 - The recorder turns off multithreaded calculation in its Excel instance. With it on, `=WEEKNUM(43831,255)` gives 1
   right after `=WEEKNUM(43831,2.5)` instead of `#NUM!`, in any cell or workbook of the instance, and only on some
   runs. With it off, a re-record of the whole corpus in file order and in reverse order gives the same answers.

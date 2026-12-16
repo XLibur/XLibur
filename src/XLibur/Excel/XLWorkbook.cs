@@ -1071,6 +1071,12 @@ public partial class XLWorkbook : IXLWorkbook
     private Stream? _originalStream;
 
     /// <summary>
+    /// The file the workbook was loaded from or last saved to, or <c>null</c> for one that has no
+    /// file, as one loaded from a stream.
+    /// </summary>
+    internal string? FilePath => _loadSource == XLLoadSource.File ? Path.GetFullPath(_originalFile!) : null;
+
+    /// <summary>
     /// The package of the template this workbook was opened from, kept only when the template holds
     /// sheets XLibur keeps but does not model, such as a chartsheet. A save out of a template writes
     /// a new package (<see cref="XLLoadSource.New"/>), and those sheets are copied into it from here.

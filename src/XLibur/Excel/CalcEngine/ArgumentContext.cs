@@ -105,6 +105,7 @@ internal static class ArgumentContexts
         ["AVERAGEA"] = "IA",
         ["BYCOL"] = "AAVV",
         ["BYROW"] = "AAVV",
+        ["CELL"] = "VVII",
         ["CHISQ.TEST"] = "AA",
         ["CHITEST"] = "AA",
         ["CHOOSE"] = "VA",
@@ -273,6 +274,7 @@ internal static class ArgumentContexts
 
     private static readonly Dictionary<string, CallResult> RecordedResults = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["CELL"] = CallResult.Operand,
         ["CHOOSE"] = CallResult.Reference,
         ["COLUMN"] = CallResult.Operand,
         ["IF"] = CallResult.Reference,

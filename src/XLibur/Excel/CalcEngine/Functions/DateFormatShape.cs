@@ -97,7 +97,7 @@ internal readonly record struct DateFormatShape(bool HasSubSeconds, bool IsElaps
         return end < 0 ? format.Length : end;
     }
 
-    private static bool IsElapsedToken(ReadOnlySpan<char> token)
+    internal static bool IsElapsedToken(ReadOnlySpan<char> token)
     {
         if (token.IsEmpty || char.ToLowerInvariant(token[0]) is not ('h' or 'm' or 's'))
             return false;

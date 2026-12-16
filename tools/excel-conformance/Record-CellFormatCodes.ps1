@@ -46,7 +46,12 @@ try {
         $ws.Range('A1').NumberFormat = $format
         $xl.Calculate()
         $values = foreach ($ref in 'K1', 'K2', 'K3') { [string]$ws.Range($ref).Value2 }
-        $out.Add((@($format, $ws.Range('A1').NumberFormat) + $values) -join "`t")
+        $stored = $ws.Range('A1').NumberFormat
+        $out.Add((@($format, $stored) + $values) -join "`t")
+        # A workbook holds about 250 custom formats, so each is deleted once recorded. A built-in
+        # format cannot be deleted.
+        $ws.Range('A1').NumberFormat = 'General'
+        try { $wb.DeleteNumberFormat($stored) } catch { Write-Verbose "Kept built-in format $stored" }
     }
     [System.IO.File]::WriteAllLines($file, $out, (New-Object System.Text.UTF8Encoding($false)))
     Write-Host "Recorded $($out.Count - 2) formats in $file"

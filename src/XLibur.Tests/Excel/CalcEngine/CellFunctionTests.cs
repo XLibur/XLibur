@@ -18,12 +18,14 @@ namespace XLibur.Tests.Excel.CalcEngine;
 public class CellFunctionTests
 {
     /// <summary>
-    /// A row of <c>CellFormatCodes.tsv</c>, which <c>tools/excel-conformance/Record-CellFormatCodes.ps1</c>
-    /// records: a number format as Excel stores it, and what Excel gives for it.
+    /// A number format of <c>CellFormatCodes.tsv</c>, which <c>tools/excel-conformance/Record-CellFormatCodes.ps1</c>
+    /// records, and what Excel gives for it. Each is checked as Excel was given it and as it stores
+    /// it, where the two differ: a file Excel writes holds <c>$0.00</c> for <c>"$"0.00</c>, and
+    /// another program may write either.
     /// </summary>
-    public sealed record FormatRow(string Stored, string Code, double Color, double Parentheses)
+    public sealed record FormatRow(string Format, string Code, double Color, double Parentheses)
     {
-        public override string ToString() => Stored;
+        public override string ToString() => Format;
     }
 
     [Test]
@@ -33,11 +35,27 @@ public class CellFunctionTests
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet();
         ws.Cell("A1").Value = -1.5;
-        ws.Cell("A1").Style.NumberFormat.Format = row.Stored;
+        ws.Cell("A1").Style.NumberFormat.Format = row.Format;
 
         await Assert.That(ws.Evaluate("CELL(\"format\",A1)")).IsEqualTo(row.Code);
         await Assert.That(ws.Evaluate("CELL(\"color\",A1)")).IsEqualTo(row.Color);
         await Assert.That(ws.Evaluate("CELL(\"parentheses\",A1)")).IsEqualTo(row.Parentheses);
+    }
+
+    /// <summary>
+    /// A file holds an indexed color as <c>[Color10]</c>. The Excel that recorded the table, in
+    /// English (United Kingdom), takes it only as <c>[Colour10]</c>, and gives F0- and 1 for
+    /// <c>[Colour10]0;[Colour3]-0</c>, so it is not in the table.
+    /// </summary>
+    [Test]
+    public async Task Format_WithAnIndexedColor_IsColored()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Style.NumberFormat.Format = "[Color10]0;[Color3]-0";
+
+        await Assert.That(ws.Evaluate("CELL(\"format\",A1)")).IsEqualTo("F0-");
+        await Assert.That(ws.Evaluate("CELL(\"color\",A1)")).IsEqualTo(1);
     }
 
     /// <summary>
@@ -312,6 +330,43 @@ public class CellFunctionTests
         await Assert.That(() => new XLFunctionLibrary().TryInvoke("CELL", ["row"], out _)).Throws<XLNoWorksheetContextException>();
     }
 
+    /// <summary>
+    /// A dynamic array formula lifts CELL over an array of info types or of references, and AREAS
+    /// over an array of references. Excel 16.0.20625 spills these.
+    /// </summary>
+    [Test]
+    [Arguments("CELL({\"row\",\"col\"},B3)", 3d, 2d)]
+    [Arguments("CELL(\"row\",INDIRECT({\"A2\",\"A3\"}))", 2d, 3d)]
+    [Arguments("AREAS(INDIRECT({\"A1\",\"B1\"}))", 1d, 1d)]
+    public async Task DynamicFormula_LiftsOverAnArray(string formula, double first, double second)
+    {
+        using var wb = NewBook();
+        var ws = wb.Worksheet("Sheet1");
+        ws.Cell("M10").SetDynamicFormulaA1(formula);
+
+        await Assert.That(ws.Cell("M10").Value).IsEqualTo(first);
+        await Assert.That(ws.Cell("N10").Value).IsEqualTo(second);
+    }
+
+    [Test]
+    public async Task DynamicFormula_SpillsTheWidthAndWhetherItIsTheSheetWidth()
+    {
+        using var wb = NewBook();
+        var ws = wb.Worksheet("Sheet1");
+        ws.Cell("M10").SetDynamicFormulaA1("CELL(\"width\",A1)");
+
+        await Assert.That(ws.Cell("M10").Value).IsEqualTo(8);
+        await Assert.That(ws.Cell("N10").Value.GetBoolean()).IsTrue();
+    }
+
+    [Test]
+    public async Task Areas_OfAUnionOnTwoSheets_IsNoValue()
+    {
+        using var wb = NewBook();
+
+        await Assert.That(wb.Worksheet("Sheet1").Evaluate("AREAS((Sheet1!A1,Sheet2!A1))")).IsEqualTo(XLError.IncompatibleValue);
+    }
+
     private static XLWorkbook NewBook()
     {
         var wb = new XLWorkbook();
@@ -335,7 +390,10 @@ public class CellFunctionTests
                 continue;
 
             var f = line.Split('\t');
-            rows.Add(new FormatRow(f[1], f[2], double.Parse(f[3], CultureInfo.InvariantCulture), double.Parse(f[4], CultureInfo.InvariantCulture)));
+            var (color, parentheses) = (double.Parse(f[3], CultureInfo.InvariantCulture), double.Parse(f[4], CultureInfo.InvariantCulture));
+            rows.Add(new FormatRow(f[1], f[2], color, parentheses));
+            if (f[0] != f[1])
+                rows.Add(new FormatRow(f[0], f[2], color, parentheses));
         }
 
         foreach (var row in rows)
