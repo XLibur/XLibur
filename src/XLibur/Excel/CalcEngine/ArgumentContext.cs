@@ -126,6 +126,7 @@ internal static class ArgumentContexts
         ["AVERAGEA"] = "IA",
         ["BYCOL"] = "AAVV",
         ["BYROW"] = "AAVV",
+        ["CELL"] = "VVII",
         ["CHISQ.TEST"] = "AA",
         ["CHITEST"] = "AA",
         ["CHOOSE"] = "VA",
@@ -302,6 +303,7 @@ internal static class ArgumentContexts
         ["AGGREGATE"] = "I",
         ["BYCOL"] = "V",
         ["BYROW"] = "V",
+        ["CELL"] = "VV",
         ["CHOOSECOLS"] = "V",
         ["CHOOSEROWS"] = "V",
         ["COLUMN"] = "V",
@@ -337,6 +339,7 @@ internal static class ArgumentContexts
     {
         ["BYCOL"] = CallResult.Constant,
         ["BYROW"] = CallResult.Constant,
+        ["CELL"] = CallResult.Operand,
         ["CHOOSE"] = CallResult.Reference,
         ["CHOOSECOLS"] = CallResult.Constant,
         ["CHOOSEROWS"] = CallResult.Constant,

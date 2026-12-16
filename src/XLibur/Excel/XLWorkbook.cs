@@ -1070,6 +1070,8 @@ public partial class XLWorkbook : IXLWorkbook
     private string? _originalFile;
     private Stream? _originalStream;
 
+    internal string? FilePath => _loadSource == XLLoadSource.File ? Path.GetFullPath(_originalFile!) : null;
+
     /// <summary>
     /// The package of the template this workbook was opened from, kept only when the template holds
     /// sheets XLibur keeps but does not model, such as a chartsheet. A save out of a template writes

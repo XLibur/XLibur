@@ -9,6 +9,7 @@ internal static class Information
 {
     public static void Register(FunctionRegistry ce)
     {
+        ce.RegisterFunction("CELL", 1, 2, CellInfo.Cell, FunctionFlags.Range | FunctionFlags.Volatile | FunctionFlags.TakesReferences, AllowRange.Only, 1);
         // A function value is no error (#868): Excel gives #N/A, FALSE, FALSE and 128 for LAMBDA(x,x).
         ce.RegisterFunction("ERROR.TYPE", 1, 1, WithFunctionValue(Adapt(ErrorType), XLError.NoValueAvailable), FunctionFlags.TakesFunctionValue);
         ce.RegisterFunction("ISBLANK", 1, 1, Adapt(IsBlank), FunctionFlags.Scalar);
