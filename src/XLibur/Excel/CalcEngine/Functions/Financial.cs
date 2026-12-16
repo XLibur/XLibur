@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using static XLibur.Excel.CalcEngine.ArgumentRead;
 using static XLibur.Excel.CalcEngine.Functions.SignatureAdapter;
+using DateParts = XLibur.Excel.CalcEngine.Functions.DateAndTime.DateParts;
 
 #pragma warning disable S1244 // Intentional exact float comparison for Excel formula compatibility
 
@@ -859,12 +860,12 @@ internal static class Financial
     /// Bond-equivalent yield of a Treasury bill, where DSM is the actual number of days between
     /// settlement and maturity. Up to 182 days it is <c>(365 × discount) / (360 − discount × DSM)</c>.
     /// A longer bill is compared with a bond paying a coupon after half a year, which gives a quadratic
-    /// in the yield over <c>T = DSM/365</c> and the bill's price <c>P</c>:
+    /// in the yield over <c>T = DSM/365</c>, at most 1 for a 366-day bill, and the bill's price <c>P</c>:
     /// <c>(−2T + 2√(T² − (2T − 1)(1 − 100/P))) / (2T − 1)</c>.
     /// </summary>
     private static ScalarValue TBillEq(CalcContext ctx, double settlement, double maturity, double discount)
     {
-        if (!TryTBillDays(settlement, maturity, out var days))
+        if (!TryTBillDays(ctx, settlement, maturity, out var days))
             return XLError.NumberInvalid;
         if (discount <= 0)
             return XLError.NumberInvalid;
@@ -883,7 +884,7 @@ internal static class Financial
         if (price <= 0)
             return XLError.NumberInvalid;
 
-        var term = days / 365;
+        var term = Math.Min(days, 365) / 365;
         return (-2 * term + 2 * Math.Sqrt(term * term - (2 * term - 1) * (1 - 100 / price))) / (2 * term - 1);
     }
 
@@ -893,7 +894,7 @@ internal static class Financial
     /// </summary>
     private static ScalarValue TBillPrice(CalcContext ctx, double settlement, double maturity, double discount)
     {
-        if (!TryTBillDays(settlement, maturity, out var days))
+        if (!TryTBillDays(ctx, settlement, maturity, out var days))
             return XLError.NumberInvalid;
         if (discount <= 0)
             return XLError.NumberInvalid;
@@ -908,7 +909,7 @@ internal static class Financial
     /// <summary>Yield of a Treasury bill: <c>(100 − price)/price × 360/DSM</c>.</summary>
     private static ScalarValue TBillYield(CalcContext ctx, double settlement, double maturity, double price)
     {
-        if (!TryTBillDays(settlement, maturity, out var days))
+        if (!TryTBillDays(ctx, settlement, maturity, out var days))
             return XLError.NumberInvalid;
         if (price <= 0)
             return XLError.NumberInvalid;
@@ -917,15 +918,21 @@ internal static class Financial
     }
 
     /// <summary>
-    /// Actual days between settlement and maturity. Treasury bills mature within a year, so a
-    /// longer span — or a maturity that does not follow settlement — is rejected.
+    /// Actual days between settlement and maturity. A Treasury bill matures after settlement and at most
+    /// one year on: the same day of the next year, which from 29 February is 1 March. A settlement in 9999
+    /// has no day one year on, so Excel rejects every maturity.
     /// </summary>
-    private static bool TryTBillDays(double settlement, double maturity, out double days)
+    private static bool TryTBillDays(CalcContext ctx, double settlement, double maturity, out double days)
     {
-        var settlementDate = Math.Truncate(settlement);
+        var settlementDate = (int)Math.Truncate(settlement);
         var maturityDate = Math.Truncate(maturity);
         days = maturityDate - settlementDate;
-        return settlement >= 0 && days > 0 && days <= 365;
+        var start = DateParts.From(ctx, settlementDate);
+        if (days <= 0 || start.Year == 9999)
+            return false;
+
+        var oneYearOn = ctx.DateSystem.FromSerial1900(new DateParts(start.Year + 1, start.Month, start.Day).Serial1900);
+        return maturityDate <= oneYearOn;
     }
 
     /// <summary>Discount rate of a security: <c>(redemption − price) / redemption / yearFraction</c>.</summary>
