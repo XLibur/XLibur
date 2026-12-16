@@ -140,10 +140,11 @@ internal sealed class FunctionDefinition
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            // A multi param keeps a reference, so that INDEX(A1:B2,0,1) returns the range A1:A2. It
-            // keeps a single value too, as in a legacy formula, instead of making it the 1x1 array
-            // of 18.17.2.4: {=MATCH(5,5,0)} is #N/A while {=MATCH(5,{5},0)} is 1, and
-            // {=INDEX(NA(),2)} is #N/A while {=INDEX({#N/A},2)} is #REF!.
+            // A multi param keeps a reference, so that INDEX(A1:B2,0,1) returns the range A1:A2, and
+            // an array of references, for CallElement to pick its elements. It keeps a single value
+            // too, as in a legacy formula, instead of making it the 1x1 array of 18.17.2.4:
+            // {=MATCH(5,5,0)} is #N/A while {=MATCH(5,{5},0)} is 1, and {=INDEX(NA(),2)} is #N/A
+            // while {=INDEX({#N/A},2)} is #REF!.
             if (!IsParameterSingleValue(i))
                 continue;
 
@@ -159,6 +160,9 @@ internal sealed class FunctionDefinition
     /// </summary>
     private AnyValue EvaluateArrayElements(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
     {
+        if (_flags.HasFlag(FunctionFlags.ReturnsReference))
+            return EvaluateReferenceElements(ctx, args, totalRows, totalColumns);
+
         var result = new ScalarValue[totalRows, totalColumns];
         var itemArgs = new AnyValue[args.Length];
         for (var row = 0; row < totalRows; ++row)
@@ -172,19 +176,42 @@ internal sealed class FunctionDefinition
         return new ConstArray(result);
     }
 
+    private ArrayOfReferences EvaluateReferenceElements(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
+    {
+        var values = new ScalarValue[totalRows, totalColumns];
+        var elements = new AnyValue[totalRows, totalColumns];
+        var itemArgs = new AnyValue[args.Length];
+        for (var row = 0; row < totalRows; ++row)
+        {
+            for (var column = 0; column < totalColumns; ++column)
+            {
+                var element = CallElement(ctx, args, itemArgs, row, column);
+                elements[row, column] = element;
+                values[row, column] = element.TryPickSingleOrMultiValue(out var scalar, out var array, ctx)
+                    ? scalar
+                    : array![0, 0];
+            }
+        }
+
+        return new ArrayOfReferences(values, elements);
+    }
+
     /// <summary>
     /// Call the function for one element of the result. Each single-value argument is replaced
-    /// by its element at <paramref name="row"/>, <paramref name="column"/>; multi-value arguments
-    /// are passed whole.
+    /// by its element at <paramref name="row"/>, <paramref name="column"/>, and so is an array of
+    /// references the function takes; other multi-value arguments are passed whole.
     /// </summary>
     private AnyValue CallElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column)
     {
         for (var i = 0; i < itemArgs.Length; ++i)
         {
             ref var arg = ref args[i];
-            itemArgs[i] = IsParameterSingleValue(i)
-                ? arg.GetArray()[row, column].ToAnyValue()
-                : arg;
+            if (IsParameterSingleValue(i))
+                itemArgs[i] = arg.GetArray()[row, column].ToAnyValue();
+            else if (TakenReferences(arg) is { } references)
+                itemArgs[i] = references.GetBroadcastElement(row, column);
+            else
+                itemArgs[i] = arg;
         }
 
         return _function(ctx, itemArgs);
@@ -228,7 +255,7 @@ internal sealed class FunctionDefinition
         for (var i = 0; i < args.Length; ++i)
         {
             ref var arg = ref args[i];
-            if (IsParameterSingleValue(i))
+            if (IsParameterSingleValue(i) || TakenReferences(arg) is not null)
             {
                 var (argRows, argColumns) = arg.GetArraySize();
                 maxRows = Math.Max(maxRows, argRows);
@@ -249,6 +276,14 @@ internal sealed class FunctionDefinition
 
         return false;
     }
+
+    /// <summary>
+    /// The argument as an array of references the function runs once for each element of, or null.
+    /// </summary>
+    private ArrayOfReferences? TakenReferences(in AnyValue arg) =>
+        _flags.HasFlag(FunctionFlags.TakesReferences) && arg.TryPickArray(out var array) && array is ArrayOfReferences references
+            ? references
+            : null;
 
     private bool IsParameterSingleValue(int paramIndex)
     {

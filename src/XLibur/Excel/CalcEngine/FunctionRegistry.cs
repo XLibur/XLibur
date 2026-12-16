@@ -137,32 +137,34 @@ internal sealed class FunctionRegistry
     /// functions read TRUE as 1 and intersect or lift a range, so they are registered with
     /// <see cref="RegisterFunction"/>. An array is accepted: Excel uses its first element, or lifts
     /// the function over it in an array formula, so a logical first element is <c>#VALUE!</c> too.
-    /// List <paramref name="numericParams"/> in the order Excel reads them, which puts a last
-    /// optional argument such as basis first. An error in the first of them that is present, or
-    /// the first logical value, decides the result; <paramref name="fn"/> must read the rest in
-    /// list order. A multi-cell range counts as the error <c>#VALUE!</c>, and a required argument
-    /// written empty as <c>#N/A</c>, as for <see cref="RegisterAddIn"/>.
+    /// List <paramref name="reads"/> in the order Excel reads the arguments, which puts a last
+    /// optional argument such as basis first. Excel checks each argument as it reads it, so the
+    /// first one that is an error, a logical value, a text that does not convert or a value its
+    /// <see cref="ArgumentKind"/> rejects decides the result: <c>DISC(-1,NA(),p,r)</c> is
+    /// <c>#NUM!</c> and <c>DISC(NA(),m,p,r,"x")</c> is <c>#VALUE!</c>. A multi-cell range counts
+    /// as the error <c>#VALUE!</c>, and a required argument written empty as <c>#N/A</c>, as for
+    /// <see cref="RegisterAddIn"/>. <paramref name="fn"/> is called when every argument passes.
     /// </summary>
-#pragma warning disable S107 // The RegisterFunction parameters plus the list of numeric parameters
+#pragma warning disable S107 // The RegisterFunction parameters plus the list of arguments read
     public void RegisterStrictNumeric(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
-        int[] numericParams, FunctionFlags flags, AllowRange allowRanges = AllowRange.None, params int[] markedParams)
+        ArgumentRead[] reads, FunctionFlags flags, AllowRange allowRanges = AllowRange.None, params int[] markedParams)
 #pragma warning restore S107
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, numericParams), flags,
-            allowRanges, markedParams, numericParams, new MissingArguments(minParams)));
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, reads), flags,
+            allowRanges, markedParams, IndexesOf(reads), new MissingArguments(minParams)));
     }
 
     /// <summary>
-    /// Add a function as <see cref="RegisterStrictNumeric(string,int,int,CalcEngineFunction,int[],FunctionFlags,AllowRange,int[])"/>
+    /// Add a function as <see cref="RegisterStrictNumeric(string,int,int,CalcEngineFunction,ArgumentRead[],FunctionFlags,AllowRange,int[])"/>
     /// does, for one whose arguments written empty <paramref name="missing"/> describes rather than
     /// its fewest arguments. ACCRINTM's par must be written but takes 1000 when written empty, and
     /// ERF's upper limit can be left out but is <c>#N/A</c> when written empty, as it has no default.
     /// </summary>
     public void RegisterStrictNumeric(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
-        int[] numericParams, FunctionFlags flags, MissingArguments missing)
+        ArgumentRead[] reads, FunctionFlags flags, MissingArguments missing)
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, numericParams), flags,
-            AllowRange.None, [], numericParams, missing));
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, reads), flags,
+            AllowRange.None, [], IndexesOf(reads), missing));
     }
 
     /// <summary>
@@ -178,7 +180,7 @@ internal sealed class FunctionRegistry
 
     /// <summary>
     /// Add a function whose listed parameters give <c>#VALUE!</c> for a reference of more than one
-    /// cell, as <see cref="RegisterStrictNumeric(string,int,int,CalcEngineFunction,int[],FunctionFlags,AllowRange,int[])"/>
+    /// cell, as <see cref="RegisterStrictNumeric(string,int,int,CalcEngineFunction,ArgumentRead[],FunctionFlags,AllowRange,int[])"/>
     /// does, but that rejects a logical value itself.
     /// Use it when Excel range checks some arguments before it reads later ones, so that
     /// <c>ACCRINT(-1,f,s,TRUE,p,2)</c> is <c>#NUM!</c> and not the <c>#VALUE!</c> of the boolean.
@@ -189,44 +191,23 @@ internal sealed class FunctionRegistry
         _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [], scalarParams));
     }
 
-    /// <remarks>
-    /// <see cref="FunctionDefinition"/> has already replaced a multi-cell range with <c>#VALUE!</c>.
-    /// Only an error in the first argument read wins outright. Excel checks each value as it reads
-    /// it, so a later error loses to a value before it that is out of range or a text that does
-    /// not convert, which only <paramref name="f"/> knows: <c>NETWORKDAYS(-1,#DIV/0!)</c> is
-    /// <c>#NUM!</c>.
-    /// </remarks>
-    private static CalcEngineFunction ReadInOrder(CalcEngineFunction f, int[] numericParams)
+    private static int[] IndexesOf(ArgumentRead[] reads) => System.Array.ConvertAll(reads, static read => read.Index);
+
+    private static CalcEngineFunction ReadInOrder(CalcEngineFunction f, ArgumentRead[] reads)
     {
         return (ctx, args) =>
         {
-            var firstRead = true;
-            foreach (var index in numericParams)
+            foreach (var read in reads)
             {
-                if (index >= args.Length)
+                if (read.Index >= args.Length)
                     continue;
 
-                var arg = ValueSeen(ctx, args[index]);
-                if (arg.TryPickError(out var error))
-                    return firstRead ? error : f(ctx, args);
-
-                if (arg.IsLogical)
-                    return XLError.IncompatibleValue;
-
-                firstRead = false;
+                // FunctionDefinition has already replaced a multi-cell range with #VALUE!.
+                if (!args[read.Index].TryReduceToScalar(ctx, out var value, out var error) || read.Rejects(ctx, value, out error))
+                    return error;
             }
 
             return f(ctx, args);
         };
-    }
-
-    private static AnyValue ValueSeen(CalcContext ctx, AnyValue arg)
-    {
-        if (arg.TryPickArray(out var array))
-            return array![0, 0].ToAnyValue();
-
-        return arg.TryPickReference(out var reference, out _) && reference!.TryGetSingleCellValue(out var value, ctx)
-            ? value.ToAnyValue()
-            : arg;
     }
 }

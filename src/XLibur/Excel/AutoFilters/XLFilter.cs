@@ -82,7 +82,7 @@ internal sealed class XLFilter
         static bool TextMatchesWildcard(string pattern, IXLCell cell)
         {
             var cachedValue = cell.CachedValue;
-            return cachedValue.IsText && new Wildcard(pattern).Matches(cachedValue.GetText().AsSpan().Trim(' '));
+            return cachedValue.IsText && new Wildcard(pattern).MatchesCriteria(cachedValue.GetText().AsSpan().Trim(' '));
         }
     }
 
