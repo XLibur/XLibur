@@ -419,8 +419,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.IntersectReferenceConstants = Intersects(context, parameter.Ranges, intersectsResult);
             args[i] = parameters[i].Accept(context, this);
 
-            if (intersectsRanges && function.IsParameterSingleValue(i))
-                args[i] = IntersectAsReference(parameters[i], args[i]);
+            if (intersectsRanges)
+                args[i] = IntersectArgument(context, function, i, parameters[i], args[i]);
 
             if (!isIf)
                 continue;
@@ -432,6 +432,22 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// An argument where its parameter intersects a range. A parameter for one value reduces the array
+    /// of a call that can return a reference, and its range is intersected when the function is called.
+    /// A parameter XLibur registers as taking a range that Excel reads as one value
+    /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here.
+    /// </summary>
+    private AnyValue IntersectArgument(CalcContext context, FunctionDefinition function, int index, ValueNode node, AnyValue value)
+    {
+        if (function.IsParameterSingleValue(index))
+            return IntersectAsReference(node, value);
+
+        return function.ArgumentContextOf(index).TakesValue
+            ? IntersectAsReference(node, value).ImplicitIntersection(context)
+            : value;
     }
 
     /// <summary>
@@ -461,25 +477,25 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// error, which is the result of the <c>IF</c>.
     /// </summary>
     /// <remarks>
-    /// The condition is read as <c>IF</c> reads it when it is called: in a legacy formula intersected
-    /// and then reduced to one value, the first element of an array or the one cell of a reference. In
-    /// an array formula a condition with many values picks a branch for each of them, and both are
-    /// needed.
+    /// The condition is read as <c>IF</c> reads it when it is called: in a legacy formula a range is
+    /// intersected to its one cell. A condition with many values picks a branch for each of them, and
+    /// both are needed: an array formula, or an array the condition keeps in a legacy formula, as
+    /// <c>=SUM(IF({0,1},5,7))</c> is 12.
     /// </remarks>
     private static int UnusedIfBranches(CalcContext context, in AnyValue condition)
     {
         const int both = (1 << 1) | (1 << 2);
         ScalarValue scalar;
-        if (context.IsArrayCalculation)
+        if (context.IsArrayCalculation || condition.IsArray)
         {
             if (!condition.TryPickSingleOrMultiValue(out scalar, out _, context))
                 return 0;
         }
-        else if (!condition.ImplicitIntersection(context).TryPickScalar(out scalar, out var collection))
+        else
         {
-            if (collection.TryPickT0(out var array, out var reference))
-                scalar = array[0, 0];
-            else if (!reference.TryGetSingleCellValue(out scalar, context))
+            var intersected = condition.ImplicitIntersection(context);
+            if (!intersected.TryPickScalar(out scalar, out _) &&
+                !(intersected.TryPickReference(out var reference, out _) && reference!.TryGetSingleCellValue(out scalar, context)))
                 return both;
         }
 

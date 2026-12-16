@@ -47,7 +47,12 @@ internal enum ArgumentContext : byte
 /// For an array constant, which is reduced to its top-left element, and for the array any other
 /// call returns.
 /// </param>
-internal readonly record struct ParameterContext(ArgumentContext Ranges, ArgumentContext Constants);
+/// <param name="TakesValue">
+/// Whether Excel reads a range given bare as one value, in a parameter XLibur registers as taking a
+/// range: it intersects it where <paramref name="Ranges"/> intersects. <c>=SUM(TRANSPOSE(G1:G3))</c>
+/// is <c>=SUM(TRANSPOSE(@G1:G3))</c>, where <c>=SUM(G1:G3)</c> keeps its range.
+/// </param>
+internal readonly record struct ParameterContext(ArgumentContext Ranges, ArgumentContext Constants, bool TakesValue = false);
 
 /// <summary>
 /// Which context decides whether Excel writes an <c>@</c> before a call of a function, and so
@@ -242,6 +247,30 @@ internal static class ArgumentContexts
         ["ZTEST"] = "IAII",
     };
 
+    /// <summary>
+    /// <see cref="ParameterContext.TakesValue"/>, a character a parameter: <c>@</c> where Excel
+    /// writes an <c>@</c> before a range given bare. The last is also every later parameter.
+    /// </summary>
+    private static readonly Dictionary<string, string> RecordedValues = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["BYCOL"] = "-@",
+        ["BYROW"] = "-@",
+        ["CHOOSE"] = "@-",
+        ["CHOOSECOLS"] = "-@",
+        ["CHOOSEROWS"] = "-@",
+        ["EXPAND"] = "---@",
+        ["FILTER"] = "--@",
+        ["IF"] = "@-",
+        ["REDUCE"] = "--@",
+        ["SCAN"] = "--@",
+        ["TEXTAFTER"] = "@",
+        ["TEXTBEFORE"] = "@",
+        ["TEXTSPLIT"] = "@",
+        ["TRANSPOSE"] = "@",
+        ["TYPE"] = "@",
+        ["VALUETOTEXT"] = "@-",
+    };
+
     private static readonly Dictionary<string, CallResult> RecordedResults = new(StringComparer.OrdinalIgnoreCase)
     {
         ["CHOOSE"] = CallResult.Reference,
@@ -260,7 +289,20 @@ internal static class ArgumentContexts
     /// every later parameter. Empty for a function whose parameters all inherit.
     /// </summary>
     public static ParameterContext[] Of(string functionName)
-        => Recorded.TryGetValue(functionName, out var letters) ? Parse(letters) : [];
+    {
+        var contexts = Recorded.TryGetValue(functionName, out var letters) ? Parse(letters) : [];
+        if (!RecordedValues.TryGetValue(functionName, out var values))
+            return contexts;
+
+        var merged = new ParameterContext[Math.Max(contexts.Length, values.Length)];
+        for (var i = 0; i < merged.Length; ++i)
+        {
+            var context = contexts.Length == 0 ? default : contexts[Math.Min(i, contexts.Length - 1)];
+            merged[i] = context with { TakesValue = values[Math.Min(i, values.Length - 1)] == '@' };
+        }
+
+        return merged;
+    }
 
     public static CallResult ResultOf(string functionName)
         => RecordedResults.GetValueOrDefault(functionName);
