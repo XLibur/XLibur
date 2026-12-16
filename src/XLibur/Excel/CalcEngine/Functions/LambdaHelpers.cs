@@ -195,6 +195,9 @@ internal static class LambdaHelpers
             !TryGetSize(args[1], ctx, XLHelper.MaxColumnNumber, out var columns, out error))
             return error;
 
+        if (Array.IsTooLarge(rows, columns))
+            return XLError.NumberInvalid;
+
         if (!TryGetFunction(args[2], 2, out var lambda, out error))
             return error;
 
