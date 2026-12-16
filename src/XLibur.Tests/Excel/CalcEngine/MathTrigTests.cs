@@ -1795,16 +1795,25 @@ public class MathTrigTests
     [Arguments("MOD(-1125900000000, -1)", XLError.NumberInvalid)]
     [Arguments("MOD(112590000000, 0.1)", XLError.NumberInvalid)]
     [Arguments("MOD(1E+308, 1E-10)", XLError.NumberInvalid)]
-    // A literal keeps 15 significant digits, so the doubles one step either side of 2.5E-308 are
-    // built by adding the smallest double, 2^-1074, rather than written out.
-    [Arguments("MOD(2.5E-308+2^-1074, 2.5E-308)", XLError.NumberInvalid)]
     [Arguments("MOD(-7.5E-308, 2.5E-308)", XLError.NumberInvalid)]
-    [Arguments("MOD(-(2.5E-308-2^-1074), 2.5E-308)", XLError.NumberInvalid)]
     [Arguments("MOD(\"a\", 2)", XLError.IncompatibleValue)]
     [Arguments("MOD(#N/A, 0)", XLError.NoValueAvailable)]
     public async Task Mod_returns_excel_errors(string formula, XLError expected)
     {
         await Assert.That(XLWorkbook.EvaluateExpr(formula)).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments(2.5000000000000003E-308)]
+    [Arguments(-2.4999999999999993E-308)]
+    public async Task Mod_returns_excel_error_one_step_from_a_multiple_of_a_tiny_divisor(double number)
+    {
+        // A literal keeps 15 significant digits, and 2^-1074 is 0 in Excel, so the number is a cell value.
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = number;
+
+        await Assert.That(ws.Evaluate("MOD(A1, 2.5E-308)")).IsEqualTo(XLError.NumberInvalid);
     }
 
     [Test]
