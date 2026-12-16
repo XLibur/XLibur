@@ -34,15 +34,9 @@ internal sealed class FunctionDefinition
     /// </summary>
     private readonly MissingArguments? _missingArguments;
 
-    /// <summary>
-    /// Parameters that take one value but are not lifted over an array, as pad_with of TEXTSPLIT.
-    /// The function gets the argument as written, so it can tell <c>"p"</c> from <c>{"p"}</c>.
-    /// </summary>
-    private readonly IReadOnlyCollection<int> _notLiftedParams;
-
 #pragma warning disable S107 // The registration data of a function, which the registry passes whole
     public FunctionDefinition(int minParams, int maxParams, CalcEngineFunction function, FunctionFlags flags, AllowRange allowRanges, IReadOnlyCollection<int> markedParams,
-        IReadOnlyCollection<int>? rejectRangeParams = null, MissingArguments? missingArguments = null, IReadOnlyCollection<int>? notLiftedParams = null)
+        IReadOnlyCollection<int>? rejectRangeParams = null, MissingArguments? missingArguments = null)
 #pragma warning restore S107
     {
         if (allowRanges == AllowRange.None && markedParams.Count > 0)
@@ -54,7 +48,6 @@ internal sealed class FunctionDefinition
         _markedParams = markedParams;
         _rejectRangeParams = rejectRangeParams ?? [];
         _missingArguments = missingArguments;
-        _notLiftedParams = notLiftedParams ?? [];
         _function = function;
         _flags = flags;
     }
@@ -141,37 +134,24 @@ internal sealed class FunctionDefinition
     }
 
     /// <summary>
-    /// Normalize arguments. Single params are broadcast to the total array size,
-    /// multi params are converted from scalars other than an error to 1x1 arrays and references are kept.
+    /// Normalize arguments. Single params are broadcast to the total array size, multi params are kept.
     /// </summary>
     private void NormalizeArguments(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            ref var arg = ref args[i];
-            var isSingleParam = IsParameterSingleValue(i);
-
-            // A reference stays one, so that INDEX(A1:B2,0,1) returns the range A1:A2. An array of
-            // references stays one too, for CallElement to pick its elements.
-            if (!isSingleParam && (arg.IsReference || TakenReferences(arg) is not null || _notLiftedParams.Contains(i)))
+            // A multi param keeps a reference, so that INDEX(A1:B2,0,1) returns the range A1:A2, and
+            // an array of references, for CallElement to pick its elements. It keeps a single value
+            // too, as in a legacy formula, instead of making it the 1x1 array of 18.17.2.4:
+            // {=MATCH(5,5,0)} is #N/A while {=MATCH(5,{5},0)} is 1, and {=INDEX(NA(),2)} is #N/A
+            // while {=INDEX({#N/A},2)} is #REF!.
+            if (!IsParameterSingleValue(i))
                 continue;
 
-            var argIsSingle = arg.TryPickSingleOrMultiValue(out var single, out var multi, ctx);
-            if (isSingleParam)
-            {
-                arg = argIsSingle
-                    ? new ScalarArray(single, totalColumns, totalRows)
-                    : multi!.Broadcast(totalRows, totalColumns);
-            }
-            else if (argIsSingle && !single.IsError && !single.IsBlank)
-            {
-                // 18.17.2.4 When a function expects a multi-valued argument but a single-valued
-                // expression is passed, that single-valued argument is treated as a 1x1 array.
-                // Excel passes an error on as it is, as in a legacy formula: {=INDEX(NA(),2)}
-                // and {=ROWS(NA())} are #N/A, while {=INDEX({#N/A},2)} is #REF!. An argument
-                // written empty stays empty, so TEXTSPLIT("a",,) still sees no delimiter.
-                arg = new ScalarArray(single, 1, 1);
-            }
+            ref var arg = ref args[i];
+            arg = arg.TryPickSingleOrMultiValue(out var single, out var multi, ctx)
+                ? new ScalarArray(single, totalColumns, totalRows)
+                : multi!.Broadcast(totalRows, totalColumns);
         }
     }
 

@@ -99,8 +99,8 @@ internal static class Text
             AllowRange.Only, 1); // Returns the text before a delimiter
         ce.RegisterFunction("TEXTJOIN", 3, 255, Adapt(TextJoin), FunctionFlags.Range | FunctionFlags.Future,
             AllowRange.Except, 0, 1); // Joins text via delimiter
-        ce.RegisterNotLifting("TEXTSPLIT", 2, 6, TextSplit,
-            FunctionFlags.Range | FunctionFlags.Future | FunctionFlags.ReturnsArray, 5,
+        ce.RegisterFunction("TEXTSPLIT", 2, 6, TextSplit,
+            FunctionFlags.Range | FunctionFlags.Future | FunctionFlags.ReturnsArray,
             AllowRange.Except, 0, 3, 4); // Splits text into a grid on column and row delimiters
         ce.RegisterFunction("TRIM", 1, 1, Adapt(Trim), FunctionFlags.Scalar); // Removes spaces from text
         ce.RegisterFunction("UNICHAR", 1, 1, Adapt(UniChar),

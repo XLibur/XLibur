@@ -132,21 +132,6 @@ internal sealed class FunctionRegistry
     }
 
     /// <summary>
-    /// Add a function as <see cref="RegisterFunction"/> does, with one parameter that takes one value
-    /// but is not lifted over an array. The function gets that argument as written and rejects an
-    /// array itself, as Excel answers <c>#VALUE!</c> for an array pad_with of TEXTSPLIT and EXPAND,
-    /// where WRAPROWS lifts over it.
-    /// </summary>
-#pragma warning disable S107 // The RegisterFunction parameters plus the parameter not lifted
-    public void RegisterNotLifting(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
-        FunctionFlags flags, int notLiftedParam, AllowRange allowRanges, params int[] markedParams)
-#pragma warning restore S107
-    {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams,
-            notLiftedParams: [notLiftedParam]));
-    }
-
-    /// <summary>
     /// Add a function whose listed numeric parameters give <c>#VALUE!</c> for a logical value and for a
     /// reference of more than one cell, as Excel does in EDATE, ERF, DEC2BIN and the like. Ordinary math
     /// functions read TRUE as 1 and intersect or lift a range, so they are registered with

@@ -773,23 +773,6 @@ internal static class SignatureAdapter
         };
     }
 
-    public static CalcEngineFunction AdaptMatch(Func<CalcContext, ScalarValue, AnyValue, int, ScalarValue> f)
-    {
-        return (ctx, args) =>
-        {
-            var arg0Converted = ToScalarValue(args[0], ctx);
-            if (!arg0Converted.TryPickT0(out var arg0, out var err0))
-                return err0;
-
-            var arg1 = args[1];
-            var arg2Converted = args.Length > 2 ? ToNumber(args[2], ctx) : 1;
-            if (!arg2Converted.TryPickT0(out var arg2, out var err2))
-                return err2;
-
-            return f(ctx, arg0, arg1, (int)arg2).ToAnyValue();
-        };
-    }
-
     public static CalcEngineFunction AdaptSeriesSum(Func<CalcContext, double, double, double, Array, ScalarValue> f)
     {
         return (ctx, args) =>
@@ -1401,7 +1384,7 @@ internal static class SignatureAdapter
         throw new UnsupportedFeatureException("Array formulas not implemented.");
     }
 
-    private static OneOf<ScalarValue, XLError> ToScalarValue(in AnyValue value, CalcContext ctx)
+    internal static OneOf<ScalarValue, XLError> ToScalarValue(in AnyValue value, CalcContext ctx)
     {
         if (value.TryPickScalar(out var scalar, out var collection))
             return scalar;

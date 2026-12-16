@@ -37,7 +37,7 @@ internal static class DynamicArray
         ce.RegisterFunction("CHOOSECOLS", 2, 255, ChooseCols, Spilling, AllowRange.All); // Returns the specified columns from an array
         ce.RegisterFunction("CHOOSEROWS", 2, 255, ChooseRows, Spilling, AllowRange.All); // Returns the specified rows from an array
         ce.RegisterFunction("DROP", 2, 3, Drop, Slicing, AllowRange.Except, 1, 2); // Drops rows or columns from the start or end of an array
-        ce.RegisterNotLifting("EXPAND", 2, 4, Expand, Spilling, 3, AllowRange.Except, 1, 2); // Expands an array to the given dimensions
+        ce.RegisterFunction("EXPAND", 2, 4, Expand, Spilling, AllowRange.Except, 1, 2); // Expands an array to the given dimensions
         ce.RegisterFunction("FILTER", 2, 3, Filter, Spilling, AllowRange.All); // Filters a range or array based on criteria
         ce.RegisterFunction("HSTACK", 1, 255, HStack, Spilling, AllowRange.All); // Appends arrays side by side
         ce.RegisterFunction("SEQUENCE", 1, 4, Sequence, FunctionFlags.ReturnsArray, AllowRange.None); // Generates a list of sequential numbers
