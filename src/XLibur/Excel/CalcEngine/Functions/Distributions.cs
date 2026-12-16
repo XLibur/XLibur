@@ -449,23 +449,8 @@ internal static class Distributions
     /// </summary>
     private static AnyValue TTest(CalcContext ctx, Span<AnyValue> args)
     {
-        // Measured in Excel 16 (#1362), type 1 reads the arrays in pairs, as CORREL does, so a pair
-        // with text or a missing element of the second array is skipped.
-        var paired = args[3].TryReduceToNumber(ctx, out var typePeek, out _) && Math.Truncate(typePeek) == 1;
-        List<double> first, second;
-        if (paired)
-        {
-            if (!Regression.TryGetPairs(ctx, args[0], args[1], out first, out second, out var pairsError))
-                return pairsError;
-        }
-        else
-        {
-            if (!TryGetTestSample(ctx, args[0], out first, out var firstError))
-                return firstError;
-            if (!TryGetTestSample(ctx, args[1], out second, out var secondError))
-                return secondError;
-        }
-
+        if (!TryGetTTestSamples(ctx, args, out var first, out var second, out var samplesError))
+            return samplesError;
         if (!args[2].TryReduceToNumber(ctx, out var tailsValue, out var tailsError))
             return tailsError;
         if (!args[3].TryReduceToNumber(ctx, out var typeValue, out var typeError))
@@ -488,6 +473,21 @@ internal static class Distributions
 
         var rightTail = 1 - StudentTCdf(Math.Abs(test.T), test.DegreesOfFreedom);
         return Math.Min(tails * rightTail, 1);
+    }
+
+    /// <summary>
+    /// The two samples of TTEST. Measured in Excel 16 (#1362), type 1 reads the arrays in pairs, as
+    /// CORREL does, so a pair with text or a missing element of the second array is skipped.
+    /// </summary>
+    private static bool TryGetTTestSamples(CalcContext ctx, Span<AnyValue> args, out List<double> first, out List<double> second, out XLError error)
+    {
+        var paired = args[3].TryReduceToNumber(ctx, out var type, out _) && Math.Truncate(type) == 1;
+        if (paired)
+            return Regression.TryGetPairs(ctx, args[0], args[1], out first, out second, out error);
+
+        second = [];
+        return TryGetTestSample(ctx, args[0], out first, out error)
+            && TryGetTestSample(ctx, args[1], out second, out error);
     }
 
     /// <summary>A t statistic and the degrees of freedom to read it against.</summary>

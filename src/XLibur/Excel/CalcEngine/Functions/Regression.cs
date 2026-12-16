@@ -513,23 +513,7 @@ internal static class Regression
         if (args[1].TryPickScalar(out var binScalar, out _) && binScalar.TryPickError(out var binError))
             return binError;
 
-        // Measured in Excel 16 (#1342), the bins end at a missing element: FREQUENCY(x,{2,missing,6})
-        // has the one bin 2.
-        var bins = new List<double>();
-        foreach (var value in ctx.GetAllValues(args[1]))
-        {
-            if (value.IsMissing)
-                break;
-
-            if (value.TryPickNumber(out var bin))
-                bins.Add(bin);
-        }
-
-        // With no numeric bin Excel still returns two counts, nothing and then every value, as if
-        // the one bin were below every number.
-        if (bins.Count == 0)
-            bins.Add(double.NegativeInfinity);
-
+        var bins = ReadBins(ctx, args[1]);
         var order = new List<int>(bins.Count);
         for (var i = 0; i < bins.Count; i++)
             order.Add(i);
@@ -547,6 +531,29 @@ internal static class Regression
 
         counts[bins.Count, 0] = CountInBin(data, sorted, sorted.Count);
         return new ConstArray(counts);
+    }
+
+    /// <summary>
+    /// The numbers of the bins. Measured in Excel 16 (#1342), they end at a missing element:
+    /// FREQUENCY(x,{2,missing,6}) has the one bin 2. With no numeric bin Excel still returns two
+    /// counts, nothing and then every value, as if the one bin were below every number.
+    /// </summary>
+    private static List<double> ReadBins(CalcContext ctx, in AnyValue binsArg)
+    {
+        var bins = new List<double>();
+        foreach (var value in ctx.GetAllValues(binsArg))
+        {
+            if (value.IsMissing)
+                break;
+
+            if (value.TryPickNumber(out var bin))
+                bins.Add(bin);
+        }
+
+        if (bins.Count == 0)
+            bins.Add(double.NegativeInfinity);
+
+        return bins;
     }
 
     /// <summary>
