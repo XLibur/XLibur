@@ -787,22 +787,42 @@ internal static class DynamicArray
         if (lookupValue.TryPickError(out var lookupError))
             return lookupError;
 
-        if (!args[1].TryPickCollectionArray(out var lookupArray, ctx))
-            return XLError.IncompatibleValue;
-        if (!args[2].TryPickCollectionArray(out var returnArray, ctx))
-            return XLError.IncompatibleValue;
+        if (!ToLookupArray(args[1], ctx).TryPickT0(out var lookupArray, out var lookupArrayError))
+            return lookupArrayError;
+        if (!ToLookupArray(args[2], ctx).TryPickT0(out var returnArray, out var returnArrayError))
+            return returnArrayError;
 
         if (!TryGetMatchAndSearchMode(ctx, args, 4, out var matchMode, out var searchMode, out var modeError))
             return modeError;
 
-        var vertical = !(lookupArray!.Height == 1 && lookupArray.Width > 1);
+        // A lookup array of one is both a row and a column, so the return array decides:
+        // XLOOKUP(5,5,{7;8}) returns the column {7;8}.
+        var vertical = lookupArray.Height == 1 && lookupArray.Width == 1
+            ? returnArray.Height == 1
+            : !(lookupArray.Height == 1 && lookupArray.Width > 1);
         var length = vertical ? lookupArray.Height : lookupArray.Width;
 
         var index = FindMatch(lookupArray, vertical, lookupValue, matchMode, searchMode);
         if (index < 0)
             return args.Length > 3 ? args[3] : XLError.NoValueAvailable;
 
-        return ReturnLine(returnArray!, vertical, length, index);
+        return ReturnLine(returnArray, vertical, length, index);
+    }
+
+    /// <summary>
+    /// The lookup or return array of XLOOKUP and XMATCH. A single value is an array of one, so
+    /// XLOOKUP(5,5,7) is 7, and its error is passed on. An omitted argument is #VALUE!, and a
+    /// reference of more than one area is #N/A.
+    /// </summary>
+    private static OneOf<Array, XLError> ToLookupArray(AnyValue value, CalcContext ctx)
+    {
+        if (!value.TryPickScalar(out var scalar, out _))
+            return value.TryPickCollectionArray(out var array, ctx) ? array! : XLError.NoValueAvailable;
+
+        if (scalar.TryPickError(out var error))
+            return error;
+
+        return scalar.IsBlank ? XLError.IncompatibleValue : new ScalarArray(scalar, 1, 1);
     }
 
     /// <summary>
@@ -849,8 +869,8 @@ internal static class DynamicArray
         if (lookupValue.TryPickError(out var lookupError))
             return lookupError;
 
-        if (!args[1].TryPickCollectionArray(out var lookupArray, ctx))
-            return XLError.IncompatibleValue;
+        if (!ToLookupArray(args[1], ctx).TryPickT0(out var lookupArray, out var lookupArrayError))
+            return lookupArrayError;
 
         var matchMode = 0;
         if (args.Length > 2 && !args[2].TryReduceToInt(ctx, 0, out matchMode, out var matchModeError))
@@ -860,7 +880,7 @@ internal static class DynamicArray
         if (args.Length > 3 && !args[3].TryReduceToInt(ctx, 0, out searchMode, out var searchModeError))
             return searchModeError;
 
-        var vertical = !(lookupArray!.Height == 1 && lookupArray.Width > 1);
+        var vertical = !(lookupArray.Height == 1 && lookupArray.Width > 1);
         var index = FindMatch(lookupArray, vertical, lookupValue, matchMode, searchMode);
         return index < 0 ? XLError.NoValueAvailable : index + 1;
     }
