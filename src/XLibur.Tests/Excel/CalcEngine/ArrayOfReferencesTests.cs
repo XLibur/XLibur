@@ -250,18 +250,19 @@ public class ArrayOfReferencesTests
 
     /// <summary>
     /// XIRR reads a reference to one cell as the value of the cell, in the flows and in the dates,
-    /// and a larger reference as #VALUE! (#1391). Excel 16.0.20625.
+    /// and a larger reference as #VALUE! (#1391). Excel 16.0.20625 stops its iteration about 1E-8
+    /// from the rate, where XLibur's answer is the exact rate: 3 for the third case.
     /// </summary>
     [Test]
-    [Arguments("XIRR({-1;2},INDIRECT({\"A1\";\"B2\"}))", 606658.0093749999)]
-    [Arguments("XIRR({-1;2},VSTACK(INDIRECT({\"A1\";\"B2\"})))", 606658.0093749999)]
-    [Arguments("XIRR(INDIRECT({\"C2\";\"B2\"}),{1;20})", 368035158425.60004)]
-    [Arguments("XIRR(INDIRECT({\"C2\";\"B2\"}),INDIRECT({\"A1\";\"B2\"}))", 368035158425.60004)]
+    [Arguments("XIRR({-1;1.01},INDIRECT({\"A1\";\"B2\"}))", 0.21064235568046571)]
+    [Arguments("XIRR({-1;1.01},VSTACK(INDIRECT({\"A1\";\"B2\"})))", 0.21064235568046571)]
+    [Arguments("XIRR(INDIRECT({\"C2\";\"B2\"}),{1;366})", 2.999999976158142)]
+    [Arguments("XIRR(INDIRECT({\"C2\";\"A3\";\"A3\"}),INDIRECT({\"A1\";\"B1\";\"B3\"}))", 35.43576984405517)]
     public async Task DynamicFormula_XirrReadsTheCellOfAReference(string formula, double expected)
     {
         var actual = DynamicValue(formula);
         await Assert.That(actual.IsNumber).IsTrue();
-        await Assert.That(actual.GetNumber()).IsEqualTo(expected).Within(Math.Abs(expected) * 1e-9);
+        await Assert.That(actual.GetNumber()).IsEqualTo(expected).Within(Math.Abs(expected) * 1e-7);
     }
 
     [Test]
