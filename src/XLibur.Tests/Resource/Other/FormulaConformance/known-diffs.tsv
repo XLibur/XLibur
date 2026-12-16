@@ -93,10 +93,14 @@ TEXTSPLIT	TEXTSPLIT#2	text:3	error:#REF!	In an array formula Excel gives each ce
 XLOOKUP	XLOOKUP#2	number:50	number:20	In an array formula Excel gives each cell the result for one element of the array, through every function around the call. XLibur calls the function for each element and passes on an array of the top-left value of each result. Excel shows SUM of the value found for 2, XLibur the sum of the values found for 2 and 3.	#1222
 WORKDAY	WORKDAY@1904#23	number:2957003	error:#NUM!	In a 1904 workbook Excel answers #NUM! in this function for a serial of 2955542 or more, 1462 days before the end of the date range. XLibur takes serials to 2957003.	#1228
 SUMIF	SUMIF#40	number:5	number:65	In a normal formula Excel calls INDIRECT for each range text of the array, as in an array formula, and SUMIF for each range. XLibur calls INDIRECT once with the first text, so SUMIF sees only A1:A3.	#1281
-XMATCH	XMATCH#22	number:1	error:#VALUE!	Excel accepts only search modes 1, -1, 2 and -2, and answers #VALUE! for 3. XLibur does not check the search mode and searches the lookup array of one.	#1312
-XLOOKUP	XLOOKUP#32	number:7	error:#VALUE!	Excel accepts only search modes 1, -1, 2 and -2, and answers #VALUE! for 3. XLibur does not check the search mode and searches the lookup array of one.	#1312
-XMATCH	XMATCH#45	number:1	error:#VALUE!	Excel accepts only search modes 1, -1, 2 and -2, and answers #VALUE! for 3. XLibur does not check the search mode and searches the lookup array of one.	#1312
-XLOOKUP	XLOOKUP#71	number:7	error:#VALUE!	Excel accepts only search modes 1, -1, 2 and -2, and answers #VALUE! for 3. XLibur does not check the search mode and searches the lookup array of one.	#1312
+XMATCH	XMATCH#138	error:#N/A	number:2	Excel's PCRE2 reads [[:digit:]] as a POSIX class. .NET reads it as the class [[:digt] followed by ], which "1" does not match.	#1321
+XMATCH	XMATCH#139	error:#VALUE!	number:2	Excel's PCRE2 reads a++ as a possessive quantifier. .NET rejects the pattern.	#1321
+XMATCH	XMATCH#140	error:#VALUE!	number:2	Excel's PCRE2 reads \Q..\E as quoted text. .NET rejects the pattern.	#1321
+XMATCH	XMATCH#141	error:#VALUE!	number:2	Excel's PCRE2 reads \h as horizontal space. .NET rejects the pattern.	#1321
+XMATCH	XMATCH#142	error:#VALUE!	number:2	Excel's PCRE2 reads \x{41} as a braced hex escape. .NET rejects the pattern.	#1321
+XMATCH	XMATCH#143	error:#VALUE!	number:2	Excel's PCRE2 reads \K as a match start reset. .NET rejects the pattern.	#1321
+XMATCH	XMATCH#144	error:#VALUE!	number:1	Excel's PCRE2 reads \N as any character but a line feed. .NET rejects the pattern.	#1321
+XMATCH	XMATCH#145	error:#VALUE!	number:1	Excel's PCRE2 reads \R as any newline sequence. .NET rejects the pattern.	#1321
 MAP	MAP#8	number:64	number:1	Excel's INDEX with one index into a one-row array gives the element. XLibur gives a one-element array.	#1328
 MAP	MAP#11	bool:FALSE	bool:TRUE	Excel's INDEX with one index into a one-row array gives the element, which is missing. XLibur gives a one-element array, which is not missing.	#1328
 MAP	MAP#16	number:2	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
@@ -131,3 +135,4 @@ TRANSPOSE	TRANSPOSE#7	text:x	text:0x	Excel gives a single blank or missing value
 TRANSPOSE	TRANSPOSE#8	text:x	text:0x	Excel gives a single blank or missing value as the number 0, as a cell would show it. XLibur returns it blank.	#1340
 HYPERLINK	HYPERLINK#1	text:x	text:0x	Excel gives a blank or missing friendly name as the number 0. XLibur returns it blank.	#1340
 HYPERLINK	HYPERLINK#2	text:x	text:0x	Excel gives a blank or missing friendly name as the number 0. XLibur returns it blank.	#1340
+XOR	XOR#35	bool:FALSE	bool:TRUE	In a legacy formula Excel intersects A1:A2=TRUE with the formula cell's row, so XOR sees only A1, which is TRUE. XLibur compares the whole range and XORs TRUE with TRUE. AND and OR do the same: =AND(A1:A2=TRUE) with A2 FALSE is TRUE in Excel and FALSE in XLibur.	#1232

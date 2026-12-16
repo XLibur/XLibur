@@ -891,3 +891,134 @@ SUMPRODUCT	math		=SUMPRODUCT(#N/A,#DIV/0!)	#N/A	error	two errors, first argument
 SUMPRODUCT	math		=SUMPRODUCT(#DIV/0!,#N/A)	#DIV/0!	error	two errors, second argument first
 SUMPRODUCT	math		=SUMPRODUCT()		rejected	no arguments
 SUMPRODUCT	math		=SUMPRODUCT(A1:A3,B1:B3,B1:B3)	0	number	too many arguments
+SUMX2MY2	math		=SUMX2MY2({1,2,3},{4,5,6})	-63	number	typical (#1311)
+SUMX2MY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMX2MY2(A1:A3,B1:B3)	-63	number	two ranges
+SUMX2MY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMX2MY2(A1:A3,{4;5;6})	-63	number	range and column array
+SUMX2MY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMX2MY2(A1:A3,{4,5,6})	-63	number	column range and row array of the same count
+SUMX2MY2	math		=SUMX2MY2({1,2,3},{4;5;6})	-63	number	row array and column array of the same count
+SUMX2MY2	math		=SUMX2MY2({1,2;3,4},{1,2,3,4})	0	number	2x2 and 1x4 arrays
+SUMX2MY2	math		=SUMX2MY2({1,2,3},{4,5})	#N/A	error	counts differ
+SUMX2MY2	math		=SUMX2MY2(5,3)	16	number	single values
+SUMX2MY2	math		=SUMX2MY2({5},{3})	16	number	1x1 arrays
+SUMX2MY2	math		=SUMX2MY2(5,{3})	16	number	single value and 1x1 array
+SUMX2MY2	math		=SUMX2MY2({1,"a",3},{4,5,6})	-42	number	text in x skips the pair
+SUMX2MY2	math		=SUMX2MY2({1,2,3},{4,TRUE,6})	-42	number	logical in y skips the pair
+SUMX2MY2	math	A1=1;A2=;A3=3;B1=4;B2=5;B3=6	=SUMX2MY2(A1:A3,B1:B3)	-42	number	blank cell skips the pair
+SUMX2MY2	math	A1=1;A2="2";A3=3;B1=4;B2=5;B3=6	=SUMX2MY2(A1:A3,B1:B3)	-42	number	numeric text cell skips the pair
+SUMX2MY2	math		=SUMX2MY2({1,#N/A,3},{4,5,6})	#N/A	error	error in x
+SUMX2MY2	math		=SUMX2MY2({"a","b"},{"c","d"})	#DIV/0!	error	no numeric pair
+SUMX2MY2	math		=SUMX2MY2("5",3)	#DIV/0!	error	numeric text argument
+SUMX2MY2	math		=SUMX2MY2(TRUE,3)	#DIV/0!	error	logical argument
+SUMX2MY2	math		=SUMX2MY2("a",3)	#DIV/0!	error	text argument
+SUMX2MY2	math		=SUMX2MY2(NA(),3)	#N/A	error	error argument
+SUMX2MY2	math		=SUMX2MY2({1,2,3},NA())	#N/A	error	error argument against an array of three
+SUMX2MY2	math	A1=1;A2=2	=SUMX2MY2((A1,A2),{1,2})	#VALUE!	error	reference of several areas
+SUMX2MY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	{=SUMX2MY2(A1:A3,B1:B3)}	-63	number	array formula, two ranges
+SUMX2MY2	math		{=SUMX2MY2(5,3)}	16	number	array formula, single values
+SUMX2MY2	math		{=SUMX2MY2({1,2,3},{4,5})}	#N/A	error	array formula, counts differ
+SUMX2MY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMX2MY2(A1:A3*1,B1:B3)	-63	number	expression over a range
+SUMX2MY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	{=SUMX2MY2(A1:A3*1,B1:B3)}	-63	number	array formula, expression over a range
+SUMX2MY2	math		=SUMX2MY2(A1,B1)	#VALUE!	error	two empty cells
+SUMX2MY2	math		=SUMX2MY2({1,2,3},{4,5,6},1)		rejected	too many arguments
+SUMX2MY2	math		=SUMX2MY2({1,2,3})		rejected	too few arguments
+SUMX2MY2	math		=SUMX2MY2(1E200,1)	#NUM!	error	square overflows
+SUMX2MY2	math		=SUMX2MY2({1.5,-2},{0.5,3})	-3	number	fractions and negatives
+SUMX2MY2	math		=SUMX2MY2({1,"a",3},{4,#N/A,6})	#N/A	error	error paired with text
+SUMX2MY2	math		=SUMX2MY2({1,#DIV/0!,3},{4,5})	#N/A	error	error and counts differ
+SUMX2MY2	math		=SUMX2MY2({"a",#N/A},{"c","d"})	#N/A	error	error and no numeric pair
+SUMX2MY2	math		=SUMX2MY2(#DIV/0!,{1,2})	#DIV/0!	error	error argument against an array of two
+SUMX2MY2	math		=SUMX2MY2({#N/A,1},{#DIV/0!,2})	#N/A	error	errors in x and y at the same place
+SUMX2MY2	math		=SUMX2MY2({1,#N/A},{#DIV/0!,2})	#N/A	error	error in y comes first
+SUMX2MY2	math		=SUMX2MY2(IF(TRUE,{1,2,3}),{4,5,6})	-63	number	array from a function
+SUMX2MY2	math		=SUMX2MY2({1E155,1},{1E155,1})	#NUM!	error	squares overflow and cancel
+SUMX2MY2	math		=SUMX2MY2(1E-200,0)	0	number	square underflows
+SUMX2MY2	math	A1=1;A2=2	=SUMX2MY2(A1:A2,A1:B1)	0	number	column range and row range
+SUMX2MY2	math	A1=3	=SUMX2MY2(A1,2)	5	number	cell and number
+SUMX2MY2	math	A1="3"	=SUMX2MY2(A1,2)	#DIV/0!	error	cell holding numeric text
+SUMX2MY2	math		=SUMX2MY2({#DIV/0!},{1,2})	#N/A	error	1x1 array of an error against an array of two
+SUMX2MY2	math	A1=#DIV/0!	=SUMX2MY2(A1,{1,2})	#DIV/0!	error	cell holding an error against an array of two
+SUMX2MY2	math		=SUMX2MY2({1,2},{#DIV/0!,#N/A})	#DIV/0!	error	two errors in y
+SUMX2MY2	math		=SUMX2MY2({1,2},#DIV/0!)	#DIV/0!	error	error argument as y against an array of two
+SUMX2MY2	math		=SUMX2MY2(A1,2)	#VALUE!	error	empty cell and number
+SUMX2MY2	math		=SUMX2MY2(2,A1)	#VALUE!	error	number and empty cell
+SUMX2MY2	math		=SUMX2MY2(A1:A2,B1:B2)	#DIV/0!	error	two empty ranges
+SUMX2MY2	math		=SUMX2MY2({1,2},A1)	#VALUE!	error	array of two and empty cell
+SUMX2MY2	math		=SUMX2MY2({1,2},"a")	#N/A	error	array of two and text
+SUMX2MY2	math		=SUMX2MY2(NA(),#DIV/0!)	#N/A	error	two error arguments
+SUMX2MY2	math		=SUMX2MY2(A1,NA())	#VALUE!	error	empty cell and error argument
+SUMX2MY2	math		=SUMX2MY2(NA(),A1)	#N/A	error	error argument and empty cell
+SUMX2PY2	math		=SUMX2PY2({1,2,3},{4,5,6})	91	number	typical (#1311)
+SUMX2PY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMX2PY2(A1:A3,B1:B3)	91	number	two ranges
+SUMX2PY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMX2PY2(A1:A3,{4;5;6})	91	number	range and column array
+SUMX2PY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMX2PY2(A1:A3,{4,5,6})	91	number	column range and row array of the same count
+SUMX2PY2	math		=SUMX2PY2({1,2,3},{4;5;6})	91	number	row array and column array of the same count
+SUMX2PY2	math		=SUMX2PY2({1,2;3,4},{1,2,3,4})	60	number	2x2 and 1x4 arrays
+SUMX2PY2	math		=SUMX2PY2({1,2,3},{4,5})	#N/A	error	counts differ
+SUMX2PY2	math		=SUMX2PY2(5,3)	34	number	single values
+SUMX2PY2	math		=SUMX2PY2({5},{3})	34	number	1x1 arrays
+SUMX2PY2	math		=SUMX2PY2(5,{3})	34	number	single value and 1x1 array
+SUMX2PY2	math		=SUMX2PY2({1,"a",3},{4,5,6})	62	number	text in x skips the pair
+SUMX2PY2	math		=SUMX2PY2({1,2,3},{4,TRUE,6})	62	number	logical in y skips the pair
+SUMX2PY2	math	A1=1;A2=;A3=3;B1=4;B2=5;B3=6	=SUMX2PY2(A1:A3,B1:B3)	62	number	blank cell skips the pair
+SUMX2PY2	math	A1=1;A2="2";A3=3;B1=4;B2=5;B3=6	=SUMX2PY2(A1:A3,B1:B3)	62	number	numeric text cell skips the pair
+SUMX2PY2	math		=SUMX2PY2({1,#N/A,3},{4,5,6})	#N/A	error	error in x
+SUMX2PY2	math		=SUMX2PY2({"a","b"},{"c","d"})	#DIV/0!	error	no numeric pair
+SUMX2PY2	math		=SUMX2PY2("5",3)	#DIV/0!	error	numeric text argument
+SUMX2PY2	math		=SUMX2PY2(TRUE,3)	#DIV/0!	error	logical argument
+SUMX2PY2	math		=SUMX2PY2("a",3)	#DIV/0!	error	text argument
+SUMX2PY2	math		=SUMX2PY2(NA(),3)	#N/A	error	error argument
+SUMX2PY2	math		=SUMX2PY2({1,2,3},NA())	#N/A	error	error argument against an array of three
+SUMX2PY2	math	A1=1;A2=2	=SUMX2PY2((A1,A2),{1,2})	#VALUE!	error	reference of several areas
+SUMX2PY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	{=SUMX2PY2(A1:A3,B1:B3)}	91	number	array formula, two ranges
+SUMX2PY2	math		{=SUMX2PY2(5,3)}	34	number	array formula, single values
+SUMX2PY2	math		{=SUMX2PY2({1,2,3},{4,5})}	#N/A	error	array formula, counts differ
+SUMX2PY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMX2PY2(A1:A3*1,B1:B3)	91	number	expression over a range
+SUMX2PY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	{=SUMX2PY2(A1:A3*1,B1:B3)}	91	number	array formula, expression over a range
+SUMX2PY2	math		=SUMX2PY2(A1,B1)	#VALUE!	error	two empty cells
+SUMX2PY2	math		=SUMX2PY2({1,2,3},{4,5,6},1)		rejected	too many arguments
+SUMX2PY2	math		=SUMX2PY2({1,2,3})		rejected	too few arguments
+SUMX2PY2	math		=SUMX2PY2(1E200,1)	#NUM!	error	square overflows
+SUMX2PY2	math		=SUMX2PY2({1.5,-2},{0.5,3})	15.5	number	fractions and negatives
+SUMX2PY2	math		=SUMX2PY2({1,"a",3},{4,#N/A,6})	#N/A	error	error paired with text
+SUMX2PY2	math		=SUMX2PY2({1,#DIV/0!,3},{4,5})	#N/A	error	error and counts differ
+SUMX2PY2	math		=SUMX2PY2(IF(TRUE,{1,2,3}),{4,5,6})	91	number	array from a function
+SUMX2PY2	math		=SUMX2PY2({1E155,1},{1E155,1})	#NUM!	error	squares overflow
+SUMX2PY2	math		=SUMX2PY2(A1,2)	#VALUE!	error	empty cell and number
+SUMXMY2	math		=SUMXMY2({1,2,3},{4,5,6})	27	number	typical (#1311)
+SUMXMY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMXMY2(A1:A3,B1:B3)	27	number	two ranges
+SUMXMY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMXMY2(A1:A3,{4;5;6})	27	number	range and column array
+SUMXMY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMXMY2(A1:A3,{4,5,6})	27	number	column range and row array of the same count
+SUMXMY2	math		=SUMXMY2({1,2,3},{4;5;6})	27	number	row array and column array of the same count
+SUMXMY2	math		=SUMXMY2({1,2;3,4},{1,2,3,4})	0	number	2x2 and 1x4 arrays
+SUMXMY2	math		=SUMXMY2({1,2,3},{4,5})	#N/A	error	counts differ
+SUMXMY2	math		=SUMXMY2(5,3)	4	number	single values
+SUMXMY2	math		=SUMXMY2({5},{3})	4	number	1x1 arrays
+SUMXMY2	math		=SUMXMY2(5,{3})	4	number	single value and 1x1 array
+SUMXMY2	math		=SUMXMY2({1,"a",3},{4,5,6})	18	number	text in x skips the pair
+SUMXMY2	math		=SUMXMY2({1,2,3},{4,TRUE,6})	18	number	logical in y skips the pair
+SUMXMY2	math	A1=1;A2=;A3=3;B1=4;B2=5;B3=6	=SUMXMY2(A1:A3,B1:B3)	18	number	blank cell skips the pair
+SUMXMY2	math	A1=1;A2="2";A3=3;B1=4;B2=5;B3=6	=SUMXMY2(A1:A3,B1:B3)	18	number	numeric text cell skips the pair
+SUMXMY2	math		=SUMXMY2({1,#N/A,3},{4,5,6})	#N/A	error	error in x
+SUMXMY2	math		=SUMXMY2({"a","b"},{"c","d"})	#DIV/0!	error	no numeric pair
+SUMXMY2	math		=SUMXMY2("5",3)	#DIV/0!	error	numeric text argument
+SUMXMY2	math		=SUMXMY2(TRUE,3)	#DIV/0!	error	logical argument
+SUMXMY2	math		=SUMXMY2("a",3)	#DIV/0!	error	text argument
+SUMXMY2	math		=SUMXMY2(NA(),3)	#N/A	error	error argument
+SUMXMY2	math		=SUMXMY2({1,2,3},NA())	#N/A	error	error argument against an array of three
+SUMXMY2	math	A1=1;A2=2	=SUMXMY2((A1,A2),{1,2})	#VALUE!	error	reference of several areas
+SUMXMY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	{=SUMXMY2(A1:A3,B1:B3)}	27	number	array formula, two ranges
+SUMXMY2	math		{=SUMXMY2(5,3)}	4	number	array formula, single values
+SUMXMY2	math		{=SUMXMY2({1,2,3},{4,5})}	#N/A	error	array formula, counts differ
+SUMXMY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	=SUMXMY2(A1:A3*1,B1:B3)	27	number	expression over a range
+SUMXMY2	math	A1=1;A2=2;A3=3;B1=4;B2=5;B3=6	{=SUMXMY2(A1:A3*1,B1:B3)}	27	number	array formula, expression over a range
+SUMXMY2	math		=SUMXMY2(A1,B1)	#VALUE!	error	two empty cells
+SUMXMY2	math		=SUMXMY2({1,2,3},{4,5,6},1)		rejected	too many arguments
+SUMXMY2	math		=SUMXMY2({1,2,3})		rejected	too few arguments
+SUMXMY2	math		=SUMXMY2(1E200,1)	#NUM!	error	square overflows
+SUMXMY2	math		=SUMXMY2({1.5,-2},{0.5,3})	26	number	fractions and negatives
+SUMXMY2	math		=SUMXMY2({1,"a",3},{4,#N/A,6})	#N/A	error	error paired with text
+SUMXMY2	math		=SUMXMY2({1,#DIV/0!,3},{4,5})	#N/A	error	error and counts differ
+SUMXMY2	math		=SUMXMY2(IF(TRUE,{1,2,3}),{4,5,6})	27	number	array from a function
+SUMXMY2	math		=SUMXMY2({1E155,1},{1E155,1})	0	number	difference of large numbers
+SUMXMY2	math		=SUMXMY2(1E154,-1E154)	#NUM!	error	square of the difference overflows
+SUMXMY2	math		=SUMXMY2(A1,2)	#VALUE!	error	empty cell and number

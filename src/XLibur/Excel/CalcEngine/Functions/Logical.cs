@@ -18,6 +18,7 @@ internal static class Logical
         ce.RegisterFunction("OR", 1, int.MaxValue, Or, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("SWITCH", 3, 254, Switch, FunctionFlags.Scalar); // Matches an expression against a list of values
         ce.RegisterFunction("TRUE", 0, 0, Adapt(True), FunctionFlags.Scalar);
+        ce.RegisterFunction("XOR", 1, int.MaxValue, Xor, FunctionFlags.Range | FunctionFlags.Future, AllowRange.All);
     }
 
     private static AnyValue And(CalcContext ctx, Span<AnyValue> args)
@@ -33,13 +34,13 @@ internal static class Logical
         return ToLogicalResult(aggResult);
     }
 
-    // Collection filter for AND and OR. Elements of an array or reference are not converted from
+    // Collection filter for AND, OR and XOR. Elements of an array or reference are not converted from
     // text (text is skipped) and blanks in references are ignored. Errors must pass the filter so
     // the convert step returns them: in Excel an error element wins over any logical result.
     private static bool IsLogicalNumberOrError(ScalarValue v) => v.IsLogical || v.IsNumber || v.IsError;
 
     /// <summary>
-    /// A value of AND and OR, or null for a text argument other than <c>TRUE</c> and <c>FALSE</c>,
+    /// A value of AND, OR and XOR, or null for a text argument other than <c>TRUE</c> and <c>FALSE</c>,
     /// which is skipped as text in a range is: <c>AND("x",TRUE)</c> is TRUE, and <c>OR("5")</c>,
     /// with no value left, is <c>#VALUE!</c>.
     /// </summary>
@@ -193,4 +194,17 @@ internal static class Logical
         return true;
     }
 #pragma warning restore S3400
+
+    private static AnyValue Xor(CalcContext ctx, Span<AnyValue> args)
+    {
+        var aggResult = args.Aggregate<bool?>(
+            ctx,
+            null,
+            XLError.IncompatibleValue,
+            static (acc, val) => val is null ? acc : (acc ?? false) ^ val.Value,
+            ToLogicalOrSkip,
+            IsLogicalNumberOrError);
+
+        return ToLogicalResult(aggResult);
+    }
 }
