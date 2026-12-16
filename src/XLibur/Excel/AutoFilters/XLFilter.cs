@@ -56,7 +56,7 @@ internal sealed class XLFilter
         var testValue = XLCellValue.FromText(filterValue, CultureInfo.CurrentCulture);
         if (testValue.Type == XLDataType.Text)
         {
-            // Custom filter Equal matches strings with a pattern. Custom uses it mostly for filters like begin-with (e.g. `ABC*`).
+            // Custom filter Equal matches the whole trimmed text with a pattern. Custom uses it mostly for filters like begin-with (e.g. `ABC*`).
             var wildcard = filterValue;
             return new XLFilter
             {
@@ -78,15 +78,11 @@ internal sealed class XLFilter
                 : (c, _) => !CustomFilterSatisfied(c.CachedValue, XLFilterOperator.Equal, testValue, comparer),
         };
 
+        // Excel matches the cell's text, not its shown text, so a "pre "@ format is ignored.
         static bool TextMatchesWildcard(string pattern, IXLCell cell)
         {
             var cachedValue = cell.CachedValue;
-            if (!cachedValue.IsText)
-                return false;
-
-            var wildcard = new Wildcard(pattern);
-            var position = wildcard.Search(cachedValue.GetText().AsSpan());
-            return position >= 0;
+            return cachedValue.IsText && new Wildcard(pattern).Matches(cachedValue.GetText().AsSpan().Trim(' '));
         }
     }
 
