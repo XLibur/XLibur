@@ -1515,3 +1515,6 @@ GESTEP	engineering	A1=1;B1=1.0000000000000038	=GESTEP(A1,B1)	0	number	issue 1285
 UNIQUE	lookup	A1=1;A2=1.0000000000000038	=ROWS(UNIQUE(A1:A2))	2	number	issue 1285: UNIQUE compares every bit
 RANK	statistical	A1=1;A2=1.0000000000000038	=RANK(A1,A1:A2)	2	number	issue 1285: RANK compares every bit
 MODE	statistical	A1=1;A2=1.0000000000000038;A3=2	=MODE(A1:A3)	#N/A	error	issue 1285: MODE compares every bit
+OPERATOR	logical	A1=1.000030517578125;B1=1.00003051757813	=A1=B1	TRUE	bool	issue 1285: a double exactly halfway between two 15 digit numbers rounds away from zero
+OPERATOR	logical	A1=1.000030517578125;B1=1.00003051757812	=A1=B1	FALSE	bool	issue 1285: a double exactly halfway between two 15 digit numbers rounds away from zero
+OPERATOR	logical	A1=1.000000000000145;B1=1.00000000000014	=A1=B1	TRUE	bool	issue 1285: the double is 1.000000000000144995..., below halfway, so it rounds down
