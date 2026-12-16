@@ -92,13 +92,27 @@ internal sealed class XLFilter
 
     internal static XLFilter CreateRegularFilter(string filterValue)
     {
-
         return new XLFilter
         {
             Value = filterValue,
             Operator = XLFilterOperator.Equal,
             Connector = XLConnector.Or,
             Condition = (cell, _) => ContentMatches(cell, filterValue)
+        };
+    }
+
+    /// <summary>
+    /// The "(Blanks)" item of a values filter. Excel keeps a cell whose shown text is empty or
+    /// only spaces, so a <c>=""</c> result or a value hidden by its format counts too.
+    /// </summary>
+    internal static XLFilter CreateBlankFilter()
+    {
+        return new XLFilter
+        {
+            Value = Blank.Value,
+            Operator = XLFilterOperator.Equal,
+            Connector = XLConnector.Or,
+            Condition = (cell, _) => GetFormattedString(cell).AsSpan().Trim(' ').IsEmpty,
         };
     }
 
@@ -125,10 +139,16 @@ internal sealed class XLFilter
 
         static bool IsMatch(XLDateGroupCriteria group, double serial)
         {
-            // Serial 60 is Excel's 1900-02-29, which DateTime can't hold. Its time of day is that of serial 61.
+            // Serial 60 is Excel's 1900-02-29 and serial 0 its 1900-01-00, which DateTime can't
+            // hold. Their time of day is that of the next serial.
+            var isJan0 = serial is >= 0 and < 1;
             var isFeb29 = serial is >= 60 and < 61;
-            var time = (isFeb29 ? serial + 1 : serial).ToSerialDateTime();
-            var (year, month, day) = isFeb29 ? (1900, 2, 29) : (time.Year, time.Month, time.Day);
+            var time = (isJan0 || isFeb29 ? serial + 1 : serial).ToSerialDateTime();
+            var (year, month, day) = (time.Year, time.Month, time.Day);
+            if (isJan0)
+                day = 0;
+            else if (isFeb29)
+                (month, day) = (2, 29);
             var grouping = group.Grouping;
             return group.Year == year
                 && (grouping < XLDateTimeGrouping.Month || group.Month == month)
@@ -139,13 +159,12 @@ internal sealed class XLFilter
         }
     }
 
+    // Excel trims only the shown text; a filter value saved with spaces matches nothing.
     private static bool ContentMatches(IXLCell cell, string filterValue)
-    {
-        // IXLCell.GetFormattedString() could trigger formula evaluation.
-        var cachedValue = cell.CachedValue;
-        var formattedString = ((XLCell)cell).GetFormattedString(cachedValue);
-        return formattedString.Equals(filterValue, StringComparison.OrdinalIgnoreCase);
-    }
+        => GetFormattedString(cell).AsSpan().Trim(' ').Equals(filterValue, StringComparison.OrdinalIgnoreCase);
+
+    // IXLCell.GetFormattedString() could trigger formula evaluation.
+    private static string GetFormattedString(IXLCell cell) => ((XLCell)cell).GetFormattedString(cell.CachedValue);
 
     private static bool CustomFilterSatisfied(XLCellValue cellValue, XLFilterOperator op, XLCellValue filterValue, StringComparer textComparer)
     {

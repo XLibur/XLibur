@@ -856,8 +856,11 @@ internal static class Financial
     #region Securities
 
     /// <summary>
-    /// Bond-equivalent yield of a Treasury bill: <c>(365 × discount) / (360 − discount × DSM)</c>,
-    /// where DSM is the actual number of days between settlement and maturity.
+    /// Bond-equivalent yield of a Treasury bill, where DSM is the actual number of days between
+    /// settlement and maturity. Up to 182 days it is <c>(365 × discount) / (360 − discount × DSM)</c>.
+    /// A longer bill is compared with a bond paying a coupon after half a year, which gives a quadratic
+    /// in the yield over <c>T = DSM/365</c> and the bill's price <c>P</c>:
+    /// <c>(−2T + 2√(T² − (2T − 1)(1 − 100/P))) / (2T − 1)</c>.
     /// </summary>
     private static ScalarValue TBillEq(CalcContext ctx, double settlement, double maturity, double discount)
     {
@@ -866,14 +869,28 @@ internal static class Financial
         if (discount <= 0)
             return XLError.NumberInvalid;
 
-        var denominator = 360 - discount * days;
-        if (denominator <= 0)
+        if (days <= 182)
+        {
+            var denominator = 360 - discount * days;
+            if (denominator <= 0)
+                return XLError.NumberInvalid;
+
+            return 365 * discount / denominator;
+        }
+
+        // Written in this order, not as TBILLPRICE writes it, to give Excel's last digits near a price of 0.
+        var price = 100 - 100 * discount * days / 360;
+        if (price <= 0)
             return XLError.NumberInvalid;
 
-        return 365 * discount / denominator;
+        var term = days / 365;
+        return (-2 * term + 2 * Math.Sqrt(term * term - (2 * term - 1) * (1 - 100 / price))) / (2 * term - 1);
     }
 
-    /// <summary>Price per $100 face value of a Treasury bill: <c>100 × (1 − discount × DSM/360)</c>.</summary>
+    /// <summary>
+    /// Price per $100 face value of a Treasury bill: <c>100 × (1 − discount × DSM/360)</c>. Excel answers
+    /// #NUM! for a price of 0 or less.
+    /// </summary>
     private static ScalarValue TBillPrice(CalcContext ctx, double settlement, double maturity, double discount)
     {
         if (!TryTBillDays(settlement, maturity, out var days))
@@ -881,7 +898,11 @@ internal static class Financial
         if (discount <= 0)
             return XLError.NumberInvalid;
 
-        return 100 * (1 - discount * days / 360);
+        var price = 100 * (1 - discount * days / 360);
+        if (price <= 0)
+            return XLError.NumberInvalid;
+
+        return price;
     }
 
     /// <summary>Yield of a Treasury bill: <c>(100 − price)/price × 360/DSM</c>.</summary>
@@ -1178,7 +1199,8 @@ internal static class Financial
             return rateError;
         if (rate <= -1)
             return XLError.NumberInvalid;
-        if (!TryCollectSchedule(ctx, args[1], args[2], out var schedule, out var scheduleError))
+        // Excel's XNPV refuses a date before 1, where XIRR takes 0.
+        if (!TryCollectSchedule(ctx, args[1], args[2], earliestDate: 1, out var schedule, out var scheduleError))
             return scheduleError;
 
         return XNpvOf(rate, schedule);
@@ -1187,7 +1209,7 @@ internal static class Financial
     private static AnyValue XIrr(CalcContext ctx, Span<AnyValue> args)
     {
         // XIRR(values, dates, [guess]) — the rate at which XNPV of the schedule is zero.
-        if (!TryCollectSchedule(ctx, args[0], args[1], out var schedule, out var scheduleError))
+        if (!TryCollectSchedule(ctx, args[0], args[1], earliestDate: 0, out var schedule, out var scheduleError))
             return scheduleError;
 
         var guess = 0.1;
@@ -1313,10 +1335,10 @@ internal static class Financial
 
     /// <summary>
     /// Read the paired value/date arguments of XIRR and XNPV into amounts and day offsets from the
-    /// first date. The two arguments must hold the same number of cells and no date may fall before
-    /// the first one.
+    /// first date. The two arguments must hold the same number of cells, the first date must not be
+    /// before <paramref name="earliestDate"/>, and no date may fall before the first one.
     /// </summary>
-    private static bool TryCollectSchedule(CalcContext ctx, in AnyValue valuesArg, in AnyValue datesArg, out List<(double Amount, double Days)> schedule, out XLError error)
+    private static bool TryCollectSchedule(CalcContext ctx, in AnyValue valuesArg, in AnyValue datesArg, double earliestDate, out List<(double Amount, double Days)> schedule, out XLError error)
     {
         schedule = null!;
 
@@ -1331,10 +1353,13 @@ internal static class Financial
             return false;
 
         var start = dates[0];
+        if (start < earliestDate)
+            return false;
+
         var result = new List<(double Amount, double Days)>(amounts.Count);
         for (var i = 0; i < amounts.Count; i++)
         {
-            if (dates[i] < start || dates[i] < 0)
+            if (dates[i] < start)
                 return false;
 
             result.Add((amounts[i], dates[i] - start));

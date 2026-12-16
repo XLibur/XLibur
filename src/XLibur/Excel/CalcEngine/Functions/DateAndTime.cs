@@ -482,6 +482,12 @@ internal static class DateAndTime
     private static bool TryGetHolidays(CalcContext ctx, in AnyValue holidays, int mask, out HashSet<int> dates, out XLError error)
     {
         dates = [];
+        if (IsMultiAreaReference(holidays))
+        {
+            error = XLError.IncompatibleValue;
+            return false;
+        }
+
         error = default;
         foreach (var holidayValue in ctx.GetNonBlankValues(holidays))
         {
@@ -494,6 +500,14 @@ internal static class DateAndTime
 
         return true;
     }
+
+    /// <summary>
+    /// Excel answers <c>#VALUE!</c> for holidays given as a reference of more than one area, before
+    /// it reads any holiday, so <c>=NETWORKDAYS(1, 9, (A1:A2, C1:C2))</c> is <c>#VALUE!</c> even when
+    /// a holiday is an error.
+    /// </summary>
+    private static bool IsMultiAreaReference(in AnyValue holidays)
+        => holidays.TryPickReference(out var reference, out _) && reference!.AreaCount > 1;
 
     /// <remarks>
     /// Excel reads the weekend before the dates, so <c>=NETWORKDAYS.INTL(#N/A, 1, 99)</c> is
@@ -583,7 +597,8 @@ internal static class DateAndTime
     /// <item>An offset that as calendar days already leaves the date system is <c>#NUM!</c>, before
     /// the weekend or holidays are looked at: <c>WORKDAY(1,-2,NA())</c>.</item>
     /// <item>Holidays given as one value (a scalar or a single cell) are converted to a number: an
-    /// error propagates, and text or a logical is <c>#VALUE!</c>.</item>
+    /// error propagates, and text or a logical is <c>#VALUE!</c>. A reference of more than one area
+    /// is <c>#VALUE!</c>.</item>
     /// <item>The weekend. An error given as the weekend becomes <c>#NUM!</c>; a weekend of all seven
     /// days is <c>#VALUE!</c>.</item>
     /// <item>Every holiday, in order, as a date.</item>
@@ -620,10 +635,17 @@ internal static class DateAndTime
     /// WORKDAY.INTL converts a holidays argument that is a single value before it reads the weekend,
     /// so <c>=WORKDAY.INTL(1, 1, 99, "abc")</c> is <c>#VALUE!</c> rather than the weekend's
     /// <c>#NUM!</c>. Whether the number is a valid date is left for later, and a range or an array
-    /// is left whole for later too.
+    /// is left whole for later too. A reference of more than one area is <c>#VALUE!</c> here, before
+    /// the weekend.
     /// </summary>
     private static bool TryCoerceSingleHoliday(CalcContext ctx, in AnyValue holidays, out XLError error)
     {
+        if (IsMultiAreaReference(holidays))
+        {
+            error = XLError.IncompatibleValue;
+            return false;
+        }
+
         error = default;
         if (!holidays.TryPickScalar(out var holiday, out var collection)
             && (collection.TryPickT0(out _, out var reference) || !reference.TryGetSingleCellValue(out holiday, ctx)))

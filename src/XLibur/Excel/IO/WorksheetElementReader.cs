@@ -614,6 +614,9 @@ internal static class WorksheetElementReader
     private static void LoadRegularFilters(XLFilterColumn xlFilterColumn, XLValuesFilterCriteria values)
     {
         xlFilterColumn.FilterType = XLFilterType.Regular;
+        if (values.Blank)
+            xlFilterColumn.AddFilter(XLFilter.CreateBlankFilter());
+
         foreach (var value in values.Values)
         {
             xlFilterColumn.AddFilter(XLFilter.CreateRegularFilter(value));
