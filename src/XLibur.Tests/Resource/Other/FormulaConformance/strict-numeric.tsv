@@ -5896,3 +5896,41 @@ TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(,,A1:A3)	13	text	issue 1246:
 TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(,FALSE,A1:A3)	13	text	issue 1246: a delimiter written empty is empty text
 TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(IF(TRUE,,1),TRUE,A1:A3)	13	text	issue 1246: a missing delimiter is empty text
 TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	{=TEXTJOIN(",",IF(TRUE,,1),A1:A3)}	1,3	text	issue 1246: in an array formula
+EDATE	date		=EDATE(-IF(TRUE,,1),1)	31	number	issue 1246: the result of unary minus is not missing
+EDATE	date		=EDATE(IF(TRUE,,1)*1,1)	31	number	issue 1246: the result of an operator is not missing
+INDEX	lookup		=INDEX(IF(TRUE,,1),1)	#VALUE!	error	issue 1246: INDEX of a missing value is #VALUE!
+INDEX	lookup		=TYPE(INDEX(IF(TRUE,,1),1))	16	number	issue 1246: INDEX of a missing value is an error
+INDEX	lookup		=EDATE(INDEX(IF(TRUE,,1),1),1)	#VALUE!	error	issue 1246: INDEX of a missing value is #VALUE!, not missing
+INDEX	lookup		=EDATE(INDEX(IF(TRUE,,1),1,1),1)	#VALUE!	error	issue 1246: INDEX of a missing value is #VALUE!, not missing
+INDEX	lookup		=ISOMITTED(INDEX(IF(TRUE,,1),1,1))	FALSE	bool	issue 1246: INDEX of a missing value is not missing
+INDEX	lookup		=EDATE(INDEX(IFS(TRUE,IF(TRUE,,1)),1),1)	31	number	issue 1246: INDEX of a blank value from IFS is blank
+EDATE	date	A1=1;A3=3;B1=10;B2=20;B3=30	=EDATE(XLOOKUP(9,A1:A3,B1:B3,IF(TRUE,,1)),1)	#N/A	error	issue 1246: XLOOKUP with a missing if_not_found and no match is #N/A
+EDATE	date		=EDATE(XLOOKUP(1,{1},IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: XLOOKUP that finds a missing value gives #VALUE!, not missing
+EDATE	date		=EDATE(T(IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: T of a missing value is #VALUE!
+IFS	logical		=EDATE(IFS(FALSE,1,TRUE,IF(TRUE,,1)),1)	31	number	issue 1246: IFS gives a missing value as blank
+SWITCH	logical		=EDATE(SWITCH(2,1,5,IF(TRUE,,1)),1)	31	number	issue 1246: SWITCH gives a missing default as blank
+CHOOSECOLS	lookup		=EDATE(CHOOSECOLS(IF(TRUE,,1),1),1)	#VALUE!	error	issue 1246: CHOOSECOLS of a missing value is #VALUE!, not missing
+CHOOSECOLS	lookup		=ISOMITTED(CHOOSECOLS(IF(TRUE,,1),1))	FALSE	bool	issue 1246: CHOOSECOLS of a missing value is not missing
+LOOKUP	lookup		=EDATE(LOOKUP(1,1,IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: LOOKUP that finds a missing value gives #VALUE!, not missing
+LOOKUP	lookup		=ISOMITTED(LOOKUP(1,1,IF(TRUE,,1)))	FALSE	bool	issue 1246: LOOKUP that finds a missing value is not missing
+VSTACK	lookup		=EDATE(VSTACK(IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: VSTACK of a missing value is #VALUE!
+HSTACK	lookup		=EDATE(HSTACK(IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: HSTACK of a missing value is #VALUE!
+TAKE	lookup		=EDATE(TAKE(IF(TRUE,,1),1),1)	#VALUE!	error	issue 1246: TAKE of a missing value is #VALUE!
+SORT	lookup		=EDATE(SORT(IF(TRUE,,1)),1)	31	number	issue 1246: SORT gives a missing value as blank
+TRANSPOSE	lookup		=EDATE(TRANSPOSE(IF(TRUE,,1)),1)	31	number	issue 1246: TRANSPOSE gives a missing value as blank
+INDEX	lookup		=EDATE(INDEX(IFS(TRUE,),1),1)	31	number	issue 1246: INDEX of a blank value is blank
+EDATE	date		=EDATE(XLOOKUP(1,{1},IFS(TRUE,)),1)	31	number	issue 1246: XLOOKUP that finds a blank value gives it as blank
+CHOOSECOLS	lookup		=EDATE(CHOOSECOLS(IFS(TRUE,),1),1)	31	number	issue 1246: CHOOSECOLS of a blank value is blank
+LOOKUP	lookup		=LOOKUP(1,1,IF(TRUE,,1))	#VALUE!	error	issue 1246: LOOKUP that finds a missing value gives #VALUE!
+LOOKUP	lookup		=LOOKUP(1,1,IFS(TRUE,))	0	number	issue 1246: LOOKUP that finds a blank value gives it as blank
+LOOKUP	lookup		=EDATE(LOOKUP(1,1,IFS(TRUE,)),1)	31	number	issue 1246: LOOKUP that finds a blank value gives it as blank
+SORT	lookup		=SORT(IF(TRUE,,1))	0	number	issue 1246: SORT gives a missing value as blank
+SORT	lookup		=EDATE(SORT(IFS(TRUE,)),1)	31	number	issue 1246: SORT gives a blank value as blank
+UNIQUE	lookup		=EDATE(UNIQUE(IF(TRUE,,1)),1)	31	number	issue 1246: UNIQUE gives a missing value as blank
+FILTER	lookup		=EDATE(FILTER(IF(TRUE,,1),TRUE),1)	#VALUE!	error	issue 1246: FILTER of a missing value is #VALUE!
+TOCOL	lookup		=EDATE(TOCOL(IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: TOCOL of a missing value is #VALUE!
+DROP	lookup		=EDATE(DROP(IF(TRUE,,1),0),1)	#VALUE!	error	issue 1246: DROP of a missing value is #VALUE!
+XMATCH	lookup		=XMATCH(5,IF(TRUE,,1))	#VALUE!	error	issue 1246: a missing lookup array
+XLOOKUP	lookup		=XLOOKUP(5,IF(TRUE,,1),7)	#VALUE!	error	issue 1246: a missing lookup array
+XLOOKUP	lookup		=XLOOKUP(5,5,IF(TRUE,,1))	#VALUE!	error	issue 1246: a missing return array
+XLOOKUP	lookup		=LAMBDA([a],XLOOKUP(5,a,7))()	#VALUE!	error	issue 1246: an omitted parameter as the lookup array
