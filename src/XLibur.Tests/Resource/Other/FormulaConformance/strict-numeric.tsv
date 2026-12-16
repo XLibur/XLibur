@@ -6046,3 +6046,11 @@ MAP	logical		=YEARFRAC(INDEX(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1),1)	#N/A	error	is
 MAP	logical		=ISOMITTED(INDEX(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)+0)	FALSE	bool	issue 1295: an operator gives a blank value
 SCAN	logical		=SCAN({5,2},LAMBDA(a,x,a+1))		rejected	issue 1296: two arguments
 SCAN	logical		=INDEX(SCAN(,{5,2},SUM),2)	7	number	issue 1296: a function by name
+ISOMITTED	information		=ISOMITTED(MAP({1,2},LAMBDA(x,IF(TRUE,,1))))	FALSE	bool	issue 1232: the parameter takes an array, which is not missing
+ISOMITTED	information		=ISOMITTED(@MAP(1,LAMBDA(x,IF(TRUE,,1))))	TRUE	bool	issue 1232: an @ gives the missing element
+ISOMITTED	information		=ISOMITTED(INDEX(MAP(1,LAMBDA(x,IF(TRUE,,1))),1))	TRUE	bool	issue 1232: INDEX gives the missing element
+ISOMITTED	information		=ISOMITTED(TAKE(MAP({1;2},LAMBDA(x,IF(TRUE,,1))),1))	FALSE	bool	issue 1232: TAKE gives a one-element array
+ISOMITTED	information		=ISOMITTED(@LET(a,MAP(1,LAMBDA(x,IF(TRUE,,1))),a))	TRUE	bool	issue 1232: an @ before LET gives the missing element
+ISOMITTED	information		=ISOMITTED(LET(a,MAP(1,LAMBDA(x,IF(TRUE,,1))),a))	FALSE	bool	issue 1232: LET keeps the array
+ISOMITTED	information		=ISOMITTED(CHOOSE(1,MAP(1,LAMBDA(x,IF(TRUE,,1)))))	FALSE	bool	issue 1232: CHOOSE keeps the array
+MAP	logical		=EDATE(MAP(1,LAMBDA(x,IF(TRUE,,1))),1)	#N/A	error	issue 1232: Excel writes @ before MAP and EDATE gets the missing element
