@@ -77,10 +77,10 @@ internal static class MathTrig
         ce.RegisterFunction("FLOOR", 2, 2, Adapt(Floor), FunctionFlags.Scalar);
         ce.RegisterFunction("FLOOR.MATH", 1, 3, AdaptLastTwoOptional(FloorMath, 1, 0), FunctionFlags.Scalar | FunctionFlags.Future);
         ce.RegisterFunction("FLOOR.PRECISE", 1, 2, AdaptLastOptional(FloorPrecise, 1), FunctionFlags.Scalar | FunctionFlags.Future);
-        ce.RegisterAddIn("GCD", 1, 255, Adapt(Gcd), FunctionFlags.Range, AllowRange.All);
+        ce.RegisterVariadicAddIn("GCD", 1, 255, Adapt(Gcd), FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("INT", 1, 1, Adapt(Int), FunctionFlags.Scalar);
         ce.RegisterFunction("ISO.CEILING", 1, 2, AdaptLastOptional(CeilingPrecise, 1), FunctionFlags.Scalar);
-        ce.RegisterAddIn("LCM", 1, 255, Adapt(Lcm), FunctionFlags.Range, AllowRange.All);
+        ce.RegisterVariadicAddIn("LCM", 1, 255, Adapt(Lcm), FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("LN", 1, 1, Adapt(Ln), FunctionFlags.Scalar);
         ce.RegisterFunction("LOG", 1, 2, AdaptLastOptional(Log, 10), FunctionFlags.Scalar);
         ce.RegisterFunction("LOG10", 1, 1, Adapt(Log10), FunctionFlags.Scalar);
@@ -89,7 +89,7 @@ internal static class MathTrig
         ce.RegisterFunction("MMULT", 2, 2, MMult, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All);
         ce.RegisterFunction("MOD", 2, 2, Adapt(Mod), FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("MROUND", 2, 2, Adapt(MRound), [AsNumber(0), AsNumber(1)], FunctionFlags.Scalar);
-        ce.RegisterAddIn("MULTINOMIAL", 1, 255, AdaptMultinomial(Multinomial), FunctionFlags.Scalar, AllowRange.All);
+        ce.RegisterVariadicAddIn("MULTINOMIAL", 1, 255, AdaptMultinomial(Multinomial), FunctionFlags.Scalar, AllowRange.All);
         ce.RegisterFunction("ODD", 1, 1, Adapt(Odd), FunctionFlags.Scalar);
         ce.RegisterFunction("PI", 0, 0, Adapt(Pi), FunctionFlags.Scalar);
         ce.RegisterFunction("POWER", 2, 2, Adapt(Power), FunctionFlags.Scalar);

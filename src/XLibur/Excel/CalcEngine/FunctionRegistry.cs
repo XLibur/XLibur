@@ -168,15 +168,42 @@ internal sealed class FunctionRegistry
     }
 
     /// <summary>
-    /// Add a function of the Analysis ToolPak that reads its own arguments. Excel passes such a
-    /// function an argument written empty as missing, so <c>PRICE(,m,r,y,p,2)</c> is <c>#N/A</c>.
+    /// Add a function that came from the Analysis ToolPak, such as PRICE, BESSELJ or XNPV, and that
+    /// reads its own arguments. Excel passes such a function an argument written empty as missing,
+    /// so <c>PRICE(,m,r,y,p,2)</c> is <c>#N/A</c>. A missing optional argument keeps its place.
     /// See <see cref="MissingArguments"/>.
     /// </summary>
+    /// <param name="functionName">Name of function in formulas.</param>
+    /// <param name="minParams">Minimum number of parameters. A missing one among them is <c>#N/A</c>.</param>
+    /// <param name="maxParams">Maximum number of parameters.</param>
+    /// <param name="fn">A delegate of a function that will be called when the function is supposed to be evaluated.</param>
+    /// <param name="flags">Flags that indicate some additional info about a function.</param>
+    /// <param name="allowRanges">Which parameters allow ranges to be argument? Useful for array formulas.</param>
+    /// <param name="markedParams">Index of parameter that is marked, start from 0</param>
     public void RegisterAddIn(string functionName, int minParams, int maxParams, CalcEngineFunction fn, FunctionFlags flags,
         AllowRange allowRanges = AllowRange.None, params int[] markedParams)
     {
         _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams,
             missingArguments: new MissingArguments(minParams)));
+    }
+
+    /// <summary>
+    /// Add a function that came from the Analysis ToolPak and takes a list of values, such as GCD
+    /// or IMSUM, as <see cref="RegisterAddIn"/> does. A missing argument after the first
+    /// <paramref name="minParams"/> is left out of the list wherever it is, so <c>LCM(4,,6)</c> is
+    /// <c>LCM(4,6)</c>.
+    /// </summary>
+    /// <param name="functionName">Name of function in formulas.</param>
+    /// <param name="minParams">Minimum number of parameters. A missing one among them is <c>#N/A</c>.</param>
+    /// <param name="maxParams">Maximum number of parameters.</param>
+    /// <param name="fn">A delegate of a function that will be called when the function is supposed to be evaluated.</param>
+    /// <param name="flags">Flags that indicate some additional info about a function.</param>
+    /// <param name="allowRanges">Which parameters allow ranges to be argument? Useful for array formulas.</param>
+    public void RegisterVariadicAddIn(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
+        FunctionFlags flags, AllowRange allowRanges = AllowRange.None)
+    {
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, [],
+            missingArguments: new MissingArguments(minParams, Variadic: true)));
     }
 
     /// <summary>

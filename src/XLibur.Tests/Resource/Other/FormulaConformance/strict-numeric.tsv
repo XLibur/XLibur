@@ -6197,3 +6197,11 @@ ROW	lookup		=ROW(XLOOKUP(5,5,IF(TRUE,,1)))	#VALUE!	error	issue 1298
 ROW	lookup		=LAMBDA(a,[b],LET(c,b,ROW(c)))(1)	#VALUE!	error	issue 1298: an omitted LAMBDA parameter
 ROW	lookup		=LAMBDA(a,[b],ERROR.TYPE(ROW(b)))(1)	3	number	issue 1298: an omitted LAMBDA parameter. Not LAMBDA(a,[b],ROW(b))(1): entered with Range.Formula it is @LAMBDA(a,[b],@ROW(b))(1), which Excel shows as 0 for any argument
 COLUMN	lookup		=LAMBDA(a,[b],ERROR.TYPE(COLUMN(b)))(1)	3	number	issue 1298: an omitted LAMBDA parameter
+ROW	lookup		=ROW(IFS(TRUE,))	#VALUE!	error	issue 1298: IFS gives a blank value, which is no reference
+COLUMN	lookup		=COLUMN(IFS(TRUE,))	#VALUE!	error	issue 1298: IFS gives a blank value, which is no reference
+ROW	lookup		=LET(a,IFS(TRUE,),ROW(a))	#VALUE!	error	issue 1298: a blank value through LET
+COLUMN	lookup		=LET(a,IFS(TRUE,),COLUMN(a))	#VALUE!	error	issue 1298: a blank value through LET
+ROW	lookup	A1=1;A2=2;A3=3	=ROW(INDEX(A1:A3,0))	1	number	issue 1298: INDEX of row 0 is the whole range
+ROW	lookup	A1=1;A2=2;A3=3	=INDEX(ROW(INDEX(A1:A3,0)),3)	3	number	issue 1298: INDEX of row 0 is the whole range
+ROW	lookup	A1=1;A2=2;A3=3	=ROW(INDEX(A1:A3,2))	2	number	issue 1298: INDEX gives a reference
+ROW	lookup		=ROWS(ROW(A1:A3))	3	number	issue 1298: a range gives a row for each of its rows

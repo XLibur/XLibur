@@ -20,10 +20,25 @@ public class MissingArgumentsTests
     }
 
     [Test]
-    public async Task Each_kind_of_missing_argument_is_passed_as_Excel_passes_it()
+    public async Task A_positional_function_keeps_a_missing_argument_in_its_place()
     {
         AnyValue[] args = [AnyValue.Missing, AnyValue.Missing, AnyValue.Missing, 7, AnyValue.Missing, AnyValue.Missing];
         var missing = new MissingArguments(1, new Dictionary<int, double> { [2] = 1000 });
+
+        var passed = missing.Pass(args).ToArray();
+
+        await Assert.That(passed.Length).IsEqualTo(4);
+        await Assert.That(passed[0].TryPickError(out var error) && error == XLError.NoValueAvailable).IsTrue();
+        await Assert.That(passed[1].IsMissing).IsTrue();
+        await Assert.That(passed[2].TryPickScalar(out var par, out _) && par.GetNumber() == 1000).IsTrue();
+        await Assert.That(passed[3].TryPickScalar(out var seven, out _) && seven.GetNumber() == 7).IsTrue();
+    }
+
+    [Test]
+    public async Task A_variadic_function_leaves_out_a_missing_argument_wherever_it_is()
+    {
+        AnyValue[] args = [AnyValue.Missing, AnyValue.Missing, AnyValue.Missing, 7, AnyValue.Missing, AnyValue.Missing];
+        var missing = new MissingArguments(1, new Dictionary<int, double> { [2] = 1000 }, Variadic: true);
 
         var passed = missing.Pass(args).ToArray();
 

@@ -71,7 +71,7 @@ internal static class Engineering
         ce.RegisterAddIn("IMLOG10", 1, 1, Adapt(ImLog10), FunctionFlags.Scalar); // Returns the base - 10 logarithm of a complex number
         ce.RegisterAddIn("IMLOG2", 1, 1, Adapt(ImLog2), FunctionFlags.Scalar); // Returns the base - 2 logarithm of a complex number
         ce.RegisterAddIn("IMPOWER", 2, 2, Adapt(ImPower), FunctionFlags.Scalar); // Returns a complex number raised to an integer power
-        ce.RegisterAddIn("IMPRODUCT", 1, 255, Adapt(ImProduct), FunctionFlags.Scalar); // Returns the product of from 2 to 255 complex numbers
+        ce.RegisterVariadicAddIn("IMPRODUCT", 1, 255, Adapt(ImProduct), FunctionFlags.Scalar); // Returns the product of from 2 to 255 complex numbers
         ce.RegisterAddIn("IMREAL", 1, 1, Adapt(ImReal), FunctionFlags.Scalar); // Returns the real coefficient of a complex number
         ce.RegisterAddIn("IMSEC", 1, 1, Adapt(ImSec), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the secant of a complex number
         ce.RegisterAddIn("IMSECH", 1, 1, Adapt(ImSech), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic secant of a complex number
@@ -79,7 +79,7 @@ internal static class Engineering
         ce.RegisterAddIn("IMSINH", 1, 1, Adapt(ImSinh), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic sine of a complex number
         ce.RegisterAddIn("IMSQRT", 1, 1, Adapt(ImSqrt), FunctionFlags.Scalar); // Returns the square root of a complex number
         ce.RegisterAddIn("IMSUB", 2, 2, Adapt(ImSub), FunctionFlags.Scalar); // Returns the difference between two complex numbers
-        ce.RegisterAddIn("IMSUM", 1, 255, Adapt(ImSum), FunctionFlags.Scalar); // Returns the sum of complex numbers
+        ce.RegisterVariadicAddIn("IMSUM", 1, 255, Adapt(ImSum), FunctionFlags.Scalar); // Returns the sum of complex numbers
         ce.RegisterAddIn("IMTAN", 1, 1, Adapt(ImTan), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the tangent of a complex number
         ce.RegisterStrictNumeric("OCT2BIN", 1, 2, AdaptLastOptionalLastFirst(Oct2Bin), [AsPlaces(1), AsText(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("OCT2DEC", 1, 1, Adapt(Oct2Dec), [AsText(0)], FunctionFlags.Scalar);
