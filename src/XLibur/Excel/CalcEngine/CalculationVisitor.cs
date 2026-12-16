@@ -1139,7 +1139,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// writes the <c>@</c> before the call, it takes the top-left element, not the one at the position
     /// of the cell: <c>{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}</c> is the value of A1 in each cell. A
     /// <c>LAMBDA</c> called by a name is not, as Excel writes the <c>@</c> before the <c>LET</c> that
-    /// binds the name.
+    /// binds the name. The body is a formula of its own, so a reference it keeps for each cell does not
+    /// make the enclosing formula evaluate for each cell: the flag is restored after the call.
     /// </summary>
     private AnyValue InvokeAlone(CalcContext context, LambdaFunction lambda, AnyValue?[] values, bool reduces)
     {
