@@ -1,5 +1,8 @@
 using XLibur.Excel;
+using XLibur.Excel.CalcEngine;
 using XLibur.Excel.CalcEngine.Exceptions;
+using System;
+using System.Diagnostics;
 using System.IO;
 using System.Threading.Tasks;
 
@@ -322,6 +325,32 @@ public class DynamicArrayFunctionTests
             await Assert.That(ws.Evaluate("XLOOKUP(\"kiwi\", A1:A3, B1:B3, \"missing\")")).IsEqualTo("missing");
             // Not found without fallback -> #N/A.
             await Assert.That(ws.Evaluate("XLOOKUP(\"kiwi\", A1:A3, B1:B3)")).IsEqualTo(XLError.NoValueAvailable);
+        }
+    }
+
+    [Test]
+    public async Task XMatch_RegexSlowOnEveryElement_GivesValueErrorWithinOneBudgetForTheWholeScan()
+    {
+        // Each element takes about 18 ms, under the budget, but 500 of them take about 9 s.
+        var budget = DynamicArray.RegexBudget;
+        DynamicArray.RegexBudget = TimeSpan.FromMilliseconds(100);
+        try
+        {
+            var ws = NewSheet(out var wb);
+            using (wb)
+            {
+                ws.Range("A1:A500").Value = new string('a', 16) + "!";
+
+                var clock = Stopwatch.StartNew();
+                var result = ws.Evaluate("XMATCH(\"(a+)+$\", A1:A500, 3)");
+
+                await Assert.That(result).IsEqualTo(XLError.IncompatibleValue);
+                await Assert.That(clock.Elapsed).IsLessThan(TimeSpan.FromSeconds(2));
+            }
+        }
+        finally
+        {
+            DynamicArray.RegexBudget = budget;
         }
     }
 
