@@ -212,8 +212,6 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         return Call(context, node.Target.Accept(context, this), node.Arguments, isWrittenInPlace);
     }
 
-    private static bool IsLambda(string name) => string.Equals(name, "LAMBDA", StringComparison.OrdinalIgnoreCase);
-
     public AnyValue Visit(CalcContext context, StructuredReferenceNode node)
     {
         if (!StructuredReferenceResolver.TryResolve(context, node, out var worksheet, out var range, out var error))
@@ -1129,6 +1127,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.ArgumentReducesCall = outerArgumentReducesCall;
         }
     }
+
+    private static bool IsLambda(string name) => string.Equals(name, "LAMBDA", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// A call of a <c>LAMBDA</c> written in place, in an array formula, after its arguments are
