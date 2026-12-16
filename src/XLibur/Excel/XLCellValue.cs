@@ -610,7 +610,9 @@ public readonly struct XLCellValue : IEquatable<XLCellValue>, IEquatable<Blank>,
     /// Method succeeds, when value is
     /// <list type="bullet">
     ///   <item>Type <see cref="XLDataType.DateTime"/>.</item>
-    ///   <item>Type <see cref="XLDataType.Number"/> and when the number is interpreted is a serial date time, it falls within the DateTime range.</item>
+    ///   <item>Type <see cref="XLDataType.Number"/> and when the number is interpreted is a serial date time, it falls within the DateTime range.
+    ///         The number is a serial of the 1900 date system. <see cref="IXLCell.GetValue{T}"/> reads it in the date
+    ///         system of the cell's workbook.</item>
     ///   <item>Type <see cref="XLDataType.TimeSpan"/> and when the number is interpreted is a serial date time, it falls within the DateTime range.</item>
     /// </list>
     /// </summary>

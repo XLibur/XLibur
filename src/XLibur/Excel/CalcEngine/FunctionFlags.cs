@@ -59,9 +59,23 @@ internal enum FunctionFlags
     TakesFunctionValue = 32,
 
     /// <summary>
+    /// The function returns a reference, and lifted over an array it gives an array of the references
+    /// (<see cref="ArrayOfReferences"/>), not of their values. <c>INDIRECT</c> does; <c>INDEX</c>
+    /// lifted in a dynamic array formula gives values.
+    /// </summary>
+    ReturnsReference = 64,
+
+    /// <summary>
+    /// Each range parameter of the function takes only a reference, so an
+    /// <see cref="ArrayOfReferences"/> there lifts the function, which runs once for each reference:
+    /// <c>SUMIF</c>, <c>SUBTOTAL</c>. <c>SUM</c> reads the values of the array instead.
+    /// </summary>
+    TakesReferences = 128,
+
+    /// <summary>
     /// The function gives one of its arguments as it is, so a missing one stays missing
     /// (<see cref="AnyValue.Missing"/>): <c>IF</c>, <c>CHOOSE</c>, <c>IFERROR</c> and <c>IFNA</c>.
     /// The result of any other function is a blank value, as Excel gives <c>IFS</c> and <c>SWITCH</c>.
     /// </summary>
-    ReturnsMissing = 64
+    ReturnsMissing = 256
 }
