@@ -175,7 +175,7 @@ Some rules hold in normal and array formulas alike (#1412):
   references as the formula reduces a range: a normal formula intersects it with the cell of the formula, and
   an array formula takes its top-left cell, or over several cells the cell at the position of the cell of the
   formula. `=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))` and `=SUM(OFFSET(A1,0,0,N(IF(1,{1;2})),2))` are `#VALUE!`, as
-  A1:B1 does not meet row 11; `{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}` is 2; over `K1:L3` it is 2 and 20, 3 and
+  A1:B1 does not meet column K; `{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}` is 2; over `K1:L3` it is 2 and 20, 3 and
   30, and `#N/A`. A reference of one cell is read as it is.
 - A normal formula reduces the array of references a `Constant` call gives before an argument that reads
   one value: `=IFERROR(SORT(INDIRECT({"B2";"A1"})),5)` and `=SUM(IFERROR(SORT(INDIRECT({"B2";"A1"})),5))`
