@@ -21,8 +21,16 @@ namespace XLibur.Excel.CalcEngine.Functions;
 /// characters, from <c>.</c> and <c>\w</c> to a class with nested classes and set operators, is
 /// computed as a <see cref="CodePointSet"/> and written out so that a code point above U+FFFF is
 /// one character (#1344).
+/// <para>
+/// Excel's PCRE2 is 10.46 (#1345). It numbers named and unnamed groups together from left to
+/// right, where .NET numbers the named ones last, so every capture group is written with its
+/// PCRE2 number, <c>(?&lt;n&gt;</c>, and every reference by name or number becomes that number.
+/// Digits after a backslash are read as with PCRE2_EXTRA_PYTHON_OCTAL and PCRE2_EXTRA_NO_BS0, which
+/// Excel sets. Recursion, subroutine calls, the backtracking verbs other than <c>(*FAIL)</c>,
+/// script runs and scripts have no .NET form and are rejected.
+/// </para>
 /// </remarks>
-internal static class Pcre2Pattern
+internal static partial class Pcre2Pattern
 {
     private const string Horizontal = "h";
 
@@ -63,14 +71,54 @@ internal static class Pcre2Pattern
     /// <summary>The <c>\p</c> properties PCRE2 reads that .NET can compute, by their name in lower case without spaces, <c>-</c> or <c>_</c>.</summary>
     private static readonly Dictionary<string, Func<int, bool>> Properties = BuildProperties();
 
-    private static readonly ConcurrentDictionary<(string Name, bool Negated), CodePointSet> NamedSets = new();
+    private static readonly ConcurrentDictionary<(string Name, bool Negated, bool Ascii), CodePointSet> NamedSets = new();
 
     private static readonly CodePointSet NotNewline = CodePointSet.FromRanges([(0, '\n' - 1), ('\n' + 1, '\r' - 1), ('\r' + 1, 0x10FFFF)]);
+
+    private static readonly CodePointSet AsciiSet = CodePointSet.FromRanges([(0, 0x7F)]);
 
     /// <summary><c>$</c> outside multiline mode and <c>\Z</c>: the end, or before a newline that ends the text.</summary>
     private const string EndOrFinalNewline = @"(?=(?:\r\n|[\r\n])?\z)";
 
-    internal static string ToDotNet(string pattern) => new Translator(pattern).Run();
+    /// <summary><c>\R</c> under <c>(*BSR_ANYCRLF)</c>.</summary>
+    private const string AnyCrlf = @"(?>\r\n|[\n\r])";
+
+    /// <summary>The start of a conditional group whose condition is always false, or always true.</summary>
+    private const string Never = "(?(?!)";
+
+    private const string Always = "(?(?=)";
+
+    /// <summary>The highest group number and repeat count PCRE2 reads.</summary>
+    private const int MaxNumber = 65535;
+
+    /// <summary>PCRE2's alphabetic assertions, <c>(*name:..)</c>. A non-atomic one is read as atomic, which differs only when backtracking into it would change a capture.</summary>
+    private static readonly Dictionary<string, (string Opener, GroupKind Kind, bool Negative)> AlphabeticAssertions = new()
+    {
+        ["pla"] = ("(?=", GroupKind.Lookahead, false),
+        ["positive_lookahead"] = ("(?=", GroupKind.Lookahead, false),
+        ["nla"] = ("(?!", GroupKind.Lookahead, false),
+        ["negative_lookahead"] = ("(?!", GroupKind.Lookahead, false),
+        ["plb"] = ("(?<=", GroupKind.Lookbehind, false),
+        ["positive_lookbehind"] = ("(?<=", GroupKind.Lookbehind, false),
+        ["nlb"] = ("(?<!", GroupKind.Lookbehind, true),
+        ["negative_lookbehind"] = ("(?<!", GroupKind.Lookbehind, true),
+        ["napla"] = ("(?=", GroupKind.Lookahead, false),
+        ["non_atomic_positive_lookahead"] = ("(?=", GroupKind.Lookahead, false),
+        ["naplb"] = ("(?<=", GroupKind.Lookbehind, false),
+        ["non_atomic_positive_lookbehind"] = ("(?<=", GroupKind.Lookbehind, false),
+        ["atomic"] = ("(?>", GroupKind.NonCapture, false),
+    };
+
+    /// <summary>
+    /// Reads the pattern twice. The first pass numbers the capture groups and finds their names and
+    /// lengths, so that the second can resolve a reference to a group that comes after it.
+    /// </summary>
+    internal static string ToDotNet(string pattern)
+    {
+        var first = new Translator(pattern, known: null);
+        first.Run();
+        return new Translator(pattern, first.Captures).Run();
+    }
 
     private static Dictionary<string, Func<int, bool>> BuildProperties()
     {
@@ -141,14 +189,32 @@ internal static class Pcre2Pattern
 
     private static ArgumentException Invalid(string reason) => new($"Invalid PCRE2 pattern: {reason}.");
 
-    private readonly record struct Flags(bool IgnoreCase, bool Extended, bool ExtendedMore, bool DotAll, bool Multiline);
+    private static ArgumentException Unsupported(string what) => new($"PCRE2 pattern not supported: {what}.");
 
-    /// <param name="OutStart">Where the group starts in the output, so a quantifier after it can wrap it.</param>
-    /// <param name="Lookaround">Whether the group is a lookahead or lookbehind, where PCRE2 rejects <c>\K</c>.</param>
-    /// <param name="Outer">The flags to restore when the group closes.</param>
-    /// <param name="Lines">Whether the group's alternatives are startline.</param>
-    /// <param name="FirstOfParent">Whether the group is the first item of an alternative of the group around it.</param>
-    private readonly record struct Group(int OutStart, bool Lookaround, Flags Outer, Startline Lines, bool FirstOfParent);
+    private readonly record struct Flags(
+        bool IgnoreCase,
+        bool Extended,
+        bool ExtendedMore,
+        bool DotAll,
+        bool Multiline,
+        bool NoAutoCapture,
+        bool Ungreedy,
+        bool DuplicateNames,
+        bool CaselessRestrict,
+        AsciiOnly Ascii);
+
+    /// <summary>What <c>(?a)</c> restricts to ASCII: <c>\d</c>, <c>\s</c>, <c>\w</c> with <c>\b</c>, the POSIX classes, and <c>[:digit:]</c> with <c>[:xdigit:]</c>.</summary>
+    [System.Flags]
+    private enum AsciiOnly
+    {
+        None = 0,
+        Digit = 1,
+        Space = 2,
+        Word = 4,
+        Posix = 8,
+        PosixDigit = 16,
+        All = Digit | Space | Word | Posix | PosixDigit,
+    }
 
     /// <summary>
     /// Whether every alternative of a group, or of the pattern, starts with a multiline <c>^</c> or
@@ -189,30 +255,9 @@ internal static class Pcre2Pattern
         }
     }
 
-    private enum ClassItemKind
-    {
-        /// <summary>The <c>]</c> that closes the class.</summary>
-        End,
-
-        /// <summary>A set operator, <c>&amp;&amp; -- || ~~</c>.</summary>
-        Operator,
-
-        CodePoint,
-
-        /// <summary>A set named by an escape or a POSIX class, which caseless matching does not widen.</summary>
-        Set,
-
-        /// <summary>A nested class, which can be followed by a literal <c>-</c>.</summary>
-        Nested,
-    }
-
-    /// <summary>One item of a character class.</summary>
-    /// <param name="Kind">What the item is.</param>
-    /// <param name="Value">The code point, or the operator's character.</param>
-    /// <param name="Set">The set of a named set or a nested class.</param>
-    private readonly record struct ClassItem(ClassItemKind Kind, int Value = 0, CodePointSet? Set = null);
-
-    private sealed class Translator(string pattern)
+    /// <param name="pattern">The PCRE2 pattern.</param>
+    /// <param name="known">The groups the first pass found, or null in the first pass.</param>
+    private sealed partial class Translator(string pattern, Captures? known)
     {
         private readonly StringBuilder _out = new(pattern.Length + 16);
 
@@ -233,14 +278,38 @@ internal static class Pcre2Pattern
 
         private readonly Startline _top = new();
 
+        private readonly Branches _topLengths = new();
+
+        /// <summary>The number of the capture group opened last, as PCRE2 counts.</summary>
+        private int _groupCount;
+
+        /// <summary>The length of the item at <see cref="_atom"/>.</summary>
+        private Length _atomLength;
+
+        /// <summary>Whether <c>(*BSR_ANYCRLF)</c> limits <c>\R</c> to CR, LF and CR LF.</summary>
+        private bool _anyCrlfR;
+
+        /// <summary>How many lookbehinds were rewritten to match forward, which names each one's capture.</summary>
+        private int _forwardLookbehinds;
+
+        /// <summary>The capture groups this pass has read.</summary>
+        public Captures Captures { get; } = new();
+
         private Startline Lines => _groups.TryPeek(out var group) ? group.Lines : _top;
+
+        private Branches Lengths => _groups.TryPeek(out var group) ? group.Lengths : _topLengths;
+
+        private bool AsciiWord => _flags.Ascii.HasFlag(AsciiOnly.Word);
 
         private char? Peek(int offset = 0) => _i + offset < pattern.Length ? pattern[_i + offset] : null;
 
-        private static CodePointSet Named(string name, bool negated) =>
-            NamedSets.GetOrAdd((name, negated), static key =>
+        private static CodePointSet Named(string name, bool negated, bool ascii = false) =>
+            NamedSets.GetOrAdd((name, negated, ascii), static key =>
             {
                 var set = CodePointSet.Where(Sets.TryGetValue(key.Name, out var contains) ? contains : Properties[key.Name]);
+                if (key.Ascii)
+                    set = set.Intersect(AsciiSet);
+
                 return key.Negated ? set.Complement() : set;
             });
 
@@ -251,6 +320,7 @@ internal static class Pcre2Pattern
 
         public string Run()
         {
+            StartOptions();
             while (_i < pattern.Length)
             {
                 var c = pattern[_i];
@@ -280,10 +350,7 @@ internal static class Pcre2Pattern
                     CloseGroup();
                     break;
                 case '|':
-                    _out.Append(c);
-                    _i++;
-                    _atom = -1;
-                    Lines.Alternate();
+                    Alternate();
                     break;
                 case '^':
                     _i++;
@@ -299,11 +366,11 @@ internal static class Pcre2Pattern
                     break;
                 case '*' or '+' or '?':
                     _i++;
-                    Quantify(c.ToString());
+                    Quantify(c.ToString(), c == '+' ? 1 : 0, c == '?' ? 1 : Length.Unbounded);
                     break;
-                case '{' when BracesEnd(_i, out var braces) is var end and >= 0:
+                case '{' when BracesEnd(_i, out var braces, out var min, out var max) is var end and >= 0:
                     _i = end;
-                    Quantify(braces);
+                    Quantify(braces, min, max);
                     break;
                 case '{':
                     EmitAtom("\\{");
@@ -331,9 +398,67 @@ internal static class Pcre2Pattern
                 return;
             }
 
+            _i++;
+            if (_flags is { IgnoreCase: true, CaselessRestrict: true })
+            {
+                EmitCodePoint(c);
+                return;
+            }
+
             _namesNewline |= IsNewline(c);
             EmitAtom(c.ToString());
+        }
+
+        /// <summary>
+        /// The options PCRE2 reads at the start of a pattern. Excel's PCRE2 has UTF and UCP on and
+        /// ANYCRLF newlines, and the options that tune matching do not change what matches.
+        /// <c>(*BSR_ANYCRLF)</c> limits <c>\R</c>. Other newline conventions and <c>(*NOTEMPTY)</c>
+        /// are left for <see cref="Verb"/> to reject.
+        /// </summary>
+        private void StartOptions()
+        {
+            while (Peek() == '(' && Peek(1) == '*')
+            {
+                var close = pattern.IndexOf(')', _i);
+                var option = close < 0 ? string.Empty : pattern[(_i + 2)..close];
+                if (!IsStartOption(option))
+                    return;
+
+                if (option.StartsWith("BSR_", StringComparison.Ordinal))
+                    _anyCrlfR = option == "BSR_ANYCRLF";
+
+                _i = close + 1;
+            }
+        }
+
+        private static bool IsStartOption(string option)
+        {
+            if (option is "UTF" or "UCP" or "NO_AUTO_POSSESS" or "NO_START_OPT" or "NO_DOTSTAR_ANCHOR" or "NO_JIT" or "ANYCRLF" or "BSR_ANYCRLF" or "BSR_UNICODE")
+                return true;
+
+            var equals = option.IndexOf('=');
+            return equals > 0 && option[..equals] is "LIMIT_MATCH" or "LIMIT_DEPTH" or "LIMIT_HEAP" or "LIMIT_RECURSION" &&
+                   equals + 1 < option.Length && option[(equals + 1)..].All(char.IsAsciiDigit);
+        }
+
+        private void Alternate()
+        {
+            _out.Append('|');
             _i++;
+            _atom = -1;
+            Lines.Alternate();
+            Lengths.Alternate();
+            if (!_groups.TryPeek(out var group))
+                return;
+
+            if (group.Kind == GroupKind.Define)
+                throw Invalid("(?(DEFINE) with more than one branch");
+
+            if (group.Kind == GroupKind.BranchReset)
+            {
+                group.ResetMax = Math.Max(group.ResetMax, _groupCount);
+                _groupCount = group.ResetFrom;
+            }
         }
 
         /// <summary>Skips extended-mode whitespace and <c>#</c> comments, which end at CR or LF, and writes one space .NET also skips.</summary>
@@ -355,13 +480,18 @@ internal static class Pcre2Pattern
                 _out.Append(' ');
         }
 
-        private void Quantify(string quantifier)
+        /// <summary>
+        /// A quantifier that repeats the item at <see cref="_atom"/> from <paramref name="min"/> to
+        /// <paramref name="max"/> times. Under <c>(?U)</c> a quantifier is lazy unless <c>?</c> follows it.
+        /// </summary>
+        private void Quantify(string quantifier, int min, int max)
         {
             if (_atom < 0)
                 throw Invalid("a quantifier does not follow a repeatable item");
 
             var atom = _atom;
             _atom = -1;
+            Lengths.Repeat(_atomLength, min, max);
             var lines = Lines;
             if (atom == lines.FirstAtom && lines.FirstIsDot && quantifier is "*" or "{0,}")
                 lines.Current = true;
@@ -377,10 +507,16 @@ internal static class Pcre2Pattern
                     break;
                 case '?':
                     _i++;
-                    _out.Append(quantifier).Append('?');
+                    _out.Append(quantifier);
+                    if (!_flags.Ungreedy)
+                        _out.Append('?');
+
                     break;
                 default:
                     _out.Append(quantifier);
+                    if (_flags.Ungreedy)
+                        _out.Append('?');
+
                     break;
             }
         }
@@ -388,30 +524,35 @@ internal static class Pcre2Pattern
         /// <summary>
         /// Reads a quantifier in braces as Excel's PCRE2 does: <c>{n}</c>, <c>{n,}</c>, <c>{n,m}</c>
         /// and <c>{,m}</c>, with spaces and tabs allowed around each number. Anything else is a
-        /// literal brace. Returns the index after the quantifier, or -1.
+        /// literal brace. Returns the index after the quantifier, or -1. A count above 65535 is an error.
         /// </summary>
-        private int BracesEnd(int at, out string braces)
+        private int BracesEnd(int at, out string braces, out int min, out int max)
         {
             braces = string.Empty;
+            min = max = 0;
             var j = at + 1;
-            var min = ReadDigits(ref j);
+            var low = ReadDigits(ref j);
             var comma = j < pattern.Length && pattern[j] == ',';
-            var max = string.Empty;
+            var high = string.Empty;
             if (comma)
             {
                 j++;
-                max = ReadDigits(ref j);
+                high = ReadDigits(ref j);
             }
 
-            if (j >= pattern.Length || pattern[j] != '}' || (min.Length == 0 && max.Length == 0))
+            if (j >= pattern.Length || pattern[j] != '}' || (low.Length == 0 && high.Length == 0))
                 return -1;
 
-            if (comma && min.Length == 0)
-                min = "0";
-
-            braces = comma ? $"{{{min},{max}}}" : $"{{{min}}}";
+            min = low.Length == 0 ? 0 : RepeatCount(low);
+            max = !comma ? min : high.Length == 0 ? Length.Unbounded : RepeatCount(high);
+            braces = !comma ? $"{{{min}}}" : high.Length == 0 ? $"{{{min},}}" : $"{{{min},{max}}}";
             return j + 1;
         }
+
+        private static int RepeatCount(string digits) =>
+            digits.Length <= 5 && int.Parse(digits, CultureInfo.InvariantCulture) is var count and <= MaxNumber
+                ? count
+                : throw Invalid("a repeat count above 65535");
 
         private string ReadDigits(ref int j)
         {
@@ -460,13 +601,30 @@ internal static class Pcre2Pattern
                 case 'p' or 'P':
                     EmitSet(ReadProperty());
                     break;
-                case 'N' when Peek(2) != '{' || BracesEnd(_i + 2, out _) >= 0:
+                case 'N' when Peek(2) != '{' || BracesEnd(_i + 2, out _, out _, out _) >= 0:
                     _i += 2;
                     EmitSet(NotNewline);
                     break;
+                case 'X':
+                    _i += 2;
+                    EmitAtom(_flags.IgnoreCase ? $"(?-i:{GraphemeCluster.Value})" : GraphemeCluster.Value, new Length(1, Length.Unbounded));
+                    break;
+                case 'g':
+                    GReference();
+                    break;
+                case 'k':
+                    KReference();
+                    break;
+                case >= '0' and <= '9':
+                    DigitEscape();
+                    break;
+                case 'R' when _anyCrlfR:
+                    _i += 2;
+                    EmitAtom(AnyCrlf, new Length(1, 2));
+                    break;
                 case 'R':
                     _i += 2;
-                    EmitAtom("(?>\\r\\n|[\\n\\v\\f\\r\\u0085\\u2028\\u2029])");
+                    EmitAtom("(?>\\r\\n|[\\n\\v\\f\\r\\u0085\\u2028\\u2029])", new Length(1, 2));
                     break;
                 case 'x' or 'o' or 'c' or 'N':
                     EmitCodePoint(ReadCodePoint());
@@ -475,7 +633,7 @@ internal static class Pcre2Pattern
                     throw Invalid("PCRE2 does not read \\u");
                 case 'b' or 'B':
                     _i += 2;
-                    EmitAssertion(WordBoundary(e == 'b'));
+                    EmitAssertion(WordBoundary(e == 'b', AsciiWord));
                     break;
                 case 'Z':
                     _i += 2;
@@ -487,52 +645,22 @@ internal static class Pcre2Pattern
                     break;
                 default:
                     _namesNewline |= e is 'n' or 'r';
-                    var start = _i;
+                    EmitAtom(pattern.Substring(_i, 2));
                     _i += 2;
-                    SkipEscapeOperand(e);
-                    EmitAtom(pattern[start.._i]);
                     break;
             }
         }
 
-        /// <summary>
-        /// Moves past what follows <c>\k</c>, <c>\g</c> or a backreference digit, so that a
-        /// quantifier after it repeats the whole escape. .NET reads or rejects the text itself.
-        /// </summary>
-        private void SkipEscapeOperand(char e)
+        private CodePointSet EscapeSet(char e)
         {
-            var close = (e, Peek()) switch
+            var (name, ascii) = char.ToLowerInvariant(e) switch
             {
-                ('k' or 'g', '{') => '}',
-                ('k' or 'g', '<') => '>',
-                ('k' or 'g', '\'') => '\'',
-                _ => (char?)null,
+                'd' => (Digit, AsciiOnly.Digit),
+                's' => (Space, AsciiOnly.Space),
+                'w' => (Word, AsciiOnly.Word),
+                var other => (other.ToString(), AsciiOnly.None),
             };
-            if (close is { } end)
-            {
-                var at = pattern.IndexOf(end, _i + 1);
-                _i = at < 0 ? pattern.Length : at + 1;
-            }
-            else if (char.IsAsciiDigit(e) || e == 'g')
-            {
-                if (e == 'g' && Peek() is '-' or '+')
-                    _i++;
-
-                while (Peek() is { } d && char.IsAsciiDigit(d))
-                    _i++;
-            }
-        }
-
-        private static CodePointSet EscapeSet(char e)
-        {
-            var name = char.ToLowerInvariant(e) switch
-            {
-                'd' => Digit,
-                's' => Space,
-                'w' => Word,
-                var other => other.ToString(),
-            };
-            return Named(name, char.IsUpper(e));
+            return Named(name, char.IsUpper(e), ascii != AsciiOnly.None && _flags.Ascii.HasFlag(ascii));
         }
 
         /// <summary>
@@ -672,9 +800,11 @@ internal static class Pcre2Pattern
             _i = end < 0 ? pattern.Length : end + 2;
         }
 
-        private void EmitAtom(string text)
+        private void EmitAtom(string text, Length? length = null)
         {
             _atom = _out.Length;
+            _atomLength = length ?? Length.One;
+            Lengths.Add(_atomLength);
             Lines.Item(_atom, startline: false);
             _out.Append(text);
         }
@@ -690,10 +820,19 @@ internal static class Pcre2Pattern
             _atom = -1;
         }
 
-        /// <summary>A literal code point. One beyond the BMP is a surrogate pair, grouped so that a quantifier repeats both halves.</summary>
+        /// <summary>
+        /// A literal code point. One beyond the BMP is a surrogate pair, grouped so that a quantifier
+        /// repeats both halves. Under <c>(?ir)</c> it is the set of its cases on its side of U+0080.
+        /// </summary>
         private void EmitCodePoint(int cp)
         {
             _namesNewline |= IsNewline(cp);
+            if (_flags is { IgnoreCase: true, CaselessRestrict: true })
+            {
+                EmitSet(CodePointSet.Of(cp).CaseClosed(restrict: true));
+                return;
+            }
+
             if (cp <= char.MaxValue)
             {
                 EmitAtom(Unit(cp));
@@ -706,540 +845,11 @@ internal static class Pcre2Pattern
 
         private static string Unit(int unit) => "\\u" + unit.ToString("X4", CultureInfo.InvariantCulture);
 
-        /// <summary><c>\b</c> or <c>\B</c> over PCRE2's word characters, which count every number.</summary>
-        private static string WordBoundary(bool boundary)
+        /// <summary><c>\b</c> or <c>\B</c> over PCRE2's word characters, which count every number, or under <c>(?a)</c> only ASCII ones.</summary>
+        private static string WordBoundary(bool boundary, bool ascii)
         {
-            var w = Named(Word, false).Pattern;
+            var w = Named(Word, false, ascii).Pattern;
             return boundary ? $"(?:(?<={w})(?!{w})|(?<!{w})(?={w}))" : $"(?:(?<={w})(?={w})|(?<!{w})(?!{w}))";
-        }
-
-        private void OpenGroup()
-        {
-            var start = _out.Length;
-            if (Peek(1) != '?')
-            {
-                Push(start, lookaround: false, _flags);
-                _out.Append('(');
-                _i++;
-                return;
-            }
-
-            if (Peek(2) == '#')
-            {
-                var close = pattern.IndexOf(')', _i);
-                var end = close < 0 ? pattern.Length : close + 1;
-                _out.Append(pattern, _i, end - _i);
-                _i = end;
-                return;
-            }
-
-            if (Peek(2) == '[')
-            {
-                PerlClass();
-                return;
-            }
-
-            if (TryFlagGroup())
-                return;
-
-            var opener = (Peek(2), Peek(3)) switch
-            {
-                ('=' or '!', _) => 3,
-                ('<', '=' or '!') => 4,
-                (':' or '>' or '|', _) => 3,
-                _ => 2,
-            };
-            var lookaround = opener == 4 || Peek(2) is '=' or '!';
-            Push(start, lookaround, _flags);
-            _out.Append(pattern, _i, opener);
-            _i += opener;
-        }
-
-        private void Push(int start, bool lookaround, Flags outer)
-        {
-            var lines = Lines;
-            var first = !lines.Started;
-            lines.Item(start, startline: false);
-            _groups.Push(new Group(start, lookaround, outer, new Startline(), first));
-            _atom = -1;
-        }
-
-        private void CloseGroup()
-        {
-            _i++;
-            if (!_groups.TryPop(out var group))
-            {
-                _out.Append(')');
-                _atom = -1;
-                return;
-            }
-
-            _out.Append(')');
-            _flags = group.Outer;
-            _atom = group.OutStart;
-            if (group.FirstOfParent && !group.Lookaround)
-                Lines.Current = group.Lines.Result;
-        }
-
-        /// <summary>
-        /// <c>(?flags)</c> or <c>(?flags:</c> with the flags .NET also has, i m n s x, plus PCRE2's
-        /// <c>xx</c> and <c>^</c>. Other PCRE2 flags are left for .NET to reject.
-        /// </summary>
-        private bool TryFlagGroup()
-        {
-            const string dotNetFlags = "imnsx";
-            var j = _i + 2;
-            var on = new StringBuilder();
-            var off = new StringBuilder();
-            var caret = j < pattern.Length && pattern[j] == '^';
-            var turningOff = false;
-            var flags = caret ? default : _flags;
-            if (caret)
-                j++;
-
-            while (j < pattern.Length && pattern[j] is not (')' or ':'))
-            {
-                var f = pattern[j++];
-                if (f == '-' && !turningOff && !caret)
-                {
-                    turningOff = true;
-                    continue;
-                }
-
-                if (!dotNetFlags.Contains(f))
-                    return false;
-
-                var extendedMore = f == 'x' && j < pattern.Length && pattern[j] == 'x';
-                if (extendedMore)
-                    j++;
-
-                (turningOff ? off : on).Append(f);
-                flags = f switch
-                {
-                    'i' => flags with { IgnoreCase = !turningOff },
-                    'x' => flags with { Extended = !turningOff, ExtendedMore = !turningOff && extendedMore },
-                    's' => flags with { DotAll = !turningOff },
-                    'm' => flags with { Multiline = !turningOff },
-                    _ => flags,
-                };
-            }
-
-            if (j >= pattern.Length)
-                return false;
-
-            if (caret)
-                off.Append(dotNetFlags.Where(f => !on.ToString().Contains(f)).ToArray());
-
-            var start = _out.Length;
-            _out.Append("(?").Append(on);
-            if (off.Length > 0)
-                _out.Append('-').Append(off);
-
-            _out.Append(pattern[j]);
-            if (pattern[j] == ':')
-                Push(start, lookaround: false, _flags);
-            else
-                _atom = -1;
-
-            _i = j + 1;
-            _flags = flags;
-            return true;
-        }
-
-        private void Class()
-        {
-            if (string.CompareOrdinal(pattern, _i, "[[:<:]]", 0, 7) == 0 || string.CompareOrdinal(pattern, _i, "[[:>:]]", 0, 7) == 0)
-            {
-                // PCRE2 reads these as \b(?=\w) and \b(?<=\w).
-                var w = Named(Word, false).Pattern;
-                var side = pattern[_i + 3] == '<' ? $"(?={w})" : $"(?<={w})";
-                _i += 7;
-                EmitAssertion(WordBoundary(true) + side);
-                return;
-            }
-
-            if (PosixAt(_i, out _))
-                throw Invalid("a POSIX class outside a character class");
-
-            EmitSet(ReadClass(extended: true));
-        }
-
-        /// <summary>
-        /// Reads the class at the cursor. Excel reads a class as PCRE2 does with its extended class
-        /// syntax (UTS #18): a <c>[</c> starts a nested class, and the operands of <c>&amp;&amp;</c>,
-        /// <c>--</c>, <c>||</c> and <c>~~</c> are runs of items, which may not mix operators. Inside
-        /// Perl's <c>(?[ ])</c> a class is a plain one, where <c>[</c> and the operators are literal.
-        /// </summary>
-        private CodePointSet ReadClass(bool extended)
-        {
-            _i++;
-            var negated = Peek() == '^';
-            if (negated)
-                _i++;
-
-            var quoted = false;
-            var set = ReadOperand(ref quoted, first: true, extended, out var op);
-            var firstOp = op;
-            while (op is { } o)
-            {
-                if (o != firstOp)
-                    throw Invalid("set operators mixed without brackets");
-
-                var right = ReadOperand(ref quoted, first: false, extended, out op);
-                set = o switch
-                {
-                    '&' => set.Intersect(right),
-                    '-' => set.Except(right),
-                    '|' => set.Union(right),
-                    _ => set.SymmetricExcept(right),
-                };
-            }
-
-            return negated ? set.Complement() : set;
-        }
-
-        /// <summary>
-        /// The union of the items up to the next set operator or the <c>]</c> that closes the class,
-        /// each of which it reads. <paramref name="op"/> is the operator, or null at the end.
-        /// Under <c>(?i)</c> characters are widened to their other cases, and named sets are not.
-        /// </summary>
-        private CodePointSet ReadOperand(ref bool quoted, bool first, bool extended, out char? op)
-        {
-            var points = new List<(int First, int Last)>();
-            var sets = new List<CodePointSet>();
-            while (true)
-            {
-                var item = ReadClassItem(ref quoted, first && points.Count == 0 && sets.Count == 0, extended);
-                if (item.Kind is ClassItemKind.End or ClassItemKind.Operator)
-                {
-                    op = item.Kind == ClassItemKind.Operator ? (char)item.Value : null;
-                    break;
-                }
-
-                SkipQuoteMarks(ref quoted);
-                if (item.Kind == ClassItemKind.CodePoint)
-                    points.Add(ReadRange(item.Value, ref quoted, extended));
-                else if (item.Kind == ClassItemKind.Set && RangeFollows(quoted, extended))
-                    throw Invalid("a set as the start of a range");
-                else
-                    sets.Add(item.Set!);
-            }
-
-            if (points.Count == 0 && sets.Count == 0)
-                throw Invalid("an empty operand of a set operator");
-
-            var chars = CodePointSet.FromRanges(points);
-            return sets.Aggregate(_flags.IgnoreCase ? chars.CaseClosed() : chars, static (all, set) => all.Union(set));
-        }
-
-        /// <summary>
-        /// Whether a <c>-</c> at the cursor makes a range. It does not before <c>]</c>, and in an
-        /// extended class not before <c>-</c>, which makes the operator <c>--</c>, nor before a
-        /// nested class.
-        /// </summary>
-        private bool RangeFollows(bool quoted, bool extended) =>
-            !quoted && Peek() == '-' && Peek(1) is { } next && next != ']' && !(extended && (next == '-' || (next == '[' && !PosixAt(_i + 1, out _))));
-
-        /// <summary>The range that starts at <paramref name="low"/>, or the one character when no <c>-</c> follows it.</summary>
-        private (int First, int Last) ReadRange(int low, ref bool quoted, bool extended)
-        {
-            var high = low;
-            if (RangeFollows(quoted, extended))
-            {
-                _i++;
-                var end = ReadClassItem(ref quoted, first: false, extended);
-                if (end.Kind != ClassItemKind.CodePoint)
-                    throw Invalid("a set as the end of a range");
-
-                high = end.Value;
-                if (high < low)
-                    throw Invalid("a range out of order");
-            }
-
-            _namesNewline |= IsNewline(low) || IsNewline(high);
-            return (low, high);
-        }
-
-        /// <summary>
-        /// Moves past an <c>\E</c> and any empty <c>\Q\E</c> after a class item, so that a range
-        /// is read across them: PCRE2 reads <c>[\Qa\E-c]</c> and <c>[a\Q\E-c]</c> as <c>[a-c]</c>.
-        /// </summary>
-        private void SkipQuoteMarks(ref bool quoted)
-        {
-            while (true)
-            {
-                if (Peek() == '\\' && Peek(1) == 'E')
-                {
-                    _i += 2;
-                    quoted = false;
-                }
-                else if (!quoted && Peek() == '\\' && Peek(1) == 'Q' && Peek(2) == '\\' && Peek(3) == 'E')
-                {
-                    _i += 4;
-                }
-                else
-                {
-                    return;
-                }
-            }
-        }
-
-        /// <summary>The next item of a class, the <c>]</c> that closes it, or a set operator.</summary>
-        private ClassItem ReadClassItem(ref bool quoted, bool first, bool extended)
-        {
-            SkipClassMarks(ref quoted);
-            var c = pattern[_i];
-            if (quoted)
-                return ReadClassChar();
-
-            if (c == ']' && !first)
-            {
-                _i++;
-                return new ClassItem(ClassItemKind.End);
-            }
-
-            if (extended && c is '&' or '-' or '|' or '~' && Peek(1) == c)
-            {
-                _i += 2;
-                if (Peek() == c)
-                    throw Invalid($"{c}{c}{c} in a character class");
-
-                return new ClassItem(ClassItemKind.Operator, c);
-            }
-
-            if (c == '[' && PosixAt(_i, out var end))
-                return new ClassItem(ClassItemKind.Set, Set: Posix(end));
-
-            if (c == '[' && extended)
-                return new ClassItem(ClassItemKind.Nested, Set: ReadClass(extended: true));
-
-            return c == '\\' ? ReadClassEscape(pattern[_i + 1]) : ReadClassChar();
-        }
-
-        /// <summary>
-        /// Moves past <c>\Q</c> and <c>\E</c>, and the spaces and tabs <c>(?xx)</c> ignores in a
-        /// class, to the next character of the class.
-        /// </summary>
-        private void SkipClassMarks(ref bool quoted)
-        {
-            while (true)
-            {
-                if (Peek() is not { } c)
-                    throw Invalid("a character class without ]");
-
-                if (c == '\\' && Peek(1) == 'E')
-                {
-                    _i += 2;
-                    quoted = false;
-                }
-                else if (!quoted && c == '\\' && Peek(1) is not { })
-                {
-                    throw Invalid("a pattern ends with \\");
-                }
-                else if (!quoted && c == '\\' && Peek(1) == 'Q')
-                {
-                    _i += 2;
-                    quoted = true;
-                }
-                else if (!quoted && _flags.ExtendedMore && c is ' ' or '\t')
-                {
-                    _i++;
-                }
-                else
-                {
-                    return;
-                }
-            }
-        }
-
-        private ClassItem ReadClassEscape(char e)
-        {
-            switch (e)
-            {
-                case 'h' or 'H' or 'v' or 'V' or 'd' or 'D' or 'w' or 'W' or 's' or 'S':
-                    _i += 2;
-                    return new ClassItem(ClassItemKind.Set, Set: EscapeSet(e));
-                case 'p' or 'P':
-                    return new ClassItem(ClassItemKind.Set, Set: ReadProperty());
-                case 'x' or 'o' or 'c':
-                case 'N' when Peek(2) == '{':
-                    return new ClassItem(ClassItemKind.CodePoint, ReadCodePoint());
-                case >= '0' and <= '7':
-                    _i++;
-                    var octal = 0;
-                    for (var n = 0; n < 3 && Peek() is { } d and >= '0' and <= '7'; n++, _i++)
-                        octal = octal * 8 + (d - '0');
-
-                    return new ClassItem(ClassItemKind.CodePoint, octal);
-                default:
-                    if (char.IsAsciiLetterOrDigit(e) && ClassEscapes.IndexOf(e) < 0)
-                        throw Invalid($"\\{e} in a character class");
-
-                    _i += 2;
-                    return new ClassItem(ClassItemKind.CodePoint, ClassEscapeValue(e));
-            }
-        }
-
-        private const string ClassEscapes = "abefnrt";
-
-        private static int ClassEscapeValue(char e) => e switch
-        {
-            'a' => 7,
-            'b' => 8,
-            'e' => 27,
-            'f' => 12,
-            'n' => 10,
-            'r' => 13,
-            't' => 9,
-            _ => e,
-        };
-
-        private ClassItem ReadClassChar()
-        {
-            var cp = char.ConvertToUtf32(pattern, _i);
-            _i += char.IsSurrogatePair(pattern, _i) ? 2 : 1;
-            return new ClassItem(ClassItemKind.CodePoint, cp);
-        }
-
-        /// <summary>
-        /// Perl's extended class <c>(?[ .. ])</c>: escapes, POSIX classes and plain classes joined by
-        /// <c>&amp;</c>, then by <c>+ | - ^</c>, from left to right, with <c>!</c> to negate and
-        /// parentheses to group. Whitespace is ignored.
-        /// </summary>
-        private void PerlClass()
-        {
-            _i += 3;
-            var set = PerlUnion();
-            SkipPerlSpace();
-            if (Peek() != ']' || Peek(1) != ')')
-                throw Invalid("(?[ without ])");
-
-            _i += 2;
-            EmitSet(set);
-        }
-
-        private CodePointSet PerlUnion()
-        {
-            var set = PerlIntersection();
-            while (true)
-            {
-                SkipPerlSpace();
-                if (Peek() is not ({ } op and ('+' or '|' or '-' or '^')))
-                    return set;
-
-                _i++;
-                var right = PerlIntersection();
-                set = op switch
-                {
-                    '-' => set.Except(right),
-                    '^' => set.SymmetricExcept(right),
-                    _ => set.Union(right),
-                };
-            }
-        }
-
-        private CodePointSet PerlIntersection()
-        {
-            var set = PerlFactor();
-            while (true)
-            {
-                SkipPerlSpace();
-                if (Peek() != '&')
-                    return set;
-
-                _i++;
-                set = set.Intersect(PerlFactor());
-            }
-        }
-
-        private CodePointSet PerlFactor()
-        {
-            SkipPerlSpace();
-            switch (Peek())
-            {
-                case '!':
-                    _i++;
-                    return PerlFactor().Complement();
-                case '(':
-                    _i++;
-                    var inner = PerlUnion();
-                    SkipPerlSpace();
-                    if (Peek() != ')')
-                        throw Invalid("( without ) in (?[ ])");
-
-                    _i++;
-                    return inner;
-                case '[' when PosixAt(_i, out var end):
-                    return Posix(end);
-                case '[':
-                    return ReadClass(extended: false);
-                case '\\' when Peek(1) is { } e:
-                    var item = ReadClassEscape(e);
-                    if (item.Set is { } set)
-                        return set;
-
-                    _namesNewline |= IsNewline(item.Value);
-                    var point = CodePointSet.Of(item.Value);
-                    return _flags.IgnoreCase ? point.CaseClosed() : point;
-                default:
-                    throw Invalid("an item of (?[ ]) that is not an escape or a class");
-            }
-        }
-
-        private void SkipPerlSpace()
-        {
-            while (Peek() is { } c && IsPatternWhiteSpace(c))
-                _i++;
-        }
-
-        /// <summary>
-        /// Whether <c>[:</c>, <c>[.</c> or <c>[=</c> at <paramref name="at"/> opens POSIX class
-        /// syntax, found as PCRE2's check_posix_syntax finds it: its terminator and <c>]</c> come
-        /// before any other <c>]</c>. <paramref name="end"/> is the index of the terminator.
-        /// </summary>
-        private bool PosixAt(int at, out int end)
-        {
-            end = -1;
-            if (at + 1 >= pattern.Length || pattern[at + 1] is not (':' or '.' or '='))
-                return false;
-
-            var terminator = pattern[at + 1];
-            var j = at + 2;
-            while (j + 1 < pattern.Length)
-            {
-                var c = pattern[j];
-                if (c == '\\' && pattern[j + 1] is ']' or '\\')
-                    j++;
-                else if ((c == '[' && pattern[j + 1] == terminator) || c == ']')
-                    return false;
-                else if (c == terminator && pattern[j + 1] == ']')
-                {
-                    end = j;
-                    return true;
-                }
-
-                j++;
-            }
-
-            return false;
-        }
-
-        /// <summary>A POSIX class, which PCRE2 does not widen to the other case under <c>(?i)</c>.</summary>
-        private CodePointSet Posix(int end)
-        {
-            if (pattern[_i + 1] != ':')
-                throw Invalid("POSIX collating elements are not supported");
-
-            var name = pattern[(_i + 2)..end];
-            var negated = name.StartsWith('^');
-            if (negated)
-                name = name[1..];
-
-            if (name is Horizontal or Vertical || !Sets.ContainsKey(name))
-                throw Invalid($"unknown POSIX class [:{name}:]");
-
-            _i = end + 2;
-            return Named(name, negated);
         }
     }
 }

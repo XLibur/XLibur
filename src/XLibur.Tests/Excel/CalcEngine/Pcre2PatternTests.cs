@@ -633,7 +633,7 @@ public class Pcre2PatternTests
     [Arguments(@"(?<=a{0,100}){2,3}c", "c", true)]
     [Arguments(@"(?<=\R{0,127})c", "c", true)]
     [Arguments(@"(?<=\x{1F600}{0,255})c", "c", true)]
-    [Arguments(@"(?<=(?=a+)b)c", "bc", true)]
+    [Arguments(@"(?<=(?=a+)b)c", "bc", false)]
     [Arguments(@"(?<=a(*F)b+|c)d", "cd", true)]
     [Arguments(@"(?<=(?(DEFINE)a+)b)c", "bc", true)]
     [Arguments(@"(?<=(a)\1)b", "aab", true)]
