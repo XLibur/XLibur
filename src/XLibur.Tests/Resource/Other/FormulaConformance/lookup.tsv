@@ -797,3 +797,18 @@ XMATCH	lookup		=XMATCH("(?i)\bA",{"!","a"},3)	2	number	issue 1344: (?i)\bA
 XMATCH	lookup		=XMATCH("a\Bb",{"a b","ab"},3)	2	number	issue 1344: a\Bb
 XMATCH	lookup		=XMATCH("\B²",{"x","a²"},3)	2	number	issue 1344: \B²
 XMATCH	lookup		=XMATCH("(?i)[[:<:]]A",{"ba","a"},3)	2	number	issue 1344: (?i)[[:<:]]A
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH(".*\n",A1:A2,3)	#N/A	error	issue 1364: .*\n
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH(".*?\n",A1:A2,3)	#N/A	error	issue 1364: .*?\n
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?s).*\n",A1:A2,3)	2	number	issue 1364: (?s).*\n
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(^\n)",A1:A2,3)	#N/A	error	issue 1364: (?m)(^\n)
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(?:^\n|^\r\n)",A1:A2,3)	2	number	issue 1364: (?m)(?:^\n|^\r\n)
+XMATCH	lookup	A1="y";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)^\n|x",A1:A2,3)	2	number	issue 1364: (?m)^\n|x
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(^)\n",A1:A2,3)	#N/A	error	issue 1364: (?m)(^)\n
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(^\n)?\n",A1:A2,3)	2	number	issue 1364: (?m)(^\n)?\n
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(?=\n)^\n",A1:A2,3)	2	number	issue 1364: (?m)(?=\n)^\n
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(?:^\n|.*\n)",A1:A2,3)	#N/A	error	issue 1364: (?m)(?:^\n|.*\n)
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(.*)\n",A1:A2,3)	#N/A	error	issue 1364: (.*)\n
+XMATCH	lookup	A1="x";A2=="a"&CHAR(13)&""&CHAR(10)&""	=XMATCH(".+\n",A1:A2,3)	#N/A	error	issue 1364: .+\n
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH(".{0,}\n",A1:A2,3)	#N/A	error	issue 1364: .{0,}\n
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(?i)^\n",A1:A2,3)	#N/A	error	issue 1364: (?m)(?i)^\n
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(?i:^\n)",A1:A2,3)	#N/A	error	issue 1364: (?m)(?i:^\n)
