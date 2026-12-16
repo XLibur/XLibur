@@ -77,5 +77,13 @@ internal enum FunctionFlags
     /// (<see cref="AnyValue.Missing"/>): <c>IF</c>, <c>CHOOSE</c>, <c>IFERROR</c> and <c>IFNA</c>.
     /// The result of any other function is a blank value, as Excel gives <c>IFS</c> and <c>SWITCH</c>.
     /// </summary>
-    ReturnsMissing = 256
+    ReturnsMissing = 256,
+
+    /// <summary>
+    /// Lifted in a dynamic array formula, the function gives <c>#VALUE!</c> for an element when it
+    /// was given a reference where it takes an array and its result is not an error, as
+    /// <c>TAKE(A1:A3,{1})</c> is in Excel. Given an array instead, or in an array formula, the
+    /// element keeps the top-left value, as <c>INDEX</c> and <c>XLOOKUP</c> lifted over a range do.
+    /// </summary>
+    NoReferenceWhenLifted = 512
 }

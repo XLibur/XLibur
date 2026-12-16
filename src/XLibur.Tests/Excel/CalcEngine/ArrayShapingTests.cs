@@ -445,9 +445,8 @@ public class ArrayShapingTests
             ws.Cell("E4").FormulaA1 = "CHOOSEROWS(A1:C2, \"x\")";
             ws.Cell("E5").FormulaA1 = "TAKE(A1:C2, \"x\")";
             ws.Cell("E6").FormulaA1 = "EXPAND(A1:C2, \"x\")";
-            ws.Cell("E7").FormulaA1 = "TOCOL(5)"; // A bare scalar is not an array.
 
-            foreach (var address in new[] { "E1", "E2", "E7" })
+            foreach (var address in new[] { "E1", "E2" })
                 await Assert.That(ws.Cell(address).Value).IsEqualTo(XLError.IncompatibleValue);
 
             foreach (var address in new[] { "E3", "E4", "E5", "E6" })
@@ -523,15 +522,18 @@ public class ArrayShapingTests
     }
 
     [Test]
-    public async Task Stack_RejectsAScalarArgument()
+    public async Task Stack_ReadsASingleValueAsAnArrayOfOne()
     {
         var ws = NewSheet(out var wb);
         using (wb)
         {
             SeedGrid(ws);
-            ws.Cell("E1").FormulaA1 = "VSTACK(A1:C2, 5)";
+            ws.Range("E1:G3").FormulaArrayA1 = "VSTACK(A1:C2, 5)";
+            ws.Cell("E5").FormulaA1 = "TOCOL(5)";
 
-            await Assert.That(ws.Cell("E1").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("E3").Value).IsEqualTo(5);
+            await Assert.That(ws.Cell("F3").Value).IsEqualTo(XLError.NoValueAvailable);
+            await Assert.That(ws.Cell("E5").Value).IsEqualTo(5);
         }
     }
 
