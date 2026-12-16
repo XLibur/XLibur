@@ -141,11 +141,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             if (IsEvaluatedForEachCell(context, fn!, args, outerTakesReference))
                 context.KeepsReferencePerCell = true;
 
-            var reducesResult = fn!.ResultContext == CallResult.Reference
-                ? outerIsArgument ? outerArgumentReducesCall : outerRanges
-                : IntersectsResult(fn, outerRanges, outerConstants);
-            if (fn.PicksArgument && reducesResult)
-                PickElement(context, fn, args);
+            if (ReducesPickedCall(fn!, outerIsArgument, outerArgumentReducesCall, outerRanges, outerConstants))
+                PickElement(context, fn!, args);
 
             var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
             if (liftsOverArrays && context.Reduction == ArrayReduction.Intersection)
@@ -376,6 +373,28 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
         return ReducedElement(context, result, givesCells);
     }
+
+    /// <summary>
+    /// Whether the formula reduces the array of a call <see cref="PickElement"/> evaluates. A call that
+    /// can return a reference is reduced where its argument reads one value
+    /// (<see cref="CalcContext.ArgumentReducesCall"/>), or at an operator that intersects.
+    /// </summary>
+    private static bool ReducesPickedCall(FunctionDefinition function, bool isArgument, bool argumentReducesCall,
+        bool outerRanges, bool outerConstants)
+    {
+        if (!function.PicksArgument)
+            return false;
+
+        if (function.ResultContext != CallResult.Reference)
+            return IntersectsResult(function, outerRanges, outerConstants);
+
+        return isArgument ? argumentReducesCall : outerRanges;
+    }
+
+    /// <summary>See <see cref="CalcContext.ArgumentReducesCall"/>.</summary>
+    private static bool ReducesCall(FunctionDefinition function, int index, ParameterContext parameter,
+        bool intersectsRanges, bool keepsArray)
+        => intersectsRanges && !keepsArray && (function.IsParameterSingleValue(index) || parameter.TakesValue);
 
     /// <summary>
     /// Where the formula reduces the array of a call of <c>IF</c>, <c>CHOOSE</c>, <c>IFS</c> or
@@ -667,7 +686,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.TakesReference = TakesReference(function, i, parameter);
             context.TakesReferenceAsValue = function.ValueTakesReference;
             context.IsArgument = true;
-            context.ArgumentReducesCall = intersectsRanges && !keepsArray && (function.IsParameterSingleValue(i) || parameter.TakesValue);
+            context.ArgumentReducesCall = ReducesCall(function, i, parameter, intersectsRanges, keepsArray);
             context.IntersectReferenceConstants = !LiftsOverReferences(context, function, i, parameter, reducesConstants) &&
                                                   IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
             var reducesReferences = ReducesReferencesFirst(context, function, i, parameter, reducesConstants, intersectsResult);
