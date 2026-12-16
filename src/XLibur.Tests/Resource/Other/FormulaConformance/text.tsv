@@ -524,3 +524,59 @@ TEXTBEFORE	text	J1=	{=TEXTBEFORE("a,b",J1:J2)}		text	#1305 an empty delimiter, E
 TEXTBEFORE	text	J1=",";J2=";"	{=TEXTBEFORE("a;b,c",J1:J2,-1)}	a;b	text	#1305 an empty delimiter, Excel 16.0.20625
 TEXTBEFORE	text		=TEXTBEFORE("a,b",{"",""})		text	#1305 an empty delimiter, Excel 16.0.20625
 TEXTBEFORE	text		=TEXTBEFORE("abc","",0)	#VALUE!	error	#1305 an empty delimiter, Excel 16.0.20625
+EXACT	text	A1=1;B1=1.0000000000000038	=EXACT(A1,B1)	TRUE	bool	issue 1285: both numbers become the text 1
+EXACT	text	A1=1;B1=1.0000000000000053	=EXACT(A1,B1)	FALSE	bool	issue 1285: 1.0000000000000053 becomes the text 1.00000000000001
+OPERATOR	logical	A1=0.8333333333333335;B1=0.833333333333333	=A1=B1	TRUE	bool	issue 1285: = compares numbers rounded to 15 significant digits; these round alike
+OPERATOR	logical	A1=0.8333333333333335	=A1=0.833333333333333	TRUE	bool	issue 1285: a 15-digit literal against a 17-digit cell value
+OPERATOR	logical	A1=0.8333333333333335;B1=0.8333333333333336	=A1=B1	FALSE	bool	issue 1285: one bit apart, but they round to 0.833333333333333 and 0.833333333333334
+OPERATOR	logical	A1=1;B1=1.0000000000000038	=A1=B1	TRUE	bool	issue 1285: 17 bits apart, both round to 1
+OPERATOR	logical	A1=1;B1=1.0000000000000038	=A1<B1	FALSE	bool	issue 1285: < is FALSE for numbers that round alike
+OPERATOR	logical	A1=1;B1=1.0000000000000038	=A1<>B1	FALSE	bool	issue 1285
+OPERATOR	logical	A1=1;B1=1.0000000000000038	=A1>=B1	TRUE	bool	issue 1285
+OPERATOR	logical	A1=1;B1=1.0000000000000038	=B1>A1	FALSE	bool	issue 1285
+OPERATOR	logical	A1=1;B1=1.0000000000000038	=B1<=A1	TRUE	bool	issue 1285
+OPERATOR	logical	A1=1;B1=1.0000000000000053	=A1=B1	FALSE	bool	issue 1285: 1.0000000000000053 rounds to 1.00000000000001
+OPERATOR	logical	A1=1;B1=1.0000000000000053	=A1<B1	TRUE	bool	issue 1285
+OPERATOR	logical	A1=9.5;B1=9.500000000000004	=A1=B1	TRUE	bool	issue 1285: 2 bits apart, rounds to 9.5
+OPERATOR	logical	A1=9.5;B1=9.500000000000005	=A1=B1	FALSE	bool	issue 1285: 3 bits apart, rounds to 9.50000000000001
+OPERATOR	logical	A1=123456.789;B1=123456.78900000048	=A1=B1	TRUE	bool	issue 1285: 33 bits apart, rounds to 123456.789
+OPERATOR	logical	A1=123456.789;B1=123456.7890000007	=A1=B1	FALSE	bool	issue 1285: 48 bits apart, rounds to 123456.789000001
+OPERATOR	logical	A1=4503599627370505;B1=4503599627370510	=A1=B1	TRUE	bool	issue 1285: a 16th digit of exactly 5 rounds away from zero
+OPERATOR	logical	A1=4503599627370505;B1=4503599627370500	=A1=B1	FALSE	bool	issue 1285: a 16th digit of exactly 5 rounds away from zero
+OPERATOR	logical	A1=-4503599627370505;B1=-4503599627370510	=A1=B1	TRUE	bool	issue 1285: negative, rounds away from zero
+OPERATOR	logical	A1=-1;B1=-1.0000000000000038	=A1=B1	TRUE	bool	issue 1285: negative
+OPERATOR	logical	A1=-1;B1=-1.0000000000000038	=A1>B1	FALSE	bool	issue 1285: negative
+OPERATOR	logical	A1=0;B1=1E-300	=A1=B1	FALSE	bool	issue 1285: zero is not equal to a tiny number
+OPERATOR	logical	A1=0;B1=1E-300	=A1<B1	TRUE	bool	issue 1285
+OPERATOR	logical	A1=1E-15;B1=1.0000000000000048E-15	=A1=B1	TRUE	bool	issue 1285: small magnitude, rounds alike
+OPERATOR	logical	A1=1E-15;B1=1.0000000000000062E-15	=A1=B1	FALSE	bool	issue 1285: small magnitude, rounds apart
+OPERATOR	logical	A1=1E+300;B1=1.000000000000005E+300	=A1=B1	TRUE	bool	issue 1285: large magnitude, rounds alike
+OPERATOR	logical	A1=1E+300;B1=1.0000000000000072E+300	=A1=B1	FALSE	bool	issue 1285: large magnitude, rounds apart
+OPERATOR	logical	A1=9.999999999999998;B1=10.000000000000002	=A1=B1	TRUE	bool	issue 1285: both round to 10
+OPERATOR	logical		=0.1+0.2=0.3	TRUE	bool	issue 1285: the sum 0.30000000000000004 rounds to 0.3
+OPERATOR	logical	A1=1;A2=1.0000000000000038;B1=1	{=SUM(--(A1:A2=B1))}	2	number	issue 1285: array formula
+OPERATOR	logical	A1=1;A2=1.0000000000000038;B1=1	=SUMPRODUCT(--(A1:A2=B1))	2	number	issue 1285: array evaluation
+IF	logical	A1=1;B1=1.0000000000000038	=IF(A1=B1,"eq","ne")	eq	text	issue 1285
+SWITCH	logical	A1=1;B1=1.0000000000000038	=SWITCH(A1,B1,"eq","ne")	eq	text	issue 1285: SWITCH matches as = does
+FILTER	lookup	A1=1;A2=1.0000000000000038;B1=1	=ROWS(FILTER(A1:A2,A1:A2=B1))	2	number	issue 1285: the include array comes from =
+MATCH	lookup	A1=1;B1=1.0000000000000038	=MATCH(B1,A1,0)	#N/A	error	issue 1285: an exact match compares every bit
+MATCH	lookup	A1=1;B1=1.0000000000000038	=MATCH(A1,B1,1)	#N/A	error	issue 1285: an approximate match compares every bit
+XMATCH	lookup	A1=1;B1=1.0000000000000038	=XMATCH(B1,A1)	#N/A	error	issue 1285: compares every bit
+XLOOKUP	lookup	A1=1;B1=1.0000000000000038	=XLOOKUP(B1,A1,A1,"none")	none	text	issue 1285: compares every bit
+VLOOKUP	lookup	A1=1;B1=1.0000000000000038	=VLOOKUP(B1,A1,1,FALSE)	#N/A	error	issue 1285: compares every bit
+COUNTIF	statistical	A1=1;A2=1.0000000000000038;B1=1	=COUNTIF(A1:A2,B1)	2	number	issue 1285: a criterion compares as = does
+COUNTIF	statistical	A1=0.8333333333333335	=COUNTIF(A1,0.833333333333333)	1	number	issue 1285
+COUNTIF	statistical	A1=0.8333333333333335	=COUNTIF(A1,"<=0.833333333333333")	1	number	issue 1285: a text criterion
+COUNTIF	statistical	A1=1;B1=1.0000000000000053	=COUNTIF(A1,B1)	0	number	issue 1285: rounds apart
+COUNTIFS	statistical	A1=1;A2=1.0000000000000038;B1=1	=COUNTIFS(A1:A2,B1)	2	number	issue 1285
+SUMIF	statistical	A1=1;A2=1.0000000000000038;B1=1	=SUMIF(A1:A2,B1)	2.0000000000000036	number	issue 1285
+AVERAGEIF	statistical	A1=1;A2=1.0000000000000038;B1=1	=AVERAGEIF(A1:A2,B1)	1.0000000000000018	number	issue 1285
+MAXIFS	statistical	A1=1;A2=1.0000000000000038;B1=1	=MAXIFS(A1:A2,A1:A2,B1)	1.0000000000000038	number	issue 1285
+DELTA	engineering	A1=1;B1=1.0000000000000038	=DELTA(A1,B1)	0	number	issue 1285: DELTA compares every bit
+GESTEP	engineering	A1=1;B1=1.0000000000000038	=GESTEP(A1,B1)	0	number	issue 1285: GESTEP compares every bit
+UNIQUE	lookup	A1=1;A2=1.0000000000000038	=ROWS(UNIQUE(A1:A2))	2	number	issue 1285: UNIQUE compares every bit
+RANK	statistical	A1=1;A2=1.0000000000000038	=RANK(A1,A1:A2)	2	number	issue 1285: RANK compares every bit
+MODE	statistical	A1=1;A2=1.0000000000000038;A3=2	=MODE(A1:A3)	#N/A	error	issue 1285: MODE compares every bit
+OPERATOR	logical	A1=1.000030517578125;B1=1.00003051757813	=A1=B1	TRUE	bool	issue 1285: a double exactly halfway between two 15 digit numbers rounds away from zero
+OPERATOR	logical	A1=1.000030517578125;B1=1.00003051757812	=A1=B1	FALSE	bool	issue 1285: a double exactly halfway between two 15 digit numbers rounds away from zero
+OPERATOR	logical	A1=1.000000000000145;B1=1.00000000000014	=A1=B1	TRUE	bool	issue 1285: the double is 1.000000000000144995..., below halfway, so it rounds down
