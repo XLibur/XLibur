@@ -147,7 +147,10 @@ public class LambdaHelperTests
         await Assert.That(ws.Cell("H1").Value).IsEqualTo(50005000);
     }
 
-    /// <summary>A defined name whose value is #NAME? is that name, not the function of its spelling.</summary>
+    /// <summary>
+    /// A defined name whose value is #NAME? is that name, not the function of its spelling. The name is
+    /// no function, so Excel 16.0.20625 gives #VALUE! for it, as for an error there (#1337).
+    /// </summary>
     [Test]
     public async Task A_defined_name_with_a_function_spelling_is_the_name_whatever_its_value()
     {
@@ -155,7 +158,8 @@ public class LambdaHelperTests
         wb.DefinedNames.Add("Rate", "Missing");
         wb.Worksheet(1).Cell("G1").FormulaA1 = "MAP(A1:A3,Rate)";
 
-        await Assert.That(wb.Worksheet(1).Cell("G1").Value).IsEqualTo(XLError.NameNotRecognized);
+        await Assert.That(wb.Worksheet(1).Cell("G1").FormulaA1).IsEqualTo("_xlfn.MAP(A1:A3,Rate)");
+        await Assert.That(wb.Worksheet(1).Cell("G1").Value).IsEqualTo(XLError.IncompatibleValue);
     }
 
     /// <summary>

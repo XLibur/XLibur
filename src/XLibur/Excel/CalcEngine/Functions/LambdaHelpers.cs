@@ -42,20 +42,21 @@ internal static class LambdaHelpers
     /// </summary>
     private static AnyValue Map(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!TryGetFunction(args[^1], args.Length - 1, out var lambda, out var error))
-            return error;
-
         var arrays = new Elements[args.Length - 1];
         var rows = 0;
         var columns = 0;
+        XLError error;
         for (var i = 0; i < arrays.Length; ++i)
         {
-            if (!Elements.TryCreate(args[i], out arrays[i], out error))
+            if (!Elements.TryCreate(args[i], i == 0, out arrays[i], out error))
                 return error;
 
             rows = Math.Max(rows, arrays[i].Rows);
             columns = Math.Max(columns, arrays[i].Columns);
         }
+
+        if (!TryGetFunction(args[^1], args.Length - 1, out var lambda, out error))
+            return error;
 
         var result = new ScalarValue[rows, columns];
         var arguments = new AnyValue?[arrays.Length];
@@ -149,10 +150,8 @@ internal static class LambdaHelpers
     /// <summary><c>BYROW(array, lambda(row))</c>: a column of the function of each row.</summary>
     private static AnyValue ByRow(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!TryGetFunction(args[1], 1, out var lambda, out var error))
-            return error;
-
-        if (!Elements.TryCreate(args[0], out var array, out error))
+        if (!Elements.TryCreate(args[0], true, out var array, out var error) ||
+            !TryGetFunction(args[1], 1, out var lambda, out error))
             return error;
 
         var result = new ScalarValue[array.Rows, 1];
@@ -170,10 +169,8 @@ internal static class LambdaHelpers
     /// <summary><c>BYCOL(array, lambda(column))</c>: a row of the function of each column.</summary>
     private static AnyValue ByCol(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!TryGetFunction(args[1], 1, out var lambda, out var error))
-            return error;
-
-        if (!Elements.TryCreate(args[0], out var array, out error))
+        if (!Elements.TryCreate(args[0], true, out var array, out var error) ||
+            !TryGetFunction(args[1], 1, out var lambda, out error))
             return error;
 
         var result = new ScalarValue[1, array.Columns];
@@ -229,8 +226,8 @@ internal static class LambdaHelpers
     {
         initial = args[0];
         first = 0;
-        array = default;
-        if (!TryGetFunction(args[2], 2, out lambda, out error) || !Elements.TryCreate(args[1], out array, out error))
+        lambda = null!;
+        if (!Elements.TryCreate(args[1], true, out array, out error) || !TryGetFunction(args[2], 2, out lambda, out error))
             return false;
 
         if (initial.IsMissing)
@@ -245,19 +242,19 @@ internal static class LambdaHelpers
     /// <summary>
     /// The function an argument holds, which must take <paramref name="argumentCount"/> arguments. One of
     /// Excel's functions is checked only when it is called, as Excel gives <c>#VALUE!</c> for each
-    /// element of <c>MAP(A1:A3,IF)</c> and for the whole of <c>MAP(A1:A3,LAMBDA(a,b,a))</c>.
+    /// element of <c>MAP(A1:A3,IF)</c> and for the whole of <c>MAP(A1:A3,LAMBDA(a,b,a))</c>. Anything else
+    /// is <c>#VALUE!</c>, an error too: <c>BYROW(1,NA())</c> is <c>#VALUE!</c> (#1337).
     /// </summary>
     private static bool TryGetFunction(in AnyValue value, int argumentCount, out LambdaFunction lambda, out XLError error)
     {
+        error = XLError.IncompatibleValue;
         if (!value.TryPickLambda(out var function))
         {
             lambda = null!;
-            error = value.TryPickError(out var valueError) ? valueError : XLError.IncompatibleValue;
             return false;
         }
 
         lambda = function;
-        error = XLError.IncompatibleValue;
         return function.Function is not null ||
                (argumentCount <= function.Parameters.Count && argumentCount >= function.RequiredParameterCount);
     }
@@ -306,9 +303,16 @@ internal static class LambdaHelpers
         return false;
     }
 
+    /// <summary>A size of <c>MAKEARRAY</c>. A missing one is 1, but an empty cell is 0 (#1337).</summary>
     private static bool TryGetSize(in AnyValue value, CalcContext ctx, int max, out int size, out XLError error)
     {
-        size = 0;
+        size = 1;
+        if (value.IsMissing)
+        {
+            error = default;
+            return true;
+        }
+
         if (!value.TryReduceToNumber(ctx, out var number, out error))
             return false;
 
@@ -382,31 +386,35 @@ internal static class LambdaHelpers
             return _array is null ? _single : Slice(0, column, Rows, 1);
         }
 
-        internal static bool TryCreate(in AnyValue value, out Elements elements, out XLError error)
+        /// <summary>
+        /// Read an array argument as the dynamic array functions do: a missing value or a reference of
+        /// several areas is <c>#VALUE!</c>, and a single error is the result (#1335, #1337). A later
+        /// array of <c>MAP</c> takes no single value, so <paramref name="takesSingle"/> is false there:
+        /// <c>MAP(1,2,LAMBDA(a,b,a+b))</c> is <c>#VALUE!</c>, though a cell or <c>{2}</c> is fine.
+        /// </summary>
+        internal static bool TryCreate(in AnyValue value, bool takesSingle, out Elements elements, out XLError error)
         {
-            error = default;
+            elements = default;
+            error = XLError.IncompatibleValue;
             if (value.IsReference)
             {
-                elements = default;
-                if (!value.TryPickArea(out var area, out error))
+                if (!value.TryPickArea(out var area, out _))
                     return false;
 
                 elements = new Elements(area);
+                error = default;
                 return true;
             }
 
             if (value.TryPickArray(out var array))
             {
                 elements = new Elements(array!);
+                error = default;
                 return true;
             }
 
-            if (value.IsLambda)
-            {
-                elements = default;
-                error = XLError.IncompatibleValue;
+            if (!takesSingle || value.IsMissing || value.IsLambda || value.TryPickError(out error))
                 return false;
-            }
 
             elements = new Elements(value);
             return true;
