@@ -70,5 +70,12 @@ internal enum FunctionFlags
     /// <see cref="ArrayOfReferences"/> there lifts the function, which runs once for each reference:
     /// <c>SUMIF</c>, <c>SUBTOTAL</c>. <c>SUM</c> reads the values of the array instead.
     /// </summary>
-    TakesReferences = 128
+    TakesReferences = 128,
+
+    /// <summary>
+    /// The function gives one of its arguments as it is, so a missing one stays missing
+    /// (<see cref="AnyValue.Missing"/>): <c>IF</c>, <c>CHOOSE</c>, <c>IFERROR</c> and <c>IFNA</c>.
+    /// The result of any other function is a blank value, as Excel gives <c>IFS</c> and <c>SWITCH</c>.
+    /// </summary>
+    ReturnsMissing = 256
 }
