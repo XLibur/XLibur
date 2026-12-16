@@ -2120,3 +2120,24 @@ LET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(LET(x,INDIRECT({"A1";"B2"}),IF
 LET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(LET(x,INDIRECT({"A1";"B2"}),IFERROR(x,0)))	1	number	issue 1412: a LET name bound to an array of references, read by IFERROR
 TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISERROR(TAKE(A1:B3,N(IF(1,{1;2})))+0)	TRUE	bool	issue 1412: an operator reads the range of each element TAKE lifted over an array gives as a value, #VALUE!, which ISERROR reads
 TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISERROR(TAKE(A1:B3,N(IF(1,{1;2})))+0)}	TRUE	bool	issue 1412: an operator reads the range of each element TAKE lifted over an array gives as a value, #VALUE!, which ISERROR reads
+IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNA(IF({1;1},A3:A4))	FALSE	bool	issue 1417: Excel writes =ISNA(@IF(@{1;1},A3:A4)), which intersects A3:A4 with K1
+IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=IF({1;1},A3:A4)	#VALUE!	error	issue 1417: =@IF(@{1;1},A3:A4) intersects the range IF returns
+IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNUMBER(IF({1;1},A4:A5))	FALSE	bool	issue 1417: the range IF returns misses row 1, #VALUE!
+IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=IFERROR(IF({1;1},A4:A5),7)	7	number	issue 1417: the range IF returns misses row 1, #VALUE!
+IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNA(IF({0;1},A1,A3:A4))	FALSE	bool	issue 1417: the top-left condition picks the range
+IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=N(IF({1;1},A3:A4))	#VALUE!	error	issue 1417: N keeps the array of IF, with no @
+IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=SUM(IF({1;1},A3:A4))	#N/A	error	issue 1417: SUM keeps the array of IF, with no @
+CHOOSE	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISTEXT(CHOOSE({1;1},A2:A3))	FALSE	bool	issue 1417: Excel writes @ before the index of CHOOSE as before the condition of IF
+IFS	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISTEXT(IFS({1;1},A2:A3))	TRUE	bool	issue 1417: Excel writes no @ before the condition of IFS, and reads A2
+LET	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNA(LET(x,1,IF({1;1},A3:A4)))	TRUE	bool	issue 1417: Excel writes the @ before the LET, so the IF in its result keeps its array, and ISNA reads its first element, A3
+LET	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=LET(x,1,IF({1;1},A4:A5))	3	number	issue 1417: the root reduces the array of references IF gives in a LET result to its first, A4
+LET	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNA(LET(x,IF({1;1},A3:A4),x))	TRUE	bool	issue 1417: a LET value keeps the array of IF
+LET	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISERROR(LET(x,1,CHOOSE({1;1},A2:A3)))	FALSE	bool	issue 1417: a LET result keeps the array of CHOOSE
+LET	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNA(LET(x,1,x*IF({1;1},A3:A4)))	FALSE	bool	issue 1417: an operator in a LET still writes @ before IF, which intersects A3:A4 with K1
+LET	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNUMBER(LET(x,1,ABS(IF({1;1},A4:A5))))	FALSE	bool	issue 1417: an argument for one value in a LET still writes @ before IF, which intersects A4:A5 with K1
+LAMBDA	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNA(LAMBDA(y,IF({1;1},A3:A4))(1))	TRUE	bool	issue 1417: the body of a LAMBDA keeps the array of IF
+LAMBDA	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=LAMBDA(y,y)(IF({1;1},A4:A5))	3	number	issue 1417: an argument of a LAMBDA call keeps the array of IF, and the root reads its first element, A4
+LAMBDA	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNUMBER(LAMBDA(y,y)(IF({1;1},A4:A5)))	TRUE	bool	issue 1417: an argument of a LAMBDA call keeps the array of IF
+IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	{=ISNUMBER(IF({1;1},,A3:A4))}	TRUE	bool	issue 1417: a missing branch IF picks for one element is 0
+IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	{=ISBLANK(IF({1;0},,7))}	FALSE	bool	issue 1417: a missing branch IF picks for one element is 0
+CHOOSE	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	{=ISBLANK(CHOOSE({1;2},,A3:A4))}	FALSE	bool	issue 1417: a missing branch CHOOSE picks for one element is 0

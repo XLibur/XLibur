@@ -83,6 +83,9 @@ internal sealed class FunctionDefinition
     /// <summary>See <see cref="ArgumentContexts.ValueTakesReference"/>.</summary>
     internal bool ValueTakesReference { get; set; }
 
+    /// <summary>See <see cref="ArgumentContexts.PicksArgument"/>.</summary>
+    internal bool PicksArgument { get; set; }
+
     internal ParameterContext ArgumentContextOf(int paramIndex)
     {
         var contexts = ParameterContexts;

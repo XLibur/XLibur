@@ -130,6 +130,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var outerTakesReference = context.TakesReference;
         var outerTakesReferenceAsValue = context.TakesReferenceAsValue;
         var outerIsArgument = context.IsArgument;
+        var outerArgumentReducesCall = context.ArgumentReducesCall;
         var outerReducedArray = context.ReducedArray;
         context.ReducedArray = false;
         try
@@ -139,6 +140,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
             if (IsEvaluatedForEachCell(context, fn!, args, outerTakesReference))
                 context.KeepsReferencePerCell = true;
+
+            if (ReducesPickedCall(fn!, outerIsArgument, outerArgumentReducesCall, outerRanges, outerConstants))
+                PickElement(context, fn!, args);
 
             var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
             if (liftsOverArrays && context.Reduction == ArrayReduction.Intersection)
@@ -169,6 +173,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.TakesReference = outerTakesReference;
             context.TakesReferenceAsValue = outerTakesReferenceAsValue;
             context.IsArgument = outerIsArgument;
+            context.ArgumentReducesCall = outerArgumentReducesCall;
             context.ReducedArray |= outerReducedArray;
             _argsPool.Return(pool);
         }
@@ -370,6 +375,95 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     }
 
     /// <summary>
+    /// Whether the formula reduces the array of a call <see cref="PickElement"/> evaluates. A call that
+    /// can return a reference is reduced where its argument reads one value
+    /// (<see cref="CalcContext.ArgumentReducesCall"/>), or at an operator that intersects.
+    /// </summary>
+    private static bool ReducesPickedCall(FunctionDefinition function, bool isArgument, bool argumentReducesCall,
+        bool outerRanges, bool outerConstants)
+    {
+        if (!function.PicksArgument)
+            return false;
+
+        if (function.ResultContext != CallResult.Reference)
+            return IntersectsResult(function, outerRanges, outerConstants);
+
+        return isArgument ? argumentReducesCall : outerRanges;
+    }
+
+    /// <summary>See <see cref="CalcContext.ArgumentReducesCall"/>.</summary>
+    private static bool ReducesCall(FunctionDefinition function, int index, ParameterContext parameter,
+        bool intersectsRanges, bool keepsArray)
+        => intersectsRanges && !keepsArray && (function.IsParameterSingleValue(index) || parameter.TakesValue);
+
+    /// <summary>
+    /// Where the formula reduces the array of a call of <c>IF</c>, <c>CHOOSE</c>, <c>IFS</c> or
+    /// <c>SWITCH</c> lifted over its condition (<see cref="FunctionDefinition.PicksArgument"/>), the call
+    /// is evaluated for the element it is reduced to, which picks the whole branch. A normal formula
+    /// takes the top-left condition of <c>IF</c> and <c>CHOOSE</c>, and Excel writes
+    /// <c>=@IF(@{1;1},A3:A4)</c>, which intersects A3:A4 and is <c>#VALUE!</c> in K1. An array formula
+    /// evaluated for one cell takes the condition at the position of the cell, and the element of the
+    /// branch there, which is <c>#VALUE!</c> where the branch does not reach it: over K1:K3,
+    /// <c>{=IF({1;1;1},{1;2})+ISNA(A3:A4)*0}</c> is 1, 2 and <c>#VALUE!</c>, where a cell past the
+    /// condition, as in <c>{=IF({1;1},ISNA(A3:A4))}</c>, reads <c>#N/A</c>.
+    /// </summary>
+    private void PickElement(CalcContext context, FunctionDefinition function, Span<AnyValue> args)
+    {
+        var picksElement = context.Reduction == ArrayReduction.Element && !context.IsEvaluatedWhole;
+        if (!picksElement && (context.Reduction != ArrayReduction.Intersection || function.ResultContext != CallResult.Reference))
+            return;
+
+        if (!LiftsOverCondition(function, args))
+            return;
+
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (ArgumentContextOf(function, i, args.Length).TakesValue)
+                args[i] = ConditionElement(context, args[i], picksElement);
+            else if (picksElement)
+                args[i] = context.IntersectionOf(args[i], BranchOutside(function, i, args.Length));
+        }
+    }
+
+    /// <summary>
+    /// What a branch <see cref="PickElement"/> takes reads past its end: <c>#VALUE!</c>, but the default
+    /// of <c>SWITCH</c> reads <c>#N/A</c>, as a condition does. Over K1:K3,
+    /// <c>{=ISNA(SWITCH({1;1;1},1,A3:A4))}</c> is TRUE, FALSE and FALSE, and
+    /// <c>{=ISNA(SWITCH({1;1;1},2,9,A3:A4))}</c> is TRUE, FALSE and TRUE.
+    /// </summary>
+    private XLError BranchOutside(FunctionDefinition function, int index, int count)
+        => IsSwitchDefault(function, index, count) ? XLError.NoValueAvailable : XLError.IncompatibleValue;
+
+    private bool LiftsOverCondition(FunctionDefinition function, Span<AnyValue> args)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (ArgumentContextOf(function, i, args.Length).TakesValue && (args[i].IsArray || IsRangeOfManyCells(args[i])))
+                return true;
+        }
+
+        return false;
+    }
+
+    private static bool IsRangeOfManyCells(in AnyValue value)
+        => value.TryPickReference(out var reference, out _) && (reference!.AreaCount > 1 || reference[0].NumberOfCells > 1);
+
+    /// <summary>
+    /// The condition of a call <see cref="PickElement"/> evaluates: the element at the position of the
+    /// cell, which past the end of the condition is <c>#N/A</c>, or in a normal formula the top-left one.
+    /// </summary>
+    private static AnyValue ConditionElement(CalcContext context, AnyValue value, bool atPosition)
+    {
+        var (row, column) = atPosition ? context.ElementPosition : (0, 0);
+        if (value.TryPickArray(out var array))
+            return ArrayOfReferences.GetBroadcastElement(array!, row, column);
+
+        return atPosition && value.TryPickReference(out var reference, out _) && reference!.AreaCount == 1
+            ? context.ElementOf(reference[0])
+            : value;
+    }
+
+    /// <summary>
     /// Whether a call has an array formula over several cells evaluated for each cell. Excel keeps no
     /// array of references where a reference is taken, so a call that keeps a reference for each cell,
     /// lifted over an array in such a place, has it (#1222). So does an IS function lifted over an
@@ -478,13 +572,20 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var outerReferenceConstants = context.IntersectReferenceConstants;
         var outerTakesReference = context.TakesReference;
         var outerTakesReferenceAsValue = context.TakesReferenceAsValue;
+        var outerIsArgument = context.IsArgument;
+        var outerArgumentReducesCall = context.ArgumentReducesCall;
         context.IntersectOperands = context.Reduction == ArrayReduction.Intersection;
         context.IntersectConstants = false;
         context.IntersectReferenceConstants = context.Reduction != ArrayReduction.None;
 
-        // A name keeps the reference it is bound to.
+        // A name keeps the reference it is bound to, and so does the result: over K1:K3,
+        // {=SUMPRODUCT(LET(x,1,INDIRECT({"A1";"B2"})))} is 1, 20 and #N/A, evaluated for each cell.
+        // Each keeps the array of IF too, as Excel writes the @ before the LET: =ISNA(LET(x,1,IF({1;1},A3:A4)))
+        // reads A3, and is TRUE.
         context.TakesReference = true;
         context.TakesReferenceAsValue = false;
+        context.IsArgument = true;
+        context.ArgumentReducesCall = false;
         try
         {
             for (var i = 0; i < parameters.Count - 1; i += 2)
@@ -498,9 +599,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 context.LetScope = new LetScope<AnyValue>(((NameNode)parameters[i]).Name, value, context.LetScope);
             }
 
-            context.TakesReference = outerTakesReference;
             context.TakesReferenceAsValue = outerTakesReferenceAsValue;
             var result = parameters[^1].Accept(context, this);
+            context.TakesReference = outerTakesReference;
+            context.IsArgument = outerIsArgument;
             return outerConstants ? ReducedElement(context, result, givesCells: false) : result;
         }
         finally
@@ -511,6 +613,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.IntersectReferenceConstants = outerReferenceConstants;
             context.TakesReference = outerTakesReference;
             context.TakesReferenceAsValue = outerTakesReferenceAsValue;
+            context.IsArgument = outerIsArgument;
+            context.ArgumentReducesCall = outerArgumentReducesCall;
         }
     }
 
@@ -600,6 +704,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.TakesReference = TakesReference(function, i, parameter);
             context.TakesReferenceAsValue = function.ValueTakesReference;
             context.IsArgument = true;
+            context.ArgumentReducesCall = ReducesCall(function, i, parameter, intersectsRanges, keepsArray);
             context.IntersectReferenceConstants = !LiftsOverReferences(context, function, i, parameter, reducesConstants) &&
                                                   IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
             var reducesReferences = ReducesReferencesFirst(context, function, i, parameter, reducesConstants, intersectsResult);
@@ -749,10 +854,11 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     private ParameterContext ArgumentContextOf(FunctionDefinition function, int index, int count)
     {
         var parameter = function.ArgumentContextOf(index);
-        return ReferenceEquals(function, Switch) && count % 2 == 0 && index == count - 1
-            ? parameter with { TakesValue = false }
-            : parameter;
+        return IsSwitchDefault(function, index, count) ? parameter with { TakesValue = false } : parameter;
     }
+
+    private bool IsSwitchDefault(FunctionDefinition function, int index, int count)
+        => ReferenceEquals(function, Switch) && count % 2 == 0 && index == count - 1;
 
     /// <summary>
     /// A call that is lifted over its arrays is not lifted over a range where Excel intersects it:
@@ -933,13 +1039,21 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
         // As in a LET, Excel writes the @ before the call and not before a constant in it, and an
         // operator in an argument always intersects: =SUMPRODUCT(LAMBDA(x,x)(A1:A3+1)) has @A1:A3.
-        // The constant of INDIRECT is reduced as in a LET (#1415).
+        // The constant of INDIRECT is reduced as in a LET (#1415), and an argument, bound to a name,
+        // keeps a reference as the value of a LET name does. An argument and the body keep the array of
+        // IF, as a LET does: =ISNA(LAMBDA(y,IF({1;1},A3:A4))(1)) reads A3, and is TRUE.
         var outerRanges = context.IntersectOperands;
         var outerConstants = context.IntersectConstants;
         var outerReferenceConstants = context.IntersectReferenceConstants;
+        var outerTakesReference = context.TakesReference;
+        var outerIsArgument = context.IsArgument;
+        var outerArgumentReducesCall = context.ArgumentReducesCall;
         context.IntersectOperands = context.Reduction == ArrayReduction.Intersection;
         context.IntersectConstants = false;
         context.IntersectReferenceConstants = context.Reduction != ArrayReduction.None;
+        context.TakesReference = true;
+        context.IsArgument = true;
+        context.ArgumentReducesCall = false;
         try
         {
             var values = new AnyValue?[arguments.Count];
@@ -948,6 +1062,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 values[i] = arguments[i].Accept(context, this);
             }
 
+            context.TakesReference = outerTakesReference;
             var result = Invoke(context, lambda, values);
             return outerConstants ? Element(context, result) : result;
         }
@@ -956,6 +1071,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.IntersectOperands = outerRanges;
             context.IntersectConstants = outerConstants;
             context.IntersectReferenceConstants = outerReferenceConstants;
+            context.TakesReference = outerTakesReference;
+            context.IsArgument = outerIsArgument;
+            context.ArgumentReducesCall = outerArgumentReducesCall;
         }
     }
 

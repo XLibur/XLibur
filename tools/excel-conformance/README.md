@@ -173,7 +173,16 @@ Some rules hold in every array formula (#1405, #1406):
 - Inside a `LET`, in its values and its result, and in the arguments of a `LAMBDA` call, the constant of
   `INDIRECT` or `OFFSET` is reduced wherever the formula reduces one, as Excel writes
   `=SUMPRODUCT(LET(x,INDIRECT(@{"A1";"B2"}),IFERROR(@x,0)))`: `{=SUMPRODUCT(LET(x,INDIRECT({"A1";"B2"}),IFERROR(x,0)))}`
-  is 1, and over `K1:K2` it is 1 and 20 (#1415).
+  is 1, and over `K1:K2` it is 1 and 20 (#1415). The result of a `LET` and an argument of a `LAMBDA` call
+  take a reference as a `LET` value does, so the call is evaluated for each cell:
+  `{=SUMPRODUCT(LET(x,1,INDIRECT({"A1";"B2"})))}` over `K1:K3` is 1, 20 and `#N/A` (#1417).
+- Where the formula reduces the array of `IF`, `CHOOSE`, `IFS` or `SWITCH` lifted over its condition, the
+  evaluation for one cell takes the condition at the position of the cell and the element of the picked
+  branch there, which is `#VALUE!` where the branch does not reach it: over `K1:K3`, `{=IF({1;1;1},ISNA(A3:A4))}`
+  is TRUE, FALSE and `#VALUE!`. Where it is not reduced, as in `SUM`, `N` or `ROWS`, the call is lifted as
+  before (#1417). The default of `SWITCH` is `#N/A` past its end, as a condition is:
+  `{=ISNA(SWITCH({1;1;1},2,9,A3:A4))}` is TRUE, FALSE and TRUE. A missing branch is 0:
+  `{=ISNUMBER(IF({1;1},,A3:A4))}` is TRUE.
 - `TAKE` and `DROP` lifted over an array where they are given a reference give the range of each element,
   as `OFFSET` and `INDIRECT` do: `INDEX(TAKE(A1:B3,N(IF(1,{1;2}))),2,1)` is A1:B2, whose `ROWS` is 2 and
   whose `TYPE` is 64 in an array formula (#1409). Where the formula reduces that array, the range is
@@ -192,6 +201,11 @@ Some rules hold in normal and array formulas alike (#1412):
   one value: `=IFERROR(SORT(INDIRECT({"B2";"A1"})),5)` and `=SUM(IFERROR(SORT(INDIRECT({"B2";"A1"})),5))`
   are 1, as Excel writes `@` before `IFERROR`. Where the argument takes an array, the call is lifted and reads
   each reference as a value: `=SUMPRODUCT(IFERROR(SORT(INDIRECT({"B2";"A1"})),5))` is 10.
+- A normal formula reduces the condition of `IF` and `CHOOSE` to its top-left element where an argument reads
+  one value, and intersects the branch: Excel writes `=ISNA(@IF(@{1;1},A3:A4))`, which is FALSE in `K1`, and
+  `=N(IF({1;1},A3:A4))` with no `@` (#1417). A `LET` value or result, an argument of a `LAMBDA` call and its
+  body keep the array of `IF`, as Excel writes the `@` before the `LET`: `=ISNA(LET(x,1,IF({1;1},A3:A4)))`
+  reads A3, and is TRUE. An operator or an argument for one value inside them still reduces it.
 - An IS function evaluated for each cell reads the reference at the position of the cell:
   `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` over `K1:K3` is FALSE, FALSE and TRUE. `ABS`, `LEN`, `N` and the
   other functions over the same array are evaluated whole.
@@ -231,3 +245,5 @@ answer changed, or when Excel's stored answer no longer matches the row.
 - The recorder turns off multithreaded calculation in its Excel instance. With it on, `=WEEKNUM(43831,255)` gives 1
   right after `=WEEKNUM(43831,2.5)` instead of `#NUM!`, in any cell or workbook of the instance, and only on some
   runs. With it off, a re-record of the whole corpus in file order and in reverse order gives the same answers.
+  With it off, `{=IFERROR(LEN(A2:A3),5)+SUM(ROW())}` over `K1:K3` is 7, 8 and `#N/A`; with it on, Excel's
+  default, it is 7, 11 and `#N/A`, as XLibur gives. That row is in `known-diffs.tsv` (#1417).

@@ -311,6 +311,13 @@ internal sealed class CalcContext : IStructuredReferenceScope
     internal bool IsArgument { get; set; }
 
     /// <summary>
+    /// Whether the argument being evaluated reduces the array a call that can return a reference gives
+    /// to one element, as its parameter reads one value: Excel writes <c>=ISNA(@IF(@{1;1},A3:A4))</c>,
+    /// and <c>=N(IF({1;1},A3:A4))</c> with no <c>@</c>. <see cref="CalculationVisitor"/> owns it.
+    /// </summary>
+    internal bool ArgumentReducesCall { get; set; }
+
+    /// <summary>
     /// Whether an array, or a range of more than one cell, was reduced to one element since this was
     /// last set to false. <see cref="CalculationVisitor"/> reads it around the arguments of a call.
     /// An array of one element counts: <c>{=SUM(INDEX(A1:A3,{2}),VLOOKUP({2;3},A1:B3,2,0))}</c> over
@@ -346,7 +353,9 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// The cell of an area at <see cref="ElementPosition"/>, as <see cref="ElementOf(Array)"/> gives
     /// the element of an array.
     /// </summary>
-    internal AnyValue ElementOf(XLRangeAddress area)
+    internal AnyValue ElementOf(XLRangeAddress area) => ElementOf(area, XLError.NoValueAvailable);
+
+    private AnyValue ElementOf(XLRangeAddress area, XLError outside)
     {
         var first = area.FirstAddress;
         var height = area.LastAddress.RowNumber - first.RowNumber + 1;
@@ -354,10 +363,36 @@ internal sealed class CalcContext : IStructuredReferenceScope
         var row = height == 1 ? 0 : ElementPosition.Row;
         var column = width == 1 ? 0 : ElementPosition.Column;
         if (row >= height || column >= width)
-            return XLError.NoValueAvailable;
+            return outside;
 
         var cell = new Point(first.RowNumber + row, first.ColumnNumber + column);
         return new Reference(XLRangeAddress.FromSheetRange(area.Sheet, new Area(cell, cell)));
+    }
+
+    /// <summary>
+    /// The element at <see cref="ElementPosition"/> of a range or an array, as the evaluation for one cell
+    /// of an array formula intersects it: one that does not reach the position is <paramref name="outside"/>.
+    /// A reference of many areas is <c>#VALUE!</c>. A missing value is 0, as Excel reads a missing branch
+    /// there: <c>{=ISNUMBER(IF({1;1},,A3:A4))}</c> is TRUE. Any other value is itself.
+    /// </summary>
+    internal AnyValue IntersectionOf(AnyValue value, XLError outside)
+    {
+        if (value.IsMissing)
+            return 0;
+
+        if (value.TryPickArray(out var array))
+        {
+            var row = array!.Height == 1 ? 0 : ElementPosition.Row;
+            var column = array.Width == 1 ? 0 : ElementPosition.Column;
+            return row < array.Height && column < array.Width
+                ? ArrayOfReferences.GetBroadcastElement(array, row, column)
+                : outside;
+        }
+
+        if (!value.TryPickReference(out var reference, out _))
+            return value;
+
+        return reference!.AreaCount == 1 ? ElementOf(reference[0], outside) : XLError.IncompatibleValue;
     }
 
     /// <summary>
