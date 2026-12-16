@@ -163,12 +163,12 @@ internal static class Regression
     /// values are numbers, which is how Excel skips a row with a gap in it rather than pairing
     /// values that do not belong together.
     /// </summary>
-    private static bool TryGetPairedSums(CalcContext ctx, in AnyValue xArg, in AnyValue yArg, out PairedSums sums, out XLError error)
+    private static bool TryGetPairedSums(CalcContext ctx, in AnyValue xArg, in AnyValue yArg, out PairedSums sums, out XLError error, bool yWrittenFirst = false)
     {
         sums = default;
         error = default;
 
-        if (!TryGetPairs(ctx, xArg, yArg, out var xs, out var ys, out error))
+        if (!TryGetPairs(ctx, xArg, yArg, out var xs, out var ys, out error, yWrittenFirst))
             return false;
 
         var count = xs.Count;
@@ -213,10 +213,14 @@ internal static class Regression
             return false;
         }
 
-        return TryGetPairedSums(ctx, xArg, yArg, out sums, out error);
+        return TryGetPairedSums(ctx, xArg, yArg, out sums, out error, yWrittenFirst: true);
     }
 
-    private static bool TryGetPairs(CalcContext ctx, in AnyValue xArg, in AnyValue yArg, out List<double> xs, out List<double> ys, out XLError error)
+    /// <summary>
+    /// Measured in Excel 16 (#1342), a missing element of the array written first is <c>#NUM!</c>,
+    /// and one of the array written second is skipped with its pair, as any other non-number is.
+    /// </summary>
+    private static bool TryGetPairs(CalcContext ctx, in AnyValue xArg, in AnyValue yArg, out List<double> xs, out List<double> ys, out XLError error, bool yWrittenFirst = false)
     {
         xs = [];
         ys = [];
@@ -235,7 +239,7 @@ internal static class Regression
 
         for (var i = 0; i < xValues.Count; i++)
         {
-            if (xValues[i].TryPickError(out error) || yValues[i].TryPickError(out error))
+            if (TryPickElementError(xValues[i], !yWrittenFirst, out error) || TryPickElementError(yValues[i], yWrittenFirst, out error))
                 return false;
 
             if (xValues[i].TryPickNumber(out var x) && yValues[i].TryPickNumber(out var y))
@@ -246,6 +250,17 @@ internal static class Regression
         }
 
         return true;
+    }
+
+    private static bool TryPickElementError(in ScalarValue value, bool missingIsError, out XLError error)
+    {
+        if (missingIsError && value.IsMissing)
+        {
+            error = XLError.NumberInvalid;
+            return true;
+        }
+
+        return value.TryPickError(out error);
     }
 
     /// <summary>
@@ -483,6 +498,9 @@ internal static class Regression
         var data = new List<double>();
         foreach (var value in ctx.GetAllValues(args[0]))
         {
+            if (value.IsMissing)
+                return XLError.NoValueAvailable;
+
             if (value.TryPickError(out var dataError))
                 return dataError;
 
@@ -495,9 +513,14 @@ internal static class Regression
         if (args[1].TryPickScalar(out var binScalar, out _) && binScalar.TryPickError(out var binError))
             return binError;
 
+        // Measured in Excel 16 (#1342), the bins end at a missing element: FREQUENCY(x,{2,missing,6})
+        // has the one bin 2.
         var bins = new List<double>();
         foreach (var value in ctx.GetAllValues(args[1]))
         {
+            if (value.IsMissing)
+                break;
+
             if (value.TryPickNumber(out var bin))
                 bins.Add(bin);
         }
