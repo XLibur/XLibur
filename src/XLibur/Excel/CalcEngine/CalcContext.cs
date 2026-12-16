@@ -371,15 +371,14 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
     /// <summary>
     /// The element at <see cref="ElementPosition"/> of a range or an array, as the evaluation for one cell
-    /// of an array formula intersects it: one that does not reach the position is <c>#VALUE!</c>, where
-    /// <see cref="ElementOf(Array)"/> gives <c>#N/A</c>. A reference of many areas is <c>#VALUE!</c> too.
-    /// A missing value is blank, as an element of an array is: <c>{=EDATE(IF({TRUE,FALSE},,1),1)}</c> is 31.
-    /// Any other value is itself.
+    /// of an array formula intersects it: one that does not reach the position is <paramref name="outside"/>.
+    /// A reference of many areas is <c>#VALUE!</c>. A missing value is 0, as Excel reads a missing branch
+    /// there: <c>{=ISNUMBER(IF({1;1},,A3:A4))}</c> is TRUE. Any other value is itself.
     /// </summary>
-    internal AnyValue IntersectionOf(AnyValue value)
+    internal AnyValue IntersectionOf(AnyValue value, XLError outside)
     {
         if (value.IsMissing)
-            return AnyValue.Blank;
+            return 0;
 
         if (value.TryPickArray(out var array))
         {
@@ -387,13 +386,13 @@ internal sealed class CalcContext : IStructuredReferenceScope
             var column = array.Width == 1 ? 0 : ElementPosition.Column;
             return row < array.Height && column < array.Width
                 ? ArrayOfReferences.GetBroadcastElement(array, row, column)
-                : XLError.IncompatibleValue;
+                : outside;
         }
 
         if (!value.TryPickReference(out var reference, out _))
             return value;
 
-        return reference!.AreaCount == 1 ? ElementOf(reference[0], XLError.IncompatibleValue) : XLError.IncompatibleValue;
+        return reference!.AreaCount == 1 ? ElementOf(reference[0], outside) : XLError.IncompatibleValue;
     }
 
     /// <summary>
