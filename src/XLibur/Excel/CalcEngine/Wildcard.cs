@@ -65,6 +65,18 @@ internal readonly struct Wildcard
     }
 
     /// <summary>
+    /// Match the pattern against the whole input as a criterion (COUNTIF and its family) or a custom
+    /// autofilter value does. A pattern with no <c>*</c> or <c>?</c> is plain text, so its <c>~</c> is a tilde.
+    /// </summary>
+    public bool MatchesCriteria(ReadOnlySpan<char> input)
+    {
+        if (_pattern.AsSpan().IndexOfAny('*', '?') >= 0)
+            return Matches(input);
+
+        return _pattern.Length <= 255 && input.Equals(_pattern, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>
     /// Does the start of an input match the pattern?
     /// When <paramref name="stopAtPatternEnd"/> is set, the match succeeds as soon as the whole pattern
     /// is matched, even when input remains. Otherwise a <c>*</c> backtracks to make the pattern match up
