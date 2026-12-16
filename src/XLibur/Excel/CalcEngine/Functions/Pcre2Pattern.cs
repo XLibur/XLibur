@@ -263,7 +263,10 @@ internal static class Pcre2Pattern
             if (j >= pattern.Length || pattern[j] != '}' || (min.Length == 0 && max.Length == 0))
                 return -1;
 
-            braces = !comma ? $"{{{min}}}" : $"{{{(min.Length == 0 ? "0" : min)},{max}}}";
+            if (comma && min.Length == 0)
+                min = "0";
+
+            braces = comma ? $"{{{min},{max}}}" : $"{{{min}}}";
             return j + 1;
         }
 
@@ -440,9 +443,13 @@ internal static class Pcre2Pattern
             return value;
         }
 
-        private static int? DigitValue(char d, int radix) => radix == 8
-            ? d is >= '0' and <= '7' ? d - '0' : null
-            : char.IsAsciiHexDigit(d) ? int.Parse(d.ToString(), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture) : null;
+        private static int? DigitValue(char d, int radix)
+        {
+            if (radix == 8)
+                return d is >= '0' and <= '7' ? d - '0' : null;
+
+            return char.IsAsciiHexDigit(d) ? int.Parse(d.ToString(), NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture) : null;
+        }
 
         /// <summary><c>\Q..\E</c>: the text up to <c>\E</c>, or to the end, is literal. A quantifier after it repeats its last character.</summary>
         private void Quote()
@@ -556,9 +563,9 @@ internal static class Pcre2Pattern
             if (caret)
                 j++;
 
-            for (; j < pattern.Length && pattern[j] is not (')' or ':'); j++)
+            while (j < pattern.Length && pattern[j] is not (')' or ':'))
             {
-                var f = pattern[j];
+                var f = pattern[j++];
                 if (f == '-' && !turningOff && !caret)
                 {
                     turningOff = true;
@@ -568,7 +575,7 @@ internal static class Pcre2Pattern
                 if (!dotNetFlags.Contains(f))
                     return false;
 
-                var extendedMore = f == 'x' && j + 1 < pattern.Length && pattern[j + 1] == 'x';
+                var extendedMore = f == 'x' && j < pattern.Length && pattern[j] == 'x';
                 if (extendedMore)
                     j++;
 
@@ -737,40 +744,42 @@ internal static class Pcre2Pattern
                 if (Peek(1) is not { } e)
                     throw Invalid("a pattern ends with \\");
 
-                switch (e)
-                {
-                    case 'Q':
-                        _i += 2;
-                        quoted = true;
-                        continue;
-                    case 'E':
-                        _i += 2;
-                        continue;
-                    case 'h' or 'H' or 'v' or 'V':
-                        _i += 2;
-                        return new ClassItem(0, Ranges(char.ToLowerInvariant(e).ToString(), char.IsUpper(e)), NoFold: false);
-                    case 'x' or 'o' or 'c':
-                    case 'N' when Peek(2) == '{':
-                        return new ClassItem(ReadCodePoint(), null, false);
-                    case 'd' or 'D' or 'w' or 'W' or 's' or 'S' or 'p' or 'P':
-                        var start = _i;
-                        _i += 2;
-                        SkipEscapeOperand(e);
-                        return new ClassItem(0, pattern[start.._i], NoFold: false);
-                    case >= '0' and <= '7':
-                        _i++;
-                        var octal = 0;
-                        for (var n = 0; n < 3 && Peek() is { } d and >= '0' and <= '7'; n++, _i++)
-                            octal = octal * 8 + (d - '0');
+                if (e is not ('Q' or 'E'))
+                    return ReadClassEscape(e);
 
-                        return new ClassItem(octal, null, false);
-                    default:
-                        if (char.IsAsciiLetterOrDigit(e) && ClassEscapes.IndexOf(e) < 0)
-                            throw Invalid($"\\{e} in a character class");
+                _i += 2;
+                quoted = e == 'Q';
+            }
+        }
 
-                        _i += 2;
-                        return new ClassItem(ClassEscapeValue(e), null, false);
-                }
+        private ClassItem ReadClassEscape(char e)
+        {
+            switch (e)
+            {
+                case 'h' or 'H' or 'v' or 'V':
+                    _i += 2;
+                    return new ClassItem(0, Ranges(char.ToLowerInvariant(e).ToString(), char.IsUpper(e)), NoFold: false);
+                case 'x' or 'o' or 'c':
+                case 'N' when Peek(2) == '{':
+                    return new ClassItem(ReadCodePoint(), null, false);
+                case 'd' or 'D' or 'w' or 'W' or 's' or 'S' or 'p' or 'P':
+                    var start = _i;
+                    _i += 2;
+                    SkipEscapeOperand(e);
+                    return new ClassItem(0, pattern[start.._i], NoFold: false);
+                case >= '0' and <= '7':
+                    _i++;
+                    var octal = 0;
+                    for (var n = 0; n < 3 && Peek() is { } d and >= '0' and <= '7'; n++, _i++)
+                        octal = octal * 8 + (d - '0');
+
+                    return new ClassItem(octal, null, false);
+                default:
+                    if (char.IsAsciiLetterOrDigit(e) && ClassEscapes.IndexOf(e) < 0)
+                        throw Invalid($"\\{e} in a character class");
+
+                    _i += 2;
+                    return new ClassItem(ClassEscapeValue(e), null, false);
             }
         }
 
@@ -807,7 +816,8 @@ internal static class Pcre2Pattern
                 return false;
 
             var terminator = pattern[at + 1];
-            for (var j = at + 2; j + 1 < pattern.Length; j++)
+            var j = at + 2;
+            while (j + 1 < pattern.Length)
             {
                 var c = pattern[j];
                 if (c == '\\' && pattern[j + 1] is ']' or '\\')
@@ -819,6 +829,8 @@ internal static class Pcre2Pattern
                     end = j;
                     return true;
                 }
+
+                j++;
             }
 
             return false;
