@@ -137,14 +137,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants, outerReferenceConstants) is { } pickedFunction)
                 return pickedFunction;
 
-            // Excel keeps no array of references where a reference is taken. An array formula over
-            // several cells with such a call is evaluated for each cell instead (#1222).
-            if (context.ReducedArray && outerTakesReference && fn!.KeepsReferencePerCell && fn.HasManyToLiftOver(args, rangesToo: true))
-                context.KeepsReferencePerCell = true;
-
-            // So is one with an IS function lifted over an array or a range, which reads a cell
-            // outside it as #N/A: K1:K3{=ISNA(A3:A4)} is TRUE, FALSE and TRUE (#1414).
-            if (context.IsEvaluatedWhole && fn!.ValueTakesReference && fn.HasManyToLiftOver(args, rangesToo: true))
+            if (IsEvaluatedForEachCell(context, fn!, args, outerTakesReference))
                 context.KeepsReferencePerCell = true;
 
             var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
@@ -377,6 +370,21 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     }
 
     /// <summary>
+    /// Whether a call has an array formula over several cells evaluated for each cell. Excel keeps no
+    /// array of references where a reference is taken, so a call that keeps a reference for each cell,
+    /// lifted over an array in such a place, has it (#1222). So does an IS function lifted over an
+    /// array or a range, which reads a cell outside it as <c>#N/A</c>: <c>{=ISNA(A3:A4)}</c> over
+    /// K1:K3 is TRUE, FALSE and TRUE (#1414).
+    /// </summary>
+    private static bool IsEvaluatedForEachCell(CalcContext context, FunctionDefinition function, Span<AnyValue> args,
+        bool outerTakesReference)
+    {
+        var keepsReference = context.ReducedArray && outerTakesReference && function.KeepsReferencePerCell;
+        var readsCellsAsValues = context.IsEvaluatedWhole && function.ValueTakesReference;
+        return (keepsReference || readsCellsAsValues) && function.HasManyToLiftOver(args, rangesToo: true);
+    }
+
+    /// <summary>
     /// The element a call with <see cref="CallResult.Constant"/>, or a <c>LET</c>, reduces its array to,
     /// which is <c>#VALUE!</c> where a reference is read as a value (<see cref="ReadsElementAsValue"/>):
     /// <c>{=LET(x,SORT(INDIRECT({"B2";"A1"})),x)}</c> is <c>#VALUE!</c>, as <c>SORT</c> is there (#1412).
@@ -461,9 +469,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         // Excel writes no @ before an array constant in a LET, and writes one before the LET where
         // it would before the constant: =SUMPRODUCT(INDEX(A1:B3,LET(x,{2,3},x),1)) has @LET(. An
         // operator in a LET always intersects: =SUMPRODUCT(LET(x,{1,2,3},x*2)) has @x*2, and is 2.
-        // The constant of INDIRECT is reduced in a LET wherever the formula reduces one:
-        // =SUMPRODUCT(LET(x,INDIRECT({"A1";"B2"}),IFERROR(x,0))) has INDIRECT(@{"A1";"B2"}), and
-        // the array formula is 1 too (#1415).
+        // The constant of INDIRECT is reduced in a LET wherever the formula reduces one, so Excel
+        // writes INDIRECT(@{"A1";"B2"}) in a LET under SUMPRODUCT, and the array formula that
+        // reads it with IFERROR is 1 (#1415).
         var outer = context.LetScope;
         var outerRanges = context.IntersectOperands;
         var outerConstants = context.IntersectConstants;
