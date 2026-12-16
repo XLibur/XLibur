@@ -82,3 +82,6 @@ answer changed, or when Excel's stored answer no longer matches the row.
 - Excel refuses a formula holding a literal above about 9.99E307 (`1E308`), so cases use `9E307`.
 - Keep locale-dependent text out of cases (`VALUE("1/2/2020")`). The corpus is en-US.
 - Volatile and environment functions (`TODAY`, `NOW`, `RAND`, `INFO`, `CELL("filename")`) are not for this corpus.
+- The recorder turns off multithreaded calculation in its Excel instance. With it on, `=WEEKNUM(43831,255)` gives 1
+  right after `=WEEKNUM(43831,2.5)` instead of `#NUM!`, in any cell or workbook of the instance, and only on some
+  runs. With it off, a re-record of the whole corpus in file order and in reverse order gives the same answers.
