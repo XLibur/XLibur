@@ -285,12 +285,12 @@ public class ExcelConformanceFixesTests
     }
 
     [Test]
-    [Arguments("XIRR({-1E-12,2E-12},{0,365})")]
-    [Arguments("XIRR({-1E-12,2E-12},{0,365},1E15)")] // Newton fails from this guess, so bisection solves it.
-    public async Task Xirr_of_tiny_cash_flows_is_solved(string formula)
+    [Arguments("XIRR({-1E-12,2E-12},{0,365})", 0.9999999880790711)]
+    [Arguments("XIRR({-1E-12,2E-12},{0,365},1E15)", 0.999999990392604)]
+    public async Task Xirr_of_tiny_cash_flows_is_solved(string formula, double excel)
     {
         using var wb = new XLWorkbook();
-        await Assert.That((double)wb.AddWorksheet().Evaluate(formula)).IsEqualTo(1d).Within(1e-9);
+        await Assert.That((double)wb.AddWorksheet().Evaluate(formula)).IsEqualTo(excel).Within(1e-12);
     }
 
     private static IXLWorksheet CashFlows(out XLWorkbook wb, params double[] flows)

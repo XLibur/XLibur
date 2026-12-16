@@ -230,14 +230,15 @@ public class FinancialCashFlowTests
             ws.Cell("C1").FormulaA1 = "XIRR(A1:A5, B1:B5)";
             ws.Cell("C2").FormulaA1 = "XNPV(C1, A1:A5, B1:B5)";
 
-            await Assert.That((double)ws.Cell("C2").Value).IsEqualTo(0d).Within(1e-6);
+            // Excel stops its search within 1E-8 of the rate, which leaves XNPV at about -1E-5.
+            await Assert.That((double)ws.Cell("C2").Value).IsEqualTo(-1.0030772727986914E-05).Within(1e-9);
         }
     }
 
     [Test]
     public async Task XIrr_ConvergesFromAPoorGuess()
     {
-        // A guess far from the answer must still land on it — Newton falls back to bisection.
+        // A guess far above the answer must still land on it.
         var ws = NewSheet(out var wb);
         using (wb)
         {
