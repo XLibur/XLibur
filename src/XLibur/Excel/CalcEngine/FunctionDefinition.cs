@@ -135,7 +135,7 @@ internal sealed class FunctionDefinition
 
     /// <summary>
     /// Normalize arguments. Single params are broadcast to the total array size,
-    /// multi params are converted from scalars to 1x1 arrays and references are kept.
+    /// multi params are converted from scalars other than an error to 1x1 arrays and references are kept.
     /// </summary>
     private void NormalizeArguments(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
     {
@@ -155,13 +155,13 @@ internal sealed class FunctionDefinition
                     ? new ScalarArray(single, totalColumns, totalRows)
                     : multi!.Broadcast(totalRows, totalColumns);
             }
-            else
+            else if (argIsSingle && !single.IsError)
             {
                 // 18.17.2.4 When a function expects a multi-valued argument but a single-valued
                 // expression is passed, that single-valued argument is treated as a 1x1 array.
-                arg = argIsSingle
-                    ? new ScalarArray(single, 1, 1)
-                    : multi!;
+                // Excel passes an error on as it is, as in a legacy formula: {=INDEX(NA(),2)}
+                // and {=ROWS(NA())} are #N/A, while {=INDEX({#N/A},2)} is #REF!.
+                arg = new ScalarArray(single, 1, 1);
             }
         }
     }

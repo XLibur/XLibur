@@ -26,6 +26,7 @@ public interface IXLPivotValueStyleFormat : IXLPivotStyleFormat
     /// </remarks>
     /// <param name="field">Only cells in a pivot table under this field will be styled.</param>
     /// <param name="predicate">A predicate to determine which index of the field should be styled.</param>
+    /// <exception cref="ArgumentException">The <paramref name="predicate"/> matches no value of the field.</exception>
     IXLPivotValueStyleFormat AndWith(IXLPivotField field, Predicate<XLCellValue> predicate);
 
     /// <summary>

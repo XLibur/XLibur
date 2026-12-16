@@ -159,6 +159,24 @@ INDEX	lookup	A1=1;A2=2;B1=3;B2=4	{=INDEX(INDEX(A1:B2,{1;2},1),2)}	#REF!	error	ar
 INDEX	lookup	A1=1;A2=2;B1=3;B2=4	{=INDEX(A1:B2,2,2)}	4	number	array formula, INDEX of one cell
 INDIRECT	lookup	A1=1;A2=2	{=SUM(INDIRECT("A1:A2"))}	3	number	issue 1197: array formula, INDIRECT returns the whole range to SUM
 INDIRECT	lookup	A1=1;A2=2	{=ROWS(INDIRECT("A1:A2"))}	2	number	issue 1197: array formula, INDIRECT returns a range two rows tall
+INDEX	lookup		{=INDEX(NA(),2)}	#N/A	error	issue 1241: array formula, INDEX of a scalar error
+INDEX	lookup		=INDEX(NA(),2)	#N/A	error	issue 1241: INDEX of a scalar error
+INDEX	lookup		{=INDEX(NA(),1)}	#N/A	error	issue 1241: array formula, scalar error, index in bounds
+INDEX	lookup		{=INDEX(NA(),3,3)}	#N/A	error	issue 1241: array formula, scalar error, row and column out of bounds
+INDEX	lookup		=INDEX(NA(),3,3)	#N/A	error	issue 1241: scalar error, row and column out of bounds
+INDEX	lookup		{=INDEX(NA(),-1)}	#N/A	error	issue 1241: array formula, scalar error, negative index
+INDEX	lookup		{=INDEX(NA(),1,1,2)}	#N/A	error	issue 1241: array formula, scalar error, area 2
+INDEX	lookup		{=INDEX(NA(),"x")}	#N/A	error	issue 1241: array formula, scalar error, text index
+INDEX	lookup		{=INDEX(1/0,NA())}	#DIV/0!	error	issue 1241: array formula, two errors
+INDEX	lookup		{=INDEX(COMPLEX(NA(),4,$Z$8:$Z$9),2)}	#VALUE!	error	issue 1241: array formula, COMPLEX with a range suffix
+INDEX	lookup		=INDEX(COMPLEX(NA(),4,$Z$8:$Z$9),2)	#VALUE!	error	issue 1241: COMPLEX with a range suffix
+INDEX	lookup	A1=#N/A	{=INDEX(A1,2)}	#REF!	error	issue 1241: array formula, a cell holding an error is a reference
+INDEX	lookup	A1=#N/A	{=INDEX(A1,1)}	#N/A	error	issue 1241: array formula, a cell holding an error, in bounds
+INDEX	lookup		{=INDEX({1,2},3)}	#REF!	error	issue 1241: array formula, array constant out of bounds
+INDEX	lookup		{=INDEX({#N/A},2)}	#REF!	error	issue 1241: array formula, an array holding an error is an array, out of bounds
+INDEX	lookup		{=INDEX({#N/A},1)}	#N/A	error	issue 1241: array formula, an array holding an error, in bounds
+INDEX	lookup		{=INDEX(NA(),0,0)}	#N/A	error	issue 1241: array formula, scalar error, whole array
+INDEX	lookup		{=INDEX("x",2)}	#REF!	error	issue 1241: array formula, a scalar that is not an error is a one-element array
 INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:B3,{1;2},0))}	11	number	issue 1222: array formula, SUM runs once for each row INDEX returns, and the cell shows the first
 INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ROWS(INDEX(A1:B3,{1;2},0))}	1	number	issue 1222: array formula, ROWS of each row INDEX returns
 INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(INDEX(A1:B3,{1;2},1))}	TRUE	bool	issue 1222: array formula, each cell INDEX returns is a reference
