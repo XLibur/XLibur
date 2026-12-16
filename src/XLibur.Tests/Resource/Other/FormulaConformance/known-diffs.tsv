@@ -93,16 +93,6 @@ TEXTSPLIT	TEXTSPLIT#2	text:3	error:#REF!	In an array formula Excel gives each ce
 XLOOKUP	XLOOKUP#2	number:50	number:20	In an array formula Excel gives each cell the result for one element of the array, through every function around the call. XLibur calls the function for each element and passes on an array of the top-left value of each result. Excel shows SUM of the value found for 2, XLibur the sum of the values found for 2 and 3.	#1222
 WORKDAY	WORKDAY@1904#23	number:2957003	error:#NUM!	In a 1904 workbook Excel answers #NUM! in this function for a serial of 2955542 or more, 1462 days before the end of the date range. XLibur takes serials to 2957003.	#1228
 SUMIF	SUMIF#40	number:5	number:65	In a normal formula Excel calls INDIRECT for each range text of the array, as in an array formula, and SUMIF for each range. XLibur calls INDIRECT once with the first text, so SUMIF sees only A1:A3.	#1281
-INDEX	INDEX#98	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
-INDEX	INDEX#99	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
-CHOOSECOLS	CHOOSECOLS#3	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
-EDATE	EDATE#150	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for XLOOKUP's return array into #VALUE!.	#1319
-SORT	SORT#1	error:#VALUE!	number:31	Excel reads a missing or blank value as an array of one blank in SORT. XLibur turns it into #VALUE!.	#1319
-SORT	SORT#2	error:#VALUE!	number:0	Excel reads a missing or blank value as an array of one blank in SORT. XLibur turns it into #VALUE!.	#1319
-SORT	SORT#3	error:#VALUE!	number:31	Excel reads a missing or blank value as an array of one blank in SORT. XLibur turns it into #VALUE!.	#1319
-UNIQUE	UNIQUE#1	error:#VALUE!	number:31	Excel reads a missing value as an array of one blank in UNIQUE. XLibur turns it into #VALUE!.	#1319
-LOOKUP	LOOKUP#55	number:31	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
-LOOKUP	LOOKUP#57	number:0	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
 MAP	MAP#8	number:64	number:1	Excel's INDEX with one index into a one-row array gives the element. XLibur gives a one-element array.	#1328
 MAP	MAP#11	bool:FALSE	bool:TRUE	Excel's INDEX with one index into a one-row array gives the element, which is missing. XLibur gives a one-element array, which is not missing.	#1328
 MAP	MAP#16	number:2	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
@@ -133,3 +123,8 @@ LINEST	LINEST#46	bool:FALSE	bool:TRUE	Whether an exact fit leaves a residual of 
 SEQUENCE	SEQUENCE#21	error:#NUM!	error:#CALC!	An empty cell is a column count of 0, as in Excel. Excel gives #CALC! for a SEQUENCE of 0 columns. XLibur gives #NUM! for every size it cannot make.	#1325
 SORTBY	SORTBY#12	error:#VALUE!	number:1	Excel reads a missing by_array as a single blank value, and SORTBY with one single-value key keeps the original order, as SORTBY(A1:A3,5) does. XLibur gives #VALUE! for a by_array that is not a column as tall as the array.	#1319
 SORTBY	SORTBY#13	error:#VALUE!	number:1	Excel reads a missing by_array as a single blank value, and SORTBY with one single-value key keeps the original order, as SORTBY(A1:A3,5) does. XLibur gives #VALUE! for a by_array that is not a column as tall as the array.	#1319
+TRANSPOSE	TRANSPOSE#7	text:x	text:0x	Excel gives a single blank or missing value as the number 0, as a cell would show it. XLibur returns it blank.	#1340
+TRANSPOSE	TRANSPOSE#8	text:x	text:0x	Excel gives a single blank or missing value as the number 0, as a cell would show it. XLibur returns it blank.	#1340
+HYPERLINK	HYPERLINK#1	text:x	text:0x	Excel gives a blank or missing friendly name as the number 0. XLibur returns it blank.	#1340
+HYPERLINK	HYPERLINK#2	text:x	text:0x	Excel gives a blank or missing friendly name as the number 0. XLibur returns it blank.	#1340
+XOR	XOR#35	bool:FALSE	bool:TRUE	In a legacy formula Excel intersects A1:A2=TRUE with the formula cell's row, so XOR sees only A1, which is TRUE. XLibur compares the whole range and XORs TRUE with TRUE. AND and OR do the same: =AND(A1:A2=TRUE) with A2 FALSE is TRUE in Excel and FALSE in XLibur.	#1232
