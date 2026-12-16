@@ -1352,3 +1352,131 @@ XLOOKUP	lookup		=EDATE(XLOOKUP(1,{1},{1}),1)	32	number	issue 1329: one value fro
 LAMBDA	logical		=EDATE(LAMBDA(x,x)({1}),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
 MAP	logical		=EDATE(MAP(1,LAMBDA(x,x)),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
 SEQUENCE	math		=EDATE(SEQUENCE(1),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,A2:A3))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,A2:A3+0))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,ROW(A2:A3)))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:B3,ABS(A2:A3),0))}	22	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ABS(INDEX(A1:A3,{1;2;3})))}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(N(INDEX(A1:B3,A2:A3,1)))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:B3,{2;3},{1,2}))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,IF(1,{1;2;3})))}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,IF({1;1},{2;3})))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,ABS({1;2;3})))}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,SEQUENCE(3)))}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,LET(x,A2:A3,x)))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,LAMBDA(x,x)({2;3})))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,MATCH({2;3},A1:A3,0)))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,VLOOKUP(2,A1:B3,{1,2},0)))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(SUBTOTAL(9,INDEX(A1:B3,{2;3},0)))}	22	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,N(INDIRECT({"A1";"A2";"A3"}))))}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:B3,(A2:A3,B1:B2),1))}	#VALUE!	error	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:B3,SUM(A1:A2*1),0))}	33	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:B3,MAX(A2:A3+0),0))}	33	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:B3,SUM(ABS(A1:A2)),0))}	33	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,N(CHOOSE({1;2;3},1,2,3))))}	6	number	issue 1222: one-cell array formula, an array a value function passes on is not reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,ABS(N(IF(1,{1;2;3})))))}	6	number	issue 1222: one-cell array formula, an array a value function passes on is not reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:B3,0,N(IF(1,{1,2}))))}	11	number	issue 1222: one-cell array formula, an array a value function passes on is not reduced
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(VLOOKUP({2;3},A1:B3,2,0))}	20	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(VLOOKUP(A2:A3,A1:B3,2,0))}	20	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(VLOOKUP(A2:A3+0,A1:B3,2,0))}	20	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(VLOOKUP(ROW(A2:A3),A1:B3,2,0))}	20	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(VLOOKUP(2,A1:B3,INDIRECT({"A1";"A2"}),0))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(VLOOKUP(2,A1:B3,{1,2},0))}	22	number	issue 1222: one-cell array formula, the column index is lifted over, as a range is
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(VLOOKUP(2,A1:B3,A1:A2,0))}	22	number	issue 1222: one-cell array formula, the column index is lifted over, as a range is
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(VLOOKUP(N(IF(1,{1;2})),A1:B3,2,0))}	30	number	issue 1222: one-cell array formula, an array a value function passes on is not reduced
+HLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(HLOOKUP({1;10},A1:B3,2,0))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+HLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(HLOOKUP(A1:B1,A1:B3,2,0))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(MATCH({2;3},A1:A3,0))}	5	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(MATCH(A2:A3,A1:A3,0))}	5	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(OFFSET(A1,{1;2},0))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(OFFSET(A1,A1:A2,0))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(OFFSET(A1,ROW(A2:A3)-1,0))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(OFFSET(A1,0,0,{2;3},1))}	3	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ROW(OFFSET(A1,{1;2},0)))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=OFFSET(A1,{1;2},0)}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(N(OFFSET(A1,ROW(A2:A3)-1,0)))}	5	number	issue 1222: one-cell array formula, where the normal formula keeps the constant of OFFSET it is lifted over a range and a call too
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(N(OFFSET(A1,A1:A2,0)))}	5	number	issue 1222: one-cell array formula, where the normal formula keeps the constant of OFFSET it is lifted over a range and a call too
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(SUBTOTAL(9,OFFSET(A1,ROW(A2:A3)-1,0)))}	5	number	issue 1222: one-cell array formula, where the normal formula keeps the constant of OFFSET it is lifted over a range and a call too
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(SUM(OFFSET(A1,{1;2},0)))}	5	number	issue 1222: one-cell array formula, where the normal formula keeps the constant of OFFSET it is lifted over a range and a call too
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ROWS(OFFSET(A1,{1;2},0)))}	2	number	issue 1222: one-cell array formula, where the normal formula keeps the constant of OFFSET it is lifted over a range and a call too
+OFFSET	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(AREAS(OFFSET(A1,{1;2},0)))}	2	number	issue 1222: one-cell array formula, where the normal formula keeps the constant of OFFSET it is lifted over a range and a call too
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDIRECT("A"&A2:A3))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDIRECT("A"&ROW(A2:A3)))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ROWS(INDIRECT({"A1";"B2"}))}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ROW(INDIRECT({"A1:A3";"B2:B3"})))}	6	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(INDIRECT({"A1:A3";"B1:B3"}),2))}	2	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ABS(INDIRECT({"A1";"B2"}))}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDIRECT({"A1";"B2"})+0}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=LEN(INDIRECT({"A1";"B2"}))}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IFERROR(1/0,INDIRECT({"A1";"B2"})))}	1	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(N(INDIRECT("A"&ROW(A2:A3))))}	5	number	issue 1222: one-cell array formula, where the normal formula writes the @ before the call of INDIRECT it is lifted over its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDIRECT({"A1";"B2"}))}	64	number	issue 1222: one-cell array formula, where the normal formula writes the @ before the call of INDIRECT it is lifted over its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(TYPE(INDIRECT({"A1";"B2"})))}	64	number	issue 1222: one-cell array formula, where the normal formula writes the @ before the call of INDIRECT it is lifted over its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ROWS(INDIRECT({"A1";"B2"})))}	2	number	issue 1222: one-cell array formula, where the normal formula writes the @ before the call of INDIRECT it is lifted over its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(TRANSPOSE(INDIRECT({"A1:A3";"B1:B3"})))}	11	number	issue 1222: one-cell array formula, where the normal formula writes the @ before the call of INDIRECT it is lifted over its constant
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(XLOOKUP(A2:A3,A1:A3,B1:B3))}	20	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ABS(XLOOKUP({2;3},A1:A3,B1:B3)))}	20	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(XLOOKUP(N(IF(1,{2;3})),A1:A3,B1:B3))}	50	number	issue 1222: one-cell array formula, an array a value function passes on is not reduced
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(TAKE(A1:B3,{1;2}))}	11	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(TAKE(A1:B3,A2:A3))}	33	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(TAKE(A1:B3,ROW(A2:A3)))}	33	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(TAKE(A1:B3,N(IF(1,{2;3}))))}	2	number	issue 1222: one-cell array formula, an array a value function passes on is not reduced
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(SEQUENCE(A2:A3))}	3	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ABS(SEQUENCE({2;3})))}	3	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(SEQUENCE(N(IF(1,{2;3}))))}	2	number	issue 1222: one-cell array formula, an array a value function passes on is not reduced
+EXPAND	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(EXPAND(A1:A2,{2;3}))}	3	number	issue 1222: one-cell array formula, where the normal formula reduces a constant every array gives its top-left element
+HYPERLINK	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(HYPERLINK({"a";"b"},{1;2}))}	3	number	issue 1222: one-cell array formula, the first element of the links, and each of the names
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IF(A1:A3>1,1,0))}	2	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IFERROR(A1:A3/0,5))}	15	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IFERROR({1,2}/0,5))}	10	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(CHOOSE(A1:A2,5,7))}	12	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(TRANSPOSE(A1:A3))}	6	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ROW(A1:A3))}	6	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(LET(x,A1:A3,x*2))}	12	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(LET(x,A1:A3+1,x))}	9	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(LAMBDA(x,x*2)(A1:A3))}	12	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(MAP(A1:A3,LAMBDA(x,x*2)))}	12	number	issue 1222: one-cell array formula, where the normal formula keeps a constant a range and a call are lifted over
+CELL	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;J1="row";J2="col"	{=SUM(CELL({"row","col"},B3))}	3	number	issue 1382: one-cell array formula, the first element of an array given as the info type
+CELL	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;J1="row";J2="col"	{=SUM(CELL(IF(1,{"row","col"}),B3))}	3	number	issue 1382: one-cell array formula, the first element of an array given as the info type
+CELL	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;J1="row";J2="col"	{=SUM(CELL(J1:J2,B3))}	3	number	issue 1382: one-cell array formula, the first element of an array given as the info type
+CELL	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;J1="row";J2="col"	{=INDEX(CELL(J1:J2,B3),2)}	#REF!	error	issue 1382: one-cell array formula, the first element of an array given as the info type
+CELL	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;J1="row";J2="col"	{=SUM(CELL(J1:J2&"",B3))}	3	number	issue 1382: one-cell array formula, the first element of an array given as the info type
+CELL	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;J1="row";J2="col"	{=SUM(CELL("row",OFFSET(A1,{1;2},0)))}	2	number	issue 1382: one-cell array formula, the first element of an array given as the info type
+CELL	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;J1="row";J2="col"	{=SUM(CELL("row",INDIRECT({"A1";"B2"})))}	1	number	issue 1382: one-cell array formula, the first element of an array given as the info type
+CELL	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;J1="row";J2="col"	{=SUM(CELL(T(IF(1,{"row","col"})),B3))}	5	number	issue 1382: one-cell array formula, CELL is lifted over an array a value function passes on
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF(1,{1;2;3}))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF(1,{1;2;3}))+0	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=-N(IF(1,{1;2;3}))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF(1,{1;2;3}))&"a"	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF(1,{1;2;3}))%	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF(1,{1;2;3}))=1	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF(1,{5}))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF(1,{1,2,3}))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ABS(N(IF(1,{1;2;3})))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF(1,{1;2;3}))+N(IF(1,{1;2;3}))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(1,2)+N(IF(1,{1;2;3}))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(N(IF(1,{1;2;3})))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=(N(IF(1,{1;2;3})))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(CHOOSE({1;2;3},1,2,3))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(INDEX({1;2;3},0))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF({1;1},7))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISERROR(N(IF(1,{1;2;3})))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=LEN(T(IF(1,{"a";"bb"})))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=T(IF(1,{"a";"b"}))	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=VLOOKUP(N(IF(1,{1;2})),A1:B3,2,0)	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=MATCH(N(IF(1,{2;3})),A1:A3,0)	#VALUE!	error	issue 1377: normal formula, an array no @ reduces is #VALUE! in the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IF(1,{1;2;3})	1	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IFERROR(N(IF(1,{1;2;3})),0)	1	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(A1:A3,N(IF(1,{1;2;3})))+0	1	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=LET(x,N(IF(1,{1;2;3})),x)	1	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=CHOOSE({1;2},5,7)	5	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N(IF(1,{1;2;3})))	6	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(N(IF(1,{1;2;3})))	3	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IF(N(IF(1,{1;2;3}))>0,"y","n")	y	text	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(IF(1,A1:A3))	1	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ABS(IF({1;1},-7))	7	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(N(IF(1,{1;2;3})),2)	2	number	issue 1377: normal formula, an array the @ before a call or a function around it reduces
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=N(IF(1,{1;2;3}))}	1	number	issue 1377: one-cell array formula, the first element of an array that reaches the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=N(IF(1,{1;2;3}))+0}	1	number	issue 1377: one-cell array formula, the first element of an array that reaches the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=-N(IF(1,{1;2;3}))}	-1	number	issue 1377: one-cell array formula, the first element of an array that reaches the cell
+N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ABS(N(IF(1,{1;2;3})))}	1	number	issue 1377: one-cell array formula, the first element of an array that reaches the cell
