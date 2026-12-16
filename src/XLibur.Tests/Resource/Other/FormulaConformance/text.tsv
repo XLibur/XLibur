@@ -515,3 +515,12 @@ TEXTAFTER	text		=TEXTAFTER("","")		text	#1305 an empty delimiter, Excel 16.0.206
 TEXTBEFORE	text		=TEXTBEFORE("","",-1)		text	#1305 an empty delimiter, Excel 16.0.20625
 TEXTBEFORE	text		=TEXTBEFORE("","",2)		text	#1305 an empty delimiter, Excel 16.0.20625
 TEXTBEFORE	text		=TEXTBEFORE("","",1,0,1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text	J1=",";J2=";"	{=TEXTBEFORE("a;b,c",J1:J2)}	a	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text	J1=",";J2=	{=TEXTAFTER("a,b",J1:J2)}	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text	J1=",";J2=	{=TEXTAFTER("a,b",J1:J2,-1)}		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text	J1=",";J2==""	{=TEXTAFTER("a,b",J1:J2)}	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text	J1=	{=TEXTBEFORE("a,b",J1)}		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text	J1=	{=TEXTBEFORE("a,b",J1:J2)}		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text	J1=",";J2=";"	{=TEXTBEFORE("a;b,c",J1:J2,-1)}	a;b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("a,b",{"",""})		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",0)	#VALUE!	error	#1305 an empty delimiter, Excel 16.0.20625
