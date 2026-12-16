@@ -523,14 +523,27 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// <summary>
     /// <c>ISOMITTED(value)</c>: whether the value is missing (<see cref="AnyValue.Missing"/>), as a
     /// parameter is whose argument the call left out, and as <c>IF(TRUE,,1)</c> is. A blank value, such
-    /// as an empty cell, is not.
+    /// as an empty cell, is not. Its parameter takes an array, as Excel writes no <c>@</c> in it:
+    /// <c>=ISOMITTED(MAP(1,LAMBDA(x,IF(TRUE,,1))))</c> is FALSE, as an array is not missing.
     /// </summary>
     private AnyValue EvaluateIsOmitted(CalcContext context, IReadOnlyList<ValueNode> parameters)
     {
         if (parameters.Count != 1)
             return XLError.IncompatibleValue;
 
-        return parameters[0].Accept(context, this).IsMissing;
+        var outerRanges = context.IntersectOperands;
+        var outerConstants = context.IntersectConstants;
+        context.IntersectOperands = false;
+        context.IntersectConstants = false;
+        try
+        {
+            return parameters[0].Accept(context, this).IsMissing;
+        }
+        finally
+        {
+            context.IntersectOperands = outerRanges;
+            context.IntersectConstants = outerConstants;
+        }
     }
 
     /// <summary>
