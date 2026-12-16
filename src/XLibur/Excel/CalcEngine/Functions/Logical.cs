@@ -185,8 +185,10 @@ internal static class Logical
     /// </summary>
     private static AnyValue Switch(CalcContext ctx, Span<AnyValue> args)
     {
-        var expressions = ReadTest(ctx, args[0], out var expression);
-        if (expressions is null && expression.TryPickError(out var expressionError))
+        if (ReadTest(ctx, args[0], out var expression) is { } expressions)
+            return SwitchEach(ctx, args, expressions);
+
+        if (expression.TryPickError(out var expressionError))
             return expressionError;
 
         var tests = new List<Array>();
@@ -196,12 +198,6 @@ internal static class Logical
         for (i = 1; i + 1 < args.Length && !matched; i += 2)
         {
             var values = ReadTest(ctx, args[i], out var value);
-            if (expressions is not null)
-            {
-                tests.Add(values ?? new ScalarArray(value, 1, 1));
-                continue;
-            }
-
             if (values is not null)
             {
                 tests.Add(values.Apply(v => ToScalar(Matches(ctx, expression, v))));
@@ -229,10 +225,24 @@ internal static class Logical
         if (tests.Count == 0)
             return fallback ?? XLError.NoValueAvailable;
 
-        var results = Results(args, first, tests.Count, fallback);
-        return expressions is null
-            ? ChooseEach(ctx, null, tests, results, static (_, isMatch) => IsTrue(isMatch))
-            : ChooseEach(ctx, expressions, tests, results, (subject, test) => Matches(ctx, subject, test));
+        return ChooseEach(ctx, null, tests, Results(args, first, tests.Count, fallback),
+            static (_, isMatch) => IsTrue(isMatch));
+    }
+
+    /// <summary>
+    /// <c>SWITCH</c> with an expression of many values, which compares each element with the value
+    /// of each case in the same place.
+    /// </summary>
+    private static AnyValue SwitchEach(CalcContext ctx, Span<AnyValue> args, Array expressions)
+    {
+        var tests = new List<Array>();
+        int i;
+        for (i = 1; i + 1 < args.Length; i += 2)
+            tests.Add(ReadTest(ctx, args[i], out var value) ?? new ScalarArray(value, 1, 1));
+
+        AnyValue? fallback = i < args.Length ? args[i] : default(AnyValue?);
+        return ChooseEach(ctx, expressions, tests, Results(args, 1, tests.Count, fallback),
+            (subject, test) => Matches(ctx, subject, test));
     }
 
     private static ScalarValue ToScalar(OneOf<bool, XLError> value)

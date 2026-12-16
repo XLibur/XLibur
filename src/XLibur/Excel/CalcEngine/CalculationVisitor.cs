@@ -438,18 +438,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
             var parameter = ArgumentContextOf(function, i, parameters.Count);
             var intersectsRanges = Intersects(context, parameter.Ranges, outerRanges);
-            var keepsArray = intersectsRanges && function.RejectsRange(i) && CanReturnReference(parameters[i]);
+            var keepsArray = KeepsArray(function, i, parameters[i], intersectsRanges);
             context.IntersectOperands = intersectsRanges;
-            context.IntersectConstants = !keepsArray && (parameter.Constants == ArgumentContext.AsRange
-                ? constantsAsRange
-                : Intersects(context, parameter.Constants, outerConstants));
+            context.IntersectConstants = !keepsArray && IntersectsConstants(context, parameter, constantsAsRange, outerConstants);
             context.IntersectReferenceConstants = Intersects(context, parameter.Ranges, intersectsResult);
             args[i] = parameters[i].Accept(context, this);
 
-            if (keepsArray && args[i].IsArray)
-                args[i] = XLError.IncompatibleValue;
-            else if (intersectsRanges)
-                args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i]);
+            if (intersectsRanges)
+                args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], keepsArray);
 
             if (!isIf)
                 continue;
@@ -467,11 +463,15 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// An argument where its parameter intersects a range. A parameter for one value reduces the array
     /// of a call that can return a reference, and its range is intersected when the function is called.
     /// A parameter XLibur registers as taking a range that Excel reads as one value
-    /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here.
+    /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here. An array a parameter
+    /// <paramref name="keepsArray"/> for is <c>#VALUE!</c>.
     /// </summary>
     private AnyValue IntersectArgument(CalcContext context, FunctionDefinition function, int index,
-        ParameterContext parameter, ValueNode node, AnyValue value)
+        ParameterContext parameter, ValueNode node, AnyValue value, bool keepsArray)
     {
+        if (keepsArray && value.IsArray)
+            return XLError.IncompatibleValue;
+
         if (function.IsParameterSingleValue(index))
             return IntersectAsReference(node, value);
 
@@ -479,6 +479,18 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             ? IntersectAsReference(node, value).ImplicitIntersection(context)
             : value;
     }
+
+    /// <summary>
+    /// Whether an argument is given the whole array of a call that can return a reference, as a
+    /// parameter that rejects a range is where it intersects (<see cref="CanReturnReference"/>).
+    /// </summary>
+    private static bool KeepsArray(FunctionDefinition function, int index, ValueNode node, bool intersectsRanges)
+        => intersectsRanges && function.RejectsRange(index) && CanReturnReference(node);
+
+    private static bool IntersectsConstants(CalcContext context, ParameterContext parameter, bool constantsAsRange, bool outerConstants)
+        => parameter.Constants == ArgumentContext.AsRange
+            ? constantsAsRange
+            : Intersects(context, parameter.Constants, outerConstants);
 
     /// <summary>
     /// The context of an argument. The last argument of a <c>SWITCH</c> that no result follows is
