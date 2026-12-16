@@ -913,20 +913,6 @@ internal static class DynamicArray
     }
 
     /// <summary>
-    /// The matching row or column of a range, as a reference: <c>ROW(XLOOKUP(2,A1:A3,B1:B3))</c>
-    /// is 2 in Excel.
-    /// </summary>
-    private static AnyValue ReturnLine(XLRangeAddress returnArea, bool vertical, int length, int index)
-    {
-        if ((vertical ? returnArea.RowSpan : returnArea.ColumnSpan) != length)
-            return XLError.IncompatibleValue;
-
-        return vertical
-            ? Reference.Slice(returnArea, index, 1, 0, returnArea.ColumnSpan)
-            : Reference.Slice(returnArea, 0, returnArea.RowSpan, index, 1);
-    }
-
-    /// <summary>
     /// The lookup or return array of XLOOKUP and XMATCH. A single value is an array of one, so
     /// XLOOKUP(5,5,7) is 7, and its error is passed on. An omitted argument is #VALUE!, and a
     /// reference of more than one area is #N/A.
@@ -1004,6 +990,20 @@ internal static class DynamicArray
             line[0, c] = source[index, c];
 
         return Orient(new ConstArray(line), !vertical);
+    }
+
+    /// <summary>
+    /// The matching row or column of a range, as a reference: <c>ROW(XLOOKUP(2,A1:A3,B1:B3))</c>
+    /// is 2 in Excel.
+    /// </summary>
+    private static AnyValue ReturnLine(XLRangeAddress returnArea, bool vertical, int length, int index)
+    {
+        if ((vertical ? returnArea.RowSpan : returnArea.ColumnSpan) != length)
+            return XLError.IncompatibleValue;
+
+        return vertical
+            ? Reference.Slice(returnArea, index, 1, 0, returnArea.ColumnSpan)
+            : Reference.Slice(returnArea, 0, returnArea.RowSpan, index, 1);
     }
 
     private static AnyValue XMatch(CalcContext ctx, Span<AnyValue> args)

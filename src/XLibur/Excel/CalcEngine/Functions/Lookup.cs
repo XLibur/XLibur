@@ -105,7 +105,7 @@ internal static class Lookup
         var width = data.Match(static area => area.ColumnSpan, static array => array!.Width);
         var height = data.Match(static area => area.RowSpan, static array => array!.Height);
 
-        var (rowNumber, colNumber) = ResolveIndexNumbers(p, width, height);
+        var (rowNumber, colNumber) = ResolveIndexNumbers(p, height);
 
         // Check the bounded values
         if (rowNumber < 0 || colNumber < 0)
@@ -551,7 +551,7 @@ internal static class Lookup
     /// <summary>
     /// Determine row and column numbers from the INDEX parameter list, given the data dimensions.
     /// </summary>
-    private static (int RowNumber, int ColNumber) ResolveIndexNumbers(List<int> p, int width, int height)
+    private static (int RowNumber, int ColNumber) ResolveIndexNumbers(List<int> p, int height)
     {
         var rowNumber = 0;
         var colNumber = 0;
