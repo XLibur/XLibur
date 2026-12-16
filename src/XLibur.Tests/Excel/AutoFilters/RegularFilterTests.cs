@@ -291,6 +291,71 @@ public class RegularFilterTests
             .AssertVisibility();
     }
 
+    /// <summary>
+    /// Excel trims leading and trailing spaces (U+0020 only) from a cell's shown text before it
+    /// compares the text with a value item, case-insensitively (#1259). Recorded with Excel 16.
+    /// </summary>
+    [Test]
+    public async Task Regular_value_ignores_leading_and_trailing_spaces_of_shown_text()
+    {
+        await new AutoFilterTester(f => f.AddFilter("a"))
+            .Add("a", true)
+            .Add(" A ", true)
+            .Add("a ", true)
+            .Add(" a", true)
+            .Add("\ta", false)
+            .Add("a ", false)
+            .Add("a\n", false)
+            .Add("a b", false)
+            .AssertVisibility();
+    }
+
+    [Test]
+    public async Task Regular_number_value_ignores_spaces_added_by_number_format()
+    {
+        await new AutoFilterTester(f => f.AddFilter(1))
+            .Add(1, nf => nf.SetFormat("0_)"), true)
+            .Add(1, nf => nf.SetFormat("0\" \""), true)
+            .Add(1, nf => nf.SetFormat("\" \"0"), true)
+            .Add("1 ", true)
+            .AssertVisibility();
+    }
+
+    [Test]
+    public async Task Regular_value_keeps_inner_spaces_of_shown_text()
+    {
+        await new AutoFilterTester(f => f.AddFilter("a  b"))
+            .Add("a  b", true)
+            .Add(" a  b ", true)
+            .Add("a b", false)
+            .AssertVisibility();
+    }
+
+    /// <summary>
+    /// Excel trims a value typed into the filter, but a saved <c>filter val=" a "</c> is compared
+    /// as it is, so it matches no trimmed text.
+    /// </summary>
+    [Test]
+    public async Task Regular_value_with_spaces_matches_no_trimmed_text()
+    {
+        await new AutoFilterTester(f => f.AddFilter(" a "))
+            .Add("a", false)
+            .Add(" a", false)
+            .Add(" a ", false)
+            .AssertVisibility();
+    }
+
+    [Test]
+    public async Task Custom_equal_number_ignores_leading_and_trailing_spaces_of_shown_text()
+    {
+        await new AutoFilterTester(f => f.EqualTo(1))
+            .Add("1 ", true)
+            .Add(" 1", true)
+            .Add(1, nf => nf.SetFormat("0\" \""), true)
+            .Add("1\t", false)
+            .AssertVisibility();
+    }
+
     [Test]
     public async Task Pattern_is_not_interpreted_as_wildcard()
     {

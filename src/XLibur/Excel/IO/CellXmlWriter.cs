@@ -158,7 +158,7 @@ internal static class CellXmlWriter
     /// <summary>
     /// Write a <c>&lt;v&gt;</c> element holding a number.
     /// </summary>
-    private static void WriteNumberValue(Utf8SheetDataWriter w, double value)
+    internal static void WriteNumberValue(Utf8SheetDataWriter w, double value)
     {
         w.StartElement(Element.V);
         w.Number(value);
@@ -241,8 +241,8 @@ internal static class CellXmlWriter
     }
 
     /// <summary>
-    /// The serial a file holds for a date whose serial in the model, which always counts in the
-    /// 1900 date system, is <paramref name="serial"/>.
+    /// The serial a file holds for a date whose serial in the 1900 date system, the one
+    /// <see cref="XLCellValue"/> counts in, is <paramref name="serial"/>.
     /// </summary>
     /// <remarks>
     /// The serial is written as it is, not by way of a <see cref="DateTime"/>:
@@ -252,8 +252,9 @@ internal static class CellXmlWriter
     /// The 1904 date system counts days from 1 January 1904, serial 0, and has no phantom
     /// 29 February 1900, so it is the OLE Automation date less 1462 days. For a 1904 serial from
     /// 32768 to 64073 (1993 to 2079) both serials are in the same binary exponent range, and the
-    /// subtraction is exact; elsewhere it may move the last bit, at most about 7e-12 of a day (under
-    /// a microsecond). Keeping that bit would take keeping the file's serial in the model.
+    /// subtraction is exact; elsewhere it may move the last bits, at most about 7e-12 of a day
+    /// (under a microsecond). A date loaded from a 1904 file is not moved: its cell keeps the
+    /// file's serial (<see cref="ValueSlice.XLValueSliceContent.DateSerial"/>, #1243).
     /// </para>
     /// </remarks>
     internal static double ToFileSerialDateTime(double serial, bool use1904DateSystem)
@@ -266,9 +267,9 @@ internal static class CellXmlWriter
     }
 
     /// <summary>
-    /// The serial in the model, counted in the 1900 date system, of a date a file holds as
-    /// <paramref name="fileSerial"/>. The inverse of <see cref="ToFileSerialDateTime"/> for every
-    /// serial but those of the phantom 29 February 1900, which no 1904 serial can name.
+    /// The serial in the 1900 date system of a date a file holds as <paramref name="fileSerial"/>.
+    /// The inverse of <see cref="ToFileSerialDateTime"/> for every serial but those of the phantom
+    /// 29 February 1900, which no 1904 serial can name.
     /// </summary>
     internal static double FromFileSerialDateTime(double fileSerial, bool use1904DateSystem)
     {
