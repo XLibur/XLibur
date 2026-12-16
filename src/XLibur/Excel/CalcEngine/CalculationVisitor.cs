@@ -472,9 +472,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
             var parameter = ArgumentContextOf(function, i, parameters.Count);
             var reducesConstants = IntersectsConstants(context, parameter.Constants, constantsAsRange, outerConstants);
-            var intersectsRanges = context.Reduction == ArrayReduction.TopLeft
-                ? reducesConstants
-                : Intersects(context, parameter.Ranges, outerRanges);
+            var intersectsRanges = ReducesRanges(context, parameter, outerRanges, reducesConstants);
             var keepsArray = KeepsArray(context, function, i, parameters[i], intersectsRanges);
             context.IntersectOperands = intersectsRanges;
             context.IntersectConstants = !keepsArray && reducesConstants;
@@ -586,6 +584,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         ArgumentContext.Value => context.Reduction != ArrayReduction.None,
         _ => outer,
     };
+
+    /// <summary>
+    /// <see cref="Intersects"/> for the ranges of a parameter. An array formula in one cell reduces
+    /// a range where it reduces a constant: <c>{=SUM(INDEX(A1:A3,A2:A3))}</c> reads A2, and
+    /// <c>{=SUM(IF(A1:A3>1,1,0))}</c> every cell.
+    /// </summary>
+    private static bool ReducesRanges(CalcContext context, ParameterContext parameter, bool outer, bool reducesConstants) =>
+        context.Reduction == ArrayReduction.TopLeft ? reducesConstants : Intersects(context, parameter.Ranges, outer);
 
     /// <summary>
     /// <see cref="Intersects"/> for the constants of a parameter, where
