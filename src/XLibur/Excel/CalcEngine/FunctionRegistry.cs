@@ -243,6 +243,7 @@ internal sealed class FunctionRegistry
         definition.ParameterContexts = ArgumentContexts.Of(functionName);
         definition.ResultContext = ArgumentContexts.ResultOf(functionName);
         definition.KeepsReferencePerCell = ArgumentContexts.KeepsReferencePerCell(functionName);
+        definition.ValueTakesReference = ArgumentContexts.ValueTakesReference(functionName);
         _func.Add(functionName, definition);
     }
 

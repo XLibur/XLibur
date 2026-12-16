@@ -298,6 +298,13 @@ internal sealed class CalcContext : IStructuredReferenceScope
     internal bool TakesReference { get; set; }
 
     /// <summary>
+    /// Whether the place being evaluated takes a reference only to read the value of each cell, as
+    /// the argument of <c>ISERROR</c> does (<see cref="FunctionDefinition.ValueTakesReference"/>).
+    /// <see cref="CalculationVisitor"/> owns it.
+    /// </summary>
+    internal bool TakesReferenceAsValue { get; set; }
+
+    /// <summary>
     /// Whether the place being evaluated is an argument of a function, rather than the root of the
     /// formula or an operand of an operator. <see cref="CalculationVisitor"/> owns it.
     /// </summary>
