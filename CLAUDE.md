@@ -127,7 +127,7 @@ Other notes:
     `XLibur.Fuzz`, `XLibur.Operations`) needs its own `<PackageReference Include="XLibur.DocumentFormat.OpenXml"
     Version="$(XLiburOpenXmlVersion)" />`. A `ProjectReference` to XLibur does not carry it, and the build
     fails with CS0246 on `DocumentFormat`.
-- **XLibur.ExcelNumberFormat** 1.2.3 - Excel number formatting; our fork of ExcelNumberFormat, same
+- **XLibur.ExcelNumberFormat** 1.2.4 - Excel number formatting; our fork of ExcelNumberFormat, same
   `ExcelNumberFormat` namespace ([source](https://github.com/XLibur/ExcelNumberFormat),
   [upstream](https://github.com/andersnm/ExcelNumberFormat))
 - **PinataLabs.Typography** 1.1.0 - Font handling in `XLibur.Fonts.PinataLabs`, the engine
