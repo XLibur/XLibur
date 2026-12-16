@@ -90,6 +90,7 @@ internal static class MathTrig
         ce.RegisterFunction("MOD", 2, 2, Adapt(Mod), FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("MROUND", 2, 2, Adapt(MRound), [AsNumber(0), AsNumber(1)], FunctionFlags.Scalar);
         ce.RegisterVariadicAddIn("MULTINOMIAL", 1, 255, AdaptMultinomial(Multinomial), FunctionFlags.Scalar, AllowRange.All);
+        ce.RegisterFunction("MUNIT", 1, 1, MUnit, FunctionFlags.ReturnsArray, AllowRange.None);
         ce.RegisterFunction("ODD", 1, 1, Adapt(Odd), FunctionFlags.Scalar);
         ce.RegisterFunction("PI", 0, 0, Adapt(Pi), FunctionFlags.Scalar);
         ce.RegisterFunction("POWER", 2, 2, Adapt(Power), FunctionFlags.Scalar);
@@ -812,6 +813,21 @@ internal static class MathTrig
         }
 
         return new NumberArray(matrixC);
+    }
+
+    private static AnyValue MUnit(CalcContext ctx, Span<AnyValue> args)
+    {
+        if (!args[0].TryReduceToNumber(ctx, out var dimension, out var error))
+            return error;
+
+        dimension = Math.Truncate(dimension);
+        if (dimension < 1)
+            return XLError.IncompatibleValue;
+
+        if (dimension > int.MaxValue || Array.IsTooLarge((int)dimension, (int)dimension))
+            return XLError.NumberInvalid;
+
+        return new IdentityArray((int)dimension);
     }
 
     private static ScalarValue Mod(CalcContext ctx, double number, double divisor)
