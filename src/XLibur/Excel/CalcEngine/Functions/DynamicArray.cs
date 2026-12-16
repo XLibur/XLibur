@@ -27,18 +27,23 @@ internal static class DynamicArray
 
     private const FunctionFlags Spilling = FunctionFlags.Range | FunctionFlags.ReturnsArray;
 
+    private const FunctionFlags Slicing = Spilling | FunctionFlags.NoReferenceWhenLifted;
+
+    /// <summary>The sort_order parameters of SORTBY, every second one after the first by_array.</summary>
+    private static readonly int[] SortOrderParams = Enumerable.Range(1, 127).Select(static i => 2 * i).ToArray();
+
     public static void Register(FunctionRegistry ce)
     {
         ce.RegisterFunction("CHOOSECOLS", 2, 255, ChooseCols, Spilling, AllowRange.All); // Returns the specified columns from an array
         ce.RegisterFunction("CHOOSEROWS", 2, 255, ChooseRows, Spilling, AllowRange.All); // Returns the specified rows from an array
-        ce.RegisterFunction("DROP", 2, 3, Drop, Spilling, AllowRange.Except, 1, 2); // Drops rows or columns from the start or end of an array
-        ce.RegisterFunction("EXPAND", 2, 4, Expand, Spilling, AllowRange.Except, 1, 2); // Expands an array to the given dimensions
+        ce.RegisterFunction("DROP", 2, 3, Drop, Slicing, AllowRange.Except, 1, 2); // Drops rows or columns from the start or end of an array
+        ce.RegisterNotLifting("EXPAND", 2, 4, Expand, Spilling, 3, AllowRange.Except, 1, 2); // Expands an array to the given dimensions
         ce.RegisterFunction("FILTER", 2, 3, Filter, Spilling, AllowRange.All); // Filters a range or array based on criteria
         ce.RegisterFunction("HSTACK", 1, 255, HStack, Spilling, AllowRange.All); // Appends arrays side by side
         ce.RegisterFunction("SEQUENCE", 1, 4, Sequence, FunctionFlags.ReturnsArray, AllowRange.None); // Generates a list of sequential numbers
         ce.RegisterFunction("SORT", 1, 4, Sort, Spilling, AllowRange.Except, 3); // Sorts the contents of a range or array
-        ce.RegisterFunction("SORTBY", 2, 255, SortBy, Spilling, AllowRange.All); // Sorts a range or array based on the values in a corresponding range or array
-        ce.RegisterFunction("TAKE", 2, 3, Take, Spilling, AllowRange.Except, 1, 2); // Takes rows or columns from the start or end of an array
+        ce.RegisterFunction("SORTBY", 2, 255, SortBy, Spilling, AllowRange.Except, SortOrderParams); // Sorts a range or array based on the values in a corresponding range or array
+        ce.RegisterFunction("TAKE", 2, 3, Take, Slicing, AllowRange.Except, 1, 2); // Takes rows or columns from the start or end of an array
         ce.RegisterFunction("TOCOL", 1, 3, ToCol, Spilling, AllowRange.Except, 1, 2); // Returns the array as one column
         ce.RegisterFunction("TOROW", 1, 3, ToRow, Spilling, AllowRange.Except, 1, 2); // Returns the array as one row
         ce.RegisterFunction("UNIQUE", 1, 3, Unique, Spilling, AllowRange.Except, 1, 2); // Returns the distinct values from a range or array
@@ -407,7 +412,10 @@ internal static class DynamicArray
         if (sizeError is not null)
             return sizeError.Value;
 
-        var padding = args.Length > 3 ? ScalarOf(ctx, args[3]) : XLError.NoValueAvailable;
+        ScalarValue padding = XLError.NoValueAvailable;
+        if (args.Length > 3 && !args[3].TryReducePadding(ctx, out padding))
+            return XLError.IncompatibleValue;
+
         return new ConstArray(PadToSize(array!, height, width, padding));
     }
 
@@ -654,15 +662,15 @@ internal static class DynamicArray
     }
 
     /// <summary>
-    /// Parse the SORTBY (by_array, [order]) groups. A range/array argument starts a new key; a
-    /// following scalar argument is that key's sort order (1 ascending, -1 descending).
+    /// Parse the SORTBY (by_array, [sort_order]) pairs, which Excel reads by position: the
+    /// arguments after the array alternate between a by_array and its sort order (1 ascending,
+    /// -1 descending).
     /// </summary>
     private static bool TryParseSortKeys(CalcContext ctx, Span<AnyValue> args, int height, out List<(Array By, int Order)> keys, out XLError error)
     {
         keys = new List<(Array By, int Order)>();
         error = default;
-        var i = 1;
-        while (i < args.Length)
+        for (var i = 1; i < args.Length; i += 2)
         {
             if (!args[i].TryPickCollectionArray(out var by, ctx) || by!.Width != 1 || by.Height != height)
             {
@@ -670,25 +678,9 @@ internal static class DynamicArray
                 return false;
             }
 
-            i++;
-
             var order = 1;
-            // A following argument is the order for this key when it does NOT itself validate as a
-            // by_array (the (Height x 1) shape by_array needs) — rather than when it fails
-            // IsScalarType, which is what let a single-cell reference be mistaken for the start of a
-            // new by_array instead of being read as the order. Trying the by_array interpretation
-            // first, rather than checking for a 1x1 shape, is what keeps a genuine one-row sort with
-            // two single-cell by_arrays (SORTBY(A1,B1,C1)) working: there height is 1, so a 1x1
-            // reference is ambiguous by shape alone, and Excel prefers the by_array reading.
-            // A wrong-shaped range here is therefore read as the order and implicitly intersected
-            // rather than rejected on its shape, which is what a scalar parameter does everywhere
-            // else in the library; SortBy_OrderRangeIsIntersectedAgainstTheCallingFormula pins it.
-            if (i < args.Length && !IsValidByArray(args[i], ctx, height))
-            {
-                if (!TrySortOrderArg(ctx, args[i], out order, out error))
-                    return false;
-                i++;
-            }
+            if (i + 1 < args.Length && !TrySortOrderArg(ctx, args[i + 1], out order, out error))
+                return false;
 
             keys.Add((by, order));
         }
@@ -723,10 +715,6 @@ internal static class DynamicArray
 
         return 0;
     }
-
-    /// <summary>Does <paramref name="value"/> have the (Height x 1) shape a SORTBY by_array needs?</summary>
-    private static bool IsValidByArray(in AnyValue value, CalcContext ctx, int height)
-        => value.TryPickCollectionArray(out var array, ctx) && array!.Width == 1 && array.Height == height;
 
     private static AnyValue Filter(CalcContext ctx, Span<AnyValue> args)
     {

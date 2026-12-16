@@ -70,5 +70,13 @@ internal enum FunctionFlags
     /// <see cref="ArrayOfReferences"/> there lifts the function, which runs once for each reference:
     /// <c>SUMIF</c>, <c>SUBTOTAL</c>. <c>SUM</c> reads the values of the array instead.
     /// </summary>
-    TakesReferences = 128
+    TakesReferences = 128,
+
+    /// <summary>
+    /// Lifted in a dynamic array formula, the function gives <c>#VALUE!</c> for an element when it
+    /// was given a reference where it takes an array and its result is not an error, as
+    /// <c>TAKE(A1:A3,{1})</c> is in Excel. Given an array instead, or in an array formula, the
+    /// element keeps the top-left value, as <c>INDEX</c> and <c>XLOOKUP</c> lifted over a range do.
+    /// </summary>
+    NoReferenceWhenLifted = 256
 }

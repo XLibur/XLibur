@@ -99,8 +99,8 @@ internal static class Text
             AllowRange.Only, 1); // Returns the text before a delimiter
         ce.RegisterFunction("TEXTJOIN", 3, 255, Adapt(TextJoin), FunctionFlags.Range | FunctionFlags.Future,
             AllowRange.Except, 0, 1); // Joins text via delimiter
-        ce.RegisterFunction("TEXTSPLIT", 2, 6, TextSplit,
-            FunctionFlags.Range | FunctionFlags.Future | FunctionFlags.ReturnsArray,
+        ce.RegisterNotLifting("TEXTSPLIT", 2, 6, TextSplit,
+            FunctionFlags.Range | FunctionFlags.Future | FunctionFlags.ReturnsArray, 5,
             AllowRange.Except, 0, 3, 4); // Splits text into a grid on column and row delimiters
         ce.RegisterFunction("TRIM", 1, 1, Adapt(Trim), FunctionFlags.Scalar); // Removes spaces from text
         ce.RegisterFunction("UNICHAR", 1, 1, Adapt(UniChar),
@@ -345,15 +345,18 @@ internal static class Text
         if (args.IsOmitted(1) && args.IsOmitted(2))
             return XLError.IncompatibleValue;
 
+        if (columnDelimiters.Contains(string.Empty) || rowDelimiters.Contains(string.Empty))
+            return XLError.IncompatibleValue;
+
         if (!TryOptionalFlagArg(ctx, args, 3, out var ignoreEmpty, out var ignoreError))
             return ignoreError;
 
         if (!TryOptionalFlagArg(ctx, args, 4, out var ignoreCase, out var matchModeError))
             return matchModeError;
 
-        var padding = args.Length > 5 && !args.IsOmitted(5)
-            ? args[5].ReduceToScalar(ctx)
-            : ScalarValue.From(XLError.NoValueAvailable);
+        ScalarValue padding = XLError.NoValueAvailable;
+        if (args.Length > 5 && !args[5].TryReducePadding(ctx, out padding))
+            return XLError.IncompatibleValue;
 
         var rows = SplitToRows(text, rowDelimiters, columnDelimiters, ignoreCase, ignoreEmpty);
         if (rows.Count == 0)
@@ -495,7 +498,10 @@ internal static class Text
     private static bool IsBetterMatch(int found, int length, int bestStart, int bestLength)
         => bestStart < 0 || found < bestStart || (found == bestStart && length > bestLength);
 
-    /// <summary>Read a delimiter argument, which Excel lets you write as an array of alternatives.</summary>
+    /// <summary>
+    /// Read a delimiter argument, which Excel lets you write as an array of alternatives. An empty
+    /// cell is an empty delimiter.
+    /// </summary>
     private static bool TryGetDelimiters(CalcContext ctx, in AnyValue value, out List<string> delimiters, out XLError error)
     {
         delimiters = [];
@@ -518,9 +524,6 @@ internal static class Text
 
         foreach (var item in array!)
         {
-            if (item.IsBlank)
-                continue;
-
             if (!item.ToText(ctx.Culture).TryPickT0(out var text, out error))
                 return false;
 

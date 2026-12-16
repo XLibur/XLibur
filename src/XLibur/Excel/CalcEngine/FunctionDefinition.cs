@@ -34,9 +34,15 @@ internal sealed class FunctionDefinition
     /// </summary>
     private readonly MissingArguments? _missingArguments;
 
+    /// <summary>
+    /// Parameters that take one value but are not lifted over an array, as pad_with of TEXTSPLIT.
+    /// The function gets the argument as written, so it can tell <c>"p"</c> from <c>{"p"}</c>.
+    /// </summary>
+    private readonly IReadOnlyCollection<int> _notLiftedParams;
+
 #pragma warning disable S107 // The registration data of a function, which the registry passes whole
     public FunctionDefinition(int minParams, int maxParams, CalcEngineFunction function, FunctionFlags flags, AllowRange allowRanges, IReadOnlyCollection<int> markedParams,
-        IReadOnlyCollection<int>? rejectRangeParams = null, MissingArguments? missingArguments = null)
+        IReadOnlyCollection<int>? rejectRangeParams = null, MissingArguments? missingArguments = null, IReadOnlyCollection<int>? notLiftedParams = null)
 #pragma warning restore S107
     {
         if (allowRanges == AllowRange.None && markedParams.Count > 0)
@@ -48,6 +54,7 @@ internal sealed class FunctionDefinition
         _markedParams = markedParams;
         _rejectRangeParams = rejectRangeParams ?? [];
         _missingArguments = missingArguments;
+        _notLiftedParams = notLiftedParams ?? [];
         _function = function;
         _flags = flags;
     }
@@ -146,7 +153,7 @@ internal sealed class FunctionDefinition
 
             // A reference stays one, so that INDEX(A1:B2,0,1) returns the range A1:A2. An array of
             // references stays one too, for CallElement to pick its elements.
-            if (!isSingleParam && (arg.IsReference || TakenReferences(arg) is not null))
+            if (!isSingleParam && (arg.IsReference || TakenReferences(arg) is not null || _notLiftedParams.Contains(i)))
                 continue;
 
             var argIsSingle = arg.TryPickSingleOrMultiValue(out var single, out var multi, ctx);
@@ -239,9 +246,24 @@ internal sealed class FunctionDefinition
         // of each. An array formula in Excel does more, which XLibur does not: unless the array
         // is written N(IF(1,...)), each cell of the formula gets the result for one element,
         // through every function around the call (#1222).
-        return itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx)
-            ? scalarResult
-            : arrayResult![0, 0];
+        if (itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx))
+            return scalarResult;
+
+        if (_flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.IsDynamicArrayCalculation && TakesReferenceWhole(args))
+            return XLError.IncompatibleValue;
+
+        return arrayResult![0, 0];
+    }
+
+    private bool TakesReferenceWhole(Span<AnyValue> args)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (!IsParameterSingleValue(i) && args[i].IsReference)
+                return true;
+        }
+
+        return false;
     }
 
     private void IntersectArguments(CalcContext ctx, Span<AnyValue> args)
