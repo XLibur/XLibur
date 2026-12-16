@@ -539,6 +539,36 @@ XMATCH	lookup		=XMATCH("a\K+",{"a"},3)	#VALUE!	error	issue 1321: quantifier afte
 XMATCH	lookup		=XMATCH("(?x)a#[x"&CHAR(10)&"b",{"x","ab"},3)	2	number	issue 1321: extended mode comment
 XMATCH	lookup		=XMATCH("(?x)a+ +b",{"x","aab"},3)	2	number	issue 1321: extended mode possessive quantifier
 XLOOKUP	lookup		=XLOOKUP("[[:digit:]]++",{"a","12"},{1,2},,3)	2	number	issue 1321: regex match, PCRE2 syntax
+SINGLE	lookup		=@SEQUENCE(2)	1	number	issue 1330: @ before a dynamic array function
+SINGLE	lookup		=@SEQUENCE(3,2)	1	number	issue 1330: @ before a dynamic array function, two columns
+SINGLE	lookup		=SUM(@SEQUENCE(3))	1	number	issue 1330: @ in an argument
+SINGLE	lookup		=@SEQUENCE(2)+1	2	number	issue 1330: @ binds tighter than +
+SINGLE	lookup		=@SEQUENCE(2)&"x"	1x	text	issue 1330: @ binds tighter than &
+SINGLE	lookup		=@@SEQUENCE(2)	1	number	issue 1330: @ twice
+SINGLE	lookup		=@{1,2}	1	number	issue 1330: @ before an array constant
+SINGLE	lookup		=@{3;4}	3	number	issue 1330: @ before a column array constant
+SINGLE	lookup		=@({1,2}+1)	2	number	issue 1330: @ before an array in braces
+SINGLE	lookup		=@-{5,6}	-5	number	issue 1330: @ before a negated array
+SINGLE	lookup		=@1	1	number	issue 1330: @ before a number
+SINGLE	lookup		=@"x"	x	text	issue 1330: @ before text
+SINGLE	lookup		=@SUM({1,2})	3	number	issue 1330: @ before a function of the original set
+SINGLE	lookup	A1=10;A2=20;A3=30	=@A1:A3	10	number	issue 1330: @ before a range that crosses the row
+SINGLE	lookup	A2=20;A3=30;A4=40	=@A2:A4	#VALUE!	error	issue 1330: @ before a range that misses the row
+SINGLE	lookup	A1=10;A2=20;A3=30	=@INDEX(A1:A3,0)	10	number	issue 1330: @ before a reference function, range crosses the row
+SINGLE	lookup	A2=20;A3=30;A4=40	=@INDEX(A2:A4,0)	#VALUE!	error	issue 1330: @ before a reference function, range misses the row
+SINGLE	lookup	A1=10;A2=20;A3=30	=@LAMBDA(x,x)(A1:A3)	10	number	issue 1330: @ before a call of a LAMBDA that returns a range crossing the row
+SINGLE	lookup	A2=20;A3=30;A4=40	=@LAMBDA(x,x)(A2:A4)	#VALUE!	error	issue 1330: @ before a call of a LAMBDA that returns a range missing the row
+SINGLE	lookup		=@LAMBDA(x,x)({7,8})	7	number	issue 1330: @ before a call of a LAMBDA that returns an array
+SINGLE	lookup	A1=10;A2=20;A3=30	=ISREF(@A1:A3)	TRUE	bool	issue 1330: @ of a reference is a reference
+SINGLE	lookup		=ISREF(@SEQUENCE(2))	FALSE	bool	issue 1330: @ of an array is a value
+SINGLE	lookup		=_xlfn.SINGLE(SEQUENCE(2))	1	number	issue 1330: the stored form of @
+SINGLE	lookup		=SUM(_xlfn.SINGLE(_xlfn.SEQUENCE(3)))	1	number	issue 1330: the stored form of @ in an argument
+SINGLE	lookup	A1=10;A2=20;A3=30	=_xlfn.SINGLE(A1:A3)	10	number	issue 1330: the stored form of @ before a range that crosses the row
+SINGLE	lookup	A2=20;A3=30;A4=40	=_xlfn.SINGLE(A2:A4)	#VALUE!	error	issue 1330: the stored form of @ before a range that misses the row
+SINGLE	lookup		=_xlfn.SINGLE({1,2})	1	number	issue 1330: the stored form of @ before an array constant
+SINGLE	lookup	A1=10;A2=20;A3=30	=ISREF(_xlfn.SINGLE(A1:A3))	TRUE	bool	issue 1330: the stored form of @ keeps a reference
+SINGLE	lookup		=SINGLE({1,2})	1	number	issue 1330: SINGLE typed without its prefix
+SINGLE	lookup		=_xlfn.SINGLE(1,2)		rejected	issue 1330: the stored form of @ with two arguments
 XMATCH	lookup	A1="x";A2=="a"&CHAR(13)&"b"	=XMATCH("a.b",A1:A2,3)	#N/A	error	issue 1343: a.b
 XMATCH	lookup	A1="x";A2=="a"&CHAR(13)&""	=XMATCH("a$",A1:A2,3)	2	number	issue 1343: a$
 XMATCH	lookup	A1="x";A2=="a"&CHAR(13)&""&CHAR(10)&""	=XMATCH("a$",A1:A2,3)	2	number	issue 1343: a$

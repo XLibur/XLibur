@@ -109,7 +109,7 @@ internal static class Lookup
         var width = data.Match(static area => area.ColumnSpan, static array => array!.Width);
         var height = data.Match(static area => area.RowSpan, static array => array!.Height);
 
-        var (rowNumber, colNumber) = ResolveIndexNumbers(p, width, height);
+        var (rowNumber, colNumber) = ResolveIndexNumbers(p, height);
 
         // Check the bounded values
         if (rowNumber < 0 || colNumber < 0)
@@ -559,17 +559,19 @@ internal static class Lookup
     /// <summary>
     /// Determine row and column numbers from the INDEX parameter list, given the data dimensions.
     /// </summary>
-    private static (int RowNumber, int ColNumber) ResolveIndexNumbers(List<int> p, int width, int height)
+    private static (int RowNumber, int ColNumber) ResolveIndexNumbers(List<int> p, int height)
     {
         var rowNumber = 0;
         var colNumber = 0;
         if (p.Count == 1)
         {
-            if (width == 1 || height > 1)
-                rowNumber = p[0];
-
+            // One index into one row picks an element of it, which is a value: TYPE(INDEX({1,2},1))
+            // is 1 in Excel. Into one column it picks a row, an array of one element:
+            // TYPE(INDEX({1;2},1)) is 64.
             if (height == 1)
-                colNumber = p[0];
+                (rowNumber, colNumber) = (1, p[0]);
+            else
+                rowNumber = p[0];
         }
 
         if (p.Count >= 2)

@@ -124,6 +124,19 @@ namespace XLibur.Excel.CalcEngine
             }
         }
 
+        /// <summary>
+        /// The reference to a rectangle of cells inside <paramref name="area"/>, by its offset from
+        /// the top-left cell and its size.
+        /// </summary>
+        internal static Reference Slice(XLRangeAddress area, int rowOffset, int rows, int columnOffset, int columns)
+        {
+            var top = area.FirstAddress.RowNumber + rowOffset;
+            var left = area.FirstAddress.ColumnNumber + columnOffset;
+            return new Reference(new XLRangeAddress(
+                new XLAddress(area.Sheet, top, left, true, true),
+                new XLAddress(area.Sheet, top + rows - 1, left + columns - 1, true, true)));
+        }
+
         public static OneOf<Reference, XLError> RangeOp(Reference lhs, Reference rhs, XLWorksheet contextWorksheet)
         {
             // Resolve the unique non-null worksheet on each side via direct loops; the original

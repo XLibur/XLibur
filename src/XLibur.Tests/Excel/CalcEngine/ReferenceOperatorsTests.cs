@@ -215,6 +215,38 @@ public class ReferenceOperatorsTests
         await Assert.That(ws.Cell("B2").Value).IsEqualTo(2);
     }
 
+    /// <summary>
+    /// #1330. A file stores <c>@</c> as <c>_xlfn.SINGLE</c>: Excel 16 writes <c>=@A1</c> as
+    /// <c>_xlfn.SINGLE(A1)</c> and <c>=SUM(@SEQUENCE(3))</c> as <c>SUM(_xlfn.SINGLE(_xlfn.SEQUENCE(3)))</c>.
+    /// The cell depends on the range, as it does on the range of <c>@B1:B3</c>.
+    /// </summary>
+    [Test]
+    public async Task ImplicitIntersectionOperator_StoredAsSingle_IsRecalculatedWhenTheRangeChanges()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("B1").Value = 1;
+        ws.Cell("B2").Value = 2;
+        ws.Cell("B3").Value = 3;
+        ws.Cell("C2").FormulaA1 = "_xlfn.SINGLE(B1:B3)";
+        await Assert.That(ws.Cell("C2").Value).IsEqualTo(2);
+
+        ws.Cell("B2").Value = 20;
+
+        await Assert.That(ws.Cell("C2").Value).IsEqualTo(20);
+    }
+
+    /// <summary>#1330. Excel takes <c>SINGLE</c> typed without its prefix, and writes it with the prefix.</summary>
+    [Test]
+    public async Task ImplicitIntersectionOperator_TypedAsSingle_IsStoredWithItsPrefix()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("C2").FormulaA1 = "SINGLE(B1:B3)";
+
+        await Assert.That(ws.Cell("C2").FormulaA1).IsEqualTo("_xlfn.SINGLE(B1:B3)");
+    }
+
     #endregion
 
     #region Intersection operator (space)

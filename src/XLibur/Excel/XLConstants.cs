@@ -162,6 +162,7 @@ public static class XLConstants
         "SEQUENCE",
         "SHEET",
         "SHEETS",
+        "SINGLE",
         "SKEW.P",
         "SORTBY",
         "STDEV.P",
