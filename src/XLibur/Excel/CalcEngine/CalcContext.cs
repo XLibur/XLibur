@@ -93,6 +93,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
         IsArrayCalculation = false;
         IntersectOperands = intersectOperands;
         IntersectConstants = intersectOperands;
+        IntersectReferenceConstants = intersectOperands;
         IntersectsAtRoot = intersectOperands;
         LetScope = null;
         LambdaDepth = 0;
@@ -245,9 +246,20 @@ internal sealed class CalcContext : IStructuredReferenceScope
     internal bool IntersectConstants { get; set; }
 
     /// <summary>
-    /// The value <see cref="IntersectOperands"/> and <see cref="IntersectConstants"/> have at the
-    /// root of the formula: set for the normal formula of a cell. An argument with
-    /// <see cref="ArgumentContext.Value"/> goes back to it.
+    /// Should a function that can return a reference take the top-left element of an array constant
+    /// in a parameter with <see cref="ArgumentContext.AsRange"/>? Excel does this where it would
+    /// reduce the array of the call around the function: <c>=N(INDIRECT({"A1";"B2"}))</c> is stored
+    /// as <c>N(INDIRECT(@{"A1";"B2"}))</c>, and <c>=SUM(N(INDIRECT({"A1";"B2"})))</c> keeps the
+    /// constant and adds both cells. <see cref="CalculationVisitor"/> owns it, as it owns
+    /// <see cref="IntersectOperands"/>.
+    /// </summary>
+    internal bool IntersectReferenceConstants { get; set; }
+
+    /// <summary>
+    /// The value <see cref="IntersectOperands"/>, <see cref="IntersectConstants"/> and
+    /// <see cref="IntersectReferenceConstants"/> have at the root of the formula: set for the
+    /// normal formula of a cell. An argument with <see cref="ArgumentContext.Value"/> goes back to
+    /// it.
     /// </summary>
     internal bool IntersectsAtRoot { get; private set; }
 

@@ -420,7 +420,8 @@ internal static class DynamicArray
     /// <summary>
     /// TAKE/DROP(array, rows, [columns]) — keep (or discard) that many lines from the start of each
     /// axis, or from the end when the count is negative. An omitted or blank count leaves the axis
-    /// alone.
+    /// alone. What is left of a range is a reference, as in Excel: <c>ROW(DROP(A1:A3,1))</c> is 2,
+    /// and a legacy formula intersects it with its cell.
     /// </summary>
     private static AnyValue Slice(CalcContext ctx, Span<AnyValue> args, bool dropping)
     {
@@ -437,6 +438,9 @@ internal static class DynamicArray
         {
             return EmptyResult;
         }
+
+        if (args[0].TryPickArea(out var area, out _))
+            return Reference.Slice(area, rowOffset, rowCount, columnOffset, columnCount);
 
         if (rowOffset == 0 && rowCount == array.Height && columnOffset == 0 && columnCount == array.Width)
             return array;
@@ -961,7 +965,9 @@ internal static class DynamicArray
         if (index < 0)
             return args.Length > 3 && !args[3].IsMissing ? args[3] : XLError.NoValueAvailable;
 
-        return ReturnLine(returnArray, vertical, length, index);
+        return args[2].TryPickArea(out var returnArea, out _)
+            ? ReturnLine(returnArea, vertical, length, index)
+            : ReturnLine(returnArray, vertical, length, index);
     }
 
     /// <summary>
@@ -1042,6 +1048,20 @@ internal static class DynamicArray
             line[0, c] = source[index, c];
 
         return Orient(new ConstArray(line), !vertical);
+    }
+
+    /// <summary>
+    /// The matching row or column of a range, as a reference: <c>ROW(XLOOKUP(2,A1:A3,B1:B3))</c>
+    /// is 2 in Excel.
+    /// </summary>
+    private static AnyValue ReturnLine(XLRangeAddress returnArea, bool vertical, int length, int index)
+    {
+        if ((vertical ? returnArea.RowSpan : returnArea.ColumnSpan) != length)
+            return XLError.IncompatibleValue;
+
+        return vertical
+            ? Reference.Slice(returnArea, index, 1, 0, returnArea.ColumnSpan)
+            : Reference.Slice(returnArea, 0, returnArea.RowSpan, index, 1);
     }
 
     private static AnyValue XMatch(CalcContext ctx, Span<AnyValue> args)
