@@ -66,7 +66,8 @@ internal sealed class Criteria
 
     /// <summary>
     /// The criteria of an exact MATCH. Unlike a criterion, its text is always a wildcard, so <c>~</c>
-    /// escapes the next char even when there is no <c>*</c> or <c>?</c>.
+    /// escapes the next char even when there is no <c>*</c> or <c>?</c>, and a number must equal
+    /// the target in every bit, where a criterion rounds both to 15 significant digits.
     /// </summary>
     internal static Criteria CreateLookup(ScalarValue target, CalcContext ctx)
         => Create(target, ctx.Culture, ctx.DateSystem, isLookup: true);
@@ -164,7 +165,7 @@ internal sealed class Criteria
             return _comparison == Comparison.NotEqual;
         }
 
-        return Compare(NumberComparison.Compare(number, actual));
+        return Compare(_isLookup ? number.CompareTo(actual) : NumberComparison.Compare(number, actual));
     }
 
     private bool CompareText(ScalarValue value, string actual)
