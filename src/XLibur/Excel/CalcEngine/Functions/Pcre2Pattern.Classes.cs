@@ -114,8 +114,11 @@ internal static partial class Pcre2Pattern
                 throw Invalid("an empty operand of a set operator");
 
             var chars = CodePointSet.FromRanges(points);
-            return sets.Aggregate(_flags.IgnoreCase ? chars.CaseClosed(_flags.CaselessRestrict) : chars, static (all, set) => all.Union(set));
+            return sets.Aggregate(CaseWidened(chars), static (all, set) => all.Union(set));
         }
+
+        /// <summary>The characters with their other cases under <c>(?i)</c>, limited as <c>(?r)</c> says.</summary>
+        private CodePointSet CaseWidened(CodePointSet chars) => _flags.IgnoreCase ? chars.CaseClosed(_flags.CaselessRestrict) : chars;
 
         /// <summary>
         /// Whether a <c>-</c> at the cursor makes a range. It does not before <c>]</c>, and in an
@@ -364,7 +367,7 @@ internal static partial class Pcre2Pattern
 
                     _namesNewline |= IsNewline(item.Value);
                     var point = CodePointSet.Of(item.Value);
-                    return _flags.IgnoreCase ? point.CaseClosed(_flags.CaselessRestrict) : point;
+                    return CaseWidened(point);
                 default:
                     throw Invalid("an item of (?[ ]) that is not an escape or a class");
             }

@@ -69,30 +69,24 @@ internal static partial class Pcre2Pattern
     /// ranges; the others are found from how .NET's UAX #29 text elements join the code point to
     /// characters of known values.
     /// </summary>
-    private static GraphemeBreak GraphemeBreakOf(int c)
-    {
-        switch (c)
-        {
-            case '\r':
-                return GraphemeBreak.Cr;
-            case '\n':
-                return GraphemeBreak.Lf;
-            case ZeroWidthJoiner:
-                return GraphemeBreak.Zwj;
-            case >= 0xD800 and <= 0xDFFF:
-                return GraphemeBreak.Control;
-            case >= 0x1F1E6 and <= 0x1F1FF:
-                return GraphemeBreak.RegionalIndicator;
-            case >= 0x1100 and <= 0x115F or >= 0xA960 and <= 0xA97C:
-                return GraphemeBreak.L;
-            case >= 0x1160 and <= 0x11A7 or >= 0xD7B0 and <= 0xD7C6:
-                return GraphemeBreak.V;
-            case >= 0x11A8 and <= 0x11FF or >= 0xD7CB and <= 0xD7FB:
-                return GraphemeBreak.T;
-            case >= 0xAC00 and <= 0xD7A3:
-                return (c - 0xAC00) % 28 == 0 ? GraphemeBreak.LV : GraphemeBreak.LVT;
-        }
+    private static GraphemeBreak GraphemeBreakOf(int c) => FixedGraphemeBreak(c) ?? ProbedGraphemeBreak(c);
 
+    private static GraphemeBreak? FixedGraphemeBreak(int c) => c switch
+    {
+        '\r' => GraphemeBreak.Cr,
+        '\n' => GraphemeBreak.Lf,
+        ZeroWidthJoiner => GraphemeBreak.Zwj,
+        >= 0xD800 and <= 0xDFFF => GraphemeBreak.Control,
+        >= 0x1F1E6 and <= 0x1F1FF => GraphemeBreak.RegionalIndicator,
+        >= 0x1100 and <= 0x115F or >= 0xA960 and <= 0xA97C => GraphemeBreak.L,
+        >= 0x1160 and <= 0x11A7 or >= 0xD7B0 and <= 0xD7C6 => GraphemeBreak.V,
+        >= 0x11A8 and <= 0x11FF or >= 0xD7CB and <= 0xD7FB => GraphemeBreak.T,
+        >= 0xAC00 and <= 0xD7A3 => (c - 0xAC00) % 28 == 0 ? GraphemeBreak.LV : GraphemeBreak.LVT,
+        _ => null,
+    };
+
+    private static GraphemeBreak ProbedGraphemeBreak(int c)
+    {
         if (OneCluster('a', c))
             return OneCluster(CopyrightSign, c, ZeroWidthJoiner, CopyrightSign) ? GraphemeBreak.Extend : GraphemeBreak.SpacingMark;
 

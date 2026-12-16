@@ -544,8 +544,18 @@ internal static partial class Pcre2Pattern
                 return -1;
 
             min = low.Length == 0 ? 0 : RepeatCount(low);
-            max = !comma ? min : high.Length == 0 ? Length.Unbounded : RepeatCount(high);
-            braces = !comma ? $"{{{min}}}" : high.Length == 0 ? $"{{{min},}}" : $"{{{min},{max}}}";
+            max = (comma, high.Length) switch
+            {
+                (false, _) => min,
+                (true, 0) => Length.Unbounded,
+                _ => RepeatCount(high),
+            };
+            braces = (comma, max) switch
+            {
+                (false, _) => $"{{{min}}}",
+                (true, Length.Unbounded) => $"{{{min},}}",
+                _ => $"{{{min},{max}}}",
+            };
             return j + 1;
         }
 

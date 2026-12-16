@@ -361,10 +361,7 @@ internal static partial class Pcre2Pattern
             switch (Peek(2))
             {
                 case '#':
-                    var close = pattern.IndexOf(')', _i);
-                    var end = close < 0 ? pattern.Length : close + 1;
-                    _out.Append(pattern, _i, end - _i);
-                    _i = end;
+                    Comment();
                     break;
                 case '[':
                     PerlClass();
@@ -415,6 +412,15 @@ internal static partial class Pcre2Pattern
             }
         }
 
+        /// <summary><c>(?#..)</c>, which .NET reads as PCRE2 does.</summary>
+        private void Comment()
+        {
+            var close = pattern.IndexOf(')', _i);
+            var end = close < 0 ? pattern.Length : close + 1;
+            _out.Append(pattern, _i, end - _i);
+            _i = end;
+        }
+
         /// <summary>A capture group, written with its PCRE2 number. Under <c>(?n)</c> an unnamed group does not capture.</summary>
         private void OpenCapture(string? name, int consumed)
         {
@@ -452,7 +458,7 @@ internal static partial class Pcre2Pattern
         /// </summary>
         private void Condition()
         {
-            if (Peek(3) == '*' || (Peek(3) == '?' && (Peek(4) is '=' or '!' || (Peek(4) == '<' && Peek(5) is '=' or '!'))))
+            if (IsAssertionCondition())
             {
                 Open("(?", 2, GroupKind.Conditional);
                 return;
@@ -462,33 +468,23 @@ internal static partial class Pcre2Pattern
             if (close < 0)
                 throw Invalid("a condition without )");
 
-            var condition = pattern[(_i + 3)..close];
-            var kind = GroupKind.Conditional;
-            string test;
-            if (condition == "DEFINE")
-            {
-                test = Never;
-                kind = GroupKind.Define;
-            }
-            else if (condition.StartsWith("VERSION", StringComparison.Ordinal))
-            {
-                test = Version(condition[7..]) ? Always : Never;
-            }
-            else if (condition == "R" || IsRecursionTest(condition))
-            {
-                test = Never;
-            }
-            else if (condition is ['<', .., '>'] or ['\'', .., '\''])
-            {
-                test = GroupTest(ResolveName(condition[1..^1]));
-            }
-            else
-            {
-                test = GroupTest(IsGroupNumber(condition) ? ResolveNumber(condition) : ResolveName(condition));
-            }
-
+            var (test, kind) = ConditionTest(pattern[(_i + 3)..close]);
             Open(test, close + 1 - _i, kind);
         }
+
+        private bool IsAssertionCondition() =>
+            Peek(3) == '*' || (Peek(3) == '?' && (Peek(4) is '=' or '!' || (Peek(4) == '<' && Peek(5) is '=' or '!')));
+
+        /// <summary>The start of the conditional group for a condition that is not an assertion.</summary>
+        private (string Test, GroupKind Kind) ConditionTest(string condition) => condition switch
+        {
+            "DEFINE" => (Never, GroupKind.Define),
+            _ when condition.StartsWith("VERSION", StringComparison.Ordinal) => (Version(condition[7..]) ? Always : Never, GroupKind.Conditional),
+            "R" => (Never, GroupKind.Conditional),
+            _ when IsRecursionTest(condition) => (Never, GroupKind.Conditional),
+            ['<', .., '>'] or ['\'', .., '\''] => (GroupTest(ResolveName(condition[1..^1])), GroupKind.Conditional),
+            _ => (GroupTest(IsGroupNumber(condition) ? ResolveNumber(condition) : ResolveName(condition)), GroupKind.Conditional),
+        };
 
         /// <summary>Whether the condition is <c>R</c> with a group number or <c>&amp;</c> and a name, after checking that the group is there.</summary>
         private bool IsRecursionTest(string condition)
@@ -642,50 +638,16 @@ internal static partial class Pcre2Pattern
         /// </summary>
         private bool TryFlagGroup()
         {
-            const string dotNetFlags = "imnsx";
-            var j = _i + 2;
-            var on = new StringBuilder();
-            var off = new StringBuilder();
             var caret = Peek(2) == '^';
-            var turningOff = false;
-            var flags = caret
-                ? _flags with { IgnoreCase = false, Multiline = false, NoAutoCapture = false, DotAll = false, Extended = false, ExtendedMore = false, CaselessRestrict = false }
-                : _flags;
-            if (caret)
-                j++;
-
-            while (j < pattern.Length && pattern[j] is not (')' or ':'))
-            {
-                var f = pattern[j];
-                if (f == '-' && !turningOff && !caret)
-                {
-                    turningOff = true;
-                    j++;
-                    continue;
-                }
-
-                if (ApplyFlag(ref j, flags, set: !turningOff) is not { } changed)
-                    return false;
-
-                flags = changed;
-                if (dotNetFlags.Contains(f))
-                    (turningOff ? off : on).Append(f);
-            }
-
-            if (j >= pattern.Length)
+            var j = _i + (caret ? 3 : 2);
+            if (ReadFlags(ref j, caret) is not { } read || j >= pattern.Length)
                 return false;
 
-            if (caret)
-                off.Append(dotNetFlags.Where(f => !on.ToString().Contains(f)).ToArray());
-
-            var opener = new StringBuilder("(?").Append(on);
-            if (off.Length > 0)
-                opener.Append('-').Append(off);
-
-            opener.Append(pattern[j]);
+            var (flags, on, off) = read;
+            var opener = off.Length > 0 ? $"(?{on}-{off}{pattern[j]}" : $"(?{on}{pattern[j]}";
             if (pattern[j] == ':')
             {
-                Open(opener.ToString(), j + 1 - _i, GroupKind.NonCapture);
+                Open(opener, j + 1 - _i, GroupKind.NonCapture);
             }
             else
             {
@@ -698,6 +660,43 @@ internal static partial class Pcre2Pattern
 
             _flags = flags;
             return true;
+        }
+
+        /// <summary>
+        /// The flags from <paramref name="j"/> to the <c>)</c> or <c>:</c> after them, with the .NET
+        /// flags they set and unset, or null when PCRE2 has no such flag.
+        /// </summary>
+        private (Flags Flags, string On, string Off)? ReadFlags(ref int j, bool caret)
+        {
+            const string dotNetFlags = "imnsx";
+            var on = new StringBuilder();
+            var off = new StringBuilder();
+            var turningOff = false;
+            var flags = caret
+                ? _flags with { IgnoreCase = false, Multiline = false, NoAutoCapture = false, DotAll = false, Extended = false, ExtendedMore = false, CaselessRestrict = false }
+                : _flags;
+            while (j < pattern.Length && pattern[j] is not (')' or ':'))
+            {
+                var f = pattern[j];
+                if (f == '-' && !turningOff && !caret)
+                {
+                    turningOff = true;
+                    j++;
+                    continue;
+                }
+
+                if (ApplyFlag(ref j, flags, set: !turningOff) is not { } changed)
+                    return null;
+
+                flags = changed;
+                if (dotNetFlags.Contains(f))
+                    (turningOff ? off : on).Append(f);
+            }
+
+            if (caret)
+                off.Append(dotNetFlags.Where(f => !on.ToString().Contains(f)).ToArray());
+
+            return (flags, on.ToString(), off.ToString());
         }
 
         /// <summary>The flags with the flag at <paramref name="j"/> set or unset, moving past it, or null when PCRE2 has no such flag.</summary>
