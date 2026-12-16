@@ -21,33 +21,25 @@ internal readonly record struct DateFormatShape(bool HasSubSeconds, bool IsElaps
         var allElapsed = true;
         var elapsed = 0;
         var others = 0;
-        for (var i = 0; i < format.Length; i++)
+        var i = 0;
+        while (i < format.Length)
         {
-            var c = format[i];
-            switch (c)
+            var (kind, next) = ReadToken(format, i);
+            i = next;
+            switch (kind)
             {
-                case '"':
-                    i = EndOf(format, '"', i);
+                case TokenKind.Elapsed:
+                    elapsed++;
                     break;
-                case '\\' or '_' or '*':
-                    i++;
-                    break;
-                case '[':
-                    var end = EndOf(format, ']', i);
-                    if (IsElapsedToken(format.AsSpan(i + 1, end - i - 1)))
-                        elapsed++;
-                    i = end;
-                    break;
-                case ';':
-                    EndSection();
-                    break;
-                case '.' when i + 1 < format.Length && format[i + 1] == '0':
+                case TokenKind.SubSeconds:
                     hasSubSeconds = true;
                     others++;
                     break;
-                default:
-                    if ("0#?yYmMdDhHsSeEgGbBaApP".Contains(c))
-                        others++;
+                case TokenKind.DateOrDigit:
+                    others++;
+                    break;
+                case TokenKind.SectionEnd:
+                    EndSection();
                     break;
             }
         }
@@ -64,6 +56,38 @@ internal readonly record struct DateFormatShape(bool HasSubSeconds, bool IsElaps
 
             elapsed = 0;
             others = 0;
+        }
+    }
+
+    private enum TokenKind
+    {
+        Literal,
+        Elapsed,
+        SubSeconds,
+        DateOrDigit,
+        SectionEnd,
+    }
+
+    /// <summary>The kind of the token at <paramref name="start"/>, and where the next one starts.</summary>
+    private static (TokenKind Kind, int Next) ReadToken(string format, int start)
+    {
+        var c = format[start];
+        switch (c)
+        {
+            case '"':
+                return (TokenKind.Literal, EndOf(format, '"', start) + 1);
+            case '\\' or '_' or '*':
+                return (TokenKind.Literal, start + 2);
+            case '[':
+                var end = EndOf(format, ']', start);
+                var kind = IsElapsedToken(format.AsSpan(start + 1, end - start - 1)) ? TokenKind.Elapsed : TokenKind.Literal;
+                return (kind, end + 1);
+            case ';':
+                return (TokenKind.SectionEnd, start + 1);
+            case '.' when start + 1 < format.Length && format[start + 1] == '0':
+                return (TokenKind.SubSeconds, start + 1);
+            default:
+                return ("0#?yYmMdDhHsSeEgGbBaApP".Contains(c) ? TokenKind.DateOrDigit : TokenKind.Literal, start + 1);
         }
     }
 
