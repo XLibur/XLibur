@@ -93,7 +93,6 @@ TEXTSPLIT	TEXTSPLIT#2	text:3	error:#REF!	In an array formula Excel gives each ce
 XLOOKUP	XLOOKUP#2	number:50	number:20	In an array formula Excel gives each cell the result for one element of the array, through every function around the call. XLibur calls the function for each element and passes on an array of the top-left value of each result. Excel shows SUM of the value found for 2, XLibur the sum of the values found for 2 and 3.	#1222
 WORKDAY	WORKDAY@1904#23	number:2957003	error:#NUM!	In a 1904 workbook Excel answers #NUM! in this function for a serial of 2955542 or more, 1462 days before the end of the date range. XLibur takes serials to 2957003.	#1228
 SUMIF	SUMIF#40	number:5	number:65	In a normal formula Excel calls INDIRECT for each range text of the array, as in an array formula, and SUMIF for each range. XLibur calls INDIRECT once with the first text, so SUMIF sees only A1:A3.	#1281
-XMATCH	XMATCH#65	number:1	error:#VALUE!	Excel reads a search mode in an empty cell as 0, which is not a valid search mode, and one written empty as the default 1. XLibur gets a blank value for both and reads it as 1.	#1320
 XMATCH	XMATCH#138	error:#N/A	number:2	Excel's PCRE2 reads [[:digit:]] as a POSIX class. .NET reads it as the class [[:digt] followed by ], which "1" does not match.	#1321
 XMATCH	XMATCH#139	error:#VALUE!	number:2	Excel's PCRE2 reads a++ as a possessive quantifier. .NET rejects the pattern.	#1321
 XMATCH	XMATCH#140	error:#VALUE!	number:2	Excel's PCRE2 reads \Q..\E as quoted text. .NET rejects the pattern.	#1321

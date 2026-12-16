@@ -864,20 +864,18 @@ internal static class DynamicArray
     }
 
     /// <summary>
-    /// Read a mode rounded down, as Excel does: search mode -0.5 is -1. A blank is
-    /// <paramref name="blankValue"/>, so a search mode written empty is the default 1.
+    /// Read a mode rounded down, as Excel does: search mode -0.5 is -1. A mode written empty is
+    /// <paramref name="missingValue"/>, the default, but a blank one, such as an empty cell, is 0:
+    /// <c>XMATCH(5,{5,6},0,)</c> is 1 and <c>XMATCH(5,{5,6},0,J10)</c> is <c>#VALUE!</c>.
     /// </summary>
-    /// <remarks>
-    /// Excel reads a search mode in an empty cell as 0, which is <c>#VALUE!</c>. The argument does
-    /// not tell an empty cell from an argument written empty, so both read as 1 (#1320).
-    /// </remarks>
-    private static bool TryGetMode(CalcContext ctx, in AnyValue arg, double blankValue, out double mode, out XLError error)
+    private static bool TryGetMode(CalcContext ctx, in AnyValue arg, double missingValue, out double mode, out XLError error)
     {
-        mode = blankValue;
+        mode = missingValue;
+        error = default;
+        if (arg.IsMissing)
+            return true;
         if (!arg.TryReduceToScalar(ctx, out var scalar, out error))
             return false;
-        if (scalar.IsBlank)
-            return true;
         if (!scalar.ToNumber(ctx).TryPickT0(out var number, out error))
             return false;
 
