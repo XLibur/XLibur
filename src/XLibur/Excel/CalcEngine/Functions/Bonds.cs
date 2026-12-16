@@ -375,7 +375,8 @@ internal static class Bonds
 
     /// <summary>
     /// PRICE(settlement, maturity, rate, yld, redemption, frequency, [basis]). Excel reads the basis
-    /// first, then converts the other arguments, then checks their ranges.
+    /// first, then the other arguments from left to right, checking each date as it reads it. It
+    /// checks the other ranges and the order of the dates after every argument is read.
     /// </summary>
     private static AnyValue Price(CalcContext ctx, Span<AnyValue> args)
     {
