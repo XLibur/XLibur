@@ -32,8 +32,8 @@ internal static class LambdaHelpers
         ce.RegisterFunction("BYROW", 2, 2, ByRow, Spilling, AllowRange.All); // Applies a LAMBDA to each row and returns an array of the results
         ce.RegisterFunction("MAKEARRAY", 3, 3, MakeArray, Spilling, AllowRange.Except, 0, 1); // Returns a calculated array of a specified row and column size, by applying a LAMBDA
         ce.RegisterFunction("MAP", 2, 255, Map, Spilling, AllowRange.All); // Returns an array formed by mapping each value in the array(s) to a new value by applying a LAMBDA
-        ce.RegisterFunction("REDUCE", 2, 3, Reduce, Spilling, AllowRange.All); // Reduces an array to an accumulated value by applying a LAMBDA to each value
-        ce.RegisterFunction("SCAN", 2, 3, Scan, Spilling, AllowRange.All); // Scans an array by applying a LAMBDA to each value and returns an array that has each intermediate value
+        ce.RegisterFunction("REDUCE", 3, 3, Reduce, Spilling | FunctionFlags.ReturnsMissing, AllowRange.All); // Reduces an array to an accumulated value by applying a LAMBDA to each value
+        ce.RegisterFunction("SCAN", 3, 3, Scan, Spilling, AllowRange.All); // Scans an array by applying a LAMBDA to each value and returns an array that has each intermediate value
     }
 
     /// <summary>
@@ -79,23 +79,21 @@ internal static class LambdaHelpers
 
     /// <summary>
     /// <c>REDUCE([initial_value], array, lambda(accumulator, value))</c>: the accumulator after the
-    /// function has taken each element in turn, by rows. An initial value left out is blank. The result
-    /// can be many values, which spill.
+    /// function has taken each element in turn, by rows. An initial value written empty starts the
+    /// accumulator at the first element, which the function then does not take. The result can be many
+    /// values, which spill, or missing, as the function gave it.
     /// </summary>
     private static AnyValue Reduce(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!TryGetAccumulation(args, out var accumulator, out var array, out var lambda, out var error))
+        if (!TryGetAccumulation(args, out var accumulator, out var first, out var array, out var lambda, out var error))
             return error;
 
         var arguments = new AnyValue?[2];
-        for (var row = 0; row < array.Rows; ++row)
+        for (var i = first; i < array.Count; ++i)
         {
-            for (var column = 0; column < array.Columns; ++column)
-            {
-                arguments[0] = accumulator;
-                arguments[1] = array[row, column];
-                accumulator = Computed(ctx.CalcEngine.Invoke(ctx, lambda, arguments));
-            }
+            arguments[0] = accumulator;
+            arguments[1] = array[i];
+            accumulator = Computed(ctx.CalcEngine.Invoke(ctx, lambda, arguments));
         }
 
         return accumulator;
@@ -127,21 +125,22 @@ internal static class LambdaHelpers
     /// </summary>
     private static AnyValue Scan(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!TryGetAccumulation(args, out var accumulator, out var array, out var lambda, out var error))
+        if (!TryGetAccumulation(args, out var accumulator, out var first, out var array, out var lambda, out var error))
             return error;
 
         var result = new ScalarValue[array.Rows, array.Columns];
+        // An element is always one value, so this cannot fail.
+        if (first == 1)
+            _ = TryGetSingle(accumulator, ctx, out result[0, 0]);
+
         var arguments = new AnyValue?[2];
-        for (var row = 0; row < array.Rows; ++row)
+        for (var i = first; i < array.Count; ++i)
         {
-            for (var column = 0; column < array.Columns; ++column)
-            {
-                arguments[0] = accumulator;
-                arguments[1] = array[row, column];
-                accumulator = ctx.CalcEngine.Invoke(ctx, lambda, arguments);
-                if (!TryGetSingle(accumulator, ctx, out result[row, column]))
-                    return XLError.Calc;
-            }
+            arguments[0] = accumulator;
+            arguments[1] = array[i];
+            accumulator = ctx.CalcEngine.Invoke(ctx, lambda, arguments);
+            if (!TryGetSingle(accumulator, ctx, out result[i / array.Columns, i % array.Columns]))
+                return XLError.Calc;
         }
 
         return new ConstArray(result);
@@ -219,16 +218,28 @@ internal static class LambdaHelpers
     }
 
     /// <summary>
-    /// The arguments of <c>REDUCE</c> and <c>SCAN</c>: the initial value, which is blank when it is left
-    /// out, the array, and the function of the accumulator and a value.
+    /// The arguments of <c>REDUCE</c> and <c>SCAN</c>: the initial accumulator, the index of the first
+    /// element the function takes, the array, and the function of the accumulator and a value. An
+    /// initial value written empty is missing, and the accumulator starts at the first element, as is,
+    /// so a cell is a reference: Excel gives 6 for <c>REDUCE(,{5,2},LAMBDA(a,x,a+1))</c> and "a" for
+    /// <c>REDUCE(,{"a"},LAMBDA(a,x,1))</c>. A blank value, from an empty cell, is a start like any other.
     /// </summary>
-    private static bool TryGetAccumulation(Span<AnyValue> args, out AnyValue initial,
+    private static bool TryGetAccumulation(Span<AnyValue> args, out AnyValue initial, out int first,
         out Elements array, out LambdaFunction lambda, out XLError error)
     {
-        initial = args.Length == 3 ? args[0] : AnyValue.Blank;
+        initial = args[0];
+        first = 0;
         array = default;
-        return TryGetFunction(args[^1], 2, out lambda, out error) &&
-               Elements.TryCreate(args[^2], out array, out error);
+        if (!TryGetFunction(args[2], 2, out lambda, out error) || !Elements.TryCreate(args[1], out array, out error))
+            return false;
+
+        if (initial.IsMissing)
+        {
+            initial = array[0];
+            first = 1;
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -266,11 +277,17 @@ internal static class LambdaHelpers
     }
 
     /// <summary>
-    /// The one value a call gave for an element. <c>false</c> when it gave many, such as an array, or a
-    /// function, which make the whole result <c>#CALC!</c>.
+    /// The one value a call gave for an element, which stays missing in the array. <c>false</c> when it
+    /// gave many, such as an array, or a function, which make the whole result <c>#CALC!</c>.
     /// </summary>
     private static bool TryGetSingle(in AnyValue result, CalcContext ctx, out ScalarValue value)
     {
+        if (result.IsMissing)
+        {
+            value = ScalarValue.Missing;
+            return true;
+        }
+
         if (result.IsLambda)
         {
             value = default;
@@ -339,6 +356,11 @@ internal static class LambdaHelpers
         internal int Rows { get; }
 
         internal int Columns { get; }
+
+        internal int Count => Rows * Columns;
+
+        /// <summary>The element at an index that counts the elements by rows.</summary>
+        internal AnyValue this[int index] => this[index / Columns, index % Columns];
 
         internal AnyValue this[int row, int column] => _isArea
             ? Area(row, column, row, column)
