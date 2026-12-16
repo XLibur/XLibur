@@ -156,12 +156,15 @@ internal static class DynamicArray
             parts = parts.ConvertAll(static part => (Array)new TransposedArray(part));
 
         var width = 0;
-        var height = 0;
+        long height = 0;
         foreach (var part in parts)
         {
             width = Math.Max(width, part.Width);
             height += part.Height;
         }
+
+        if (IsPastAxisLimit(height, width) || Array.IsTooLarge((int)height, width))
+            return XLError.NumberInvalid;
 
         var data = new ScalarValue[height, width];
         var row = 0;
@@ -225,6 +228,8 @@ internal static class DynamicArray
 
         if (kept.Count == 0)
             return EmptyResult;
+        if (IsPastAxisLimit(kept.Count, 1))
+            return XLError.NumberInvalid;
 
         // Build the column and let TOROW read it sideways, rather than branching per value.
         var data = new ScalarValue[kept.Count, 1];
@@ -291,9 +296,9 @@ internal static class DynamicArray
         if (!args[0].IsArray && array is { Width: 1, Height: 1 } && array[0, 0].IsBlank)
             return XLError.IncompatibleValue;
 
-        if (!args[1].TryReduceToInt(ctx, 0, out var wrapCount, out var wrapCountError))
+        if (!args[1].TryReduceToNumber(ctx, out var wrapCount, out var wrapCountError))
             return wrapCountError;
-        if (wrapCount < 1)
+        if (wrapCount is < 1 or >= PastInt32)
             return XLError.NumberInvalid;
 
         var padding = args.Length > 2 ? ScalarOf(ctx, args[2]) : XLError.NoValueAvailable;
@@ -303,8 +308,9 @@ internal static class DynamicArray
             values.Add(value);
 
         // Lay the pieces out as rows and let WRAPCOLS read them as columns, rather than branching
-        // on the orientation for every value.
-        var data = WrapIntoRows(values, wrapCount, padding);
+        // on the orientation for every value. A count past the vector gives one piece as long as
+        // the vector: WRAPROWS({1,2,3},5) has 3 columns (#1368).
+        var data = WrapIntoRows(values, Math.Min((int)wrapCount, values.Count), padding);
         return Orient(new ConstArray(data), !intoRows);
     }
 
@@ -490,13 +496,11 @@ internal static class DynamicArray
         if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
             return arrayError;
 
-        if (!TryOptionalIntArg(ctx, args, 1, out var rows, out var rowsError))
+        if (!TryExpandSizeArg(ctx, args, 1, array.Height, out var height, out var rowsError))
             return rowsError;
-        if (!TryOptionalIntArg(ctx, args, 2, out var columns, out var columnsError))
+        if (!TryExpandSizeArg(ctx, args, 2, array.Width, out var width, out var columnsError))
             return columnsError;
 
-        var height = rows ?? array.Height;
-        var width = columns ?? array.Width;
         var sizeError = CheckExpandSize(array, height, width);
         if (sizeError is not null)
             return sizeError.Value;
@@ -509,18 +513,54 @@ internal static class DynamicArray
     }
 
     /// <summary>
-    /// The error for an EXPAND size that would shrink <paramref name="array"/> or leave the sheet,
+    /// An EXPAND size, truncated, or <paramref name="current"/> when it is left out. One past the
+    /// largest 32-bit integer is #VALUE!, where a smaller one too large is #NUM! (#1368).
+    /// </summary>
+    private static bool TryExpandSizeArg(CalcContext ctx, Span<AnyValue> args, int index, int current, out int size, out XLError error)
+    {
+        size = current;
+        error = default;
+        if (args.IsOmitted(index))
+            return true;
+
+        if (!args[index].TryReduceToNumber(ctx, out var number, out error))
+            return false;
+
+        if (number >= PastInt32)
+        {
+            error = XLError.IncompatibleValue;
+            return false;
+        }
+
+        size = (int)Math.Truncate(number);
+        return true;
+    }
+
+    /// <summary>
+    /// The error for an EXPAND size that would shrink <paramref name="array"/> or pass Excel's limit,
     /// or <c>null</c> when the size is fine.
     /// </summary>
     private static XLError? CheckExpandSize(Array array, int height, int width)
     {
         if (height < array.Height || width < array.Width)
             return XLError.IncompatibleValue;
-        if (height > XLHelper.MaxRowNumber || width > XLHelper.MaxColumnNumber || Array.IsTooLarge(height, width))
+        if (IsPastAxisLimit(height, width) || Array.IsTooLarge(height, width))
             return XLError.NumberInvalid;
 
         return null;
     }
+
+    /// <summary>
+    /// The first number past the largest 32-bit integer, where Excel stops reading a size.
+    /// </summary>
+    private const double PastInt32 = 2147483648d;
+
+    /// <summary>
+    /// Whether an array is larger than Excel allows from VSTACK, HSTACK, TOCOL, TOROW and EXPAND, which
+    /// is 1048576 on each axis, columns included. MAKEARRAY and WRAPROWS have no such limit (#1368).
+    /// </summary>
+    private static bool IsPastAxisLimit(long height, long width)
+        => height > XLHelper.MaxRowNumber || width > XLHelper.MaxRowNumber;
 
     /// <summary>
     /// Copy <paramref name="array"/> into a grid of the given size, filling the new cells with

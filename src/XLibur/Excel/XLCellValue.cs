@@ -355,6 +355,12 @@ public readonly struct XLCellValue : IEquatable<XLCellValue>, IEquatable<Blank>,
     internal static XLCellValue FromSerialTimeSpan(double serialTimeSpan) => new(XLDataType.TimeSpan, serialTimeSpan);
 
     /// <summary>
+    /// The value as Excel stores it in a cell: a subnormal number is 0, whether it is set or loaded
+    /// from a file. A formula result keeps one, so the calculation does not store through this (#1367).
+    /// </summary>
+    internal XLCellValue ZeroIfSubnormal() => IsUnifiedNumber && double.IsSubnormal(_value) ? new XLCellValue(Type, 0) : this;
+
+    /// <summary>
     /// Get a number, either directly from type number or from serialized time span
     /// or serialized date time.
     /// </summary>

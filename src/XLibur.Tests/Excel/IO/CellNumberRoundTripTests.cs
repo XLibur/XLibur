@@ -33,7 +33,7 @@ public class CellNumberRoundTripTests
         0.8333333333333335,
         0.1,
         1E-300,
-        double.Epsilon,
+        2.2250738585072014E-308, // the smallest normal double; a subnormal one is 0 in a cell (#1367)
         double.MaxValue,
         -double.MaxValue,
         123456789012345680,

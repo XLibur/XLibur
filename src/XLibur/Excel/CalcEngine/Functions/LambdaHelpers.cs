@@ -188,11 +188,12 @@ internal static class LambdaHelpers
     /// <summary>
     /// <c>MAKEARRAY(rows, columns, lambda(row, column))</c>: the function of each row and column number,
     /// from 1. The size must be whole numbers from 1: Excel gives <c>#VALUE!</c> for 0, and for 1.9.
+    /// It is not limited to the sheet, only to a 32-bit integer: 2000000 rows is a value (#1368).
     /// </summary>
     private static AnyValue MakeArray(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!TryGetSize(args[0], ctx, XLHelper.MaxRowNumber, out var rows, out var error) ||
-            !TryGetSize(args[1], ctx, XLHelper.MaxColumnNumber, out var columns, out error))
+        if (!TryGetSize(args[0], ctx, out var rows, out var error) ||
+            !TryGetSize(args[1], ctx, out var columns, out error))
             return error;
 
         if (Array.IsTooLarge(rows, columns))
@@ -309,7 +310,7 @@ internal static class LambdaHelpers
     }
 
     /// <summary>A size of <c>MAKEARRAY</c>. A missing one is 1, but an empty cell is 0 (#1337).</summary>
-    private static bool TryGetSize(in AnyValue value, CalcContext ctx, int max, out int size, out XLError error)
+    private static bool TryGetSize(in AnyValue value, CalcContext ctx, out int size, out XLError error)
     {
         size = 1;
         if (value.IsMissing)
@@ -322,7 +323,7 @@ internal static class LambdaHelpers
             return false;
 
         error = XLError.IncompatibleValue;
-        if (number < 1 || number > max || !double.IsInteger(number))
+        if (number < 1 || number > int.MaxValue || !double.IsInteger(number))
             return false;
 
         size = (int)number;
