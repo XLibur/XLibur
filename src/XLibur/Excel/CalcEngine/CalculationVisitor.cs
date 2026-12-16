@@ -126,13 +126,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants) is { } pickedFunction)
                 return pickedFunction;
 
-            // A normal formula lifts a call over its arrays and ranges, as an array formula does,
-            // inside an argument that takes an array: `=SUMPRODUCT(ABS(A1:A3-2))` adds three
-            // values. Where only a constant keeps its array it lifts over that: `=SUM(ABS({1,-2}))`
-            // is 3. A call with nothing to lift over is called as on its own.
-            var liftsOverArrays = context.IsArrayCalculation ||
-                                  (context.IntersectsAtRoot && !(outerRanges && outerConstants) &&
-                                   fn!.HasManyToLiftOver(args, rangesToo: !outerRanges));
+            var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
             if (liftsOverArrays && context.IntersectsAtRoot)
                 IntersectRanges(context, fn!, args, outerRanges);
 
@@ -147,7 +141,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 ? fn!.CallAsArray(context, args, writtenEmpty)
                 : fn!.CallFunction(context, args, writtenEmpty);
 
-            var intersectsResult = fn!.Result == CallResult.Operand ? outerRanges : outerConstants;
+            var intersectsResult = fn.Result == CallResult.Operand ? outerRanges : outerConstants;
             return intersectsResult ? TopLeft(result) : result;
         }
         finally
@@ -157,38 +151,6 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             _argsPool.Return(pool);
         }
     }
-
-    /// <summary>
-    /// The operand of an operator. Where the operator intersects a range, Excel writes an
-    /// <c>@</c> before a name or a call that can return a reference: <c>=SUM(CHOOSE({1,2},5,7)+0)</c>
-    /// is <c>=SUM(@CHOOSE({1,2},5,7)+0)</c>.
-    /// </summary>
-    private AnyValue Operand(CalcContext context, ValueNode node)
-    {
-        var value = node.Accept(context, this);
-        return context.IntersectOperands ? IntersectAsReference(node, value) : value;
-    }
-
-    /// <summary>
-    /// The top-left element of an array that a name or a call that can return a reference gave,
-    /// which Excel intersects as it does a range. Any other value is itself.
-    /// </summary>
-    private AnyValue IntersectAsReference(ValueNode node, AnyValue value)
-    {
-        if (!value.IsArray)
-            return value;
-
-        var isWrittenAsReference = node switch
-        {
-            NameNode => true,
-            FunctionNode call => _functions.TryGetFunc(call.Name, out var function) && function!.Result == CallResult.Reference,
-            _ => false,
-        };
-        return isWrittenAsReference ? TopLeft(value) : value;
-    }
-
-    private static AnyValue TopLeft(AnyValue value)
-        => value.TryPickArray(out var array) ? array![0, 0].ToAnyValue() : value;
 
     public AnyValue Visit(CalcContext context, ReferenceNode node)
     {
@@ -251,6 +213,55 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         return node.Operation == BinaryOp.Add
             ? AnyValue.RootBinaryPlus(leftArg, rightArg, context)
             : AnyValue.RootBinaryMinus(leftArg, rightArg, context);
+    }
+
+    /// <summary>
+    /// The operand of an operator. Where the operator intersects a range, Excel writes an
+    /// <c>@</c> before a name or a call that can return a reference: <c>=SUM(CHOOSE({1,2},5,7)+0)</c>
+    /// is <c>=SUM(@CHOOSE({1,2},5,7)+0)</c>.
+    /// </summary>
+    private AnyValue Operand(CalcContext context, ValueNode node)
+    {
+        var value = node.Accept(context, this);
+        return context.IntersectOperands ? IntersectAsReference(node, value) : value;
+    }
+
+    /// <summary>
+    /// The top-left element of an array that a name or a call that can return a reference gave,
+    /// which Excel intersects as it does a range. Any other value is itself.
+    /// </summary>
+    private AnyValue IntersectAsReference(ValueNode node, AnyValue value)
+    {
+        if (!value.IsArray)
+            return value;
+
+        var isWrittenAsReference = node switch
+        {
+            NameNode => true,
+            FunctionNode call => _functions.TryGetFunc(call.Name, out var function) && function!.Result == CallResult.Reference,
+            _ => false,
+        };
+        return isWrittenAsReference ? TopLeft(value) : value;
+    }
+
+    private static AnyValue TopLeft(AnyValue value)
+        => value.TryPickArray(out var array) ? array![0, 0].ToAnyValue() : value;
+
+    /// <summary>
+    /// Whether a call is lifted over its arrays. A normal formula does it, as an array formula
+    /// does, inside an argument that takes an array, over arrays and ranges:
+    /// <c>=SUMPRODUCT(ABS(A1:A3-2))</c> adds three values. Where only a constant keeps its array it
+    /// lifts over that: <c>=SUM(ABS({1,-2}))</c> is 3. A call with nothing to lift over is called
+    /// as on its own.
+    /// </summary>
+    private static bool LiftsOverArrays(CalcContext context, FunctionDefinition function, Span<AnyValue> args,
+        bool outerRanges, bool outerConstants)
+    {
+        if (context.IsArrayCalculation)
+            return true;
+
+        return context.IntersectsAtRoot && !(outerRanges && outerConstants) &&
+               function.HasManyToLiftOver(args, rangesToo: !outerRanges);
     }
 
     /// <summary>
