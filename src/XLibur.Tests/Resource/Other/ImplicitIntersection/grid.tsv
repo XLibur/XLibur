@@ -633,7 +633,7 @@ K1	=SUMPRODUCT(IF({1,0}+0,5,7))	=SUMPRODUCT(IF({1,0}+0,5,7))	12	number
 K1	=SUM(IF(IF({1,0},1,0),5,7))	=SUM(IF(@IF({1,0},1,0),5,7))	5	number
 K1	=IF({0,1},5,7)	=@IF({0,1},5,7)	7	number
 K1	=SUM(IF({1;0},G1:G3,H1:H3))	=SUM(IF({1;0},G1:G3,H1:H3))	#N/A	error
-K1	=COUNTA(IF({1,0},1,""))	=COUNTA(IF({1,0},1,""))	2	number
+K1	=COUNTA(IF({1,0},1,2))	=COUNTA(IF({1,0},1,2))	2	number
 K1	=SUM(IF({1,0},{1,2},{3,4}))	=SUM(IF({1,0},{1,2},{3,4}))	5	number
 K1	=SUM(IF({1,0},5))	=SUM(IF({1,0},5))	5	number
 K1	=SUM(IF(SEQUENCE(2)>1,5,7))	=SUM(IF(SEQUENCE(2)>1,5,7))	12	number
@@ -676,3 +676,5 @@ K1	=SUMPRODUCT(XMATCH({2,3},G1:G3))	=SUMPRODUCT(XMATCH({2,3},G1:G3))	5	number
 K1	=SUMPRODUCT(MATCH({2,3},G1:G3,0))	=SUMPRODUCT(MATCH({2,3},G1:G3,0))	5	number
 K1	=SUM(XMATCH({2,3},G1:G3))	=SUM(XMATCH({2,3},G1:G3))	5	number
 K1	=SUMPRODUCT(XLOOKUP({2,3},G1:G3,H1:H3))	=SUMPRODUCT(XLOOKUP(@{2,3},G1:G3,H1:H3))	20	number
+K1	=TYPE(INDEX({1,2},0))	=TYPE(@INDEX({1,2},0))	1	number
+K1	=TYPE(CHOOSE(1,{1,2}))	=TYPE(@CHOOSE(1,{1,2}))	1	number

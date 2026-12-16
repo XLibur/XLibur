@@ -401,6 +401,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
             if (intersectsRanges && function.IsParameterSingleValue(i))
                 args[i] = IntersectAsReference(parameters[i], args[i]);
+            else if (intersectsRanges && parameter.TakesValue)
+                args[i] = IntersectAsReference(parameters[i], args[i]).ImplicitIntersection(context);
 
             if (!isIf)
                 continue;
@@ -441,25 +443,25 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// error, which is the result of the <c>IF</c>.
     /// </summary>
     /// <remarks>
-    /// The condition is read as <c>IF</c> reads it when it is called: in a legacy formula intersected
-    /// and then reduced to one value, the first element of an array or the one cell of a reference. In
-    /// an array formula a condition with many values picks a branch for each of them, and both are
-    /// needed.
+    /// The condition is read as <c>IF</c> reads it when it is called: in a legacy formula a range is
+    /// intersected to its one cell. A condition with many values picks a branch for each of them, and
+    /// both are needed: an array formula, or an array the condition keeps in a legacy formula, as
+    /// <c>=SUM(IF({0,1},5,7))</c> is 12.
     /// </remarks>
     private static int UnusedIfBranches(CalcContext context, in AnyValue condition)
     {
         const int both = (1 << 1) | (1 << 2);
         ScalarValue scalar;
-        if (context.IsArrayCalculation)
+        if (context.IsArrayCalculation || condition.IsArray)
         {
             if (!condition.TryPickSingleOrMultiValue(out scalar, out _, context))
                 return 0;
         }
-        else if (!condition.ImplicitIntersection(context).TryPickScalar(out scalar, out var collection))
+        else
         {
-            if (collection.TryPickT0(out var array, out var reference))
-                scalar = array[0, 0];
-            else if (!reference.TryGetSingleCellValue(out scalar, context))
+            var intersected = condition.ImplicitIntersection(context);
+            if (!intersected.TryPickScalar(out scalar, out _) &&
+                !(intersected.TryPickReference(out var reference, out _) && reference!.TryGetSingleCellValue(out scalar, context)))
                 return both;
         }
 

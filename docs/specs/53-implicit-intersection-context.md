@@ -268,8 +268,15 @@ The array a call returns follows one of the two contexts, by its function (`Call
   intersect a range: `=SUM(CHOOSE({1,2},5,7))` is 12 and `=SUM(@CHOOSE({1,2},5,7)+0)` is 5. A name is
   the same: `=LET(x,{1,-2},SUM(ABS(@x)))` is 1.
 
-Not closed, see #1301: `IF` with an array for its condition returns one value in a normal formula, and
-the index of `CHOOSE`, the condition of `IF` and the argument of `TRANSPOSE` do not intersect as Excel does.
+A parameter XLibur registers as taking a range can still be one Excel reads as one value
+(`ParameterContext.TakesValue`, #1301). Excel intersects a range given bare there, and reduces the array of
+a call that can return a reference, where it intersects a range under an operator: `=SUM(TRANSPOSE(G1:G3))`
+is `=SUM(TRANSPOSE(@G1:G3))`, 1, and `=SUMPRODUCT(CHOOSE(@CHOOSE({1,2},1,2),5,7))` is 5. The index of
+`CHOOSE`, the condition of `IF`, the argument of `TRANSPOSE` and `TYPE`, and the delimiters of `TEXTSPLIT`,
+`TEXTBEFORE` and `TEXTAFTER` are such parameters. The `reference_*` columns of `argument-contexts.tsv`
+record them, and `ArgumentContextTests` checks every parameter that takes a range against them.
+
+`IF` with an array for its condition is lifted over it in a normal formula too: `=SUM(IF({0,1},5,7))` is 12.
 
 The rest of this section describes the state before #1232.
 

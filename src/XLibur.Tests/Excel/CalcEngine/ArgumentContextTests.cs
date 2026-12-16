@@ -48,8 +48,9 @@ public class ArgumentContextTests
     /// <summary>
     /// <c>argument-contexts.tsv</c> has, for each argument of a function, whether Excel writes an
     /// <c>@</c> there, at the top of a formula and then inside <c>SUMPRODUCT</c>: before a range
-    /// under an operator, before an array constant, which it also has inside <c>SUM</c>, and before
-    /// a call that returns an array.
+    /// under an operator, before an array constant, which it also has inside <c>SUM</c>, before
+    /// a call that returns an array, and before a range given bare to a parameter XLibur registers
+    /// as taking a range.
     /// </summary>
     [Test]
     public async Task EachParameter_HasTheContextsExcelRecorded()
@@ -70,6 +71,8 @@ public class ArgumentContextTests
                 Compare("ranges", RecordedContext(i, f[3], f[4]), actual.Ranges);
                 Compare("constants", RecordedContext(i, f[5], f[6], f[7]), actual.Constants);
                 Compare("calls", RecordedContext(i, f[8], f[9]), actual.Ranges);
+                if (!function.IsParameterSingleValue(i))
+                    Compare("ranges given bare", RecordedContext(i, f[10], f[11]), actual.TakesValue ? actual.Ranges : ArgumentContext.Array);
 
                 void Compare(string kind, ArgumentContext? recorded, ArgumentContext xlibur)
                 {

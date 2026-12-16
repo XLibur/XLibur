@@ -100,7 +100,6 @@ XMATCH	XMATCH#142	error:#VALUE!	number:2	Excel's PCRE2 reads \x{41} as a braced 
 XMATCH	XMATCH#143	error:#VALUE!	number:2	Excel's PCRE2 reads \K as a match start reset. .NET rejects the pattern.	#1321
 XMATCH	XMATCH#144	error:#VALUE!	number:1	Excel's PCRE2 reads \N as any character but a line feed. .NET rejects the pattern.	#1321
 XMATCH	XMATCH#145	error:#VALUE!	number:1	Excel's PCRE2 reads \R as any newline sequence. .NET rejects the pattern.	#1321
-MAP	MAP#8	number:64	number:1	Excel's INDEX with one index into a one-row array gives the element. XLibur gives a one-element array.	#1328
 MAP	MAP#11	bool:FALSE	bool:TRUE	Excel's INDEX with one index into a one-row array gives the element, which is missing. XLibur gives a one-element array, which is not missing.	#1328
 MAP	MAP#16	number:2	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
 MAP	MAP#17	number:1	number:2	Excel's COUNTA counts a blank or missing element of an array. XLibur skips it.	#1327
@@ -113,8 +112,7 @@ MAP	MAP#34	number:3	error:#N/A	Excel reads a missing element of an array as #N/A
 MAP	MAP#35	number:3	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
 MAP	MAP#37	number:3	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
 MAP	MAP#49	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329
-COUNTA	COUNTA#39	number:1	number:2	In a normal formula XLibur reads IF with an array condition for its first element only, so COUNTA sees one value. Excel lifts IF over the array.	#1301
-SUM	SUM#28	number:0	number:1	In a normal formula XLibur reads IF with an array condition for its first element only, which is missing. Excel lifts IF over the array.	#1301
+COUNTA	COUNTA#39	number:1	number:2	Excel's COUNTA counts a blank or missing element of an array. XLibur skips it.	#1327
 TEXTSPLIT	TEXTSPLIT#10	error:#N/A	error:#VALUE!	Excel reads an array of delimiters in order and answers #VALUE! at the first empty one, before the error after it. XLibur reads both delimiter arguments first and then looks for an empty delimiter, so the error wins. That order is what makes TEXTSPLIT("1,2","",NA()) #N/A, as in Excel.	#1292
 SORTBY	SORTBY#4	number:2	number:3	In an array formula Excel gives each cell the result for one element of the array, through every function around the call. XLibur calls SORTBY for each sort order and passes on an array of the top-left value of each result. Excel shows ROWS of SORTBY for the first order, XLibur the two rows of its array.	#1222
 DROP	DROP#6	number:20	error:#VALUE!	In a legacy formula Excel intersects the reference each lifted element gives with the formula cell. The first element is C2:C3, which row 1 does not cross. XLibur keeps the top-left value of each element's result.	#1318

@@ -508,15 +508,14 @@ internal static class Text
 
     /// <summary>
     /// Read a delimiter argument, which Excel lets you write as an array of alternatives. An empty
-    /// cell is an empty delimiter. A legacy formula intersects a range, where an array formula
-    /// reads every cell of it.
+    /// cell is an empty delimiter. A legacy formula intersects a range before the call
+    /// (<see cref="ParameterContext.TakesValue"/>), where an array formula reads every cell of it.
     /// </summary>
-    private static bool TryGetDelimiters(CalcContext ctx, in AnyValue value, out List<string> delimiters, out XLError error)
+    private static bool TryGetDelimiters(CalcContext ctx, in AnyValue delimiter, out List<string> delimiters, out XLError error)
     {
         delimiters = [];
         error = default;
 
-        var delimiter = !ctx.IsArrayCalculation && value.IsReference ? value.ReduceToScalar(ctx).ToAnyValue() : value;
         if (delimiter.TryPickScalar(out var scalar, out _))
         {
             if (!scalar.ToText(ctx.Culture).TryPickT0(out var single, out error))
