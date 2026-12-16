@@ -1,4 +1,4 @@
-# excel_build: 16.0.20527 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
+# excel_build: 16.0.20625 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
 # recorded: 2026-12-16
 # Issue 1167 and 1176 cases. function, family, setup, formula, excel_value, excel_type, note.
 PRICEDISC	financial		=PRICEDISC(DATE(2008,2,16),DATE(2008,3,1),0.0525,100)	99.78125	number	documented dates, basis omitted
@@ -447,3 +447,69 @@ TBILLYIELD	financial		=TBILLYIELD(DATE(2008,2,29),DATE(2009,3,1),95)	0.051768766
 TBILLYIELD	financial		=TBILLYIELD(DATE(2008,2,28),DATE(2009,3,1),95)	#NUM!	error	issue 1252: 367 days
 TBILLYIELD	financial		=TBILLYIELD(DATE(2007,2,28),DATE(2008,2,29),95)	#NUM!	error	issue 1252: past one year on
 TBILLYIELD	financial		=TBILLYIELD(2958101,2958102,99)	#NUM!	error	issue 1252: a settlement in 9999 has no date one year on
+XIRR	financial		=XIRR(-5,1)	#N/A	error	issue 1393: one flow
+XIRR	financial		=XIRR({-5},{1})	#N/A	error	issue 1393: one flow in arrays
+XIRR	financial		=XIRR(-5,-1)	#N/A	error	issue 1393: one flow comes before a negative date
+XIRR	financial		=XIRR({-1;2},{1},"x")	#VALUE!	error	issue 1393: a guess that is not a number comes before the counts
+XIRR	financial		=XIRR({-1;"x"},{1;2},-2)	#NUM!	error	issue 1393: a guess of -1 or less comes before the flows
+XIRR	financial		=XIRR({-1;2},{1},-2)	#NUM!	error	issue 1393: a guess of -1 or less comes before the counts
+XIRR	financial		=XIRR({-1;2},{1;20},#DIV/0!)	#DIV/0!	error	issue 1393: an error guess
+XIRR	financial		=XIRR({-1;2},{1;20},TRUE)	#VALUE!	error	issue 1393: a logical guess
+XIRR	financial		=XIRR(#N/A,1,"x")	#VALUE!	error	issue 1393: a guess that is not a number comes before an error flow
+XIRR	financial		=XIRR(#N/A,1,-2)	#N/A	error	issue 1393: a single error flow comes before a guess of -1 or less
+XIRR	financial		=XIRR(#DIV/0!,"x")	#DIV/0!	error	issue 1393: a single flow is read before a single date
+XIRR	financial		=XIRR("y",{1;2})	#VALUE!	error	issue 1393: a single flow that is not a number comes before the counts
+XIRR	financial		=XIRR(-5,TRUE)	#VALUE!	error	issue 1393: a logical date
+XIRR	financial		=XIRR({-1;2;3},{1;#REF!})	#NUM!	error	issue 1393: the counts come before an error date
+XIRR	financial		=XIRR({-1;"x";3},{1;2})	#NUM!	error	issue 1393: the counts come before a text flow
+XIRR	financial		=XIRR({1;"x"},{1;#REF!})	#REF!	error	issue 1393: the dates are read before the flows
+XIRR	financial		=XIRR({1;#DIV/0!},{1;#REF!})	#REF!	error	issue 1393: an error date comes before an error flow
+XIRR	financial		=XIRR({-1;2},{1;TRUE})	#VALUE!	error	issue 1393: a logical in the dates
+XIRR	financial		=XIRR({TRUE;2},{1;20})	#VALUE!	error	issue 1393: a logical in the flows
+XIRR	financial		=XIRR({-1;"x"},{-1;20})	#NUM!	error	issue 1393: a negative date comes before a text flow
+XIRR	financial		=XIRR({-1;2;3},{-1;#REF!;5})	#NUM!	error	issue 1393: a negative first date comes before a later error date
+XIRR	financial		=XIRR({-1;2;3},{1;-5;#REF!})	#NUM!	error	issue 1393: a negative later date comes before a later error date
+XIRR	financial		=XIRR({-1;2;3},{5;1;#REF!})	#REF!	error	issue 1393: an error date comes before a date before the first
+XIRR	financial		=XIRR({-1;"x"},{20;1})	#VALUE!	error	issue 1393: a text flow comes before a date before the first
+XIRR	financial		=XIRR({-1;#N/A},{1;2958466})	#NUM!	error	issue 1393: a date after 9999 comes before an error flow
+XIRR	financial		=XIRR({-1;2},{-0.5;20})	#NUM!	error	issue 1393: a negative date that truncates to 0
+XIRR	financial		=ROUND(XIRR({-1;"2"},{1;"20"}),1)	606658	number	issue 1393: numeric text in the flows and dates
+XIRR	financial		=ROUND(XIRR({-1;0;2},{5;1;20})/1E7,6)	2.113797	number	issue 1393: the date of a zero flow may come before the first
+XIRR	financial	A1=-1;A2=TRUE;B1=1;B2=20	=XIRR(A1:A2,B1:B2)	#VALUE!	error	issue 1393: a logical cell in the flows
+XIRR	financial	A1=-1;A2=2;B1=1;B2=TRUE	=XIRR(A1:A2,B1:B2)	#VALUE!	error	issue 1393: a logical cell in the dates
+XIRR	financial	A1=-1;A2=;A3=2;B1=1;B2=10;B3=20	=ROUND(XIRR(A1:A3,B1:B3),1)	606658	number	issue 1393: an empty cell in the flows is 0
+XIRR	financial	A1=-1;A2=5;A3=2;B1=1;B2=;B3=20	=XIRR(A1:A3,B1:B3)	#NUM!	error	issue 1393: an empty cell in the dates is 0
+XIRR	financial	A1=-1;A2=2;A3=3;B1=1;B2=20	=XIRR(A1:A3,B1:B2)	#NUM!	error	issue 1393: ranges of different sizes
+XIRR	financial		=ROUND(XIRR({-5;20},{1;20})/1E11,6)	3.680352	number	issue 1393: a rate above 1E9
+XIRR	financial		=ROUND(XIRR({-1;2},{1;7})/1E18,6)	2.054273	number	issue 1393: a rate of 2E18
+XIRR	financial		=ROUND(XIRR({-1;2},{1;6},1E10)/1E21,6)	9.444733	number	issue 1393: a rate of 9E21 from a guess of 1E10
+XIRR	financial		=XIRR({-100;1},{1;30})	#NUM!	error	issue 1393: a rate that rounds to -1
+XIRR	financial		=ROUND(XIRR({-100;1},{1;366}),6)	-0.99	number	issue 1393: a rate near -1
+XNPV	financial		=XNPV(0.1,-5,1)	-5	number	issue 1393: one flow
+XNPV	financial		=XNPV(0.1,{-5},{1})	-5	number	issue 1393: one flow in arrays
+XNPV	financial		=XNPV(0.1,"2",1)	2	number	issue 1393: a single flow of numeric text
+XNPV	financial		=XNPV(0.1,TRUE,1)	#VALUE!	error	issue 1393: a single logical flow
+XNPV	financial		=XNPV(0.1,-5,TRUE)	#VALUE!	error	issue 1393: a single logical date
+XNPV	financial		=XNPV(-2,#N/A,1)	#N/A	error	issue 1393: a single error flow comes before a rate of -1 or less
+XNPV	financial		=XNPV(0.1,-1,{1;2})	#NUM!	error	issue 1393: different counts
+XNPV	financial		=XNPV(0.1,{"2";2},{1;20})	#VALUE!	error	issue 1393: a first flow of numeric text
+XNPV	financial		=XNPV(0.1,{TRUE;2},{1;20})	#VALUE!	error	issue 1393: a logical first flow
+XNPV	financial		=XNPV(0.1,{-1;"2"},{1;20})	#NUM!	error	issue 1393: a later flow of numeric text
+XNPV	financial		=XNPV(0.1,{-1;2},{1;TRUE})	#NUM!	error	issue 1393: a logical later date
+XNPV	financial		=XNPV(0.1,{-1;2},{TRUE;20})	#VALUE!	error	issue 1393: a logical first date
+XNPV	financial		=XNPV(0.1,{-1;2;3},{1;#REF!})	#NUM!	error	issue 1393: the counts come before an error date
+XNPV	financial		=XNPV(0.1,{-1;"x"},{1;#REF!})	#REF!	error	issue 1393: an error date comes before a text later flow
+XNPV	financial		=XNPV(0.1,{1;#DIV/0!},{1;#REF!})	#DIV/0!	error	issue 1393: an error flow comes before an error date
+XNPV	financial		=XNPV(0.1,{-1;2},{-1;#REF!})	#NUM!	error	issue 1393: a negative first date comes before an error date
+XNPV	financial		=XNPV(0.1,{"x";2},{-1;20})	#NUM!	error	issue 1393: a negative first date comes before a text first flow
+XNPV	financial		=XNPV(0.1,{"x";2},{#REF!;20})	#REF!	error	issue 1393: an error first date comes before a text first flow
+XNPV	financial		=XNPV(0.1,{"x";2},{1;#REF!})	#VALUE!	error	issue 1393: a text first flow comes before an error date
+XNPV	financial		=XNPV(0.1,{-1;#N/A},{1;-5})	#N/A	error	issue 1393: an error flow comes before a negative later date
+XNPV	financial		=XNPV(0.1,{-1;2;3},{5;1;#REF!})	#NUM!	error	issue 1393: the dates are checked in order
+XNPV	financial		=XNPV(0.1,{-1;2},{1;2958464})	#NUM!	error	issue 1393: a discount factor that overflows
+XNPV	financial		=XNPV(0.1,5,2958465)	5	number	issue 1393: the last date of 9999
+XNPV	financial		=XNPV(0.1,5,2958466)	#NUM!	error	issue 1393: a date after 9999
+XNPV	financial	A1="5";B1=1	=XNPV(0.1,A1,B1)	5	number	issue 1393: a single cell of numeric text is read as a single flow
+XNPV	financial	A1="5";A2=2;B1=1;B2=20	=XNPV(0.1,A1:A2,B1:B2)	#VALUE!	error	issue 1393: a first cell of numeric text
+XNPV	financial	A1=-1;A2=TRUE;B1=1;B2=20	=XNPV(0.1,A1:A2,B1:B2)	#NUM!	error	issue 1393: a logical later cell
+XNPV	financial	A1=-1;A2=;A3=2;B1=1;B2=;B3=20	=XNPV(0.1,A1:A3,B1:B3)	#NUM!	error	issue 1393: empty later cells
