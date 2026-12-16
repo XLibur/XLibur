@@ -87,15 +87,23 @@ formula (#1232). A formula entered with `Range.Formula` has the semantics of Exc
   | A call that returns an array | `ROW(A1:A91)` | at the top, inside `SUMPRODUCT` |
   | A range | `A1:A91` | at the top, inside `SUMPRODUCT` |
 
-  The last column, `as_argument`, has three characters for a call of the function itself, its arguments
+  The column `as_argument` has three characters for a call of the function itself, its arguments
   ranges: whether Excel writes an `@` before it as an argument of `SUM`, as the index of `CHOOSE` inside
   `SUMPRODUCT`, and as the row of `INDEX` inside `SUMPRODUCT`.
+
+  The last three columns have a character for each argument written `INDIRECT({"A1";"B1"})`, a call
+  that returns an array of references: whether Excel writes an `@` before its array constant, at the
+  top, inside `SUM` and inside `SUMPRODUCT`. Where Excel writes the `@` before the call instead, the
+  character is `C`.
 
 `ArgumentContextTests` checks XLibur against both files. The tables in `ArgumentContexts`
 (`src/XLibur/Excel/CalcEngine/ArgumentContext.cs`) must agree with `argument-contexts.tsv`:
 
 - A parameter needs an entry when its operator columns are not `@-`, or its constant columns are not `@--`.
-- A function needs a call result when `as_argument` is `@@@` (`Operand`) or `-@@` (`Reference`).
+- A function needs a call result when `as_argument` is `@@@` (`Operand`), `-@@` (`Reference`) or
+  `--@` (`Constant`). `---` is `Value`, the default.
+- A parameter needs a context for references when the `indirect` columns are not what its context of
+  ranges gives.
 
 XLibur does not use the columns for a range yet (#1301).
 
