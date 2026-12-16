@@ -6205,3 +6205,11 @@ ROW	lookup	A1=1;A2=2;A3=3	=ROW(INDEX(A1:A3,0))	1	number	issue 1298: INDEX of row
 ROW	lookup	A1=1;A2=2;A3=3	=INDEX(ROW(INDEX(A1:A3,0)),3)	3	number	issue 1298: INDEX of row 0 is the whole range
 ROW	lookup	A1=1;A2=2;A3=3	=ROW(INDEX(A1:A3,2))	2	number	issue 1298: INDEX gives a reference
 ROW	lookup		=ROWS(ROW(A1:A3))	3	number	issue 1298: a range gives a row for each of its rows
+ISOMITTED	information		=ISOMITTED(MAP({1,2},LAMBDA(x,IF(TRUE,,1))))	FALSE	bool	issue 1232: the parameter takes an array, which is not missing
+ISOMITTED	information		=ISOMITTED(@MAP(1,LAMBDA(x,IF(TRUE,,1))))	TRUE	bool	issue 1232: an @ gives the missing element
+ISOMITTED	information		=ISOMITTED(INDEX(MAP(1,LAMBDA(x,IF(TRUE,,1))),1))	TRUE	bool	issue 1232: INDEX gives the missing element
+ISOMITTED	information		=ISOMITTED(TAKE(MAP({1;2},LAMBDA(x,IF(TRUE,,1))),1))	FALSE	bool	issue 1232: TAKE gives a one-element array
+ISOMITTED	information		=ISOMITTED(@LET(a,MAP(1,LAMBDA(x,IF(TRUE,,1))),a))	TRUE	bool	issue 1232: an @ before LET gives the missing element
+ISOMITTED	information		=ISOMITTED(LET(a,MAP(1,LAMBDA(x,IF(TRUE,,1))),a))	FALSE	bool	issue 1232: LET keeps the array
+ISOMITTED	information		=ISOMITTED(CHOOSE(1,MAP(1,LAMBDA(x,IF(TRUE,,1)))))	FALSE	bool	issue 1232: CHOOSE keeps the array
+MAP	logical		=EDATE(MAP(1,LAMBDA(x,IF(TRUE,,1))),1)	#N/A	error	issue 1232: Excel writes @ before MAP and EDATE gets the missing element
