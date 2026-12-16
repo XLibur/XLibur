@@ -269,6 +269,52 @@ public class ArithmeticOperatorsTests
         await Assert.That(ws.Cell("C1").Value.GetNumber()).IsEqualTo(isZero ? 0 : left - right);
     }
 
+    [Test]
+    [Arguments("C1", -1.668805393880401E-308)]
+    [Arguments("C1*1", 0d)]
+    [Arguments("1*C1", 0d)]
+    [Arguments("C1*2", -3.337610787760802E-308)]
+    [Arguments("C1/1", 0d)]
+    [Arguments("C1/0.5", -3.337610787760802E-308)]
+    [Arguments("C1%", 0d)]
+    [Arguments("C1^1", 0d)]
+    [Arguments("POWER(C1,1)", 0d)]
+    [Arguments("2^-1023", 0d)]
+    [Arguments("2^-1030.5", 0d)]
+    [Arguments("-C1", 1.668805393880401E-308)]
+    [Arguments("(C1+0)", -1.668805393880401E-308)]
+    [Arguments("SUM(C1)", -1.668805393880401E-308)]
+    [Arguments("PRODUCT(C1)", -1.668805393880401E-308)]
+    [Arguments("PRODUCT(C1,1)", 0d)]
+    [Arguments("SUMPRODUCT(C1)", -1.668805393880401E-308)]
+    [Arguments("SUMPRODUCT(C1,1)", 0d)]
+    [Arguments("AVERAGE(C1)", 0d)]
+    public async Task MultiplicationAndDivision_SubnormalResultIsZero(string formula, double expected)
+    {
+        // Measured in Excel 16 (#1324). C1 holds a subnormal. A product or quotient that is subnormal
+        // is 0, an addition, a negation or a single PRODUCT or SUMPRODUCT argument keeps it.
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = Math.Pow(2, -972);
+        ws.Cell("B1").Value = 2.5052104500112176E-293;
+        ws.Cell("C1").FormulaA1 = "(A1-B1)";
+        ws.Cell("D1").FormulaA1 = formula;
+
+        await Assert.That(ws.Cell("D1").Value.GetNumber()).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("POWER(0.5,1030.5)")]
+    [Arguments("1E-300^1.03")]
+    public async Task Power_PositiveFractionalExponentKeepsSubnormalResult(string formula)
+    {
+        // Measured in Excel 16 (#1324): 6.145956304654E-311 and 9.99999999999997E-310.
+        using var wb = new XLWorkbook();
+        var result = wb.AddWorksheet().Evaluate(formula);
+
+        await Assert.That(double.IsSubnormal(result.GetNumber())).IsTrue();
+    }
+
     #endregion
 
     #region Array Operations
