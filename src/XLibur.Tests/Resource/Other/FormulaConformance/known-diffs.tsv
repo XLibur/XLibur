@@ -121,7 +121,18 @@ SINGLE	SINGLE#20	rejected:	number:7	XLibur.ClosedXML.Parser 5.2.0 takes @ only b
 SINGLE	SINGLE#22	rejected:	bool:FALSE	XLibur.ClosedXML.Parser 5.2.0 takes @ only before a reference or a function such as INDEX that can return one, and refuses this operand. The parser fix is not released yet.	#1330
 ISOMITTED	ISOMITTED#62	rejected:	bool:TRUE	XLibur refuses the operator @ before a dynamic array function at parse.	#1330
 ISOMITTED	ISOMITTED#65	rejected:	bool:TRUE	XLibur refuses the operator @ before a dynamic array function at parse.	#1330
+SUBTOTAL	SUBTOTAL#35	error:#N/A	error:#VALUE!	XLibur's LET gives a one-element array as its element, so SUBTOTAL reads an error argument. Excel keeps the array, which is no reference.	#1329
 XLOOKUP	XLOOKUP#158	rejected:	number:60	XLibur refuses a range operator between two calls of XLOOKUP at parse. Excel joins the two references the calls return.	#1356
 INDIRECT	INDIRECT#54	number:2	number:0	Excel's COUNT finds no number in an array of references. XLibur counts the top-left value of each reference.	#1357
 INDIRECT	INDIRECT#55	number:21	number:0	Excel's SUMPRODUCT finds no number in an array of references. XLibur adds the top-left value of each reference.	#1357
 INDIRECT	INDIRECT#56	number:2	error:#N/A	Excel's MATCH finds nothing in an array of references. XLibur searches the top-left value of each reference.	#1357
+OFFSET	OFFSET#96	number:6	number:1	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. XLibur lifts OFFSET over the array, and SUM adds A1, A2 and A3.	#1222
+OFFSET	OFFSET#97	number:6	number:1	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. XLibur lifts OFFSET over the rows ROW gives, and SUM adds A1, A2 and A3.	#1222
+OFFSET	OFFSET#98	number:3	number:11	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. Excel sums A1:B1. XLibur lifts OFFSET, and SUM adds the top-left cell of A1:B1 and A2:B2.	#1222
+OFFSET	OFFSET#99	number:3	number:1	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. XLibur lifts OFFSET over the array, and MAX reads A1, A2 and A3.	#1222
+OFFSET	OFFSET#100	number:3	number:1	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. XLibur lifts OFFSET over the array, and COUNT counts A1, A2 and A3.	#1222
+OFFSET	OFFSET#101	number:20	number:10	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. XLibur lifts OFFSET over the array, and AVERAGE reads B1, B2 and B3.	#1222
+OFFSET	OFFSET#102	number:6	error:#VALUE!	Excel's + finds no number in an array of references. XLibur adds 0 to the top-left value of each reference.	#1357
+OFFSET	OFFSET#113	error:#VALUE!	error:#REF!	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. ROW of A2 is one number, which has no second element. XLibur lifts OFFSET, and ROW does not read an array of references.	#1222
+OFFSET	OFFSET#120	error:#NAME?	text:$B$2	XLibur has no CELL function.	#1372
+OFFSET	OFFSET#124	error:#NAME?	number:1	XLibur has no AREAS function.	#1372

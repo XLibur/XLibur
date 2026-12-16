@@ -1200,6 +1200,9 @@ internal static class MathTrig
     /// </summary>
     private static AnyValue ApplySubtotalFunction(CalcContext ctx, int functionNumber, Span<AnyValue> args, TallyNumbers numbers, ITally countA)
     {
+        if (!TryCheckReferences(args, out var error))
+            return error;
+
         return functionNumber switch
         {
             1 => Statistical.Average(ctx, args, numbers),
@@ -1217,6 +1220,30 @@ internal static class MathTrig
             13 => Statistical.Mode(ctx, args, numbers),
             _ => throw new UnreachableException(),
         };
+    }
+
+    /// <summary>
+    /// SUBTOTAL and AGGREGATE 1..13 take references only. Measured in Excel 16 (#1341), the first
+    /// error given as an argument is the result, even after an array and whatever the options say;
+    /// otherwise an array, a single value or a missing argument is <c>#VALUE!</c>. Excel refuses
+    /// most such SUBTOTAL formulas at entry.
+    /// </summary>
+    private static bool TryCheckReferences(Span<AnyValue> args, out XLError error)
+    {
+        foreach (var arg in args)
+        {
+            if (arg.TryPickError(out error))
+                return false;
+        }
+
+        foreach (var arg in args)
+        {
+            if (!arg.TryPickReference(out _, out error))
+                return false;
+        }
+
+        error = default;
+        return true;
     }
 
     /// <summary>
@@ -1496,10 +1523,17 @@ internal static class MathTrig
         return true;
     }
 
-    private static bool TryFindError(Array array, out XLError error)
+    /// <summary>The first error of the array, where a missing element is <c>#NUM!</c> (#1342).</summary>
+    internal static bool TryFindError(Array array, out XLError error)
     {
         foreach (var value in array)
         {
+            if (value.IsMissing)
+            {
+                error = XLError.NumberInvalid;
+                return true;
+            }
+
             if (value.TryPickError(out error))
                 return true;
         }
