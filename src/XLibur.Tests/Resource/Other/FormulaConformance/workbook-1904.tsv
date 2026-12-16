@@ -1,5 +1,5 @@
 # excel_build: 16.0.20527 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
-# recorded: 2026-12-14
+# recorded: 2026-12-16
 # date1904: true
 # Cases for a workbook in the 1904 date system (#1212). function, family, setup, formula, excel_value, excel_type, note.
 DATE	date1904		=DATE(2020,1,15)	42383	number	
@@ -465,3 +465,18 @@ PRICE	date1904		=PRICE(42383,2955541,0.05,0.06,100,2,1)	83.33038271741353	number
 PRICE	date1904		=PRICE(42383,2955542,0.05,0.06,100,2,1)	#NUM!	error	
 EDATE	date1904		=EDATE(2955530,1)	2955561	number	
 NETWORKDAYS	date1904		=NETWORKDAYS(2956990,2957003)	10	number	
+TBILLPRICE	date1904		=TBILLPRICE(0,366,0.05)	94.91666666666667	number	issue 1252: 1904-01-01 to 1905-01-01
+TBILLPRICE	date1904		=TBILLPRICE(0,367,0.05)	#NUM!	error	issue 1252: past one year on
+TBILLPRICE	date1904		=TBILLPRICE(DATE(2008,2,29),DATE(2009,3,1),0.05)	94.91666666666667	number	issue 1252: from 29 February, one year on rolls to 1 March
+TBILLPRICE	date1904		=TBILLPRICE(DATE(2007,2,28),DATE(2008,2,29),0.05)	#NUM!	error	issue 1252: past one year on
+TBILLPRICE	date1904		=TBILLPRICE(2956638,2957003,0.05)	94.93055555555556	number	issue 1252: from 9998-12-31 to the last day
+TBILLPRICE	date1904		=TBILLPRICE(2956639,2956640,0.05)	#NUM!	error	issue 1252: a settlement in 9999 has no date one year on
+TBILLEQ	date1904		=TBILLEQ(0,366,0.05)	0.05285727770682813	number	issue 1252: 366 days
+NETWORKDAYS	date1904		=NETWORKDAYS(43831,2957003.5)	2080839	number	issue 1269: the last day of the date system with a time of day
+NETWORKDAYS	date1904		=NETWORKDAYS(2957003.5,2957003.5)	1	number	issue 1269: the last day of the date system with a time of day
+NETWORKDAYS.INTL	date1904		=NETWORKDAYS.INTL(2957003.5,2957003.5,1,2957003.5)	0	number	issue 1269: the last day of the date system with a time of day, also as a holiday
+WORKDAY	date1904		=WORKDAY(43831,1,2957003.5)	43832	number	issue 1269: a holiday on the last day of the date system with a time of day
+WORKDAY	date1904		=WORKDAY(2957003.5,0)	#NUM!	error	issue 1269: the last day of the date system with a time of day
+WEEKDAY	date1904		=WEEKDAY(2957003.5)	6	number	issue 1269: the last day of the date system with a time of day
+WEEKDAY	date1904		=WEEKDAY(2957004)	#NUM!	error	issue 1269: past the last day of the date system
+DAY	date1904		=DAY(2957003.999)	31	number	issue 1269: the last day of the date system with a time of day
