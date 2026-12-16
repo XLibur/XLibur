@@ -52,7 +52,19 @@ internal enum ArgumentContext : byte
 /// range: it intersects it where <paramref name="Ranges"/> intersects. <c>=SUM(TRANSPOSE(G1:G3))</c>
 /// is <c>=SUM(TRANSPOSE(@G1:G3))</c>, where <c>=SUM(G1:G3)</c> keeps its range.
 /// </param>
-internal readonly record struct ParameterContext(ArgumentContext Ranges, ArgumentContext Constants, bool TakesValue = false);
+internal readonly record struct ParameterContext(ArgumentContext Ranges, ArgumentContext Constants, bool TakesValue = false)
+{
+    /// <summary>
+    /// For the array constant of a call that returns an array of references, such as
+    /// <c>INDIRECT</c>, which is reduced to its top-left element. It is <see cref="Ranges"/> unless
+    /// Excel decides it apart: <c>=SUMPRODUCT(ROWS(INDIRECT({"A1";"B2"})))</c> keeps the constant,
+    /// as <c>SUMPRODUCT</c> keeps a range, and <c>=SUMPRODUCT(INDEX(INDIRECT({"A1:A3";"B1:B3"}),2))</c>
+    /// reduces it, where <c>INDEX</c> keeps a range.
+    /// </summary>
+    public ArgumentContext References { get => _references ?? Ranges; init => _references = value; }
+
+    private readonly ArgumentContext? _references;
+}
 
 /// <summary>
 /// Which context decides whether Excel writes an <c>@</c> before a call of a function, and so
@@ -60,6 +72,14 @@ internal readonly record struct ParameterContext(ArgumentContext Ranges, Argumen
 /// </summary>
 internal enum CallResult : byte
 {
+    /// <summary>
+    /// None: the function returns one value, and Excel writes the <c>@</c> in its arguments, never
+    /// before the call. An array the call still gives, as it is lifted over an array its argument
+    /// keeps, is passed on whole: <c>=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))))</c> lifts <c>INDEX</c>
+    /// over the array of <c>N</c>, and is 6.
+    /// </summary>
+    Value,
+
     /// <summary>
     /// The context of constants: <c>=SUMPRODUCT(INDEX(A1:B3,SEQUENCE(2),1))</c> is
     /// <c>INDEX(A1:B3,@SEQUENCE(2),1)</c>, and <c>=SUM(SEQUENCE(3))</c> keeps the array.
@@ -72,9 +92,10 @@ internal enum CallResult : byte
     Operand,
 
     /// <summary>
-    /// As <see cref="Constant"/>, and also where a range would be intersected, as the operand of
-    /// an operator or the argument for one value: <c>=SUM(CHOOSE({1,2},5,7))</c> keeps the array,
-    /// and <c>=SUM(CHOOSE({1,2},5,7)+0)</c> is <c>=SUM(@CHOOSE({1,2},5,7)+0)</c>.
+    /// Where a range would be intersected, as the operand of an operator or the argument for one
+    /// value: <c>=SUM(CHOOSE({1,2},5,7))</c> keeps the array, and <c>=SUM(CHOOSE({1,2},5,7)+0)</c> is
+    /// <c>=SUM(@CHOOSE({1,2},5,7)+0)</c>. A parameter that takes a reference keeps it, where it
+    /// reduces a constant: <c>=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))))</c> keeps the array of <c>IF</c>.
     /// </summary>
     Reference,
 }
@@ -82,7 +103,7 @@ internal enum CallResult : byte
 /// <summary>
 /// The <see cref="ParameterContext"/> of each parameter of a function that has one other than
 /// <see cref="ArgumentContext.Inherit"/>, and the <see cref="CallResult"/> of a function that has
-/// one other than <see cref="CallResult.Constant"/>, as Excel 16 recorded them.
+/// one other than <see cref="CallResult.Value"/>, as Excel 16 recorded them.
 /// </summary>
 /// <remarks>
 /// <c>tools/excel-conformance/Record-ImplicitIntersection.ps1</c> records them, and
@@ -270,16 +291,91 @@ internal static class ArgumentContexts
         ["VALUETOTEXT"] = "@-",
     };
 
+    /// <summary>
+    /// <see cref="ParameterContext.References"/>, a letter a parameter, as in <see cref="Recorded"/>,
+    /// for a function with a parameter where it is not the context of ranges. The last is also every
+    /// later parameter.
+    /// </summary>
+    private static readonly Dictionary<string, string> RecordedReferences = new(StringComparer.OrdinalIgnoreCase)
+    {
+        ["AGGREGATE"] = "I",
+        ["BYCOL"] = "V",
+        ["BYROW"] = "V",
+        ["CHOOSECOLS"] = "V",
+        ["CHOOSEROWS"] = "V",
+        ["COLUMN"] = "V",
+        ["COLUMNS"] = "I",
+        ["DROP"] = "V",
+        ["FILTER"] = "V",
+        ["FREQUENCY"] = "V",
+        ["GROWTH"] = "V",
+        ["HSTACK"] = "V",
+        ["INDEX"] = "V",
+        ["INDIRECT"] = "R",
+        ["IRR"] = "I",
+        ["LINEST"] = "V",
+        ["LOGEST"] = "V",
+        ["LOOKUP"] = "I",
+        ["MAP"] = "V",
+        ["MIRR"] = "I",
+        ["REDUCE"] = "V",
+        ["ROW"] = "V",
+        ["ROWS"] = "I",
+        ["SCAN"] = "V",
+        ["TAKE"] = "V",
+        ["TOCOL"] = "V",
+        ["TOROW"] = "V",
+        ["TREND"] = "V",
+        ["VSTACK"] = "V",
+        ["XLOOKUP"] = "V",
+        ["XMATCH"] = "I",
+    };
+
     private static readonly Dictionary<string, CallResult> RecordedResults = new(StringComparer.OrdinalIgnoreCase)
     {
+        ["BYCOL"] = CallResult.Constant,
+        ["BYROW"] = CallResult.Constant,
         ["CHOOSE"] = CallResult.Reference,
+        ["CHOOSECOLS"] = CallResult.Constant,
+        ["CHOOSEROWS"] = CallResult.Constant,
         ["COLUMN"] = CallResult.Operand,
+        ["DROP"] = CallResult.Constant,
+        ["EXPAND"] = CallResult.Constant,
+        ["FILTER"] = CallResult.Constant,
+        ["FREQUENCY"] = CallResult.Constant,
+        ["GROWTH"] = CallResult.Constant,
+        ["HSTACK"] = CallResult.Constant,
         ["IF"] = CallResult.Reference,
         ["IFERROR"] = CallResult.Operand,
         ["IFNA"] = CallResult.Operand,
+        ["IFS"] = CallResult.Constant,
         ["INDEX"] = CallResult.Reference,
         ["INDIRECT"] = CallResult.Reference,
+        ["LINEST"] = CallResult.Constant,
+        ["LOGEST"] = CallResult.Constant,
+        ["MAKEARRAY"] = CallResult.Constant,
+        ["MAP"] = CallResult.Constant,
+        ["MINVERSE"] = CallResult.Constant,
+        ["MMULT"] = CallResult.Constant,
+        ["MODE.MULT"] = CallResult.Constant,
+        ["REDUCE"] = CallResult.Constant,
         ["ROW"] = CallResult.Operand,
+        ["SCAN"] = CallResult.Constant,
+        ["SEQUENCE"] = CallResult.Constant,
+        ["SORT"] = CallResult.Constant,
+        ["SORTBY"] = CallResult.Constant,
+        ["SWITCH"] = CallResult.Constant,
+        ["TAKE"] = CallResult.Constant,
+        ["TEXTSPLIT"] = CallResult.Constant,
+        ["TOCOL"] = CallResult.Constant,
+        ["TOROW"] = CallResult.Constant,
+        ["TRANSPOSE"] = CallResult.Constant,
+        ["TREND"] = CallResult.Constant,
+        ["UNIQUE"] = CallResult.Constant,
+        ["VSTACK"] = CallResult.Constant,
+        ["WRAPCOLS"] = CallResult.Constant,
+        ["WRAPROWS"] = CallResult.Constant,
+        ["XLOOKUP"] = CallResult.Constant,
     };
 
     /// <summary>
@@ -289,14 +385,21 @@ internal static class ArgumentContexts
     public static ParameterContext[] Of(string functionName)
     {
         var contexts = Recorded.TryGetValue(functionName, out var letters) ? Parse(letters) : [];
-        if (!RecordedValues.TryGetValue(functionName, out var values))
+        var hasValues = RecordedValues.TryGetValue(functionName, out var values);
+        var hasReferences = RecordedReferences.TryGetValue(functionName, out var references);
+        if (!hasValues && !hasReferences)
             return contexts;
 
-        var merged = new ParameterContext[Math.Max(contexts.Length, values.Length)];
+        var merged = new ParameterContext[Math.Max(contexts.Length, Math.Max(values?.Length ?? 0, references?.Length ?? 0))];
         for (var i = 0; i < merged.Length; ++i)
         {
             var context = contexts.Length == 0 ? default : contexts[Math.Min(i, contexts.Length - 1)];
-            merged[i] = context with { TakesValue = values[Math.Min(i, values.Length - 1)] == '@' };
+            if (hasValues)
+                context = context with { TakesValue = values![Math.Min(i, values.Length - 1)] == '@' };
+            if (hasReferences)
+                context = context with { References = Parse(references![Math.Min(i, references.Length - 1)]) };
+
+            merged[i] = context;
         }
 
         return merged;
