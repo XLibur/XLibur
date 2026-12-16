@@ -133,8 +133,9 @@ public class ArgumentContextTests
     /// <c>INDIRECT({"A1";"B1"})</c>, whether Excel writes an <c>@</c> before its array constant
     /// (<c>@</c>), before the call (<c>C</c>) or nowhere: at the top of a formula, inside <c>SUM</c>
     /// and inside <c>SUMPRODUCT</c>. Either <c>@</c> reduces the array of references to one. A
-    /// parameter for one value is left out: XLibur reduces the call there wherever it intersects a
-    /// range, where Excel lifts a ToolPak function over it inside <c>SUM</c> (#1376).
+    /// parameter for one value is left out: one that takes a reference is lifted over the array
+    /// instead, which <see cref="EachParameterForOneValue_TakesAReferenceWhereExcelWritesNoAtBeforeARange"/>
+    /// checks (#1376).
     /// </summary>
     [Test]
     public async Task EachParameter_ReducesTheArrayOfIndirectWhereExcelDoes()
@@ -196,8 +197,7 @@ public class ArgumentContextTests
 
                     compared++;
                     var lifts = CalculationVisitor.LiftsOverReferences(function!, i, function!.ArgumentContextOf(i));
-                    var isKnown = LiftKnownToDiffer.TryGetValue(f[0], out var differs) && differs(i);
-                    if (lifts != (indirect[i] == 'C') && !isKnown)
+                    if (lifts != (indirect[i] == 'C'))
                         differences.Add($"{f[0]} argument {i + 1}, place {place}: Excel {indirect[i]}, XLibur lifts {lifts}");
                 }
             }
@@ -208,17 +208,35 @@ public class ArgumentContextTests
     }
 
     /// <summary>
-    /// Functions with a parameter XLibur registers for one value where Excel takes a range whole, by
-    /// the index of the parameter (#1387).
+    /// A parameter for one value where Excel writes no <c>@</c> before a range given bare takes a
+    /// reference, and is lifted over each reference of an array of references (#1376).
     /// </summary>
-    private static readonly Dictionary<string, Func<int, bool>> LiftKnownToDiffer = new()
+    [Test]
+    public async Task EachParameterForOneValue_TakesAReferenceWhereExcelWritesNoAtBeforeARange()
     {
-        ["IFERROR"] = static i => i == 1,
-        ["IFNA"] = static i => i == 1,
-        ["IMPRODUCT"] = static _ => true,
-        ["IMSUM"] = static _ => true,
-        ["TEXTJOIN"] = static i => i == 0,
-    };
+        using var wb = new XLWorkbook();
+        var differences = new List<string>();
+        var compared = 0;
+        foreach (var line in ReadLines("argument-contexts.tsv").Where(x => x[0] != '#'))
+        {
+            var f = line.Split('\t');
+            if (!wb.CalcEngine.Functions.TryGetFunc(f[0], out FunctionDefinition? function))
+                continue;
+
+            for (var i = 0; i < f[10].Length; ++i)
+            {
+                if (!function!.IsParameterSingleValue(i) || f[10][i] is not ('@' or '-'))
+                    continue;
+
+                compared++;
+                if (function.TakesReference(i) != (f[10][i] == '-'))
+                    differences.Add($"{f[0]} argument {i + 1}: Excel {f[10][i]}, XLibur takes a reference {function.TakesReference(i)}");
+            }
+        }
+
+        await Assert.That(differences).IsEmpty();
+        await Assert.That(compared).IsGreaterThan(500);
+    }
 
     /// <summary>
     /// What <c>CalculationVisitor</c> has, where a function is called, for a range, a constant and

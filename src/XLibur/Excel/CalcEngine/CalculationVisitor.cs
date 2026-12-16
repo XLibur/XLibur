@@ -146,9 +146,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 ? fn!.CallAsArray(context, args)
                 : fn!.CallFunction(context, args);
 
-            return fn.ResultContext is CallResult.Constant or CallResult.Operand && IntersectsResult(fn, outerRanges, outerConstants)
-                ? TopLeft(result)
-                : result;
+            if (fn.ResultContext is not (CallResult.Constant or CallResult.Operand) || !IntersectsResult(fn, outerRanges, outerConstants))
+                return result;
+
+            // The reference IFERROR gives is intersected, where a call with CallResult.Constant, such as
+            // TAKE, keeps it: =IFERROR(1/0,A1:A3) in K2 is 2, and =ROW(TAKE(A1:B3,-2,-1)) is 2.
+            return fn.ResultContext == CallResult.Operand && result.IsReference
+                ? result.ReduceReference(context)
+                : TopLeft(result);
         }
         finally
         {
@@ -563,10 +568,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     /// <summary>
     /// Whether an argument is given the whole array of a call that can return a reference, as a
-    /// parameter that rejects a range is where it intersects (<see cref="CanReturnReference"/>).
+    /// parameter that takes a reference is where it intersects (<see cref="CanReturnReference"/>).
     /// </summary>
     private static bool KeepsArray(CalcContext context, FunctionDefinition function, int index, ValueNode node, bool intersectsRanges)
-        => context.Reduction == ArrayReduction.Intersection && intersectsRanges && function.RejectsRange(index) && CanReturnReference(node);
+        => context.Reduction == ArrayReduction.Intersection && intersectsRanges && function.TakesReference(index) && CanReturnReference(node);
 
     /// <summary>
     /// The context of an argument. The last argument of a <c>SWITCH</c> that no result follows is

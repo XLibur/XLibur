@@ -36,7 +36,7 @@ internal static class DateAndTime
         ce.RegisterFunction("MINUTE", 1, 1, Adapt(Minute), FunctionFlags.Scalar); // Converts a serial number to a minute
         ce.RegisterFunction("MONTH", 1, 1, Adapt(GetMonth), FunctionFlags.Scalar); // Converts a serial number to a month
         ce.RegisterStrictNumeric("NETWORKDAYS", 2, 3, AdaptLastOptional(NetWorkDays), [AsDate(0), AsDate(1)], FunctionFlags.Range, AllowRange.Only, 2); // Returns the number of whole workdays between two dates
-        ce.RegisterFunction("NETWORKDAYS.INTL", 2, 4, NetWorkDaysIntl, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 3); // Whole workdays between two dates, with a configurable weekend
+        ce.RegisterRejectingRanges("NETWORKDAYS.INTL", 2, 4, NetWorkDaysIntl, [0, 1], FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 3); // Whole workdays between two dates, with a configurable weekend
         ce.RegisterFunction("NOW", 0, 0, Now, FunctionFlags.Scalar | FunctionFlags.Volatile); // Returns the serial number of the current date and time
         ce.RegisterFunction("SECOND", 1, 1, Adapt(Second), FunctionFlags.Scalar); // Converts a serial number to a second
         ce.RegisterFunction("TIME", 3, 3, Adapt(Time), FunctionFlags.Scalar); // Returns the serial number of a particular time
@@ -47,7 +47,7 @@ internal static class DateAndTime
         ce.RegisterFunction("WEEKDAY", 1, 2, (ctx, args) => args.Length > 1 ? weekday(ctx, args) : weekday(ctx, [args[0], 1d]), FunctionFlags.Scalar); // Converts a serial number to a day of the week
         ce.RegisterStrictNumeric("WEEKNUM", 1, 2, AdaptLastOptional(WeekNum, 1), [AsDate(0), AsNumber(1)], FunctionFlags.Scalar); // Converts a serial number to a number representing where the week falls numerically with a year
         ce.RegisterStrictNumeric("WORKDAY", 2, 3, AdaptLastOptional(Workday), [AsDate(0), AsNumber(1)], FunctionFlags.Range, AllowRange.Only, 2); // Returns the serial number of the date before or after a specified number of workdays
-        ce.RegisterFunction("WORKDAY.INTL", 2, 4, WorkdayIntl, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 3); // The date a number of workdays away, with a configurable weekend
+        ce.RegisterRejectingRanges("WORKDAY.INTL", 2, 4, WorkdayIntl, [0, 1], FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 3); // The date a number of workdays away, with a configurable weekend
         ce.RegisterFunction("YEAR", 1, 1, Adapt(GetYear), FunctionFlags.Scalar); // Converts a serial number to a year
         ce.RegisterStrictNumeric("YEARFRAC", 2, 3, AdaptLastOptional(YearFrac, 0), [AsBasis(2), AsDate(0), AsDate(1)], FunctionFlags.Scalar); // Returns the year fraction representing the number of whole days between start_date and end_date
     }

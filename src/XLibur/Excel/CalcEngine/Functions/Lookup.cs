@@ -24,7 +24,7 @@ internal static class Lookup
         ce.RegisterFunction("INDEX", 2, 4, AdaptIndex(Index), FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.ReturnsMissing, AllowRange.Only, 0); // Uses an index to choose a value from a reference or array
         ce.RegisterFunction("INDIRECT", 1, 2, Indirect, FunctionFlags.Range | FunctionFlags.Volatile | FunctionFlags.ReturnsReference); // Returns a reference indicated by a text value
         ce.RegisterFunction("LOOKUP", 2, 3, LookupVectorOrArray, FunctionFlags.Range | FunctionFlags.ReturnsMissing, AllowRange.Only, 1, 2); // Looks up values in a vector or array
-        ce.RegisterFunction("MATCH", 2, 3, Match, FunctionFlags.Range, AllowRange.Only, 1); // Looks up values in a reference or array
+        ce.RegisterTakingReferences("MATCH", 2, 3, Match, [2], FunctionFlags.Range, AllowRange.Only, 1); // Looks up values in a reference or array
         ce.RegisterFunction("OFFSET", 3, 5, Offset, FunctionFlags.Range | FunctionFlags.Volatile | FunctionFlags.ReturnsReference | FunctionFlags.TakesReferences, AllowRange.Only, 0); // Returns a reference offset from a given reference
         ce.RegisterFunction("ROW", 0, 1, Row, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.TakesReferences, AllowRange.All); // Returns the row number of a reference
         ce.RegisterFunction("ROWS", 1, 1, Adapt(Rows), FunctionFlags.Range, AllowRange.All); // Returns the number of rows in a reference
@@ -220,7 +220,8 @@ internal static class Lookup
             && !scalar.ToNumber(ctx).TryPickT0(out _, out var lookupArrayError))
             return lookupArrayError;
 
-        var matchTypeConverted = args.Length > 2 ? ToNumber(args[2], ctx) : 1;
+        // match_type takes a reference, which a call lifted over an array of references gets whole.
+        var matchTypeConverted = args.Length > 2 ? ToNumber(args[2].ImplicitIntersection(ctx), ctx) : 1;
         if (!matchTypeConverted.TryPickT0(out var matchTypeNumber, out var matchTypeError))
             return matchTypeError;
 

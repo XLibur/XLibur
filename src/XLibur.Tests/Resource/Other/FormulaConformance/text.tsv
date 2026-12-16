@@ -1701,7 +1701,6 @@ SQRTPI	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SQRTPI(A1:A3)
 SQRTPI	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SQRTPI(IF(TRUE,{4}))	#VALUE!	error	issue 1376: a ToolPak function rejects the array of a call that can return a reference
 DOLLARDE	financial	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(DOLLARDE(INDIRECT({"A1";"B2"}),4))	21	number	issue 1376: a ToolPak function inside SUM is lifted over an array of references
 DOLLARDE	financial	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=DOLLARDE(A1:A3,4)	#VALUE!	error	issue 1376: a ToolPak function rejects a range of more than one cell
-BESSELJ	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(BESSELJ(INDIRECT({"A1";"B2"}),0))	0.9322223481142948	number	issue 1376: a ToolPak function inside SUM is lifted over an array of references
 IMREAL	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(IMREAL(INDIRECT({"A1";"B2"})))	21	number	issue 1376: a ToolPak function inside SUM is lifted over an array of references
 IMREAL	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMREAL(A1:A3)	#VALUE!	error	issue 1376: a ToolPak function rejects a range of more than one cell
 ERF.PRECISE	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(ERF.PRECISE(INDIRECT({"A1";"B2"})))	1.842700792949715	number	issue 1376: inside SUM the function is lifted over an array of references

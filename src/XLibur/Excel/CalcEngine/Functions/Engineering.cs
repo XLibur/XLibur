@@ -49,9 +49,9 @@ internal static class Engineering
         ce.RegisterStrictNumeric("DEC2OCT", 1, 2, AdaptLastOptionalLastFirst(Dec2Oct), [AsPlaces(1), AsNumber(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("DELTA", 1, 2, AdaptLastOptionalLastFirst(Delta, 0), [AsNumber(1), AsNumber(0)], FunctionFlags.Scalar); // Tests whether two values are equal
         ce.RegisterStrictNumeric("ERF", 1, 2, AdaptLastOptional(Erf), [AsNumber(0), AsNumber(1)], FunctionFlags.Scalar, new MissingArguments(2)); // Returns the error function
-        ce.RegisterFunction("ERF.PRECISE", 1, 1, Adapt(ErfPrecise), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the error function
+        ce.RegisterRejectingRanges("ERF.PRECISE", 1, 1, Adapt(ErfPrecise), [0], FunctionFlags.Scalar | FunctionFlags.Future); // Returns the error function
         ce.RegisterStrictNumeric("ERFC", 1, 1, Adapt(Erfc), [AsNumber(0)], FunctionFlags.Scalar); // Returns the complementary error function
-        ce.RegisterFunction("ERFC.PRECISE", 1, 1, Adapt(Erfc), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the complementary ERF function integrated between x and infinity
+        ce.RegisterRejectingRanges("ERFC.PRECISE", 1, 1, Adapt(Erfc), [0], FunctionFlags.Scalar | FunctionFlags.Future); // Returns the complementary ERF function integrated between x and infinity
         ce.RegisterStrictNumeric("GESTEP", 1, 2, AdaptLastOptionalLastFirst(GeStep, 0), [AsNumber(1), AsNumber(0)], FunctionFlags.Scalar); // Tests whether a number is greater than a threshold value
         ce.RegisterStrictNumeric("HEX2BIN", 1, 2, AdaptLastOptionalLastFirst(Hex2Bin), [AsPlaces(1), AsText(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("HEX2DEC", 1, 1, Adapt(Hex2Dec), [AsText(0)], FunctionFlags.Scalar);
@@ -71,7 +71,7 @@ internal static class Engineering
         ce.RegisterAddIn("IMLOG10", 1, 1, Adapt(ImLog10), FunctionFlags.Scalar); // Returns the base - 10 logarithm of a complex number
         ce.RegisterAddIn("IMLOG2", 1, 1, Adapt(ImLog2), FunctionFlags.Scalar); // Returns the base - 2 logarithm of a complex number
         ce.RegisterAddIn("IMPOWER", 2, 2, Adapt(ImPower), FunctionFlags.Scalar); // Returns a complex number raised to an integer power
-        ce.RegisterVariadicAddIn("IMPRODUCT", 1, 255, Adapt(ImProduct), FunctionFlags.Scalar); // Returns the product of from 2 to 255 complex numbers
+        ce.RegisterVariadicAddIn("IMPRODUCT", 1, 255, ImProduct, FunctionFlags.Range, AllowRange.All); // Returns the product of from 2 to 255 complex numbers
         ce.RegisterAddIn("IMREAL", 1, 1, Adapt(ImReal), FunctionFlags.Scalar); // Returns the real coefficient of a complex number
         ce.RegisterAddIn("IMSEC", 1, 1, Adapt(ImSec), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the secant of a complex number
         ce.RegisterAddIn("IMSECH", 1, 1, Adapt(ImSech), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic secant of a complex number
@@ -79,7 +79,7 @@ internal static class Engineering
         ce.RegisterAddIn("IMSINH", 1, 1, Adapt(ImSinh), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the hyperbolic sine of a complex number
         ce.RegisterAddIn("IMSQRT", 1, 1, Adapt(ImSqrt), FunctionFlags.Scalar); // Returns the square root of a complex number
         ce.RegisterAddIn("IMSUB", 2, 2, Adapt(ImSub), FunctionFlags.Scalar); // Returns the difference between two complex numbers
-        ce.RegisterVariadicAddIn("IMSUM", 1, 255, Adapt(ImSum), FunctionFlags.Scalar); // Returns the sum of complex numbers
+        ce.RegisterVariadicAddIn("IMSUM", 1, 255, ImSum, FunctionFlags.Range, AllowRange.All); // Returns the sum of complex numbers
         ce.RegisterAddIn("IMTAN", 1, 1, Adapt(ImTan), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the tangent of a complex number
         ce.RegisterStrictNumeric("OCT2BIN", 1, 2, AdaptLastOptionalLastFirst(Oct2Bin), [AsPlaces(1), AsText(0)], FunctionFlags.Scalar);
         ce.RegisterStrictNumeric("OCT2DEC", 1, 1, Adapt(Oct2Dec), [AsText(0)], FunctionFlags.Scalar);
@@ -335,11 +335,11 @@ internal static class Engineering
     private static ScalarValue ImDiv(string number1, string number2)
         => Combine(number1, number2, static (a, b) => a.Divide(b), divide: true);
 
-    private static ScalarValue ImSum(CalcContext ctx, List<string> numbers)
-        => Accumulate(numbers, ComplexNumber.Zero, static (a, b) => a.Add(b));
+    private static AnyValue ImSum(CalcContext ctx, Span<AnyValue> args)
+        => Accumulate(ctx, args, ComplexNumber.Zero, static (a, b) => a.Add(b));
 
-    private static ScalarValue ImProduct(CalcContext ctx, List<string> numbers)
-        => Accumulate(numbers, new ComplexNumber(1, 0, ComplexNumber.DefaultSuffix), static (a, b) => a.Multiply(b));
+    private static AnyValue ImProduct(CalcContext ctx, Span<AnyValue> args)
+        => Accumulate(ctx, args, new ComplexNumber(1, 0, ComplexNumber.DefaultSuffix), static (a, b) => a.Multiply(b));
 
     private static ScalarValue WithComplex(string number, Func<ComplexNumber, double> selector)
     {
@@ -399,22 +399,55 @@ internal static class Engineering
         return combine(a.WithSuffix(suffix), b).ToString();
     }
 
-    private static ScalarValue Accumulate(List<string> numbers, ComplexNumber seed, Func<ComplexNumber, ComplexNumber, ComplexNumber> combine)
+    /// <summary>
+    /// IMSUM and IMPRODUCT, which take each range and array whole, as Excel does:
+    /// <c>IMSUM(A1:A3)</c> adds the three cells. The elements are read in order, and the first one
+    /// that is no complex number decides the result.
+    /// </summary>
+    private static AnyValue Accumulate(CalcContext ctx, Span<AnyValue> args, ComplexNumber seed, Func<ComplexNumber, ComplexNumber, ComplexNumber> combine)
     {
         var total = seed;
         var suffix = default(char);
-        foreach (var text in numbers)
+        foreach (var arg in args)
         {
-            if (!ComplexNumber.TryParse(text, out var z))
-                return XLError.NumberInvalid;
+            foreach (var element in ElementsOf(arg, ctx))
+            {
+                if (!ToComplex(element, ctx).TryPickT0(out var z, out var error))
+                    return error;
 
-            if (!TryTakeSuffix(ref suffix, z))
-                return XLError.IncompatibleValue;
+                if (!TryTakeSuffix(ref suffix, z))
+                    return XLError.IncompatibleValue;
 
-            total = combine(total, z);
+                total = combine(total, z);
+            }
         }
 
         return total.WithSuffix(suffix == default ? ComplexNumber.DefaultSuffix : suffix).ToString();
+    }
+
+    /// <summary>
+    /// The value of an argument, or each element of it by rows. A range of more than one area is
+    /// <c>#VALUE!</c>.
+    /// </summary>
+    private static IEnumerable<ScalarValue> ElementsOf(in AnyValue arg, CalcContext ctx)
+        => arg.TryPickSingleOrMultiValue(out var single, out var array, ctx) ? [single] : array!;
+
+    /// <summary>
+    /// An element as a complex number. An empty cell is 0, a logical value is <c>#VALUE!</c>, and a
+    /// text that is no complex number, the empty one too, is <c>#NUM!</c>.
+    /// </summary>
+    private static OneOf<ComplexNumber, XLError> ToComplex(ScalarValue value, CalcContext ctx)
+    {
+        if (value.IsBlank)
+            return ComplexNumber.Zero;
+
+        if (value.IsLogical)
+            return XLError.IncompatibleValue;
+
+        if (!value.ToText(ctx.Culture).TryPickT0(out var text, out var error))
+            return error;
+
+        return text.Length > 0 && ComplexNumber.TryParse(text, out var z) ? z : XLError.NumberInvalid;
     }
 
     /// <summary>

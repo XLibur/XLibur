@@ -168,10 +168,27 @@ internal sealed class FunctionRegistry
     }
 
     /// <summary>
+    /// Add a function whose listed parameters for one value take a reference and read a cell of it
+    /// themselves, as the match_type of <c>MATCH</c> does. Excel writes no <c>@</c> before a range
+    /// given there and does not lift the function over it, and it lifts the function over each
+    /// reference of an array of references: <c>SUM(MATCH(2,A1:A3,INDIRECT({"A1";"B2"})))</c> is 4.
+    /// </summary>
+#pragma warning disable S107 // The RegisterFunction parameters plus the parameters that take a reference
+    public void RegisterTakingReferences(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
+        int[] referenceParams, FunctionFlags flags, AllowRange allowRanges, params int[] markedParams)
+#pragma warning restore S107
+    {
+        Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams,
+            referenceParams: referenceParams));
+    }
+
+    /// <summary>
     /// Add a function that came from the Analysis ToolPak, such as PRICE, BESSELJ or XNPV, and that
     /// reads its own arguments. Excel passes such a function an argument written empty as missing,
     /// so <c>PRICE(,m,r,y,p,2)</c> is <c>#N/A</c>. A missing optional argument keeps its place.
-    /// See <see cref="MissingArguments"/>.
+    /// See <see cref="MissingArguments"/>. Each parameter for one value takes a reference of one
+    /// cell, as for <see cref="RegisterRejectingRanges"/>: <c>SQRTPI(A1:A3)</c> is <c>#VALUE!</c>, and
+    /// <c>SUM(SQRTPI(INDIRECT({"A1";"B2"})))</c> adds the two (#1376).
     /// </summary>
     /// <param name="functionName">Name of function in formulas.</param>
     /// <param name="minParams">Minimum number of parameters. A missing one among them is <c>#N/A</c>.</param>
@@ -184,7 +201,7 @@ internal sealed class FunctionRegistry
         AllowRange allowRanges = AllowRange.None, params int[] markedParams)
     {
         Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams,
-            missingArguments: new MissingArguments(minParams)));
+            SingleValueParams(maxParams, allowRanges, markedParams), new MissingArguments(minParams)));
     }
 
     /// <summary>
@@ -213,10 +230,12 @@ internal sealed class FunctionRegistry
     /// Use it when Excel range checks some arguments before it reads later ones, so that
     /// <c>ACCRINT(-1,f,s,TRUE,p,2)</c> is <c>#NUM!</c> and not the <c>#VALUE!</c> of the boolean.
     /// </summary>
+#pragma warning disable S107 // The RegisterFunction parameters plus the parameters that reject a range
     public void RegisterRejectingRanges(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
-        int[] scalarParams, FunctionFlags flags)
+        int[] scalarParams, FunctionFlags flags, AllowRange allowRanges = AllowRange.None, params int[] markedParams)
+#pragma warning restore S107
     {
-        Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [], scalarParams));
+        Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams, scalarParams));
     }
 
     private void Add(string functionName, FunctionDefinition definition)
@@ -224,6 +243,18 @@ internal sealed class FunctionRegistry
         definition.ParameterContexts = ArgumentContexts.Of(functionName);
         definition.ResultContext = ArgumentContexts.ResultOf(functionName);
         _func.Add(functionName, definition);
+    }
+
+    private static int[] SingleValueParams(int maxParams, AllowRange allowRanges, int[] markedParams)
+    {
+        var indexes = new List<int>(maxParams);
+        for (var i = 0; i < maxParams; ++i)
+        {
+            if (FunctionDefinition.IsSingleValue(allowRanges, markedParams, i))
+                indexes.Add(i);
+        }
+
+        return indexes.ToArray();
     }
 
     private static int[] IndexesOf(ArgumentRead[] reads) => System.Array.ConvertAll(reads, static read => read.Index);
