@@ -1444,8 +1444,8 @@ internal static class MathTrig
             !TryPickPairArray(ctx, args[1], out var ys, out error))
             return error;
 
-        var count = xs.Width * xs.Height;
-        if (ys.Width * ys.Height != count)
+        long count = (long)xs.Width * xs.Height;
+        if ((long)ys.Width * ys.Height != count)
             return XLError.NoValueAvailable;
 
         if (TryFindError(xs, out error) || TryFindError(ys, out error))
@@ -1453,10 +1453,10 @@ internal static class MathTrig
 
         var sum = 0.0;
         var pairs = 0;
-        for (var i = 0; i < count; i++)
+        for (long i = 0; i < count; i++)
         {
-            if (xs[i / xs.Width, i % xs.Width].TryPickNumber(out var x) &&
-                ys[i / ys.Width, i % ys.Width].TryPickNumber(out var y))
+            if (xs[(int)(i / xs.Width), (int)(i % xs.Width)].TryPickNumber(out var x) &&
+                ys[(int)(i / ys.Width), (int)(i % ys.Width)].TryPickNumber(out var y))
             {
                 sum += term(x, y);
                 pairs++;
