@@ -287,6 +287,14 @@ internal static class Text
         if (!TryGetTextAroundOptions(ctx, args, out var instance, out var ignoreCase, out var endCounts, out var optionError))
             return optionError;
 
+        // Excel finds an empty delimiter at the start of the text for any positive instance and at
+        // the end for any negative one, whatever the other delimiters and options are.
+        if (delimiters.Contains(string.Empty))
+        {
+            var cut = instance > 0 ? 0 : text.Length;
+            return before ? text[..cut] : text[cut..];
+        }
+
         var notFound = args.Length > 5 ? args[5] : AnyValue.From(XLError.NoValueAvailable);
 
         var matches = FindDelimiters(text, delimiters, ignoreCase);
