@@ -185,6 +185,36 @@ public class CellNumberRoundTripTests
     }
 
     /// <summary>
+    /// A formula reads the serial a loaded duration holds, not the serial rounded to a tick of
+    /// 100 ns (#1264). Values from Excel 16.0.20527, in both date systems.
+    /// </summary>
+    [Test]
+    [Arguments(0.8333333333333335, "h:mm:ss", 72000000.00000001, "20:00:00", false)]
+    [Arguments(0.8333333333333335, "h:mm:ss", 72000000.00000001, "20:00:00", true)]
+    [Arguments(1.0000000000000002, "[h]:mm:ss.000", 86400000.00000001, "24:00:00.000", false)]
+    [Arguments(1.0000000000000002, "[h]:mm:ss.000", 86400000.00000001, "24:00:00.000", true)]
+    public async Task A_formula_reads_the_serial_of_a_loaded_duration(double serial, string format,
+        double milliseconds, string text, bool use1904DateSystem)
+    {
+        using var source = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            wb.Use1904DateSystem = use1904DateSystem;
+            var cell = wb.AddWorksheet("S").Cell("A1");
+            cell.Value = serial;
+            cell.Style.NumberFormat.Format = format;
+            wb.SaveAs(source);
+        }
+
+        using var loaded = new XLWorkbook(source);
+        var ws = loaded.Worksheet(1);
+        await Assert.That(ws.Cell("A1").DataType).IsEqualTo(XLDataType.TimeSpan);
+        await Assert.That(ws.Cell("A1").GetFormattedString()).IsEqualTo(text);
+        await Assert.That(ws.Evaluate("A1+0").GetNumber()).IsEqualTo(serial);
+        await Assert.That(ws.Evaluate("A1*86400000").GetNumber()).IsEqualTo(milliseconds);
+    }
+
+    /// <summary>
     /// A 1904 serial is written back as the file had it also where the cell is not written from
     /// its entry alone: the cached value of a formula, and a cell with a <c>ph</c> attribute. The
     /// 1900 serial of 1.5208333333333333 is 1463.5208333333333, and 1462 less is 1.5208333333332575.
