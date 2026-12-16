@@ -189,6 +189,10 @@ public class SpillingFunctionLiftTests
     [Arguments("TAKE(A1:A3,E1:E2)", XLError.IncompatibleValue, XLError.IncompatibleValue)]
     [Arguments("DROP(A1:A3,{1;2})", XLError.IncompatibleValue, XLError.IncompatibleValue)]
     [Arguments("TAKE(A1:A3,{#N/A;1})", XLError.NoValueAvailable, XLError.IncompatibleValue)]
+    [Arguments("DROP(A1:A3,{2;1})", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    [Arguments("TAKE(A1:B3,,{1;2})", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    [Arguments("TAKE(A1:B3,1,{1;2})", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    [Arguments("DROP(A1:B3,{1;2},1)", XLError.IncompatibleValue, XLError.IncompatibleValue)]
     public async Task DynamicFormula_TakeAndDropLiftedOverAReference_GiveTheErrorOfEachElement(string formula, XLError first, XLError second)
     {
         var ws = NewSheet(out var wb);
@@ -282,6 +286,8 @@ public class SpillingFunctionLiftTests
     [Arguments("TEXTSPLIT(\"1,2;3\",\",\",\";\",,,{\"p\"})")]
     [Arguments("EXPAND(1,{2},2,{\"p\"})")]
     [Arguments("EXPAND(1,2,2,{\"p\"})")]
+    [Arguments("TEXTSPLIT(\"a,b\",E1:E3)")]
+    [Arguments("TAKE(,1)")]
     public async Task DynamicFormula_TextSplitAndExpandRejectAnArgumentExcelRejects(string formula)
     {
         var ws = NewSheet(out var wb);
@@ -292,6 +298,21 @@ public class SpillingFunctionLiftTests
             await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLError.IncompatibleValue);
             await Assert.That(ws.Cell("K2").Value.IsBlank).IsTrue();
             await Assert.That(ws.Cell("L1").Value.IsBlank).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments("TAKE(5,1)", 5d)]
+    [Arguments("ROWS(EXPAND(1,2,2))", 2d)]
+    [Arguments("XLOOKUP(1,1,2)", 2d)]
+    public async Task DynamicFormula_ReadsASingleValueAsAnArrayOfOne(string formula, double expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(expected);
         }
     }
 
