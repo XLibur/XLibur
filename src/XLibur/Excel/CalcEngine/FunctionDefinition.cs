@@ -103,6 +103,9 @@ internal sealed class FunctionDefinition
             return CallFunction(ctx, args);
 
         var (totalRows, totalColumns) = GetScalarArgsMaxSize(args);
+        if (Array.IsTooLarge(totalRows, totalColumns))
+            return XLError.NumberInvalid;
+
         var liftsOverArrayOfOne = ctx.IsDynamicArrayCalculation && HasArrayForSingleValue(args);
         NormalizeArguments(ctx, args, totalRows, totalColumns);
 

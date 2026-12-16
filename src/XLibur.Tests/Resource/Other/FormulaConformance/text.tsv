@@ -1146,6 +1146,22 @@ INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(INDIRECT({"A1";"B2"}),2)
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TAKE(INDIRECT({"A1:A3";"B1:B3"}),1))	1	number	an array constant of INDIRECT in an argument that takes an array
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(XLOOKUP(2,INDIRECT({"A1:A3";"A2:A3"}),B1:B3))	20	number	an array constant of INDIRECT in an argument that takes an array
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(ROWS(INDIRECT({"A1";"B2"})))	2	number	an array constant of INDIRECT in an argument that takes an array
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(C1,1)=0	TRUE	bool	issue 1349: a subnormal product is 0
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(1,C1)=0	TRUE	bool	issue 1349
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(C1,2)=0	FALSE	bool	issue 1349: a normal product is kept
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293	=INDEX(MMULT(A1:B1,{1;-1}),1)=0	FALSE	bool	issue 1349: a subnormal sum of products is kept
+MMULT	math	A1=4E-308;B1=0	=INDEX(MMULT(A1:B1,{0.5;1}),1)=0	TRUE	bool	issue 1349
+TRIMMEAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=TRIMMEAN(C1,0)=0	TRUE	bool	issue 1349: a subnormal mean is 0
+TRIMMEAN	statistical	A1=4E-308;B1=0	=TRIMMEAN(A1:B1,0)=0	TRUE	bool	issue 1349
+TRIMMEAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=TRIMMEAN((C1,C1),0)=0	TRUE	bool	issue 1349
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,1)	0	number	issue 1349: a subnormal remainder whose result rounds to the divisor is 0
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-C1,-1)	0	number	issue 1349
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,1E-307)	8.331194606119598E-308	number	issue 1349: a subnormal remainder with a normal result is kept
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1)	#NUM!	error	issue 1349: a subnormal result is #NUM!
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-C1,1)	#NUM!	error	issue 1349
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1E-307)	#NUM!	error	issue 1349
+MEDIAN	statistical	A1=4E-308;B1=0	=MEDIAN(A1:B1)=0	TRUE	bool	issue 1349: a subnormal mean of the two middle values is 0
+MEDIAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MEDIAN(C1)=0	FALSE	bool	issue 1349: a single middle value is kept
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMNS(INDIRECT({"A1","B2"}))	1	number	an array constant of INDIRECT in an argument that takes a reference
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(INDIRECT({"A1:A3";"B1:B3"}),2))	2	number	an array constant of INDIRECT in an argument that takes a reference
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(INDEX(INDIRECT({"A1:A3";"B1:B3"}),2))	2	number	an array constant of INDIRECT in an argument that takes a reference, inside SUMPRODUCT
