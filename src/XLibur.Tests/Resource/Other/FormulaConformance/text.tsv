@@ -1162,3 +1162,38 @@ MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-
 MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1E-307)	#NUM!	error	issue 1349
 MEDIAN	statistical	A1=4E-308;B1=0	=MEDIAN(A1:B1)=0	TRUE	bool	issue 1349: a subnormal mean of the two middle values is 0
 MEDIAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MEDIAN(C1)=0	FALSE	bool	issue 1349: a single middle value is kept
+MAKEARRAY	logical		=ROWS(MAKEARRAY(1048577,1,LAMBDA(r,c,1)))	1048577	number	issue 1368: MAKEARRAY is not limited to the sheet
+MAKEARRAY	logical		=ROWS(MAKEARRAY(2000000,1,LAMBDA(r,c,1)))	2000000	number	issue 1368
+MAKEARRAY	logical		=COLUMNS(MAKEARRAY(1,16385,LAMBDA(r,c,1)))	16385	number	issue 1368
+MAKEARRAY	logical		=COLUMNS(MAKEARRAY(1,1048577,LAMBDA(r,c,1)))	1048577	number	issue 1368
+MAKEARRAY	logical		=ROWS(MAKEARRAY(2147483648,1,LAMBDA(r,c,1)))	#VALUE!	error	issue 1368: a size past the largest 32-bit integer is #VALUE!
+MAKEARRAY	logical		=COLUMNS(MAKEARRAY(1,1E10,LAMBDA(r,c,1)))	#VALUE!	error	issue 1368
+EXPAND	lookup		=COLUMNS(EXPAND(1,1,16385))	16385	number	issue 1368: EXPAND allows 1048576 on each axis
+EXPAND	lookup		=COLUMNS(EXPAND(1,1,1048576))	1048576	number	issue 1368
+EXPAND	lookup		=COLUMNS(EXPAND(1,1,1048577))	#NUM!	error	issue 1368
+EXPAND	lookup		=ROWS(EXPAND(1,1048577,1))	#NUM!	error	issue 1368
+EXPAND	lookup		=COLUMNS(EXPAND(1,1,2147483648))	#VALUE!	error	issue 1368
+EXPAND	lookup		=ROWS(EXPAND(MAKEARRAY(1048577,1,LAMBDA(r,c,1)),,1))	#NUM!	error	issue 1368: an array past 1048576 is #NUM! even when it is not grown
+EXPAND	lookup		=ROWS(EXPAND(MAKEARRAY(1048576,1,LAMBDA(r,c,1)),,2))	1048576	number	issue 1368
+VSTACK	lookup		=ROWS(VSTACK(SEQUENCE(1048575),1))	1048576	number	issue 1368: a stack past 1048576 on either axis is #NUM!
+VSTACK	lookup		=ROWS(VSTACK(SEQUENCE(1048576),1))	#NUM!	error	issue 1368
+VSTACK	lookup		=ROWS(VSTACK(MAKEARRAY(1048577,1,LAMBDA(r,c,1))))	#NUM!	error	issue 1368
+HSTACK	lookup		=COLUMNS(HSTACK(SEQUENCE(1,16384),SEQUENCE(1,16384)))	32768	number	issue 1368
+HSTACK	lookup		=COLUMNS(HSTACK(SEQUENCE(1,1048576),1))	#NUM!	error	issue 1368
+TOCOL	lookup		=ROWS(TOCOL(SEQUENCE(524288,2)))	1048576	number	issue 1368: a result past 1048576 is #NUM!
+TOCOL	lookup		=ROWS(TOCOL(SEQUENCE(524289,2)))	#NUM!	error	issue 1368
+TOCOL	lookup		=ROWS(TOCOL(MAKEARRAY(1048577,1,LAMBDA(r,c,1))))	#NUM!	error	issue 1368
+TOROW	lookup		=COLUMNS(TOROW(SEQUENCE(1,1048576)))	1048576	number	issue 1368
+TOROW	lookup		=COLUMNS(TOROW(SEQUENCE(1024,1025)))	#NUM!	error	issue 1368
+WRAPROWS	lookup		=COLUMNS(WRAPROWS({1,2,3},5))	3	number	issue 1368: a wrap count past the length gives one piece as long as the vector
+WRAPROWS	lookup		=INDEX(WRAPROWS({1,2,3},2),2,2)	#N/A	error	issue 1368
+WRAPROWS	lookup		=COLUMNS(WRAPROWS(SEQUENCE(5),1048577))	5	number	issue 1368
+WRAPROWS	lookup		=COLUMNS(WRAPROWS(SEQUENCE(5),2147483648))	#NUM!	error	issue 1368
+WRAPROWS	lookup		=ROWS(WRAPROWS(MAKEARRAY(1,1048577,LAMBDA(r,c,1)),1))	1048577	number	issue 1368: WRAPROWS is not limited to the sheet
+WRAPCOLS	lookup		=ROWS(WRAPCOLS({1,2,3},5))	3	number	issue 1368
+WRAPCOLS	lookup		=ROWS(WRAPCOLS(SEQUENCE(5),1048577))	5	number	issue 1368
+WRAPCOLS	lookup		=COLUMNS(WRAPCOLS(SEQUENCE(1048576),1))	1048576	number	issue 1368
+WRAPCOLS	lookup		=COLUMNS(WRAPCOLS(MAKEARRAY(1048577,1,LAMBDA(r,c,1)),1))	1048577	number	issue 1368
+OPERATOR	logical	A1=1E-310	=A1=0	TRUE	bool	issue 1367: a subnormal number in a cell is 0
+OPERATOR	logical	A1=-1E-308	=A1*1E300	0	number	issue 1367
+OPERATOR	logical	A1=-1E-308	=ISNUMBER(A1)	TRUE	bool	issue 1367
