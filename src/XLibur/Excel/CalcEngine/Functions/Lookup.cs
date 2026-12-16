@@ -25,7 +25,7 @@ internal static class Lookup
         ce.RegisterFunction("INDIRECT", 1, 2, Indirect, FunctionFlags.Range | FunctionFlags.Volatile | FunctionFlags.ReturnsReference); // Returns a reference indicated by a text value
         ce.RegisterFunction("LOOKUP", 2, 3, LookupVectorOrArray, FunctionFlags.Range | FunctionFlags.ReturnsMissing, AllowRange.Only, 1, 2); // Looks up values in a vector or array
         ce.RegisterFunction("MATCH", 2, 3, Match, FunctionFlags.Range, AllowRange.Only, 1); // Looks up values in a reference or array
-        //ce.RegisterFunction("OFFSET", , Offset); // Returns a reference offset from a given reference
+        ce.RegisterFunction("OFFSET", 3, 5, Offset, FunctionFlags.Range | FunctionFlags.Volatile | FunctionFlags.ReturnsReference | FunctionFlags.TakesReferences, AllowRange.Only, 0); // Returns a reference offset from a given reference
         ce.RegisterFunction("ROW", 0, 1, Row, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Returns the row number of a reference
         ce.RegisterFunction("ROWS", 1, 1, Adapt(Rows), FunctionFlags.Range, AllowRange.All); // Returns the number of rows in a reference
         //ce.RegisterFunction("RTD", , Rtd); // Retrieves real-time data from a program that supports COM automation
@@ -602,6 +602,73 @@ internal static class Lookup
 
         // Only thing left, if reference has multiple areas
         return XLError.CellReference;
+    }
+
+    private static AnyValue Offset(CalcContext ctx, Span<AnyValue> p)
+    {
+        if (!p[0].TryPickReference(out var reference, out var error))
+            return error;
+
+        if (!p[1].TryReduceToNumber(ctx, out var rows, out error)
+            || !p[2].TryReduceToNumber(ctx, out var columns, out error)
+            || !TryReadSize(ctx, p, 3, out var height, out error)
+            || !TryReadSize(ctx, p, 4, out var width, out error))
+            return error;
+
+        if (reference!.AreaCount > 1)
+            return XLError.IncompatibleValue;
+
+        var area = reference[0];
+        var top = area.FirstAddress.RowNumber + Math.Truncate(rows);
+        var left = area.FirstAddress.ColumnNumber + Math.Truncate(columns);
+        if (!TrySpan(top, height ?? area.RowSpan, XLHelper.MaxRowNumber, out var firstRow, out var lastRow)
+            || !TrySpan(left, width ?? area.ColumnSpan, XLHelper.MaxColumnNumber, out var firstColumn, out var lastColumn))
+            return XLError.CellReference;
+
+        return new Reference(new XLRangeAddress(
+            new XLAddress(area.Sheet, firstRow, firstColumn, true, true),
+            new XLAddress(area.Sheet, lastRow, lastColumn, true, true)));
+    }
+
+    /// <summary>
+    /// The height or width of OFFSET, null when it is left out, so the size of the reference applies.
+    /// </summary>
+    private static bool TryReadSize(CalcContext ctx, Span<AnyValue> p, int index, out double? size, out XLError error)
+    {
+        size = null;
+        error = default;
+        if (index >= p.Length || p[index].IsMissing)
+            return true;
+
+        if (!p[index].TryReduceToNumber(ctx, out var number, out error))
+            return false;
+
+        size = number;
+        return true;
+    }
+
+    /// <summary>
+    /// The rows or columns <paramref name="size"/> covers from <paramref name="start"/>, inside the sheet.
+    /// Excel truncates the size toward zero but takes its sign from the number before that, and ends
+    /// a positive size one short of start + size and a negative one one past it. So a height of 0.5
+    /// covers the row and the one above, and -0.5 the row and the one below.
+    /// </summary>
+    private static bool TrySpan(double start, double size, int max, out int first, out int last)
+    {
+        first = 0;
+        last = 0;
+        if (size is 0)
+            return false;
+
+        var end = start + Math.Truncate(size) + (size > 0 ? -1 : 1);
+        var low = Math.Min(start, end);
+        var high = Math.Max(start, end);
+        if (low < 1 || high > max)
+            return false;
+
+        first = (int)low;
+        last = (int)high;
+        return true;
     }
 
     private static AnyValue Indirect(CalcContext ctx, Span<AnyValue> p)

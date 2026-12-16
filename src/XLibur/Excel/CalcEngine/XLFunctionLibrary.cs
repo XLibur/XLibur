@@ -71,7 +71,7 @@ public sealed class XLFunctionLibrary
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="name"/> is <c>null</c>.</exception>
     /// <exception cref="XLNoWorksheetContextException">
-    /// The function needs a worksheet to be relative to (<c>ROW</c>, <c>OFFSET</c>, <c>INDIRECT</c>
+    /// The function needs a worksheet to be relative to (<c>ROW</c>, <c>COLUMN</c>, <c>INDIRECT</c>
     /// and the like). Those belong in a real cell formula.
     /// </exception>
     public bool TryInvoke(string name, ReadOnlySpan<XLCellValue> arguments, out XLCellValue result)
