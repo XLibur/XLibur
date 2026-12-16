@@ -141,8 +141,8 @@ internal sealed class TallyNumbers : ITally
             {
                 var value = values.Current;
 
-                // A missing element is #N/A that ignoring errors does not skip: Excel gives #N/A
-                // for AGGREGATE(14,6,MAP({1,3},LAMBDA(x,IF(x=1,,x))),1).
+                // A missing element is #N/A even where errors are ignored, as Excel's AGGREGATE
+                // with option 6 gives #N/A for an array that holds one.
                 if (value.IsMissing && !_skipMissing)
                 {
                     error = XLError.NoValueAvailable;
