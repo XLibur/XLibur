@@ -237,6 +237,12 @@ internal static class Financial
                 return false;
             }
 
+            if (scalar.IsMissing)
+            {
+                error = XLError.NoValueAvailable;
+                return false;
+            }
+
             // NPV ignores blanks, text and logicals in references and arrays.
             if (scalar.IsNumber && !TryAddDiscounted(scalar.GetNumber(), rate, ref npv, ref period, out error))
                 return false;

@@ -7,6 +7,7 @@ internal sealed class TallyNumbers : ITally
 {
     private readonly bool _ignoreScalarBlank;
     private readonly bool _ignoreErrors;
+    private readonly bool _skipMissing;
     // Null reads a reference through the context's struct enumerator, which allocates nothing.
     private readonly Func<CalcContext, Reference, IEnumerable<ScalarValue>>? _getNonBlankValues;
 
@@ -59,14 +60,16 @@ internal sealed class TallyNumbers : ITally
         => AggregateVariants[(skipNested ? 4 : 0) + (skipHiddenRows ? 2 : 0) + (ignoreErrors ? 1 : 0)];
 
     /// <summary>
-    /// Tally numbers. Any error (including conversion), logical, text is ignored and not tallied.
+    /// Tally numbers, for <c>COUNT</c>. Any error (including conversion), logical, text and missing
+    /// element is ignored and not tallied.
     /// </summary>
-    internal static readonly TallyNumbers IgnoreErrors = new(ignoreErrors: true);
+    internal static readonly TallyNumbers Count = new(ignoreErrors: true, skipMissing: true);
 
-    private TallyNumbers(Func<CalcContext, Reference, IEnumerable<ScalarValue>>? getNonBlankValues = null, bool ignoreScalarBlank = false, bool ignoreErrors = false)
+    private TallyNumbers(Func<CalcContext, Reference, IEnumerable<ScalarValue>>? getNonBlankValues = null, bool ignoreScalarBlank = false, bool ignoreErrors = false, bool skipMissing = false)
     {
         _ignoreScalarBlank = ignoreScalarBlank;
         _ignoreErrors = ignoreErrors;
+        _skipMissing = skipMissing;
         _getNonBlankValues = getNonBlankValues;
     }
 
@@ -137,6 +140,15 @@ internal sealed class TallyNumbers : ITally
             while (values.MoveNext())
             {
                 var value = values.Current;
+
+                // A missing element is #N/A that ignoring errors does not skip: Excel gives #N/A
+                // for AGGREGATE(14,6,MAP({1,3},LAMBDA(x,IF(x=1,,x))),1).
+                if (value.IsMissing && !_skipMissing)
+                {
+                    error = XLError.NoValueAvailable;
+                    return false;
+                }
+
                 if (value.TryPickError(out error))
                 {
                     if (_ignoreErrors)
