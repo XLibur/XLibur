@@ -298,6 +298,12 @@ internal sealed class CalcContext : IStructuredReferenceScope
     internal bool TakesReference { get; set; }
 
     /// <summary>
+    /// Whether the place being evaluated is an argument of a function, rather than the root of the
+    /// formula or an operand of an operator. <see cref="CalculationVisitor"/> owns it.
+    /// </summary>
+    internal bool IsArgument { get; set; }
+
+    /// <summary>
     /// Whether an array, or a range of more than one cell, was reduced to one element since this was
     /// last set to false. <see cref="CalculationVisitor"/> reads it around the arguments of a call.
     /// An array of one element counts: <c>{=SUM(INDEX(A1:A3,{2}),VLOOKUP({2;3},A1:B3,2,0))}</c> over
