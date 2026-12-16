@@ -15,7 +15,7 @@ internal static class Lookup
         ce.RegisterFunction("ADDRESS", 2, 5, Address, FunctionFlags.Scalar); // Returns a reference as text to a single cell in a worksheet
         ce.RegisterFunction("AREAS", 1, 1, Areas, FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, 0); // Returns the number of areas in a reference
         ce.RegisterFunction("CHOOSE", 2, 254, Choose, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.ReturnsMissing, AllowRange.All); // Chooses a value from a list of values
-        ce.RegisterFunction("COLUMN", 0, 1, Column, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Returns the column number of a reference
+        ce.RegisterFunction("COLUMN", 0, 1, Column, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.TakesReferences, AllowRange.All); // Returns the column number of a reference
         ce.RegisterFunction("COLUMNS", 1, 1, Adapt(Columns), FunctionFlags.Range, AllowRange.All); // Returns the number of columns in a reference
         //ce.RegisterFunction("FORMULATEXT", , Formulatext); // Returns the formula at the given reference as text
         //ce.RegisterFunction("GETPIVOTDATA", , Getpivotdata); // Returns data stored in a PivotTable report
@@ -26,7 +26,7 @@ internal static class Lookup
         ce.RegisterFunction("LOOKUP", 2, 3, LookupVectorOrArray, FunctionFlags.Range | FunctionFlags.ReturnsMissing, AllowRange.Only, 1, 2); // Looks up values in a vector or array
         ce.RegisterFunction("MATCH", 2, 3, Match, FunctionFlags.Range, AllowRange.Only, 1); // Looks up values in a reference or array
         ce.RegisterFunction("OFFSET", 3, 5, Offset, FunctionFlags.Range | FunctionFlags.Volatile | FunctionFlags.ReturnsReference | FunctionFlags.TakesReferences, AllowRange.Only, 0); // Returns a reference offset from a given reference
-        ce.RegisterFunction("ROW", 0, 1, Row, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Returns the row number of a reference
+        ce.RegisterFunction("ROW", 0, 1, Row, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.TakesReferences, AllowRange.All); // Returns the row number of a reference
         ce.RegisterFunction("ROWS", 1, 1, Adapt(Rows), FunctionFlags.Range, AllowRange.All); // Returns the number of rows in a reference
         //ce.RegisterFunction("RTD", , Rtd); // Retrieves real-time data from a program that supports COM automation
         ce.RegisterFunction("TRANSPOSE", 1, 1, Adapt(Transpose), FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Returns the transpose of an array
@@ -180,7 +180,9 @@ internal static class Lookup
     }
 
     /// <summary>
-    /// INDEX over an array: return the whole array, one column, one row or a single value.
+    /// INDEX over an array: return the whole array, one column, one row or a single value. Over an
+    /// array of references, the element is the reference itself:
+    /// <c>ROWS(INDEX(INDIRECT({"A1:A3";"B1:B3"}),2,1))</c> is 3.
     /// </summary>
     private static AnyValue IndexArray(Array array, int rowNumber, int colNumber)
     {
@@ -190,13 +192,16 @@ internal static class Lookup
 
         // Return one column at colNumber
         if (rowNumber == 0)
-            return new SlicedArray(array, 0, array.Height, colNumber - 1, 1);
+            return ArrayOfReferences.Slice(array, 0, array.Height, colNumber - 1, 1);
 
         // Return one row at rowNumber
         if (colNumber == 0)
-            return new SlicedArray(array, rowNumber - 1, 1, 0, array.Width);
+            return ArrayOfReferences.Slice(array, rowNumber - 1, 1, 0, array.Width);
 
         // Return a single value
+        if (array is ArrayOfReferences references)
+            return references.ElementAt(rowNumber - 1, colNumber - 1);
+
         return array[rowNumber - 1, colNumber - 1].ToAnyValue();
     }
 
@@ -404,7 +409,7 @@ internal static class Lookup
         if (value.TryPickSingleOrMultiValue(out var single, out var multi, ctx))
             return single.IsBlank ? 0 : single.ToAnyValue();
 
-        return new TransposedArray(multi!);
+        return ArrayOfReferences.Transpose(multi!);
     }
 
     private static AnyValue Vlookup(CalcContext ctx, ScalarValue lookupValue, AnyValue rangeValue, double columnNumber, bool approximateSearchFlag)

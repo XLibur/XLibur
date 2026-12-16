@@ -469,13 +469,22 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// of a call that can return a reference, and its range is intersected when the function is called.
     /// A parameter XLibur registers as taking a range that Excel reads as one value
     /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here. An array a parameter
-    /// <paramref name="keepsArray"/> for is <c>#VALUE!</c>.
+    /// <paramref name="keepsArray"/> for is <c>#VALUE!</c>, unless it is an array of references, which
+    /// the function takes a reference of at a time: <c>=SUM(EDATE(INDIRECT({"A1";"B2"}),0))</c> adds
+    /// the dates of A1 and B2 (#1376). Excel reduces the constant of <c>INDIRECT</c> inside a
+    /// <c>LET</c> or a call of a <c>LAMBDA</c> there, so that gives its first reference:
+    /// <c>=SUM(EDATE(LET(x,INDIRECT({"A1";"B2"}),x),0))</c> is 1.
     /// </summary>
     private AnyValue IntersectArgument(CalcContext context, FunctionDefinition function, int index,
         ParameterContext parameter, ValueNode node, AnyValue value, bool keepsArray)
     {
-        if (keepsArray && value.IsArray)
-            return XLError.IncompatibleValue;
+        if (keepsArray && value.TryPickArray(out var array))
+        {
+            if (array is not ArrayOfReferences)
+                return XLError.IncompatibleValue;
+
+            return node is FunctionNode call && ArgumentContexts.CanReturnReference(call.Name) ? value : TopLeft(value);
+        }
 
         if (function.IsParameterSingleValue(index))
             return IntersectAsReference(node, value);
