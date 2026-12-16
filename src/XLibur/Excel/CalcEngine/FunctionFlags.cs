@@ -85,8 +85,9 @@ internal enum FunctionFlags
     /// Lifted in a dynamic array formula, or in an array formula over several cells that is
     /// evaluated whole, the function gives <c>#VALUE!</c> for an element when it was given a
     /// reference where it takes an array and its result is not an error, as <c>TAKE(A1:A3,{1})</c>
-    /// is in Excel. Given an array instead, or in an array formula in one cell, the element keeps
-    /// the top-left value, as <c>INDEX</c> and <c>XLOOKUP</c> lifted over a range do.
+    /// is in Excel. Given an array instead, the element keeps the top-left value, as <c>INDEX</c>
+    /// and <c>XLOOKUP</c> lifted over a range do. An array formula evaluated for one of its cells
+    /// gives the cell of each element's range instead (<c>FunctionDefinition.GivesCellsWhenLifted</c>).
     /// </summary>
     NoReferenceWhenLifted = 512,
 

@@ -147,9 +147,11 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             // The flags are off for the call itself. A few functions apply an operator to their own
             // arguments from inside the body — SWITCH compares with AnyValue.IsEqual — and an
             // operator reached that way is not a top-level operator of the formula, whatever the
-            // enclosing context was. The finally restores them.
+            // enclosing context was. The finally restores them. The call sees whether its own place
+            // takes a reference, which the last argument set.
             context.IntersectOperands = false;
             context.IntersectConstants = false;
+            context.TakesReference = outerTakesReference;
             var result = liftsOverArrays
                 ? fn!.CallAsArray(context, args)
                 : fn!.CallFunction(context, args);
@@ -347,9 +349,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         if (function.ResultContext is not (CallResult.Constant or CallResult.Operand) || !IntersectsResult(function, outerRanges, outerConstants))
             return result;
 
-        return function.ResultContext == CallResult.Operand && result.IsReference
-            ? result.ReduceReference(context)
-            : Element(context, result);
+        if (function.ResultContext == CallResult.Operand)
+            return result.IsReference ? result.ReduceReference(context) : Element(context, result);
+
+        // The reference such a call reduces an array of references to is read as a value, which is
+        // #VALUE!, unless the place takes a reference: {=SORT(INDIRECT({"B2";"A1"}))} is #VALUE!,
+        // and {=N(SORT(INDIRECT({"B2";"A1"})))} is 1 (#1406).
+        var element = Element(context, result);
+        return result.IsArray && element.IsReference && !context.TakesReference ? XLError.IncompatibleValue : element;
     }
 
     /// <summary>
@@ -527,6 +534,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                                                   IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
             args[i] = parameters[i].Accept(context, this);
 
+            if (ReducesReferencesFirst(context, function, i, parameter, reducesConstants, intersectsResult)
+                && CanReturnReference(parameters[i]) && args[i].TryPickArray(out var references) && references is ArrayOfReferences)
+                args[i] = context.ElementOf(references);
+
             if (intersectsRanges)
                 args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], reducesConstants);
 
@@ -601,6 +612,18 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     private static bool LiftsOverReferences(CalcContext context, FunctionDefinition function, int index,
         ParameterContext parameter, bool reducesConstants)
         => context.Reduction == ArrayReduction.Element && !reducesConstants && LiftsOverReferences(function, index, parameter);
+
+    /// <summary>
+    /// Whether an array formula takes the element of an array of references, where it would lift the
+    /// function over it (<see cref="LiftsOverReferences(CalcContext,FunctionDefinition,int,ParameterContext,bool)"/>),
+    /// because it reduces the array the call returns there. Excel evaluates the call for that element
+    /// alone: <c>{=IFERROR(INDIRECT({"A1";"B2"}),0)}</c> is the value of A1, where
+    /// <c>{=SUM(IFERROR(INDIRECT({"A1";"B2"}),5))}</c> lifts <c>IFERROR</c> and is 10 (#1406).
+    /// </summary>
+    private static bool ReducesReferencesFirst(CalcContext context, FunctionDefinition function, int index,
+        ParameterContext parameter, bool reducesConstants, bool intersectsResult)
+        => intersectsResult && function.ResultContext is CallResult.Operand or CallResult.Constant
+           && LiftsOverReferences(context, function, index, parameter, reducesConstants);
 
     /// <summary>
     /// <see cref="LiftsOverReferences(CalcContext,FunctionDefinition,int,ParameterContext,bool)"/> by the

@@ -144,6 +144,24 @@ So `{=SUM(INDEX(A1:A3,{1;2;3}))}` over `K1:K3` gives 1, 2 and 3, and `{=SUM(ABS(
 gives 6 in each cell. `{=SUM(VLOOKUP({2;3},A1:B3,2,0))}` gives 50 in each cell, because `VLOOKUP` returns no
 reference. Next to a call that keeps a reference, its constant is reduced for each cell too.
 
+Some rules hold in every array formula (#1405, #1406):
+
+- A call lifted over an array of one element gives an array of one element, not a value, so `SUM` skips
+  text there: `{=SUM(LEFT({"ab"},1))}` is 0. A normal formula does the same. A call that gives a reference
+  keeps it whole, as `INDEX(A1:B3,0,{1})` does.
+- A parameter that reads a constant as a range (`R` in `ArgumentContexts`, the index of `HLOOKUP` and
+  `VLOOKUP`) is lifted over a reference of one cell too: `{=SUM(HLOOKUP(2,A1:C2,I1,FALSE))}` is 0 for text
+  in row 2. `{=SUM(LEFT("ab",I1))}` is `#VALUE!`.
+- Where the formula reduces the array a call returns (`Operand` or `Constant` in `ArgumentContexts`), the
+  call is evaluated for that element alone: `{=IFERROR(INDIRECT({"A1";"B2"}),0)}` is the value of A1, where
+  `{=SUM(IFERROR(INDIRECT({"A1";"B2"}),5))}` lifts `IFERROR` and is 10. The element a `Constant` call gives
+  there is read as a value, so a reference is `#VALUE!` unless the place takes a reference:
+  `{=SORT(INDIRECT({"B2";"A1"}))}` is `#VALUE!`, and `{=N(SORT(INDIRECT({"B2";"A1"})))}` is 1.
+- `TAKE` and `DROP` lifted over an array where they are given a reference give for each element its cell at
+  the position of the cell of the formula. Read as a value that is `#VALUE!`, and where a reference is taken
+  it is the cell: `{=TAKE(A1:B3,N(IF(1,{1;2})))}` is `#VALUE!`, and `{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}` adds
+  A1 twice. Over several cells, such a call in a place that takes a reference is evaluated for each cell.
+
 `ROW()` and `COLUMN()` with no argument give the rows and columns of the range of the formula. In an
 evaluation for one cell they give the rows from the first row of the range to the row of the cell, and the
 columns likewise.

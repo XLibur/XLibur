@@ -121,16 +121,21 @@ internal sealed class FunctionDefinition
         if (Array.IsTooLarge(totalRows, totalColumns))
             return XLError.NumberInvalid;
 
-        var liftsOverArrayOfOne = ctx.IsDynamicArrayCalculation && HasArrayForSingleValue(args);
+        var liftsOverArray = LiftsOverArray(ctx, args);
         NormalizeArguments(ctx, args, totalRows, totalColumns);
 
         // With nothing to lift the function is called once, and Excel keeps its whole result:
-        // the range INDEX, INDIRECT or OFFSET returns, the array FILTERXML returns. An array of
-        // one element is nothing to lift in an array formula. A dynamic array formula lifts over
-        // it, so INDEX(A1:B3,0,{1}) is the value of A1 there, and the column A1:A3 in an array
-        // formula.
+        // the range INDEX, INDIRECT or OFFSET returns, the array FILTERXML returns. That holds for
+        // an array of one element too, so INDEX(A1:B3,0,{1}) is the column A1:A3 in an array
+        // formula, unless a dynamic array formula or GivesCellsWhenLifted lifts over it, which
+        // makes INDEX give the value of A1. A value is still an array of one element, which SUM
+        // reads as an array: {=SUM(LEFT({"ab"},1))} is 0 (#1405).
+        var liftsOverArrayOfOne = liftsOverArray && (ctx.IsDynamicArrayCalculation || GivesCellsWhenLifted(ctx, args));
         if (totalRows == 1 && totalColumns == 1 && !liftsOverArrayOfOne)
-            return CallElement(ctx, args, new AnyValue[args.Length], 0, 0);
+        {
+            var result = CallElement(ctx, args, new AnyValue[args.Length], 0, 0);
+            return liftsOverArray && result.TryPickScalar(out var value, out _) ? new ScalarArray(value, 1, 1) : result;
+        }
 
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
     }
@@ -239,8 +244,9 @@ internal sealed class FunctionDefinition
     /// </summary>
     private AnyValue EvaluateArrayElements(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
     {
-        if (_flags.HasFlag(FunctionFlags.ReturnsReference) || PassesReferencesOn(args))
-            return EvaluateReferenceElements(ctx, args, totalRows, totalColumns);
+        var givesCells = GivesCellsWhenLifted(ctx, args);
+        if (_flags.HasFlag(FunctionFlags.ReturnsReference) || PassesReferencesOn(args) || givesCells)
+            return EvaluateReferenceElements(ctx, args, totalRows, totalColumns, givesCells);
 
         var result = new ScalarValue[totalRows, totalColumns];
         var itemArgs = new AnyValue[args.Length];
@@ -255,7 +261,13 @@ internal sealed class FunctionDefinition
         return new ConstArray(result);
     }
 
-    private ArrayOfReferences EvaluateReferenceElements(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
+    /// <summary>
+    /// Call the function for each element, as an array of references. With
+    /// <paramref name="givesCells"/>, an element that is a range is its cell at the position of the
+    /// cell of the array formula (<see cref="CalcContext.ElementOf(XLRangeAddress)"/>).
+    /// </summary>
+    private ArrayOfReferences EvaluateReferenceElements(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns,
+        bool givesCells = false)
     {
         var values = new ScalarValue[totalRows, totalColumns];
         var elements = new AnyValue[totalRows, totalColumns];
@@ -265,6 +277,9 @@ internal sealed class FunctionDefinition
             for (var column = 0; column < totalColumns; ++column)
             {
                 var element = CallElement(ctx, args, itemArgs, row, column);
+                if (givesCells && element.TryPickReference(out var reference, out _))
+                    element = ctx.ElementOf(reference![0]);
+
                 values[row, column] = element.TryPickSingleOrMultiValue(out var scalar, out var array, ctx)
                     ? scalar
                     : array![0, 0];
@@ -318,7 +333,14 @@ internal sealed class FunctionDefinition
 
         if (_flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && (ctx.IsDynamicArrayCalculation || ctx.IsEvaluatedWhole)
             && TakesReferenceWhole(args) && !itemResult.TryPickError(out _))
+        {
+            // Where a reference is taken, Excel evaluates such an array formula for each cell
+            // instead, where the function gives a cell for each element (GivesCellsWhenLifted).
+            if (ctx.IsEvaluatedWhole && ctx.TakesReference)
+                ctx.KeepsReferencePerCell = true;
+
             return XLError.IncompatibleValue;
+        }
 
         // Excel keeps only the top-left value of each element's result: FILTERXML lifted over two
         // documents gives the first node of each, and INDEX lifted over two rows the first cell
@@ -328,6 +350,17 @@ internal sealed class FunctionDefinition
 
         return arrayResult![0, 0];
     }
+
+    /// <summary>
+    /// Whether a function with <see cref="FunctionFlags.NoReferenceWhenLifted"/>, given a reference,
+    /// gives for each element the cell of its range at the position of the cell of an array formula
+    /// evaluated for that cell, as an array of references. Read as a value such an element is
+    /// <c>#VALUE!</c>, where a reference is taken it is that cell: <c>{=TAKE(A1:B3,N(IF(1,{1;2})))}</c>
+    /// is <c>#VALUE!</c>, and <c>{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}</c> adds A1 twice (#1406).
+    /// </summary>
+    private bool GivesCellsWhenLifted(CalcContext ctx, Span<AnyValue> args)
+        => _flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.Reduction == ArrayReduction.Element
+           && !ctx.IsEvaluatedWhole && TakesReferenceWhole(args);
 
     private bool TakesReferenceWhole(Span<AnyValue> args)
     {
@@ -423,11 +456,21 @@ internal sealed class FunctionDefinition
         return false;
     }
 
-    private bool HasArrayForSingleValue(Span<AnyValue> args)
+    /// <summary>
+    /// Whether the call is lifted over an array for one value. In an array formula that is not
+    /// dynamic, a reference given for a parameter that reads a constant as a range is one too, as
+    /// it is lifted over the cells of that range: <c>{=SUM(HLOOKUP(2,A1:C2,I1,FALSE))}</c> is 0 for
+    /// text in row 2, and <c>{=SUM(LEFT("ab",I1))}</c> is <c>#VALUE!</c> (#1405).
+    /// </summary>
+    private bool LiftsOverArray(CalcContext ctx, Span<AnyValue> args)
     {
+        var rangesToo = ctx.IsArrayCalculation && !ctx.IsDynamicArrayCalculation;
         for (var i = 0; i < args.Length; ++i)
         {
-            if (args[i].IsArray && IsParameterSingleValue(i))
+            if (!IsParameterSingleValue(i))
+                continue;
+
+            if (args[i].IsArray || rangesToo && args[i].IsReference && ArgumentContextOf(i).Constants == ArgumentContext.AsRange)
                 return true;
         }
 
