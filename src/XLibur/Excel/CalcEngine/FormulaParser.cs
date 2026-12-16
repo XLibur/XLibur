@@ -97,6 +97,26 @@ internal sealed class FormulaParser
     }
 
     /// <summary>
+    /// Whether a call is of <c>SINGLE</c>, the function a file stores for the operator <c>@</c>: Excel writes
+    /// <c>=SUM(@SEQUENCE(3))</c> as <c>SUM(_xlfn.SINGLE(_xlfn.SEQUENCE(3)))</c>, and reads <c>SINGLE</c>
+    /// typed without its prefix the same way (#1330).
+    /// </summary>
+    /// <exception cref="ExpressionParseException">The call does not have one argument. Excel refuses it.</exception>
+    internal static bool IsImplicitIntersection(ReadOnlySpan<char> functionName, int argumentCount)
+    {
+        FormulaText.TryStripFuturePrefix(functionName, out var bareName);
+        if (!bareName.Equals(ImplicitIntersectionFunction, StringComparison.OrdinalIgnoreCase))
+            return false;
+
+        if (argumentCount != 1)
+            throw new ExpressionParseException($"Function '{ImplicitIntersectionFunction}' takes one argument.");
+
+        return true;
+    }
+
+    private const string ImplicitIntersectionFunction = "SINGLE";
+
+    /// <summary>
     /// Whether a call by <paramref name="functionName"/>, as a function node holds it, calls what a name
     /// stands for: a <c>LET</c> name, a parameter, or a defined name that refers to a <c>LAMBDA</c>. It
     /// does unless the name is a function, one XLibur has or one of Excel's that it does not, which is
@@ -306,7 +326,9 @@ internal sealed class FormulaParser
         public ValueNode Function(string context, SymbolRange range, ReadOnlySpan<char> functionName,
             IReadOnlyList<ValueNode> arguments)
         {
-            return GetFunctionNode(null, _functionRegistry.GetName(functionName), arguments);
+            return IsImplicitIntersection(functionName, arguments.Count)
+                ? new UnaryNode(UnaryOp.ImplicitIntersection, arguments[0])
+                : GetFunctionNode(null, _functionRegistry.GetName(functionName), arguments);
         }
 
         public ValueNode Function(string context, SymbolRange range, string sheetName, ReadOnlySpan<char> functionName,
