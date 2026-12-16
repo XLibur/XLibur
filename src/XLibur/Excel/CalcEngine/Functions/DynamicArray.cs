@@ -613,22 +613,44 @@ internal static class DynamicArray
         if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
             return arrayError;
 
-        if (!TryGetSortOptions(ctx, args, out var sortIndex, out var sortOrder, out var byColumn, out var optionError))
+        if (!TryGetSortOptions(ctx, args, out var sortIndexes, out var sortOrders, out var byColumn, out var optionError))
             return optionError;
 
         var source = byColumn ? new TransposedArray(array) : array;
-        var width = source.Width;
-        if (sortIndex < 1 || sortIndex > width)
+        if (!TryPairSortKeys(source, sortIndexes, sortOrders, out var keys))
             return XLError.IncompatibleValue;
 
-        var keys = ReadColumn(source, sortIndex - 1);
         var comparer = ScalarValueComparer.SortIgnoreCase;
         // OrderBy is a stable sort, so equal keys keep their original order (Excel behaviour).
         var order = Enumerable.Range(0, source.Height)
-            .OrderBy(r => r, Comparer<int>.Create((a, b) => sortOrder * comparer.Compare(keys[a], keys[b])))
+            .OrderBy(r => r, Comparer<int>.Create((a, b) => CompareBySortKeys(keys, comparer, a, b)))
             .ToList();
 
         return Orient(BuildRows(source, order), byColumn);
+    }
+
+    /// <summary>
+    /// Pair each SORT sort_index with its sort order and read its column. One order applies to
+    /// every key, or else each key has its own. Excel takes no more keys than columns, though a
+    /// key may repeat, and each order is 1 or -1.
+    /// </summary>
+    private static bool TryPairSortKeys(Array source, List<int> indexes, List<int> orders, out List<(ScalarValue[] Values, int Order)> keys)
+    {
+        keys = new List<(ScalarValue[] Values, int Order)>(indexes.Count);
+        if (indexes.Count > source.Width || (orders.Count != 1 && orders.Count != indexes.Count))
+            return false;
+
+        for (var i = 0; i < indexes.Count; i++)
+        {
+            var index = indexes[i];
+            var order = orders.Count == 1 ? orders[0] : orders[i];
+            if (index < 1 || index > source.Width || (order != 1 && order != -1))
+                return false;
+
+            keys.Add((ReadColumn(source, index - 1), order));
+        }
+
+        return true;
     }
 
     /// <summary>
@@ -647,25 +669,49 @@ internal static class DynamicArray
 
     /// <summary>
     /// Read the optional <c>sort_index</c>, <c>sort_order</c> and <c>by_col</c> arguments of SORT,
-    /// in that order, then check the sort order is 1 (ascending) or -1 (descending).
+    /// in that order.
     /// </summary>
-    private static bool TryGetSortOptions(CalcContext ctx, Span<AnyValue> args, out int sortIndex, out int sortOrder, out bool byColumn, out XLError error)
+    private static bool TryGetSortOptions(CalcContext ctx, Span<AnyValue> args, out List<int> sortIndexes, out List<int> sortOrders, out bool byColumn, out XLError error)
     {
-        sortIndex = 1;
-        sortOrder = 1;
+        sortIndexes = [1];
+        sortOrders = [1];
         byColumn = false;
         error = default;
-        if (args.Length > 1 && !args[1].TryReduceToInt(ctx, 0, out sortIndex, out error))
+        if (args.Length > 1 && !TryReadSortNumbers(ctx, args[1], out sortIndexes, out error))
             return false;
-        if (args.Length > 2 && !args[2].TryReduceToInt(ctx, 0, out sortOrder, out error))
-            return false;
-        if (args.Length > 3 && !args[3].TryReduceToLogical(ctx, out byColumn, out error))
+        if (args.Length > 2 && !TryReadSortNumbers(ctx, args[2], out sortOrders, out error))
             return false;
 
-        if (sortOrder != 1 && sortOrder != -1)
+        return args.Length <= 3 || args[3].TryReduceToLogical(ctx, out byColumn, out error);
+    }
+
+    /// <summary>
+    /// Read a sort_index or sort_order of SORT: one number, or a row or column of them to sort on
+    /// several keys. A single error is the result, but an element of an array that is not a
+    /// number is <c>#VALUE!</c>: SORT(A1:B4,NA()) is #N/A and SORT(A1:B4,{#N/A}) is #VALUE!.
+    /// </summary>
+    private static bool TryReadSortNumbers(CalcContext ctx, in AnyValue arg, out List<int> numbers, out XLError error)
+    {
+        numbers = [];
+        if (arg.TryPickSingleOrMultiValue(out _, out var vector, ctx))
         {
-            error = XLError.IncompatibleValue;
+            if (!arg.TryReduceToInt(ctx, 0, out var number, out error))
+                return false;
+
+            numbers.Add(number);
+            return true;
+        }
+
+        error = XLError.IncompatibleValue;
+        if (vector!.Width != 1 && vector.Height != 1)
             return false;
+
+        foreach (var element in vector)
+        {
+            if (!element.ToNumber(ctx).TryPickT0(out var value, out _))
+                return false;
+
+            numbers.Add((int)Math.Truncate(value));
         }
 
         return true;
