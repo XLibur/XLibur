@@ -21,6 +21,14 @@ namespace XLibur.Excel.CalcEngine;
 /// </summary>
 internal static class Regression
 {
+    /// <summary>
+    /// How much of its own length a predictor column has to keep, as a share of its sum of squares,
+    /// after the columns before it are taken out, not to count as a combination of them. Excel 16
+    /// drops a predictor that keeps 4.52E-13 of it and fits one that keeps 4.57E-13, with or without
+    /// an intercept and at any scale or shift of the data.
+    /// </summary>
+    private const double CollinearityTolerance = 4.55e-13;
+
     public static void Register(FunctionRegistry ce)
     {
         ce.RegisterFunction("AVEDEV", 1, 255, AveDev, FunctionFlags.Range, AllowRange.All); // Average of the absolute deviations from the mean
@@ -564,7 +572,7 @@ internal static class Regression
     /// The observations of a fit, laid out as a design matrix. Excel lets the caller orient the data
     /// either way — y down a column with each predictor in its own column, or y across a row with
     /// each predictor in its own row — so both are read into the same shape here.
-    /// <paramref name="Fitted"/> lists the predictors that take part in the fit, in order.
+    /// <c>Fitted</c> lists the predictors that take part in the fit, in order.
     /// </summary>
     private readonly record struct Design(double[,] X, double[] Y, int Observations, int Predictors, bool Vertical, int[] Fitted);
 
@@ -792,12 +800,6 @@ internal static class Regression
         for (var i = 0; i < column.Length; i++)
             column[i] -= projection * basis[i];
     }
-
-    /// <summary>
-    /// How much of its own length a predictor column has to keep, as a share of its sum of squares,
-    /// after the columns before it are taken out, not to count as a combination of them.
-    /// </summary>
-    private const double CollinearityTolerance = 1e-20;
 
     /// <summary>Predictor <paramref name="p"/> as a column, less its mean when the fit has an intercept.</summary>
     private static double[] PredictorColumn(double[,] x, int p, bool constant)
