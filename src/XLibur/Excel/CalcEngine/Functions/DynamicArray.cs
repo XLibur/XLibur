@@ -500,21 +500,29 @@ internal static class DynamicArray
     private static ScalarValue ScalarOf(CalcContext ctx, in AnyValue value)
         => value.TryReduceToScalar(ctx, out var scalar, out _) ? scalar : XLError.NoValueAvailable;
 
+    /// <summary>
+    /// Whether the argument at <paramref name="index"/> is given. Excel reads one written empty, or
+    /// missing through IF, LET or a LAMBDA, as one left out, so it takes its default. An empty cell
+    /// is given, and reads as 0.
+    /// </summary>
+    private static bool IsGiven(Span<AnyValue> args, int index) => index < args.Length && !args[index].IsMissing;
+
     private static AnyValue Sequence(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryReduceToInt(ctx, 0, out var rows, out var rowsError))
+        var rows = 1;
+        if (IsGiven(args, 0) && !args[0].TryReduceToInt(ctx, 0, out rows, out var rowsError))
             return rowsError;
 
         var columns = 1;
-        if (args.Length > 1 && !args[1].TryReduceToInt(ctx, 0, out columns, out var columnsError))
+        if (IsGiven(args, 1) && !args[1].TryReduceToInt(ctx, 0, out columns, out var columnsError))
             return columnsError;
 
         double start = 1;
-        if (args.Length > 2 && !args[2].TryReduceToNumber(ctx, out start, out var startError))
+        if (IsGiven(args, 2) && !args[2].TryReduceToNumber(ctx, out start, out var startError))
             return startError;
 
         double step = 1;
-        if (args.Length > 3 && !args[3].TryReduceToNumber(ctx, out step, out var stepError))
+        if (IsGiven(args, 3) && !args[3].TryReduceToNumber(ctx, out step, out var stepError))
             return stepError;
 
         if (rows < 1 || columns < 1 || rows > XLHelper.MaxRowNumber || columns > XLHelper.MaxColumnNumber)
@@ -677,29 +685,30 @@ internal static class DynamicArray
         sortOrders = [1];
         byColumn = false;
         error = default;
-        if (args.Length > 1 && !TryReadSortNumbers(ctx, args[1], out sortIndexes, out error))
+        if (IsGiven(args, 1) && !TryReadSortNumbers(ctx, args[1], out sortIndexes, out error))
             return false;
-        if (args.Length > 2 && !TryReadSortNumbers(ctx, args[2], out sortOrders, out error))
+        if (IsGiven(args, 2) && !TryReadSortNumbers(ctx, args[2], out sortOrders, out error))
             return false;
 
-        return args.Length <= 3 || args[3].TryReduceToLogical(ctx, out byColumn, out error);
+        return !IsGiven(args, 3) || args[3].TryReduceToLogical(ctx, out byColumn, out error);
     }
 
     /// <summary>
     /// Read a sort_index or sort_order of SORT: one number, or a row or column of them to sort on
     /// several keys. A single error is the result, but an element of an array that is not a
-    /// number is <c>#VALUE!</c>: SORT(A1:B4,NA()) is #N/A and SORT(A1:B4,{#N/A}) is #VALUE!.
+    /// number is <c>#VALUE!</c>: SORT(A1:B4,NA()) is #N/A and SORT(A1:B4,{#N/A}) is #VALUE!. So is a
+    /// number past the int range, which no sort index or order can be.
     /// </summary>
     private static bool TryReadSortNumbers(CalcContext ctx, in AnyValue arg, out List<int> numbers, out XLError error)
     {
         numbers = [];
         if (arg.TryPickSingleOrMultiValue(out _, out var vector, ctx))
         {
-            if (!arg.TryReduceToInt(ctx, 0, out var number, out error))
+            if (!arg.TryReduceToNumber(ctx, out var single, out error))
                 return false;
 
-            numbers.Add(number);
-            return true;
+            error = XLError.IncompatibleValue;
+            return TryAddSortNumber(numbers, single);
         }
 
         error = XLError.IncompatibleValue;
@@ -708,12 +717,20 @@ internal static class DynamicArray
 
         foreach (var element in vector)
         {
-            if (!element.ToNumber(ctx).TryPickT0(out var value, out _))
+            if (!element.ToNumber(ctx).TryPickT0(out var value, out _) || !TryAddSortNumber(numbers, value))
                 return false;
-
-            numbers.Add((int)Math.Truncate(value));
         }
 
+        return true;
+    }
+
+    private static bool TryAddSortNumber(List<int> numbers, double value)
+    {
+        var truncated = Math.Truncate(value);
+        if (truncated is < int.MinValue or > int.MaxValue)
+            return false;
+
+        numbers.Add((int)truncated);
         return true;
     }
 
@@ -765,10 +782,15 @@ internal static class DynamicArray
         return true;
     }
 
-    /// <summary>Read a SORTBY sort order, which must be 1 (ascending) or -1 (descending).</summary>
+    /// <summary>
+    /// Read a SORTBY sort order, which must be 1 (ascending) or -1 (descending). A missing one is 1,
+    /// as for SORT.
+    /// </summary>
     private static bool TrySortOrderArg(CalcContext ctx, in AnyValue arg, out int order, out XLError error)
     {
-        if (!arg.TryReduceToInt(ctx, 0, out order, out error))
+        order = 1;
+        error = default;
+        if (!arg.IsMissing && !arg.TryReduceToInt(ctx, 0, out order, out error))
             return false;
 
         if (order != 1 && order != -1)

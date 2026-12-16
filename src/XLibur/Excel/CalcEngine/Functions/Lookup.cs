@@ -35,7 +35,7 @@ internal static class Lookup
 
     private static AnyValue Column(CalcContext ctx, Span<AnyValue> p)
     {
-        if (p.Length == 0 || p[0].IsBlank)
+        if (p.Length == 0)
             return ctx.FormulaSheetPoint.Column;
 
         if (!p[0].TryPickArea(out var area, out var error))
@@ -348,7 +348,7 @@ internal static class Lookup
 
     private static AnyValue Row(CalcContext ctx, Span<AnyValue> p)
     {
-        if (p.Length == 0 || p[0].IsBlank)
+        if (p.Length == 0)
             return ctx.FormulaSheetPoint.Row;
 
         if (!p[0].TryPickArea(out var area, out var error))
