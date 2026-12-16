@@ -124,6 +124,18 @@ public class SpillingFunctionLiftTests
     }
 
     [Test]
+    public async Task DynamicFormula_TextSplitWithBothDelimitersWrittenEmpty_IsValueError()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1("TEXTSPLIT(\"a\",,)");
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLError.IncompatibleValue);
+        }
+    }
+
+    [Test]
     public async Task DynamicFormula_XLookupReturnsIfNotFoundWhole()
     {
         var ws = NewSheet(out var wb);
