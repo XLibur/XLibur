@@ -103,15 +103,19 @@ internal sealed class ArrayOfReferences : Array
     }
 
     /// <summary>
-    /// The element at a position of the array broadcast to a larger size, as
+    /// The element at a position of an array broadcast to a larger size, as
     /// <see cref="Array.Broadcast"/> does: a single row or column repeats, and a position past
-    /// the end of a longer side is <c>#N/A</c>.
+    /// the end of a longer side is <c>#N/A</c>. The element of an array of references may be a
+    /// reference.
     /// </summary>
-    public AnyValue GetBroadcastElement(int row, int column)
+    public static AnyValue GetBroadcastElement(Array array, int row, int column)
     {
-        var y = Height == 1 ? 0 : row;
-        var x = Width == 1 ? 0 : column;
-        return y < Height && x < Width ? _elements[y, x] : XLError.NoValueAvailable;
+        var y = array.Height == 1 ? 0 : row;
+        var x = array.Width == 1 ? 0 : column;
+        if (y >= array.Height || x >= array.Width)
+            return XLError.NoValueAvailable;
+
+        return array is ArrayOfReferences references ? references._elements[y, x] : array[y, x].ToAnyValue();
     }
 
     /// <summary>
