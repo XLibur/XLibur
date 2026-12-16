@@ -172,9 +172,10 @@ internal sealed class FunctionRegistry
     /// function an argument written empty as missing, so <c>PRICE(,m,r,y,p,2)</c> is <c>#N/A</c>.
     /// See <see cref="MissingArguments"/>.
     /// </summary>
-    public void RegisterAddIn(string functionName, int minParams, int maxParams, CalcEngineFunction fn, FunctionFlags flags)
+    public void RegisterAddIn(string functionName, int minParams, int maxParams, CalcEngineFunction fn, FunctionFlags flags,
+        AllowRange allowRanges = AllowRange.None, params int[] markedParams)
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [],
+        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams,
             missingArguments: new MissingArguments(minParams)));
     }
 

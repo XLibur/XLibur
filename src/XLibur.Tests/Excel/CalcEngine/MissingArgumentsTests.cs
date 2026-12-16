@@ -27,10 +27,10 @@ public class MissingArgumentsTests
 
         var passed = missing.Pass(args).ToArray();
 
-        await Assert.That(passed.Length).IsEqualTo(4);
+        await Assert.That(passed.Length).IsEqualTo(3);
         await Assert.That(passed[0].TryPickError(out var error) && error == XLError.NoValueAvailable).IsTrue();
-        await Assert.That(passed[1].IsBlank).IsTrue();
-        await Assert.That(passed[2].TryPickScalar(out var par, out _) && par.GetNumber() == 1000).IsTrue();
+        await Assert.That(passed[1].TryPickScalar(out var par, out _) && par.GetNumber() == 1000).IsTrue();
+        await Assert.That(passed[2].TryPickScalar(out var seven, out _) && seven.GetNumber() == 7).IsTrue();
     }
 
     [Test]

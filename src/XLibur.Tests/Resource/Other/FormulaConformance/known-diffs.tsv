@@ -109,3 +109,6 @@ SORT	SORT#3	error:#VALUE!	number:31	Excel reads a missing or blank value as an a
 UNIQUE	UNIQUE#1	error:#VALUE!	number:31	Excel reads a missing value as an array of one blank in UNIQUE. XLibur turns it into #VALUE!.	#1319
 LOOKUP	LOOKUP#55	number:31	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
 LOOKUP	LOOKUP#57	number:0	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
+SEQUENCE	SEQUENCE#21	error:#NUM!	error:#CALC!	An empty cell is a column count of 0, as in Excel. Excel gives #CALC! for a SEQUENCE of 0 columns. XLibur gives #NUM! for every size it cannot make.	#1325
+SORTBY	SORTBY#8	error:#VALUE!	number:1	Excel reads a missing by_array as a single blank value, and SORTBY with one single-value key keeps the original order, as SORTBY(A1:A3,5) does. XLibur gives #VALUE! for a by_array that is not a column as tall as the array.	#1319
+SORTBY	SORTBY#9	error:#VALUE!	number:1	Excel reads a missing by_array as a single blank value, and SORTBY with one single-value key keeps the original order, as SORTBY(A1:A3,5) does. XLibur gives #VALUE! for a by_array that is not a column as tall as the array.	#1319
