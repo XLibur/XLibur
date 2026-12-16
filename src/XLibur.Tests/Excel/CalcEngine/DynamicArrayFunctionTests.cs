@@ -379,6 +379,20 @@ public class DynamicArrayFunctionTests
     }
 
     [Test]
+    public async Task XMatch_RegexAfterManyOtherPatterns_StillMatchesItsOwnPattern()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("A1").Value = "x";
+            ws.Cell("A2").Value = "b42";
+
+            for (var n = 0; n < 100; n++)
+                await Assert.That(ws.Evaluate($"XMATCH(\"^b{n}$\", A1:A2, 3)")).IsEqualTo(n == 42 ? 2 : XLError.NoValueAvailable);
+        }
+    }
+
+    [Test]
     public async Task XLookup_NextSmallerMatchMode()
     {
         var ws = NewSheet(out var wb);
