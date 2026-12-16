@@ -75,14 +75,29 @@ formula (#1232). A formula entered with `Range.Formula` has the semantics of Exc
 - `grid.tsv` holds formulas, each with the cell it is in, because the result depends on the cell. The
   recorded columns are the formula with the `@` Excel added, its value and its type. To add a case, add a
   row with the cell and the formula.
-- `argument-contexts.tsv` holds a row for each function, with its minimum and maximum argument counts. The
-  two recorded columns have one character for each argument, for the function at the top of a formula and
-  inside `SUMPRODUCT`: `@` where Excel intersects an operator over a range, `-` where it keeps the array,
-  `R` where it refuses the operator. To add a function, add a row with its name and argument counts.
+- `argument-contexts.tsv` holds a row for each function, with its minimum and maximum argument counts. To
+  add a function, add a row with its name and argument counts. Each recorded column but the last has one
+  character for each argument: `@` where Excel writes an `@` before the argument, `-` where it keeps the
+  array, `R` where it refuses the argument. The columns are, in order:
 
-`ArgumentContextTests` checks XLibur against both files. When a recorded pattern is not `@` at the top and
-`-` inside `SUMPRODUCT`, the function needs an entry in `ArgumentContexts`
-(`src/XLibur/Excel/CalcEngine/ArgumentContext.cs`).
+  | Argument | Written as | The function is called |
+  | --- | --- | --- |
+  | A range under an operator | `A1:A3+1` | at the top of a formula, inside `SUMPRODUCT` |
+  | An array constant | `{1,91}` | at the top, inside `SUM`, inside `SUMPRODUCT` |
+  | A call that returns an array | `ROW(A1:A91)` | at the top, inside `SUMPRODUCT` |
+  | A range | `A1:A91` | at the top, inside `SUMPRODUCT` |
+
+  The last column, `as_argument`, has three characters for a call of the function itself, its arguments
+  ranges: whether Excel writes an `@` before it as an argument of `SUM`, as the index of `CHOOSE` inside
+  `SUMPRODUCT`, and as the row of `INDEX` inside `SUMPRODUCT`.
+
+`ArgumentContextTests` checks XLibur against both files. The tables in `ArgumentContexts`
+(`src/XLibur/Excel/CalcEngine/ArgumentContext.cs`) must agree with `argument-contexts.tsv`:
+
+- A parameter needs an entry when its operator columns are not `@-`, or its constant columns are not `@--`.
+- A function needs a call result when `as_argument` is `@@@` (`Operand`) or `-@@` (`Reference`).
+
+XLibur does not use the columns for a range yet (#1301).
 
 ## Comparison rules
 

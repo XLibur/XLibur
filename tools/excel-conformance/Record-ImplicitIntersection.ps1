@@ -11,17 +11,22 @@
     the @ Excel added), excel_value and excel_type. The line '# setup:' lists the cells every
     formula reads, as ref=formula pairs separated by ';'.
 
-    argument-contexts.tsv holds a row a function: function, min and max argument counts, then two
-    recorded patterns with a character an argument, for the function at the top of the formula and
-    inside SUMPRODUCT. '@' is an argument Excel intersects, '-' one it keeps as an array, 'R' one
-    for which Excel refuses an operator (it needs a reference), '?' one Excel dropped. To add a
-    function, add a row with its name and argument counts.
+    argument-contexts.tsv holds a row a function: function, min and max argument counts, then the
+    recorded patterns. Each but the last has a character an argument, for one kind of argument and
+    one place the function is called: '@' is an argument Excel writes an @ before, '-' one it keeps
+    as an array, 'R' one Excel refuses (an operator where it needs a reference), '?' one Excel
+    dropped. The kinds are a range under an operator, an array constant, a call that returns an
+    array, and a range. The places are the top of the formula and inside SUMPRODUCT, and for a
+    constant also inside SUM. The last pattern is for a call of the function itself, see
+    Get-CallPattern. To add a function, add a row with its name and argument counts.
+
+    -GridOnly records grid.tsv alone, which takes seconds where argument-contexts.tsv takes minutes.
 
     It starts its own Excel instance, closes only the workbook it created and quits only that
     instance. Existing Excel windows are never touched.
 #>
 [CmdletBinding()]
-param()
+param([switch] $GridOnly)
 
 $ErrorActionPreference = 'Stop'
 $inv = [System.Globalization.CultureInfo]::InvariantCulture
@@ -62,8 +67,22 @@ function Write-Grid($ws, [string] $file, [string] $stamp) {
     $ws.Cells.Clear() | Out-Null
 }
 
-# The pattern of a formula with $count arguments, each A1:A3+n, or 'R' when Excel refuses it.
-function Read-Pattern($range, [string] $formula, [int] $count) {
+# The kinds of argument recorded. Each writes argument $n so that it can be told from the others
+# in the formula Excel stores.
+$operator = { param($n) "A1:A3+$n" }
+$constant = { param($n) "{$n,91}" }
+$call = { param($n) "ROW(A$($n):A9$n)" }
+$reference = { param($n) "A$($n):A9$n" }
+
+# The recorded columns, in order: a kind of argument, and what the function is called inside.
+$columns = @(
+    @($operator, ''), @($operator, 'SUMPRODUCT'),
+    @($constant, ''), @($constant, 'SUM'), @($constant, 'SUMPRODUCT'),
+    @($call, ''), @($call, 'SUMPRODUCT'),
+    @($reference, ''), @($reference, 'SUMPRODUCT'))
+
+# The pattern of a formula with $count arguments of one kind, or 'R' when Excel refuses it.
+function Read-Pattern($range, [string] $formula, [int] $count, [scriptblock] $operand) {
     try {
         $range.Formula = $formula
         $stored = [string]$range.Formula2
@@ -72,30 +91,52 @@ function Read-Pattern($range, [string] $formula, [int] $count) {
     finally { $range.ClearContents() | Out-Null }
 
     $chars = foreach ($i in 1..$count) {
-        if ($stored -match "@A1:A3\+$i(?!\d)") { '@' } elseif ($stored -match "A1:A3\+$i(?!\d)") { '-' } else { '?' }
+        $written = [regex]::Escape((& $operand $i))
+        if ($stored -match "@$written(?!\d)") { '@' } elseif ($stored -match "$written(?!\d)") { '-' } else { '?' }
     }
     return -join $chars
 }
 
-function Get-Pattern($range, [string] $call, [int] $count, [string] $open, [string] $close) {
-    $operands = 1..$count | ForEach-Object { "A1:A3+$_" }
-    $pattern = Read-Pattern $range "=$open$call($($operands -join ','))$close" $count
+function Get-Pattern($range, [string] $call, [int] $count, [string] $open, [string] $close, [scriptblock] $operand) {
+    $operands = 1..$count | ForEach-Object { & $operand $_ }
+    $pattern = Read-Pattern $range "=$open$call($($operands -join ','))$close" $count $operand
     if ($pattern -ne 'R') { return $pattern }
 
-    # Some parameter needs a reference. Try one operator at a time, the other arguments bare ranges.
+    # Some parameter needs a reference. Try one argument at a time, the other arguments bare ranges.
     $chars = foreach ($i in 1..$count) {
-        $arguments = 1..$count | ForEach-Object { if ($_ -eq $i) { "A1:A3+$_" } else { 'A1:A3' } }
-        $one = Read-Pattern $range "=$open$call($($arguments -join ','))$close" $count
+        $arguments = 1..$count | ForEach-Object { if ($_ -eq $i) { & $operand $_ } else { 'A1:A3' } }
+        $one = Read-Pattern $range "=$open$call($($arguments -join ','))$close" $count $operand
         if ($one -eq 'R') { 'R' } else { $one[$i - 1] }
     }
     return -join $chars
 }
 
 # The pattern for the most arguments Excel accepts, of the counts tried.
-function Get-WidestPattern($range, [string] $call, [int[]] $counts, [string] $open, [string] $close) {
+function Get-WidestPattern($range, [string] $call, [int[]] $counts, [string] $open, [string] $close, [scriptblock] $operand) {
     foreach ($count in $counts) {
-        $pattern = Get-Pattern $range $call $count $open $close
+        $pattern = Get-Pattern $range $call $count $open $close $operand
         if ($pattern -notmatch '^R+$') { return $pattern }
+    }
+    return 'R'
+}
+
+# Where Excel writes an @ before a call of the function, its arguments bare ranges: as an argument
+# of SUM, as the index of CHOOSE inside SUMPRODUCT, and as the row of INDEX inside SUMPRODUCT. A
+# character each, or 'R' when Excel refuses every count of arguments.
+function Get-CallPattern($range, [string] $call, [int[]] $counts) {
+    $marked = "@$([regex]::Escape($call))\("
+    foreach ($count in $counts) {
+        $written = "$call($((@('A1:A3') * $count) -join ','))"
+        $chars = foreach ($formula in "=SUM($written)", "=SUMPRODUCT(CHOOSE($written,5,7))", "=SUMPRODUCT(INDEX(A1:B3,$written,1))") {
+            try {
+                $range.Formula = $formula
+                if ([string]$range.Formula2 -match $marked) { '@' } else { '-' }
+            }
+            catch { 'R' }
+            finally { $range.ClearContents() | Out-Null }
+        }
+        $pattern = -join $chars
+        if ($pattern -notmatch 'R') { return $pattern }
     }
     return 'R'
 }
@@ -110,9 +151,13 @@ function Write-ArgumentContexts($ws, [string] $file, [string] $stamp) {
         $function, $min, $max = $line.Split("`t")[0..2]
         $least = [Math]::Max([int]$min, 1)
         $counts = if ([int]$max -le 9) { [int]$max..$least } else { ($least + 4)..$least }
-        $top = Get-WidestPattern $range $function $counts '' ''
-        $nested = Get-WidestPattern $range $function $counts 'SUMPRODUCT(' ')'
-        $out.Add(($function, $min, $max, $top, $nested) -join "`t")
+        $patterns = foreach ($column in $columns) {
+            $operand, $outer = $column
+            if ($outer) { Get-WidestPattern $range $function $counts "$outer(" ')' $operand }
+            else { Get-WidestPattern $range $function $counts '' '' $operand }
+        }
+        $asArgument = Get-CallPattern $range $function $counts
+        $out.Add((@($function, $min, $max) + $patterns + $asArgument) -join "`t")
     }
     [System.IO.File]::WriteAllLines($file, $out, $utf8)
 }
@@ -127,7 +172,7 @@ try {
     $stamp = "$($xl.Version).$($xl.Build)"
 
     Write-Grid $ws (Join-Path $dir 'grid.tsv') $stamp
-    Write-ArgumentContexts $ws (Join-Path $dir 'argument-contexts.tsv') $stamp
+    if (-not $GridOnly) { Write-ArgumentContexts $ws (Join-Path $dir 'argument-contexts.tsv') $stamp }
 }
 finally {
     if ($wb) { $wb.Close($false) | Out-Null }
