@@ -1567,3 +1567,59 @@ TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(TRANSPOSE(INDIRECT
 EDATE	datetime	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=EDATE(IF(TRUE,{1;2}),1)}	32	number	issue 1222: one-cell array formula, EDATE is lifted over the array of a call that can return a reference
 EDATE	datetime	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(EDATE(IF(TRUE,{1;2}),1))}	65	number	issue 1222: one-cell array formula, EDATE is lifted over the array of a call that can return a reference
 EDATE	datetime	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,EDATE(A2:A3,0)))}	#VALUE!	error	issue 1222: one-cell array formula, EDATE is lifted over the array of a call that can return a reference
+ROW	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=ROW(A1:A3)	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ROW	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=ROW(A2:A3)	2	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ROW	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=ROW(A1:A3)+0	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ROW	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=ROW(A2:A3)*1	2	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ROW	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=ABS(ROW(A1:A3))	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ROW	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=N(ROW(A1:A3))	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+COLUMN	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=COLUMN(A1:C1)	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+COLUMN	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=COLUMN(B1:C1)	2	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+COLUMN	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=COLUMN(A1:C1)+0	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=SEQUENCE(3)	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=SEQUENCE(3,1,5)	5	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=SEQUENCE(3)+0	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=ABS(SEQUENCE(3,1,-5))	5	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=N(SEQUENCE(3))	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=N(SEQUENCE(3,1,5))	5	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=TRANSPOSE(A1:A3)	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=TRANSPOSE(A2:A3)	#VALUE!	error	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=TRANSPOSE({4,5,6})	4	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=TRANSPOSE(A2:A3)+0	#VALUE!	error	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=N(TRANSPOSE(A2:A3))	#VALUE!	error	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+MMULT	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=MMULT({1;2},{3,4})	3	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=SORT({3;1;2})	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+UNIQUE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=UNIQUE({4;4;2})	4	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=IF(1,{1;2;3})	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=IF(1,{4;5;6})	4	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=IF(1,{4;5;6})+0	4	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=IF(1,A2:A3)	#VALUE!	error	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=IF({1;0},7,8)	7	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	={1,2,3}	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	={1;2;3}	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	={4,5,6}	4	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	={4,5;6,7}	4	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	={1,2}+0	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=-{4,5,6}	-4	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	={4,5,6}&"a"	4a	text	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=ABS({-4,5})	4	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=N({4,5,6})	4	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=T({"a","b"})	a	text	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=LEN({"abc","d"})	3	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=A2:A3	#VALUE!	error	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=A1:A3*1	1	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=B1:B3*2	20	number	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=A2:A3*1	#VALUE!	error	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=B1:C1+0	#VALUE!	error	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=A2:B3+0	#VALUE!	error	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	=ABS(A2:A3)	#VALUE!	error	issue 1389: normal formula, an array a plain call, constant or range gives at the root
+ROW	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=ROW(A2:A3)}	2	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+COLUMN	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=COLUMN(B1:C1)}	2	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=SEQUENCE(3,1,5)}	5	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=TRANSPOSE(A2:A3)}	2	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+ARRAY	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{={4,5,6}}	4	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=A2:A3*1}	2	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=A2:A3}	2	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=IF(1,{4;5;6})}	4	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=N(TRANSPOSE(A2:A3))}	2	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=N(SEQUENCE(3,1,5))}	5	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
