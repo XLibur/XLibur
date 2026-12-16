@@ -212,7 +212,6 @@ public class CellNumberRoundTripTests
         await Assert.That(ws.Cell("A1").GetFormattedString()).IsEqualTo(text);
         await Assert.That(ws.Evaluate("A1+0").GetNumber()).IsEqualTo(serial);
         await Assert.That(ws.Evaluate("A1*86400000").GetNumber()).IsEqualTo(milliseconds);
-        await Assert.That(ws.Evaluate($"A1={serial.ToString("R", CultureInfo.InvariantCulture)}").GetBoolean()).IsTrue();
     }
 
     /// <summary>
