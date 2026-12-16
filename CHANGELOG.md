@@ -47,6 +47,7 @@
 ### Added
 
 - **`LoadOptions.EagerLoad` has the constructor read the whole workbook, every cell included.** By default the constructor reads the package and the document properties, and the rest waits for its first use (see Performance). With `EagerLoad = true` a part or a cell that cannot be read fails `new XLWorkbook(...)`, as it did before the load waited. The load then takes as long as it did, and a save writes the workbook from the model.
+- **`ISFORMULA` is calculated.** `=ISFORMULA(A1)` is TRUE when the cell holds a formula and FALSE for a constant, an empty cell or a cell a dynamic array spilled into, and a range gives an array with one bool for each cell, as in Excel. It gave `#NAME?` ([#1407](https://github.com/XLibur/XLibur/issues/1407)).
 
 ### ⚡ Performance
 

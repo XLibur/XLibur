@@ -256,7 +256,7 @@ dots replaced by hyphens (`CEILING.MATH` → `ceiling-math-function`).
 ### Information
 
 `CELL` · `ERROR.TYPE` · `ISBLANK` · `ISERR` · `ISERROR` · `ISEVEN` · `ISLOGICAL` ·
-`ISNA` · `ISNONTEXT` · `ISNUMBER` · `ISODD` · `ISREF` · `ISTEXT` · `N` · `NA` · `TYPE`
+`ISFORMULA` · `ISNA` · `ISNONTEXT` · `ISNUMBER` · `ISODD` · `ISREF` · `ISTEXT` · `N` · `NA` · `TYPE`
 
 ### Engineering
 

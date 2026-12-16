@@ -17,6 +17,14 @@ public class ArgumentContextTests
     private const string SetupPrefix = "# setup: ";
 
     /// <summary>
+    /// Functions whose array of references Excel keeps inside <c>SUM</c>, writing no <c>@</c> before the
+    /// constant, and reduces after the function ran over it (<c>@</c> before the call). XLibur reduces
+    /// the constant, and both give the first element: <c>=SUM(--ISFORMULA(INDIRECT({"A1";"B2"})))</c> is
+    /// the same in Excel and XLibur, as <c>information.tsv</c> records (#1407).
+    /// </summary>
+    private static readonly HashSet<string> ReducedAtTheCall = new(StringComparer.OrdinalIgnoreCase) { "ISFORMULA" };
+
+    /// <summary>
     /// A formula of <c>grid.tsv</c>, the cell it is in, and what Excel made of it: the formula with
     /// the <c>@</c> Excel added, and its value.
     /// </summary>
@@ -146,7 +154,7 @@ public class ArgumentContextTests
         foreach (var line in ReadLines("argument-contexts.tsv").Where(x => x[0] != '#'))
         {
             var f = line.Split('\t');
-            if (!wb.CalcEngine.Functions.TryGetFunc(f[0], out FunctionDefinition? function))
+            if (!wb.CalcEngine.Functions.TryGetFunc(f[0], out FunctionDefinition? function) || ReducedAtTheCall.Contains(f[0]))
                 continue;
 
             for (var i = 0; i < f[13].Length; ++i)

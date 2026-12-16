@@ -699,4 +699,177 @@ public class InformationTests
 
         await Assert.That(ws.Cell("C1").Value).IsEqualTo(expected is bool b ? b : (XLCellValue)(double)expected);
     }
+
+    #region IsFormula Test
+
+    [Test]
+    [Arguments("ISFORMULA(Other!A1)", true)]
+    [Arguments("ISFORMULA(Other!A2)", false)]
+    [Arguments("ISFORMULA(Other!A1:A2)", true)]
+    [Arguments("ISFORMULA(Other!A2:A3)", false)]
+    [Arguments("ISFORMULA((Other!A1,Other!A2))", true)]
+    [Arguments("ISFORMULA(INDIRECT(\"Other!A1\"))", true)]
+    public async Task IsFormula_reads_the_sheet_of_the_reference(string formula, bool expected)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        var other = wb.AddWorksheet("Other");
+        other.Cell("A1").FormulaA1 = "1+1";
+        other.Cell("A2").Value = 5;
+
+        ws.Cell("K1").FormulaA1 = formula;
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo(ExpectedCellValue.From(expected));
+    }
+
+    [Test]
+    public async Task IsFormula_is_true_for_each_cell_of_an_array_formula()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Range("M1:M3").FormulaArrayA1 = "ROW(A1:A3)";
+        ws.Cell("N1").Value = 7;
+        ws.Range("T1:T1").FormulaArrayA1 = "1+1";
+
+        ws.Cell("P1").FormulaA1 = "ISFORMULA(M1)";
+        ws.Cell("P2").FormulaA1 = "ISFORMULA(M2)";
+        ws.Cell("P3").FormulaA1 = "ISFORMULA(M3)";
+        ws.Cell("P4").FormulaA1 = "ISFORMULA(N1)";
+        ws.Cell("P5").FormulaA1 = "ISFORMULA(T1)";
+
+        await Assert.That(ws.Cell("P1").Value).IsEqualTo(ExpectedCellValue.From(true));
+        await Assert.That(ws.Cell("P2").Value).IsEqualTo(ExpectedCellValue.From(true));
+        await Assert.That(ws.Cell("P3").Value).IsEqualTo(ExpectedCellValue.From(true));
+        await Assert.That(ws.Cell("P4").Value).IsEqualTo(ExpectedCellValue.From(false));
+        await Assert.That(ws.Cell("P5").Value).IsEqualTo(ExpectedCellValue.From(true));
+    }
+
+    [Test]
+    public async Task IsFormula_follows_a_name_of_a_cell_and_rejects_a_name_of_a_constant()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        ws.Cell("A1").FormulaA1 = "1+1";
+        ws.Cell("A2").Value = 5;
+        wb.DefinedNames.Add("WithFormula", "Sheet1!$A$1");
+        wb.DefinedNames.Add("WithValue", "Sheet1!$A$2");
+        wb.DefinedNames.Add("Constant", "5");
+
+        ws.Cell("C1").FormulaA1 = "ISFORMULA(WithFormula)";
+        ws.Cell("C2").FormulaA1 = "ISFORMULA(WithValue)";
+        ws.Cell("C3").FormulaA1 = "ISFORMULA(Constant)";
+        ws.Cell("C4").FormulaA1 = "ISFORMULA(Missing)";
+
+        await Assert.That(ws.Cell("C1").Value).IsEqualTo(ExpectedCellValue.From(true));
+        await Assert.That(ws.Cell("C2").Value).IsEqualTo(ExpectedCellValue.From(false));
+        await Assert.That(ws.Cell("C3").Value).IsEqualTo(XLError.IncompatibleValue);
+        await Assert.That(ws.Cell("C4").Value).IsEqualTo(XLError.NameNotRecognized);
+    }
+
+    /// <summary>
+    /// The anchor of a dynamic array holds the formula and the cells it spills into hold none. Excel 16
+    /// gives TRUE for V1 and FALSE for V2, and spills TRUE, FALSE, FALSE for the range of all three.
+    /// </summary>
+    [Test]
+    public async Task IsFormula_is_true_for_the_anchor_of_a_spill_and_false_for_a_spilled_cell()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("V1").SetDynamicFormulaA1("SEQUENCE(3)");
+
+        ws.Cell("X1").SetDynamicFormulaA1("ISFORMULA(V1)");
+        ws.Cell("X2").SetDynamicFormulaA1("ISFORMULA(V2)");
+        ws.Cell("Y1").SetDynamicFormulaA1("ISFORMULA(V1:V3)");
+        ws.Cell("AA1").SetDynamicFormulaA1("MAP(V1:V3,LAMBDA(x,ISFORMULA(x)))");
+
+        await Assert.That(ws.Cell("X1").Value).IsEqualTo(ExpectedCellValue.From(true));
+        await Assert.That(ws.Cell("X2").Value).IsEqualTo(ExpectedCellValue.From(false));
+        await Assert.That(ws.Cell("Y1").Value).IsEqualTo(ExpectedCellValue.From(true));
+        await Assert.That(ws.Cell("Y2").Value).IsEqualTo(ExpectedCellValue.From(false));
+        await Assert.That(ws.Cell("Y3").Value).IsEqualTo(ExpectedCellValue.From(false));
+        await Assert.That(ws.Cell("AA1").Value).IsEqualTo(ExpectedCellValue.From(true));
+        await Assert.That(ws.Cell("AA2").Value).IsEqualTo(ExpectedCellValue.From(false));
+        await Assert.That(ws.Cell("AA3").Value).IsEqualTo(ExpectedCellValue.From(false));
+    }
+
+    /// <summary>
+    /// A cell is one bool in a dynamic formula, as in a legacy one, and a range is an array: Excel 16
+    /// gives 1 and 0, where an array formula gives 0 for both.
+    /// </summary>
+    [Test]
+    [Arguments("SUM(ISFORMULA(A1))", 1.0)]
+    [Arguments("SUM(ISFORMULA(A1:A2))", 0.0)]
+    [Arguments("MAP(A1:A3,LAMBDA(v,SUM(ISFORMULA(v))))", 1.0)]
+    public async Task IsFormula_gives_a_bool_for_a_cell_in_a_dynamic_formula(string formula, double expected)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").FormulaA1 = "1+1";
+        ws.Cell("A2").FormulaA1 = "2+1";
+        ws.Cell("A3").Value = 5;
+
+        ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo((XLCellValue)expected);
+    }
+
+    /// <summary>
+    /// INDEX lifted over an array constant gives an array of values in a dynamic formula, which is no
+    /// reference: Excel 16 gives <c>#VALUE!</c> in each cell, where an array formula gives each cell.
+    /// </summary>
+    [Test]
+    public async Task IsFormula_of_an_array_of_values_in_a_dynamic_formula_is_a_value_error()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").FormulaA1 = "1+1";
+
+        ws.Cell("K1").SetDynamicFormulaA1("ISFORMULA(INDEX(A1:A3,{1;2;3}))");
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLError.IncompatibleValue);
+        await Assert.That(ws.Cell("K2").Value).IsEqualTo(XLError.IncompatibleValue);
+        await Assert.That(ws.Cell("K3").Value).IsEqualTo(XLError.IncompatibleValue);
+    }
+
+    /// <summary>
+    /// A whole column is read on access, as a sum in an array formula reads it: it is 1,048,576 elements.
+    /// </summary>
+    [Test]
+    public async Task IsFormula_of_a_whole_column_does_not_allocate_the_column()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = 1;
+        ws.Cell("A2").FormulaA1 = "1+1";
+        ws.Cell("A3").Value = 5;
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        ws.Range("C1:C1").FormulaArrayA1 = "SUM(--ISFORMULA(A:A))";
+        var value = ws.Cell("C1").Value;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        await Assert.That(value).IsEqualTo((XLCellValue)1.0);
+        await Assert.That(allocated).IsLessThan(8_000_000);
+    }
+
+    /// <summary>
+    /// A whole sheet in an array formula of one cell is the first cell: the array of it would be 1.7E10 elements.
+    /// </summary>
+    [Test]
+    public async Task IsFormula_of_a_whole_sheet_does_not_allocate_the_sheet()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").FormulaA1 = "1+1";
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        ws.Range("C1:C1").FormulaArrayA1 = "ISFORMULA(A1:XFD1048576)";
+        var value = ws.Cell("C1").Value;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        await Assert.That(value).IsEqualTo(ExpectedCellValue.From(true));
+        await Assert.That(allocated).IsLessThan(8_000_000);
+    }
+
+    #endregion IsFormula Test
 }
