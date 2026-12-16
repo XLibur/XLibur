@@ -13,7 +13,7 @@ internal static class Lookup
     public static void Register(FunctionRegistry ce)
     {
         ce.RegisterFunction("ADDRESS", 2, 5, Address, FunctionFlags.Scalar); // Returns a reference as text to a single cell in a worksheet
-        //ce.RegisterFunction("AREAS", , Areas); // Returns the number of areas in a reference
+        ce.RegisterFunction("AREAS", 1, 1, Areas, FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, 0); // Returns the number of areas in a reference
         ce.RegisterFunction("CHOOSE", 2, 254, Choose, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.ReturnsMissing, AllowRange.All); // Chooses a value from a list of values
         ce.RegisterFunction("COLUMN", 0, 1, Column, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Returns the column number of a reference
         ce.RegisterFunction("COLUMNS", 1, 1, Adapt(Columns), FunctionFlags.Range, AllowRange.All); // Returns the number of columns in a reference
@@ -31,6 +31,25 @@ internal static class Lookup
         //ce.RegisterFunction("RTD", , Rtd); // Retrieves real-time data from a program that supports COM automation
         ce.RegisterFunction("TRANSPOSE", 1, 1, Adapt(Transpose), FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Returns the transpose of an array
         ce.RegisterFunction("VLOOKUP", 3, 4, AdaptLastOptional(Vlookup, true), FunctionFlags.Range | FunctionFlags.ReturnsMissing, AllowRange.Only, 1); // Looks in the first column of an array and moves across the row to return the value of a cell
+    }
+
+    /// <summary>
+    /// Excel refuses a formula that gives AREAS no reference, so only a function can, and that is
+    /// <c>#VALUE!</c>, as is a union of areas on two sheets.
+    /// </summary>
+    private static AnyValue Areas(CalcContext ctx, Span<AnyValue> p)
+    {
+        if (!p[0].TryPickReference(out var reference, out var error))
+            return error;
+
+        var sheet = reference![0].Sheet ?? ctx.Worksheet;
+        foreach (var area in reference)
+        {
+            if ((area.Sheet ?? ctx.Worksheet) != sheet)
+                return XLError.IncompatibleValue;
+        }
+
+        return reference.AreaCount;
     }
 
     private static AnyValue Column(CalcContext ctx, Span<AnyValue> p)

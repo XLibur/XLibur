@@ -236,9 +236,8 @@ dots replaced by hyphens (`CEILING.MATH` → `ceiling-math-function`).
 
 ### Lookup and reference
 
-`ADDRESS` · `AREAS` · `CHOOSE` · `COLUMN` · `COLUMNS` · `FORMULATEXT` · `GETPIVOTDATA` ·
-`HLOOKUP` · `HYPERLINK` · `INDEX` · `INDIRECT` · `LOOKUP` · `MATCH` · `OFFSET` · `ROW` ·
-`ROWS` · `RTD` · `TRANSPOSE` · `VLOOKUP`
+`ADDRESS` · `AREAS` · `CHOOSE` · `COLUMN` · `COLUMNS` · `HLOOKUP` · `HYPERLINK` · `INDEX` ·
+`INDIRECT` · `LOOKUP` · `MATCH` · `OFFSET` · `ROW` · `ROWS` · `TRANSPOSE` · `VLOOKUP`
 
 ### Dynamic array
 
@@ -256,7 +255,7 @@ dots replaced by hyphens (`CEILING.MATH` → `ceiling-math-function`).
 
 ### Information
 
-`CELL` · `ERROR.TYPE` · `INFO` · `ISBLANK` · `ISERR` · `ISERROR` · `ISEVEN` · `ISLOGICAL` ·
+`CELL` · `ERROR.TYPE` · `ISBLANK` · `ISERR` · `ISERROR` · `ISEVEN` · `ISLOGICAL` ·
 `ISNA` · `ISNONTEXT` · `ISNUMBER` · `ISODD` · `ISREF` · `ISTEXT` · `N` · `NA` · `TYPE`
 
 ### Engineering

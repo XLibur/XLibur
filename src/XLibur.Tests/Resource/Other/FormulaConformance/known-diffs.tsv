@@ -170,5 +170,4 @@ OFFSET	OFFSET#100	number:3	number:1	In a one-cell array formula Excel reduces an
 OFFSET	OFFSET#101	number:20	number:10	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. XLibur lifts OFFSET over the array, and AVERAGE reads B1, B2 and B3.	#1222
 OFFSET	OFFSET#102	number:6	error:#VALUE!	Excel's + finds no number in an array of references. XLibur adds 0 to the top-left value of each reference.	#1357
 OFFSET	OFFSET#113	error:#VALUE!	error:#REF!	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. ROW of A2 is one number, which has no second element. XLibur lifts OFFSET, and ROW does not read an array of references.	#1222
-OFFSET	OFFSET#120	error:#NAME?	text:$B$2	XLibur has no CELL function.	#1372
-OFFSET	OFFSET#124	error:#NAME?	number:1	XLibur has no AREAS function.	#1372
+CELL	CELL#34	number:2	error:#REF!	In a one-cell array formula Excel reads the first element of an array given as the info type of CELL, so CELL gives the row of B3 alone, which has no second element. XLibur lifts CELL over the array, and INDEX takes the column of B3.	#1382
