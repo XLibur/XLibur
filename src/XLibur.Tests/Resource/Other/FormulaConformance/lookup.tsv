@@ -204,3 +204,34 @@ TAKE	lookup		{=ROWS(TAKE({1;2;3},{2}))}	2	number	issue 1270: array formula, an a
 XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=XLOOKUP({2;3},A1:A3,B1:B3)}	20	number	issue 1270: array formula, XLOOKUP for each lookup value
 XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(XLOOKUP({2;3},A1:A3,B1:B3))}	20	number	issue 1270: array formula, SUM of XLOOKUP for each lookup value
 XMATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(XMATCH({2;3},A1:A3))}	5	number	issue 1270: array formula, SUM of XMATCH for each lookup value
+TEXTSPLIT	text		=TEXTSPLIT("a",J1)	#VALUE!	error	issue 1292: an empty cell as the delimiter
+TEXTSPLIT	text		=TEXTSPLIT("a","")	#VALUE!	error	issue 1292: an empty text as the delimiter
+TEXTSPLIT	text		=TEXTSPLIT("a,b",J1,",")	#VALUE!	error	issue 1292: an empty column delimiter beside a row delimiter
+TEXTSPLIT	text		=TEXTSPLIT("a,b",",","")	#VALUE!	error	issue 1292: an empty row delimiter
+TEXTSPLIT	text		=TEXTSPLIT("a,b",{",",""})	#VALUE!	error	issue 1292: an empty text among the delimiters
+TEXTSPLIT	text	A1=","	{=TEXTSPLIT("a,b",A1:A2)}	#VALUE!	error	issue 1292: an empty cell among the delimiters
+TEXTSPLIT	text		=TEXTSPLIT("1,2","",NA())	#N/A	error	issue 1292: an error delimiter wins over an empty one
+TEXTSPLIT	text		=TEXTSPLIT("1,2",{"",#N/A})	#VALUE!	error	issue 1292: the empty delimiter comes first in the array
+TEXTSPLIT	text		=TEXTSPLIT("1,2;3",",",";",,,{"p"})	#VALUE!	error	issue 1292: pad_with given as an array
+TEXTSPLIT	text		=TEXTSPLIT("1,2",",",,,,{"p"})	#VALUE!	error	issue 1292: pad_with given as an array, nothing to pad
+TEXTSPLIT	text	A1="p";A2="q"	{=TEXTSPLIT("1,2;3",",",";",,,A1:A2)}	#VALUE!	error	issue 1292: pad_with given as a range
+TEXTSPLIT	text	A1="p";A2="q"	=INDEX(TEXTSPLIT("1,2;3",",",";",,,A1:A2),2,2)	p	text	issue 1292: a legacy formula intersects a pad_with range
+TEXTSPLIT	text		=TEXTSPLIT(NA(),",",,,,{"p"})	#N/A	error	issue 1292: an error in text wins over an array pad_with
+TEXTSPLIT	text		=ISBLANK(INDEX(TEXTSPLIT("1,2;3",",",";",,,),2,2))	TRUE	bool	issue 1292: pad_with written empty pads with a blank
+TEXTSPLIT	text		{=ISBLANK(INDEX(TEXTSPLIT("1,2;3",",",";",,,),2,2))}	TRUE	bool	issue 1292: pad_with written empty pads with a blank
+TEXTSPLIT	text		=INDEX(TEXTSPLIT("1,2;3",",",";",,,NA()),2,2)	#N/A	error	issue 1292: an error pad_with is the padding
+EXPAND	lookup		{=EXPAND(1,2,2,{"p"})}	#VALUE!	error	issue 1292: pad_with given as an array
+EXPAND	lookup		{=EXPAND(1,{2},2,{"p"})}	#VALUE!	error	issue 1292: pad_with given as an array
+EXPAND	lookup		{=EXPAND(1,1,1,{"p"})}	#VALUE!	error	issue 1292: pad_with given as an array, nothing to pad
+EXPAND	lookup	A1="p";A2="q"	{=EXPAND(1,2,2,A1:A2)}	#VALUE!	error	issue 1292: pad_with given as a range
+EXPAND	lookup	A1="p"	{=INDEX(EXPAND(1,2,2,A1),2,2)}	p	text	issue 1292: pad_with given as one cell
+EXPAND	lookup		{=EXPAND(1,NA(),2,{"p"})}	#N/A	error	issue 1292: an error in rows wins over an array pad_with
+EXPAND	lookup		{=ISBLANK(INDEX(EXPAND(1,2,2,),2,2))}	TRUE	bool	issue 1292: pad_with written empty pads with a blank
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TAKE(A1:B3,{1;2})}	1	number	issue 1293: an array formula keeps the value, where a dynamic array formula is #VALUE!
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=DROP(A1:A3,{1;2})}	2	number	issue 1293: an array formula keeps the value, where a dynamic array formula is #VALUE!
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SORTBY(A1:A3,B1:B3,{-1;1;-1})	3	number	issue 1293: the third argument is sort_order, not a by_array
+SORTBY	lookup	A1="a";B1=1;C1=2	=SORTBY(A1,B1,C1)	#VALUE!	error	issue 1293: the third argument is sort_order, not a by_array
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SORTBY(A1:A3,B1:B3,A1:A3)}	1	number	issue 1293: SORTBY for each sort order
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ROWS(SORTBY(A1:A3,B1:B3,{-1;1}))}	3	number	issue 1293: array formula, SORTBY for each of two sort orders
+TEXTSPLIT	text	A1=","	=TEXTSPLIT("a,b",A1:A2)	a	text	issue 1292: a legacy formula intersects a delimiter range
+TEXTSPLIT	text	A1=1;A2=2;A3=3	=INDEX(TEXTSPLIT("1,2;3",",",";",,,A1:A3+0),2,2)	1	number	issue 1292: a legacy formula intersects the range in a pad_with expression
