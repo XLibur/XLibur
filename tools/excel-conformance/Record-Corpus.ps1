@@ -5,8 +5,9 @@
 .DESCRIPTION
     Windows only, needs desktop Excel. For each case row it builds the setup cells in a scratch
     workbook, enters the formula with Range.Formula (legacy semantics, no spilling), or with
-    Range.FormulaArray when it is written {=...}, as a single-cell array formula, forces a full
-    calculation and writes back the value and type Excel produced. The file is stamped with the Excel
+    Range.FormulaArray when it is written {=...}, as a single-cell array formula, or over a range
+    when it is written K1:L3{=...}, forces a full calculation and writes back the value and type
+    Excel produced, for a range those of every cell. The file is stamped with the Excel
     build so the CI runner can reject a corpus that did not come from Excel.
 
     It starts its own Excel instance, closes only the workbook it created and quits only that
@@ -114,6 +115,19 @@ function ConvertTo-Cell($value) {
     throw "Unexpected Value2 type $($value.GetType().FullName)"
 }
 
+# Every cell of a range as type:value, cells of a row joined by | and rows by ||.
+function ConvertTo-Grid($range) {
+    $rows = for ($r = 1; $r -le $range.Rows.Count; $r++) {
+        $cells = for ($c = 1; $c -le $range.Columns.Count; $c++) {
+            $value, $type = ConvertTo-Cell $range.Cells.Item($r, $c).Value2
+            if ($value.Contains('|')) { throw "A cell of a several-cell case holds '|', which separates its cells." }
+            "${type}:$value"
+        }
+        $cells -join '|'
+    }
+    return $rows -join '||'
+}
+
 $xl = $null; $wb = $null; $ws = $null
 try {
     $xl = New-Object -ComObject Excel.Application
@@ -164,11 +178,13 @@ try {
                 }
             }
 
-            $target = $ws.Range('K1')
+            # {=...} is an array formula over K1, and K1:L3{=...} one over that range.
+            $array = [regex]::Match($formula, '^(?<range>[A-Z]+[0-9]+:[A-Z]+[0-9]+)?\{(?<text>=.*)\}$')
+            $isGrid = $array.Groups['range'].Success
+            $target = $ws.Range($(if ($isGrid) { $array.Groups['range'].Value } else { 'K1' }))
             $rejected = $false
-            $isArrayFormula = $formula.StartsWith('{=') -and $formula.EndsWith('}')
             try {
-                if ($isArrayFormula) { $target.FormulaArray = $formula.Substring(1, $formula.Length - 2) }
+                if ($array.Success) { $target.FormulaArray = $array.Groups['text'].Value }
                 else { $target.Formula = $formula }
             }
             catch { $rejected = $true }
@@ -177,9 +193,9 @@ try {
             }
             else {
                 $xl.CalculateFull()
-                $cellValue = $target.Value2
-                if ($target.HasSpill) { throw "Case '$function $formula' spilled; arrays are not supported yet." }
-                $value, $type = ConvertTo-Cell $cellValue
+                if ($ws.Range('K1').HasSpill) { throw "Case '$function $formula' spilled; arrays are not supported yet." }
+                if ($isGrid) { $value = ConvertTo-Grid $target; $type = 'grid' }
+                else { $value, $type = ConvertTo-Cell $target.Value2 }
             }
             $out.Add(($function, $family, $setup, $formula, $value, $type, $note) -join "`t")
             $count++
