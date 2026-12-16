@@ -473,37 +473,62 @@ internal static class Regression
 
     /// <summary>
     /// FREQUENCY(data, bins) — how many values fall into each bin, as a column one longer than the
-    /// bins: one count per bin, plus everything above the last. Bins are taken in the order given,
-    /// each one closing at its own value.
+    /// bins: one count per bin, plus everything above the last. A bin counts the values above the
+    /// next lower bin and at or below its own, and its count stays where the bin was written, so
+    /// FREQUENCY({1,5,7},{2,1}) is {0;1;2}. Of two equal bins the first takes the values. Every
+    /// area of a reference is read, in the order written.
     /// </summary>
     private static AnyValue Frequency(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!TryPickArray(ctx, args[0], out var dataArray))
-            return XLError.IncompatibleValue;
-
         var data = new List<double>();
-        if (!TryCollectNumbers(dataArray, data, out var dataError))
-            return dataError;
+        foreach (var value in ctx.GetAllValues(args[0]))
+        {
+            if (value.TryPickError(out var dataError))
+                return dataError;
+
+            if (value.TryPickNumber(out var number))
+                data.Add(number);
+        }
+
+        // An error given as the bins is the answer, but an error in a cell or element of the bins
+        // is no bin: FREQUENCY(5,NA()) is #N/A and FREQUENCY(5,{#N/A}) is 0.
+        if (args[1].TryPickScalar(out var binScalar, out _) && binScalar.TryPickError(out var binError))
+            return binError;
 
         var bins = new List<double>();
-        if (!TryCollectBins(ctx, args[1], bins, out var binError))
-            return binError;
+        foreach (var value in ctx.GetAllValues(args[1]))
+        {
+            if (value.TryPickNumber(out var bin))
+                bins.Add(bin);
+        }
 
         // With no numeric bin Excel still returns two counts, nothing and then every value, as if
         // the one bin were below every number.
         if (bins.Count == 0)
             bins.Add(double.NegativeInfinity);
 
-        var counts = new ScalarValue[bins.Count + 1, 1];
-        for (var i = 0; i <= bins.Count; i++)
-            counts[i, 0] = CountInBin(data, bins, i);
+        var order = new List<int>(bins.Count);
+        for (var i = 0; i < bins.Count; i++)
+            order.Add(i);
 
+        order.Sort((a, b) =>
+        {
+            var byValue = bins[a].CompareTo(bins[b]);
+            return byValue != 0 ? byValue : a.CompareTo(b);
+        });
+        var sorted = order.ConvertAll(i => bins[i]);
+
+        var counts = new ScalarValue[bins.Count + 1, 1];
+        for (var k = 0; k < sorted.Count; k++)
+            counts[order[k], 0] = CountInBin(data, sorted, k);
+
+        counts[bins.Count, 0] = CountInBin(data, sorted, sorted.Count);
         return new ConstArray(counts);
     }
 
     /// <summary>
-    /// How many values fall into bin <paramref name="i"/>: above the previous bin and at or below
-    /// its own. The bin one past the last has no upper limit.
+    /// How many values fall into bin <paramref name="i"/> of the ascending <paramref name="bins"/>:
+    /// above the previous bin and at or below its own. The bin one past the last has no upper limit.
     /// </summary>
     private static int CountInBin(List<double> data, List<double> bins, int i)
     {
@@ -517,39 +542,6 @@ internal static class Regression
         }
 
         return count;
-    }
-
-    /// <summary>
-    /// Adds every number in <paramref name="array"/> to <paramref name="into"/>. An error anywhere in
-    /// the block is the answer for the whole function, so it stops the walk; anything else that is not
-    /// a number — text, a blank — is simply not a data point.
-    /// </summary>
-    private static bool TryCollectNumbers(Array array, List<double> into, out XLError error)
-    {
-        error = default;
-        foreach (var value in array)
-        {
-            if (value.TryPickError(out error))
-                return false;
-
-            if (value.TryPickNumber(out var number))
-                into.Add(number);
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Reads FREQUENCY's bins, which Excel accepts as a range, an array or a single value. Anything
-    /// else that is not a number is no bin.
-    /// </summary>
-    private static bool TryCollectBins(CalcContext ctx, in AnyValue arg, List<double> into, out XLError error)
-    {
-        if (TryPickArray(ctx, arg, out var binArray))
-            return TryCollectNumbers(binArray, into, out error);
-
-        error = default;
-        return true;
     }
 
     #endregion
@@ -1201,7 +1193,7 @@ internal static class Regression
 
     /// <summary>
     /// An array argument as an array. Excel reads a single value given for one as a one-element
-    /// array, so TREND(5) is 5 and FREQUENCY(5,5) is 1. False only for a reference of several areas.
+    /// array, so TREND(5) is 5. False only for a reference of several areas.
     /// </summary>
     private static bool TryPickArray(CalcContext ctx, in AnyValue arg, [NotNullWhen(true)] out Array? array)
     {

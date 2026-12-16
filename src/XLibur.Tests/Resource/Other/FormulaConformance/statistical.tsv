@@ -850,3 +850,35 @@ LINEST	statistical		=INDEX(LINEST({1;2;3;5},{1,0.1;2,0.2;3,0.3;4,0.4}),2)	1.3	nu
 LINEST	statistical		=INDEX(LINEST({1;2;3;5},{0.1,0.3;0.2,0.6;0.3,0.9;0.4,1.2}),1)	4.333333333333333	number	tenths and three tenths: the larger is kept
 LINEST	statistical		=INDEX(LINEST({1;2;3;5},{0.1,0.3;0.2,0.6;0.3,0.9;0.4,1.2}),2)	0	number	tenths and three tenths: the smaller is dropped
 LINEST	statistical		=INDEX(LINEST({1;2;3;5},{0.1,0.3;0.2,0.6;0.3,0.9;0.4,1.2},FALSE),1)	3.777777777777778	number	tenths and three tenths through the origin: the larger is kept
+FREQUENCY	statistical	A1=1;A2=2	=FREQUENCY((A1,A2),5)	2	number	reference of several areas as data (#1316)
+FREQUENCY	statistical	A1=1;A2=2	=ROWS(FREQUENCY({1,5,7},(A1,A2)))	3	number	reference of several areas as bins (#1316)
+FREQUENCY	statistical	A1=1;A2=2	=INDEX(FREQUENCY({1,5,7},(A1,A2)),2)	0	number	reference of several areas as bins, second count (#1316)
+FREQUENCY	statistical	A1=1;A2=2	=INDEX(FREQUENCY({1,5,7},(A1,A2)),3)	2	number	reference of several areas as bins, last count
+FREQUENCY	statistical	A1=1;A2=2	{=FREQUENCY((A1,A2),5)}	2	number	array formula, reference of several areas as data
+FREQUENCY	statistical	A1=1;A2=2;B1=7	=INDEX(FREQUENCY((A1:A2,B1),5),2)	1	number	areas of different sizes as data
+FREQUENCY	statistical	A1=2;A2=1	=INDEX(FREQUENCY({1,5,7},(A1,A2)),1)	0	number	bins out of order across areas, first count
+FREQUENCY	statistical	A1=2;A2=1	=INDEX(FREQUENCY({1,5,7},(A1,A2)),2)	1	number	bins out of order across areas, second count
+FREQUENCY	statistical	A1=2;A2=1	=INDEX(FREQUENCY({1,5,7},(A2,A1)),2)	0	number	areas read in the order written
+FREQUENCY	statistical	A1=1;A2=#N/A	=FREQUENCY((A1,A2),5)	#N/A	error	error in a later area of data
+FREQUENCY	statistical	A1=1;A2="a"	=FREQUENCY((A1,A2),5)	1	number	text in an area of data
+FREQUENCY	statistical	A1=1;A2=#DIV/0!	=FREQUENCY({1,5,7},(A1,A2))	1	number	error in a later area of bins
+FREQUENCY	statistical	A1=1;A2="a"	=ROWS(FREQUENCY({1,5,7},(A1,A2)))	2	number	text in an area of bins
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,5,7},{2,1}),1)	0	number	bins out of order, first count
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,5,7},{2,1}),2)	1	number	bins out of order, second count
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,5,7,3},{6,2,4}),1)	1	number	three bins out of order, first count
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,5,7,3},{6,2,4}),2)	1	number	three bins out of order, second count
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,5,7,3},{6,2,4}),3)	1	number	three bins out of order, third count
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,5,7,3},{6,2,4}),4)	1	number	three bins out of order, last count
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,2,2,3},{2,2}),1)	3	number	repeated bin, first count
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,2,2,3},{2,2}),2)	0	number	repeated bin, second count
+FREQUENCY	statistical	A1=1;A2=#DIV/0!	=FREQUENCY({1,5,7},A1:A2)	1	number	error in a range of bins
+FREQUENCY	statistical		=FREQUENCY({1,5,7},{1,#DIV/0!})	1	number	error in an array of bins
+FREQUENCY	statistical	A1=#DIV/0!;A2=1	=FREQUENCY({1,5,7},(A1,A2))	1	number	error in the first area of bins
+FREQUENCY	statistical	A1=#DIV/0!;A2=1	=ROWS(FREQUENCY({1,5,7},(A1,A2)))	2	number	error in an area of bins is no bin
+FREQUENCY	statistical	A1=1;A2=#DIV/0!	=FREQUENCY((A1,A2),(A1,A2))	#DIV/0!	error	error in areas of data and bins
+FREQUENCY	statistical		=FREQUENCY({1,5,7},{#N/A})	0	number	1x1 array of an error as bins
+FREQUENCY	statistical	A1=#N/A	=FREQUENCY({1,5,7},A1)	0	number	cell holding an error as bins
+FREQUENCY	statistical	A1=#N/A	=ROWS(FREQUENCY({1,5,7},A1:A2))	2	number	range of an error and a blank as bins
+FREQUENCY	statistical		=ROWS(FREQUENCY({1,5,7},{#N/A,#DIV/0!}))	2	number	array of errors as bins
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,5,7},{#N/A,#DIV/0!}),2)	3	number	array of errors as bins, second count
+FREQUENCY	statistical		=INDEX(FREQUENCY({1,5,7},{7,"a",1}),3)	0	number	text among bins out of order
