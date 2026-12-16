@@ -488,9 +488,6 @@ internal static class Text
         bestLength = 0;
         foreach (var delimiter in delimiters)
         {
-            if (delimiter.Length == 0)
-                continue;
-
             var found = text.IndexOf(delimiter, position, comparison);
             if (found < 0)
                 continue;
@@ -508,14 +505,16 @@ internal static class Text
 
     /// <summary>
     /// Read a delimiter argument, which Excel lets you write as an array of alternatives. An empty
-    /// cell is an empty delimiter.
+    /// cell is an empty delimiter. A legacy formula intersects a range, where an array formula
+    /// reads every cell of it.
     /// </summary>
     private static bool TryGetDelimiters(CalcContext ctx, in AnyValue value, out List<string> delimiters, out XLError error)
     {
         delimiters = [];
         error = default;
 
-        if (value.TryPickScalar(out var scalar, out _))
+        var delimiter = !ctx.IsArrayCalculation && value.IsReference ? value.ReduceToScalar(ctx).ToAnyValue() : value;
+        if (delimiter.TryPickScalar(out var scalar, out _))
         {
             if (!scalar.ToText(ctx.Culture).TryPickT0(out var single, out error))
                 return false;
@@ -524,7 +523,7 @@ internal static class Text
             return true;
         }
 
-        if (!value.TryPickCollectionArray(out var array, ctx))
+        if (!delimiter.TryPickCollectionArray(out var array, ctx))
         {
             error = XLError.IncompatibleValue;
             return false;

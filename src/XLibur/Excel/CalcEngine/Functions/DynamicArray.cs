@@ -54,6 +54,21 @@ internal static class DynamicArray
         ce.RegisterFunction("XMATCH", 2, 4, XMatch, FunctionFlags.Range, AllowRange.Except, 0, 2, 3); // Returns the relative position of an item in a range or array
     }
 
+    /// <summary>
+    /// Read an argument the function takes as an array. Excel reads a single value there as an
+    /// array of one, so TAKE(5,1) is 5 and TOCOL(NA()) is #N/A, but TAKE(,1) is #VALUE!.
+    /// </summary>
+    private static bool TryPickArrayArg(this in AnyValue value, out Array? array, CalcContext ctx)
+    {
+        if (value.TryPickScalar(out var scalar, out _))
+        {
+            array = scalar.IsBlank ? null : new ScalarArray(scalar, 1, 1);
+            return array is not null;
+        }
+
+        return value.TryPickCollectionArray(out array, ctx);
+    }
+
     #region Stacking
 
     private static AnyValue VStack(CalcContext ctx, Span<AnyValue> args)
@@ -71,7 +86,7 @@ internal static class DynamicArray
         var parts = new List<Array>(args.Length);
         foreach (var arg in args)
         {
-            if (!arg.TryPickCollectionArray(out var array, ctx))
+            if (!arg.TryPickArrayArg(out var array, ctx))
                 return XLError.IncompatibleValue;
 
             parts.Add(vertically ? array! : new TransposedArray(array!));
@@ -126,7 +141,7 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Flatten(CalcContext ctx, Span<AnyValue> args, bool intoRow)
     {
-        if (!args[0].TryPickCollectionArray(out var array, ctx))
+        if (!args[0].TryPickArrayArg(out var array, ctx))
             return XLError.IncompatibleValue;
 
         if (!TryGetFlattenOptions(ctx, args, out var ignore, out var byColumn, out var optionError))
@@ -199,7 +214,7 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Wrap(CalcContext ctx, Span<AnyValue> args, bool intoRows)
     {
-        if (!args[0].TryPickCollectionArray(out var array, ctx))
+        if (!args[0].TryPickArrayArg(out var array, ctx))
             return XLError.IncompatibleValue;
 
         // The input has to be a vector; a rectangle has no unambiguous reading order to wrap.
@@ -259,7 +274,7 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Choose(CalcContext ctx, Span<AnyValue> args, bool byRow)
     {
-        if (!args[0].TryPickCollectionArray(out var array, ctx))
+        if (!args[0].TryPickArrayArg(out var array, ctx))
             return XLError.IncompatibleValue;
 
         var source = byRow ? array! : new TransposedArray(array!);
@@ -349,7 +364,7 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Slice(CalcContext ctx, Span<AnyValue> args, bool dropping)
     {
-        if (!args[0].TryPickCollectionArray(out var array, ctx))
+        if (!args[0].TryPickArrayArg(out var array, ctx))
             return XLError.IncompatibleValue;
 
         if (!TryOptionalIntArg(ctx, args, 1, out var rows, out var rowsError))
@@ -398,7 +413,7 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Expand(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickCollectionArray(out var array, ctx))
+        if (!args[0].TryPickArrayArg(out var array, ctx))
             return XLError.IncompatibleValue;
 
         if (!TryOptionalIntArg(ctx, args, 1, out var rows, out var rowsError))
@@ -514,7 +529,7 @@ internal static class DynamicArray
 
     private static AnyValue Unique(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickCollectionArray(out var array, ctx))
+        if (!args[0].TryPickArrayArg(out var array, ctx))
             return XLError.IncompatibleValue;
 
         var byColumn = false;
@@ -582,7 +597,7 @@ internal static class DynamicArray
 
     private static AnyValue Sort(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickCollectionArray(out var array, ctx))
+        if (!args[0].TryPickArrayArg(out var array, ctx))
             return XLError.IncompatibleValue;
 
         if (!TryGetSortOptions(ctx, args, out var sortIndex, out var sortOrder, out var byColumn, out var optionError))
@@ -645,7 +660,7 @@ internal static class DynamicArray
 
     private static AnyValue SortBy(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickCollectionArray(out var array, ctx))
+        if (!args[0].TryPickArrayArg(out var array, ctx))
             return XLError.IncompatibleValue;
 
         var height = array!.Height;
@@ -672,7 +687,7 @@ internal static class DynamicArray
         error = default;
         for (var i = 1; i < args.Length; i += 2)
         {
-            if (!args[i].TryPickCollectionArray(out var by, ctx) || by!.Width != 1 || by.Height != height)
+            if (!args[i].TryPickArrayArg(out var by, ctx) || by!.Width != 1 || by.Height != height)
             {
                 error = XLError.IncompatibleValue;
                 return false;
@@ -718,9 +733,9 @@ internal static class DynamicArray
 
     private static AnyValue Filter(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickCollectionArray(out var array, ctx))
+        if (!args[0].TryPickArrayArg(out var array, ctx))
             return XLError.IncompatibleValue;
-        if (!args[1].TryPickCollectionArray(out var include, ctx))
+        if (!args[1].TryPickArrayArg(out var include, ctx))
             return XLError.IncompatibleValue;
 
         if (!TryGetFilterDirection(include!, array!.Height, array.Width, out var filterRows))
@@ -775,9 +790,9 @@ internal static class DynamicArray
         if (lookupValue.TryPickError(out var lookupError))
             return lookupError;
 
-        if (!args[1].TryPickCollectionArray(out var lookupArray, ctx))
+        if (!args[1].TryPickArrayArg(out var lookupArray, ctx))
             return XLError.IncompatibleValue;
-        if (!args[2].TryPickCollectionArray(out var returnArray, ctx))
+        if (!args[2].TryPickArrayArg(out var returnArray, ctx))
             return XLError.IncompatibleValue;
 
         if (!TryGetMatchAndSearchMode(ctx, args, 4, out var matchMode, out var searchMode, out var modeError))
@@ -837,7 +852,7 @@ internal static class DynamicArray
         if (lookupValue.TryPickError(out var lookupError))
             return lookupError;
 
-        if (!args[1].TryPickCollectionArray(out var lookupArray, ctx))
+        if (!args[1].TryPickArrayArg(out var lookupArray, ctx))
             return XLError.IncompatibleValue;
 
         var matchMode = 0;
