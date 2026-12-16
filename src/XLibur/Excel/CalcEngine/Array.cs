@@ -492,7 +492,7 @@ internal sealed class MemoizedArray : Array
     /// it already holds its elements, or is too big to keep.
     /// </summary>
     internal static Array Of(Array array) =>
-        array is ConstArray or LiteralArray or NumberArray or ScalarArray or MemoizedArray ||
+        array is ConstArray or LiteralArray or NumberArray or ScalarArray or MemoizedArray or ArrayOfReferences ||
         (long)array.Width * array.Height > MaxElements
             ? array
             : new MemoizedArray(array);

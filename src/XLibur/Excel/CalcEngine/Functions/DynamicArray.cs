@@ -153,7 +153,7 @@ internal static class DynamicArray
         }
 
         if (!vertically)
-            parts = parts.ConvertAll(static part => (Array)new TransposedArray(part));
+            parts = parts.ConvertAll(ArrayOfReferences.Transpose);
 
         var width = 0;
         long height = 0;
@@ -166,12 +166,12 @@ internal static class DynamicArray
         if (IsPastAxisLimit(height, width) || Array.IsTooLarge((int)height, width))
             return XLError.NumberInvalid;
 
-        var data = new ScalarValue[height, width];
+        var data = new ElementCopy((int)height, width, parts.Exists(static part => part is ArrayOfReferences));
         var row = 0;
         foreach (var part in parts)
             row = CopyPaddedRows(part, data, row, width);
 
-        return Orient(new ConstArray(data), !vertically);
+        return Orient(data.ToArray(), !vertically);
     }
 
     /// <summary>
@@ -179,13 +179,18 @@ internal static class DynamicArray
     /// <paramref name="firstRow"/>, padding columns past its width with <c>#N/A</c>. Returns the row
     /// after the last one written.
     /// </summary>
-    private static int CopyPaddedRows(Array part, ScalarValue[,] data, int firstRow, int width)
+    private static int CopyPaddedRows(Array part, ElementCopy data, int firstRow, int width)
     {
         var row = firstRow;
         for (var y = 0; y < part.Height; y++, row++)
         {
             for (var x = 0; x < width; x++)
-                data[row, x] = x < part.Width ? part[y, x] : XLError.NoValueAvailable;
+            {
+                if (x < part.Width)
+                    data.Copy(row, x, part, y, x);
+                else
+                    data.Set(row, x, XLError.NoValueAvailable);
+            }
         }
 
         return row;
@@ -218,11 +223,11 @@ internal static class DynamicArray
         var skipBlanks = (ignore & 1) != 0;
         var skipErrors = (ignore & 2) != 0;
 
-        var kept = new List<ScalarValue>();
+        var kept = new List<(Array Source, int Y, int X)>();
         foreach (var array in arrays)
         {
             // Scanning by column is the same walk over the transpose.
-            var source = byColumn ? new TransposedArray(array) : array;
+            var source = byColumn ? ArrayOfReferences.Transpose(array) : array;
             KeepValues(source, skipBlanks, skipErrors, kept);
         }
 
@@ -232,11 +237,11 @@ internal static class DynamicArray
             return XLError.NumberInvalid;
 
         // Build the column and let TOROW read it sideways, rather than branching per value.
-        var data = new ScalarValue[kept.Count, 1];
+        var data = new ElementCopy(kept.Count, 1, arrays.Exists(static array => array is ArrayOfReferences));
         for (var i = 0; i < kept.Count; i++)
-            data[i, 0] = kept[i];
+            data.Copy(i, 0, kept[i].Source, kept[i].Y, kept[i].X);
 
-        return Orient(new ConstArray(data), intoRow);
+        return Orient(data.ToArray(), intoRow);
     }
 
     /// <summary>
@@ -260,17 +265,25 @@ internal static class DynamicArray
         return args.Length <= 2 || args[2].TryReduceToLogical(ctx, out byColumn, out error);
     }
 
-    /// <summary>Add the values of <paramref name="source"/> to <paramref name="kept"/> in scan order, less the skipped kinds.</summary>
-    private static void KeepValues(Array source, bool skipBlanks, bool skipErrors, List<ScalarValue> kept)
+    /// <summary>
+    /// Add the positions of the values of <paramref name="source"/> to <paramref name="kept"/> in
+    /// scan order, less the skipped kinds. A reference is neither blank nor an error.
+    /// </summary>
+    private static void KeepValues(Array source, bool skipBlanks, bool skipErrors, List<(Array Source, int Y, int X)> kept)
     {
-        foreach (var value in source)
+        for (var y = 0; y < source.Height; y++)
         {
-            if (skipBlanks && value.IsBlank)
-                continue;
-            if (skipErrors && value.IsError)
-                continue;
+            for (var x = 0; x < source.Width; x++)
+            {
+                if (!ArrayOfReferences.IsReferenceAt(source, y, x))
+                {
+                    var value = source[y, x];
+                    if ((skipBlanks && value.IsBlank) || (skipErrors && value.IsError))
+                        continue;
+                }
 
-            kept.Add(value);
+                kept.Add((source, y, x));
+            }
         }
     }
 
@@ -303,35 +316,35 @@ internal static class DynamicArray
 
         var padding = args.Length > 2 ? ScalarOf(ctx, args[2]) : XLError.NoValueAvailable;
 
-        var values = new List<ScalarValue>(array.Height * array.Width);
-        foreach (var value in array)
-            values.Add(value);
-
         // Lay the pieces out as rows and let WRAPCOLS read them as columns, rather than branching
         // on the orientation for every value. A count past the vector gives one piece as long as
         // the vector: WRAPROWS({1,2,3},5) has 3 columns (#1368).
-        var data = WrapIntoRows(values, Math.Min((int)wrapCount, values.Count), padding);
-        return Orient(new ConstArray(data), !intoRows);
+        var data = WrapIntoRows(array, Math.Min((int)wrapCount, array.Height * array.Width), padding);
+        return Orient(data, !intoRows);
     }
 
     /// <summary>
-    /// Cut <paramref name="values"/> into rows of <paramref name="wrapCount"/>, padding the short
-    /// last row with <paramref name="padding"/>.
+    /// Cut the values of <paramref name="vector"/>, a row or a column, into rows of
+    /// <paramref name="wrapCount"/>, padding the short last row with <paramref name="padding"/>.
     /// </summary>
-    private static ScalarValue[,] WrapIntoRows(List<ScalarValue> values, int wrapCount, ScalarValue padding)
+    private static Array WrapIntoRows(Array vector, int wrapCount, ScalarValue padding)
     {
-        var pieces = (values.Count + wrapCount - 1) / wrapCount;
-        var data = new ScalarValue[pieces, wrapCount];
+        var count = vector.Height * vector.Width;
+        var pieces = (count + wrapCount - 1) / wrapCount;
+        var data = new ElementCopy(pieces, wrapCount, vector is ArrayOfReferences);
         for (var piece = 0; piece < pieces; piece++)
         {
             for (var offset = 0; offset < wrapCount; offset++)
             {
                 var index = piece * wrapCount + offset;
-                data[piece, offset] = index < values.Count ? values[index] : padding;
+                if (index < count)
+                    data.Copy(piece, offset, vector, index / vector.Width, index % vector.Width);
+                else
+                    data.Set(piece, offset, padding);
             }
         }
 
-        return data;
+        return data.ToArray();
     }
 
     #endregion
@@ -353,7 +366,7 @@ internal static class DynamicArray
         if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, multiAreaError: XLError.CellReference))
             return arrayError;
 
-        var source = byRow ? array : new TransposedArray(array);
+        var source = byRow ? array : ArrayOfReferences.Transpose(array);
         var count = source.Height;
 
         var selected = new List<int>();
@@ -461,7 +474,7 @@ internal static class DynamicArray
         if (rowOffset == 0 && rowCount == array.Height && columnOffset == 0 && columnCount == array.Width)
             return array;
 
-        return new SlicedArray(array, rowOffset, rowCount, columnOffset, columnCount);
+        return ArrayOfReferences.Slice(array, rowOffset, rowCount, columnOffset, columnCount);
     }
 
     /// <summary>Resolve one axis of TAKE/DROP into an offset and a length, or false if nothing is left.</summary>
@@ -509,7 +522,7 @@ internal static class DynamicArray
         if (args.Length > 3 && !args[3].TryReducePadding(ctx, out padding))
             return XLError.IncompatibleValue;
 
-        return new ConstArray(PadToSize(array, height, width, padding));
+        return PadToSize(array, height, width, padding);
     }
 
     /// <summary>
@@ -568,16 +581,21 @@ internal static class DynamicArray
     /// Copy <paramref name="array"/> into a grid of the given size, filling the new cells with
     /// <paramref name="padding"/>.
     /// </summary>
-    private static ScalarValue[,] PadToSize(Array array, int height, int width, ScalarValue padding)
+    private static Array PadToSize(Array array, int height, int width, ScalarValue padding)
     {
-        var data = new ScalarValue[height, width];
+        var data = new ElementCopy(height, width, array is ArrayOfReferences);
         for (var y = 0; y < height; y++)
         {
             for (var x = 0; x < width; x++)
-                data[y, x] = y < array.Height && x < array.Width ? array[y, x] : padding;
+            {
+                if (y < array.Height && x < array.Width)
+                    data.Copy(y, x, array, y, x);
+                else
+                    data.Set(y, x, padding);
+            }
         }
 
-        return data;
+        return data.ToArray();
     }
 
     #endregion
@@ -684,7 +702,7 @@ internal static class DynamicArray
             return exactlyOnceError;
 
         // Work row-wise; when comparing columns, operate on the transpose and transpose back.
-        var source = byColumn ? new TransposedArray(array) : array;
+        var source = byColumn ? ArrayOfReferences.Transpose(array) : array;
 
         var kept = FindUniqueRows(source, exactlyOnce);
         if (kept.Count == 0)
@@ -746,7 +764,7 @@ internal static class DynamicArray
         if (!TryGetSortOptions(ctx, args, out var sortIndexes, out var sortOrders, out var byColumn, out var optionError))
             return optionError;
 
-        var source = byColumn ? new TransposedArray(array) : array;
+        var source = byColumn ? ArrayOfReferences.Transpose(array) : array;
         if (!TryPairSortKeys(source, sortIndexes, sortOrders, out var keys))
             return XLError.IncompatibleValue;
 
@@ -764,9 +782,9 @@ internal static class DynamicArray
     /// every key, or else each key has its own. Excel takes no more keys than columns, though a
     /// key may repeat, and each order is 1 or -1.
     /// </summary>
-    private static bool TryPairSortKeys(Array source, List<int> indexes, List<int> orders, out List<(ScalarValue[] Values, int Order)> keys)
+    private static bool TryPairSortKeys(Array source, List<int> indexes, List<int> orders, out List<(SortKey[] Values, int Order)> keys)
     {
-        keys = new List<(ScalarValue[] Values, int Order)>(indexes.Count);
+        keys = new List<(SortKey[] Values, int Order)>(indexes.Count);
         if (indexes.Count > source.Width || (orders.Count != 1 && orders.Count != indexes.Count))
             return false;
 
@@ -788,13 +806,39 @@ internal static class DynamicArray
     /// and fail with a cycle, and a sort wraps an exception from its comparer in an
     /// <see cref="InvalidOperationException"/> that no entry point recognises (#1096).
     /// </summary>
-    private static ScalarValue[] ReadColumn(Array source, int column)
+    private static SortKey[] ReadColumn(Array source, int column)
     {
-        var values = new ScalarValue[source.Height];
+        var values = new SortKey[source.Height];
         for (var row = 0; row < values.Length; row++)
-            values[row] = source[row, column];
+        {
+            var topRow = ArrayOfReferences.TopRowAt(source, row, column);
+            values[row] = new SortKey(topRow is null ? source[row, column] : ScalarValue.Blank, topRow);
+        }
 
         return values;
+    }
+
+    /// <summary>
+    /// What SORT and SORTBY compare an element by: its value, or the row of its top-left cell
+    /// when it is a reference. Excel ranks a reference after the logicals and before the errors,
+    /// and two references by their first row only: <c>SORT(INDIRECT({"B1:B3";"A1:A3"}))</c> keeps
+    /// <c>B1:B3</c> first.
+    /// </summary>
+    private readonly record struct SortKey(ScalarValue Value, int? TopRow)
+    {
+        public int CompareTo(SortKey other, ScalarValueComparer comparer)
+        {
+            if (TopRow is null && other.TopRow is null)
+                return comparer.Compare(Value, other.Value);
+            if (TopRow is not null && other.TopRow is not null)
+                return TopRow.Value.CompareTo(other.TopRow.Value);
+
+            return TopRow is null ? RankAgainstReference(Value) : -RankAgainstReference(other.Value);
+        }
+
+        /// <summary>Where a value ranks against a reference: a number, text or logical before, an error or blank after.</summary>
+        private static int RankAgainstReference(ScalarValue value)
+            => value.IsNumber || value.IsText || value.IsLogical ? -1 : 1;
     }
 
     /// <summary>
@@ -927,11 +971,11 @@ internal static class DynamicArray
     }
 
     /// <summary>Compare two rows by each SORTBY key in turn; the first key that differs decides.</summary>
-    private static int CompareBySortKeys(List<(ScalarValue[] Values, int Order)> keys, ScalarValueComparer comparer, int a, int b)
+    private static int CompareBySortKeys(List<(SortKey[] Values, int Order)> keys, ScalarValueComparer comparer, int a, int b)
     {
         foreach (var (values, order) in keys)
         {
-            var cmp = order * comparer.Compare(values[a], values[b]);
+            var cmp = order * values[a].CompareTo(values[b], comparer);
             if (cmp != 0)
                 return cmp;
         }
@@ -950,7 +994,7 @@ internal static class DynamicArray
             return XLError.IncompatibleValue;
 
         // Keeping columns is keeping the rows of the transpose, so only the row case is written out.
-        var source = filterRows ? array : new TransposedArray(array);
+        var source = filterRows ? array : ArrayOfReferences.Transpose(array);
 
         if (!TryGetIncludedRows(include, filterRows, source.Height, out var kept, out var maskError))
             return maskError;
@@ -1090,17 +1134,13 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue ReturnLine(Array returnArray, bool vertical, int length, int index)
     {
-        var source = vertical ? returnArray : new TransposedArray(returnArray);
+        var source = vertical ? returnArray : ArrayOfReferences.Transpose(returnArray);
         if (source.Height != length)
             return XLError.IncompatibleValue;
         if (source.Width == 1)
-            return source[index, 0].ToAnyValue();
+            return source is ArrayOfReferences references ? references.ElementAt(index, 0) : source[index, 0].ToAnyValue();
 
-        var line = new ScalarValue[1, source.Width];
-        for (var c = 0; c < source.Width; c++)
-            line[0, c] = source[index, c];
-
-        return Orient(new ConstArray(line), !vertical);
+        return Orient(ArrayOfReferences.Slice(source, index, 1, 0, source.Width), !vertical);
     }
 
     /// <summary>
@@ -1262,29 +1302,39 @@ internal static class DynamicArray
         }
     }
 
+    /// <summary>
+    /// Whether two rows are the same to UNIQUE. Excel takes two references with the same first row
+    /// as equal, and a reference as unlike any value: <c>UNIQUE(INDIRECT({"A1";"B1"}))</c> is one
+    /// row.
+    /// </summary>
     private static bool RowsEqual(Array array, int rowA, int rowB, int width)
     {
         for (var c = 0; c < width; c++)
         {
-            if (ScalarValueComparer.SortIgnoreCase.Compare(array[rowA, c], array[rowB, c]) != 0)
+            var topRowA = ArrayOfReferences.TopRowAt(array, rowA, c);
+            var topRowB = ArrayOfReferences.TopRowAt(array, rowB, c);
+            var equal = topRowA is null && topRowB is null
+                ? ScalarValueComparer.SortIgnoreCase.Compare(array[rowA, c], array[rowB, c]) == 0
+                : topRowA == topRowB;
+            if (!equal)
                 return false;
         }
 
         return true;
     }
 
-    private static ConstArray BuildRows(Array source, List<int> rowOrder)
+    private static Array BuildRows(Array source, List<int> rowOrder)
     {
-        var result = new ScalarValue[rowOrder.Count, source.Width];
+        var result = new ElementCopy(rowOrder.Count, source.Width, source is ArrayOfReferences);
         for (var i = 0; i < rowOrder.Count; i++)
         {
             for (var c = 0; c < source.Width; c++)
-                result[i, c] = source[rowOrder[i], c];
+                result.Copy(i, c, source, rowOrder[i], c);
         }
 
-        return new ConstArray(result);
+        return result.ToArray();
     }
 
     private static AnyValue Orient(Array array, bool transposed)
-        => transposed ? new TransposedArray(array) : array;
+        => transposed ? ArrayOfReferences.Transpose(array) : array;
 }

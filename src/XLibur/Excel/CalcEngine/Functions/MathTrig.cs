@@ -1507,14 +1507,15 @@ internal static class MathTrig
     /// <summary>
     /// An argument of SUMX2MY2 and its kin as an array. A single value, a single cell included, is
     /// checked before the counts are compared: an error is the answer and a blank cell is
-    /// <c>#VALUE!</c>, as in SUMPRODUCT. A reference of several areas is <c>#VALUE!</c>.
+    /// <c>#VALUE!</c>, as in SUMPRODUCT. A reference of several areas is <c>#VALUE!</c>. A reference
+    /// an array of references holds is a missing element, so <c>#NUM!</c>.
     /// </summary>
     private static bool TryPickPairArray(CalcContext ctx, in AnyValue arg, out Array array, out XLError error)
     {
         error = default;
         if (!arg.TryPickSingleOrMultiValue(out var scalar, out var collection, ctx))
         {
-            array = collection!;
+            array = collection is ArrayOfReferences references ? references.WithReferencesMissing() : collection!;
             return true;
         }
 

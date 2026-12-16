@@ -265,7 +265,8 @@ internal static class Regression
 
     /// <summary>
     /// Excel reads a single value given for an array as a one-element array, so SLOPE(5,6) is
-    /// #DIV/0! and COVAR(5,6) is 0. An error stays an error. A single blank cell is #VALUE!.
+    /// #DIV/0! and COVAR(5,6) is 0. An error stays an error. A single blank cell is #VALUE!. A
+    /// reference an array of references holds is a missing element (#1373).
     /// </summary>
     private static bool TryPickPairArray(CalcContext ctx, in AnyValue arg, out Array? array, out XLError error)
     {
@@ -278,7 +279,12 @@ internal static class Regression
         }
 
         if (arg.TryPickCollectionArray(out array, ctx))
+        {
+            if (array is ArrayOfReferences references)
+                array = references.WithReferencesMissing();
+
             return true;
+        }
 
         if (arg.TryPickError(out error))
             return false;

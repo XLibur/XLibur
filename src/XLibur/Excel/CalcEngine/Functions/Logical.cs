@@ -25,6 +25,9 @@ internal static class Logical
 
     private static AnyValue And(CalcContext ctx, Span<AnyValue> args)
     {
+        if (ReadReferences(ctx, args, decidingValue: false) is { } decided)
+            return decided;
+
         var aggResult = args.Aggregate<bool?>(
             ctx,
             null,
@@ -52,6 +55,102 @@ internal static class Logical
             return v.GetError();
 
         return v.TryCoerceLogicalOrBlankOrNumberOrText(out var logical, out var _) ? logical : null;
+    }
+
+    /// <summary>
+    /// The result of AND, OR and XOR when an array of references holds a reference, or null when
+    /// none does. Excel reads such a reference as <c>#N/A</c>, unless an element of an array before
+    /// it has already decided the result, <paramref name="decidingValue"/>, FALSE for AND and TRUE
+    /// for OR: <c>AND(VSTACK(0,INDIRECT({"A1"})))</c> is FALSE, and
+    /// <c>AND(FALSE,INDIRECT({"A1"}))</c> is <c>#N/A</c>. An error argument still wins, wherever
+    /// it is, and an error element where it is met.
+    /// </summary>
+    private static AnyValue? ReadReferences(CalcContext ctx, Span<AnyValue> args, bool? decidingValue)
+    {
+        if (!HoldsReference(args))
+            return null;
+
+        foreach (var arg in args)
+        {
+            if (arg.TryPickScalar(out var scalar, out _) && scalar.IsError)
+                return scalar.GetError();
+        }
+
+        var decided = false;
+        foreach (var arg in args)
+        {
+            if (arg.TryPickScalar(out _, out var collection))
+                continue;
+
+            var met = collection.TryPickT0(out var array, out var reference)
+                ? ReadElements(array, decidingValue, ref decided)
+                : ReadCells(ctx.GetNonBlankValues(reference), decidingValue, ref decided);
+            if (met is { } error)
+                return error;
+        }
+
+        return decidingValue!.Value;
+    }
+
+    /// <summary>
+    /// The error that ends the walk over an array, which is <c>#N/A</c> for a reference met before
+    /// the result is <paramref name="decided"/>, or null.
+    /// </summary>
+    private static XLError? ReadElements(Array array, bool? decidingValue, ref bool decided)
+    {
+        for (var y = 0; y < array.Height; ++y)
+        {
+            for (var x = 0; x < array.Width; ++x)
+            {
+                if (!ArrayOfReferences.IsReferenceAt(array, y, x))
+                {
+                    if (Read(array[y, x], decidingValue, ref decided) is { } error)
+                        return error;
+                }
+                else if (!decided)
+                {
+                    return XLError.NoValueAvailable;
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private static XLError? ReadCells(IEnumerable<ScalarValue> values, bool? decidingValue, ref bool decided)
+    {
+        foreach (var value in values)
+        {
+            if (Read(value, decidingValue, ref decided) is { } error)
+                return error;
+        }
+
+        return null;
+    }
+
+    /// <summary>The error of an element, or null, noting whether the element decides the result.</summary>
+    private static XLError? Read(ScalarValue value, bool? decidingValue, ref bool decided)
+    {
+        if (value.TryPickError(out var error))
+            return error;
+
+        if (value.IsLogical)
+            decided |= value.GetLogical() == decidingValue;
+        else if (value.IsNumber)
+            decided |= (value.GetNumber() != 0) == decidingValue;
+
+        return null;
+    }
+
+    private static bool HoldsReference(Span<AnyValue> args)
+    {
+        foreach (var arg in args)
+        {
+            if (ArrayOfReferences.HoldsReference(arg))
+                return true;
+        }
+
+        return false;
     }
 
     private static AnyValue ToLogicalResult(OneOf<bool?, XLError> aggResult)
@@ -339,6 +438,9 @@ internal static class Logical
 
     private static AnyValue Or(CalcContext ctx, Span<AnyValue> args)
     {
+        if (ReadReferences(ctx, args, decidingValue: true) is { } decided)
+            return decided;
+
         var aggResult = args.Aggregate<bool?>(
             ctx,
             null,
@@ -360,6 +462,9 @@ internal static class Logical
 
     private static AnyValue Xor(CalcContext ctx, Span<AnyValue> args)
     {
+        if (ReadReferences(ctx, args, decidingValue: null) is { } decided)
+            return decided;
+
         var aggResult = args.Aggregate<bool?>(
             ctx,
             null,

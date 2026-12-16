@@ -283,10 +283,12 @@ internal static class LambdaHelpers
     /// empty cell, is a missing element: Excel gives <c>#N/A</c> for
     /// <c>SUM(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))))</c> with A1 empty. The blank element of a one-element
     /// array stays blank, as <c>SUM(MAP({1,3},LAMBDA(x,IF(x=1,CHOOSECOLS(A1:B1,1),x))))</c> is 3.
+    /// An array of references is many values too: <c>BYROW(INDIRECT({"A1";"B2"}),LAMBDA(r,r))</c>
+    /// is <c>#CALC!</c>.
     /// </summary>
     private static bool TryGetSingle(in AnyValue result, CalcContext ctx, out ScalarValue value)
     {
-        if (result.IsLambda)
+        if (result.IsLambda || (result.TryPickArray(out var references) && ArrayOfReferences.IsReferenceAt(references!, 0, 0)))
         {
             value = default;
             return false;
@@ -332,7 +334,9 @@ internal static class LambdaHelpers
 
     /// <summary>
     /// An array argument, element by element: a range gives each cell, row or column as a reference, an
-    /// array its values, and a single value is a 1×1 array.
+    /// array its values, and a single value is a 1×1 array. An array of references gives each
+    /// reference, and each row or column as an array of references:
+    /// <c>MAP(INDIRECT({"A1";"B2"}),LAMBDA(x,ISREF(x)))</c> is TRUE for both.
     /// </summary>
     private readonly struct Elements
     {
@@ -374,7 +378,12 @@ internal static class LambdaHelpers
 
         internal AnyValue this[int row, int column] => _isArea
             ? Area(row, column, row, column)
-            : _array?[row, column].ToAnyValue() ?? _single;
+            : _array switch
+            {
+                ArrayOfReferences references => references.ElementAt(row, column),
+                not null => _array[row, column].ToAnyValue(),
+                null => _single,
+            };
 
         internal AnyValue Row(int row)
         {
@@ -434,8 +443,11 @@ internal static class LambdaHelpers
             return new Reference(XLRangeAddress.FromSheetRange(_area.Sheet as XLWorksheet, area));
         }
 
-        private ConstArray Slice(int firstRow, int firstColumn, int rows, int columns)
+        private Array Slice(int firstRow, int firstColumn, int rows, int columns)
         {
+            if (_array is ArrayOfReferences)
+                return ArrayOfReferences.Slice(_array, firstRow, rows, firstColumn, columns);
+
             var slice = new ScalarValue[rows, columns];
             for (var row = 0; row < rows; ++row)
             {
