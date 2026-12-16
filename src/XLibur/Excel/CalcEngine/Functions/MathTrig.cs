@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text;
 using XLibur.Excel.CalcEngine.Exceptions;
 using XLibur.Excel.CalcEngine.Functions;
+using static XLibur.Excel.CalcEngine.ArgumentRead;
 using static XLibur.Excel.CalcEngine.Functions.SignatureAdapter;
 
 #pragma warning disable S1244 // Intentional exact float comparison for Excel formula compatibility
@@ -72,7 +73,7 @@ internal static class MathTrig
         ce.RegisterFunction("EVEN", 1, 1, Adapt(Even), FunctionFlags.Scalar);
         ce.RegisterFunction("EXP", 1, 1, Adapt(Exp), FunctionFlags.Scalar);
         ce.RegisterFunction("FACT", 1, 1, Adapt(Fact), FunctionFlags.Scalar);
-        ce.RegisterStrictNumeric("FACTDOUBLE", 1, 1, Adapt(FactDouble), [0], FunctionFlags.Scalar);
+        ce.RegisterStrictNumeric("FACTDOUBLE", 1, 1, Adapt(FactDouble), [AsNumber(0)], FunctionFlags.Scalar);
         ce.RegisterFunction("FLOOR", 2, 2, Adapt(Floor), FunctionFlags.Scalar);
         ce.RegisterFunction("FLOOR.MATH", 1, 3, AdaptLastTwoOptional(FloorMath, 1, 0), FunctionFlags.Scalar | FunctionFlags.Future);
         ce.RegisterFunction("FLOOR.PRECISE", 1, 2, AdaptLastOptional(FloorPrecise, 1), FunctionFlags.Scalar | FunctionFlags.Future);
@@ -87,13 +88,13 @@ internal static class MathTrig
         ce.RegisterFunction("MINVERSE", 1, 1, Adapt(MInverse), FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All);
         ce.RegisterFunction("MMULT", 2, 2, MMult, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All);
         ce.RegisterFunction("MOD", 2, 2, Adapt(Mod), FunctionFlags.Scalar);
-        ce.RegisterStrictNumeric("MROUND", 2, 2, Adapt(MRound), [0, 1], FunctionFlags.Scalar);
+        ce.RegisterStrictNumeric("MROUND", 2, 2, Adapt(MRound), [AsNumber(0), AsNumber(1)], FunctionFlags.Scalar);
         ce.RegisterFunction("MULTINOMIAL", 1, 255, AdaptMultinomial(Multinomial), FunctionFlags.Scalar, AllowRange.All);
         ce.RegisterFunction("ODD", 1, 1, Adapt(Odd), FunctionFlags.Scalar);
         ce.RegisterFunction("PI", 0, 0, Adapt(Pi), FunctionFlags.Scalar);
         ce.RegisterFunction("POWER", 2, 2, Adapt(Power), FunctionFlags.Scalar);
         ce.RegisterFunction("PRODUCT", 1, 255, Product, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterStrictNumeric("QUOTIENT", 2, 2, Adapt(Quotient), [0, 1], FunctionFlags.Scalar);
+        ce.RegisterStrictNumeric("QUOTIENT", 2, 2, Adapt(Quotient), [AsNumber(0), AsNumber(1)], FunctionFlags.Scalar);
         ce.RegisterFunction("RADIANS", 1, 1, Adapt(Radians), FunctionFlags.Scalar);
         ce.RegisterFunction("RAND", 0, 0, Adapt(Rand), FunctionFlags.Scalar | FunctionFlags.Volatile);
         ce.RegisterFunction("RANDBETWEEN", 2, 2, Adapt(RandBetween), FunctionFlags.Scalar | FunctionFlags.Volatile);
@@ -109,10 +110,10 @@ internal static class MathTrig
         ce.RegisterFunction("SINH", 1, 1, Adapt(Sinh), FunctionFlags.Scalar);
         ce.RegisterFunction("SQRT", 1, 1, Adapt(Sqrt), FunctionFlags.Scalar);
         ce.RegisterFunction("SQRTPI", 1, 1, Adapt(SqrtPi), FunctionFlags.Scalar);
-        ce.RegisterFunction("SUBTOTAL", 2, 255, Adapt(Subtotal), FunctionFlags.Range, AllowRange.Except, 0);
+        ce.RegisterFunction("SUBTOTAL", 2, 255, Adapt(Subtotal), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Except, 0);
         ce.RegisterFunction("SUM", 1, int.MaxValue, Sum, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("SUMIF", 2, 3, AdaptLastOptional(SumIf), FunctionFlags.Range, AllowRange.Only, 0, 2);
-        ce.RegisterFunction("SUMIFS", 3, 255, AdaptIfs(SumIfs), FunctionFlags.Range, AllowRange.Only, SumIfsAllowedRangeParams);
+        ce.RegisterFunction("SUMIF", 2, 3, AdaptLastOptional(SumIf), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, 0, 2);
+        ce.RegisterFunction("SUMIFS", 3, 255, AdaptIfs(SumIfs), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, SumIfsAllowedRangeParams);
         ce.RegisterFunction("SUMPRODUCT", 1, 30, Adapt(SumProduct), FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("SUMSQ", 1, 255, SumSq, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("TAN", 1, 1, Adapt(Tan), FunctionFlags.Scalar);

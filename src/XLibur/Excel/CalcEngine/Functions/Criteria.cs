@@ -26,13 +26,15 @@ internal sealed class Criteria
     private readonly ScalarValue _value;
     private readonly CultureInfo _culture;
     private readonly DateSystem _dateSystem;
+    private readonly bool _isLookup;
 
-    private Criteria(Comparison comparison, ScalarValue value, CultureInfo culture, DateSystem dateSystem)
+    private Criteria(Comparison comparison, ScalarValue value, CultureInfo culture, DateSystem dateSystem, bool isLookup)
     {
         _comparison = comparison;
         _value = value;
         _culture = culture;
         _dateSystem = dateSystem;
+        _isLookup = isLookup;
     }
 
     /// <summary>
@@ -60,6 +62,16 @@ internal sealed class Criteria
         => Create(criteria, ctx.Culture, ctx.DateSystem);
 
     internal static Criteria Create(ScalarValue criteria, CultureInfo culture, DateSystem dateSystem)
+        => Create(criteria, culture, dateSystem, isLookup: false);
+
+    /// <summary>
+    /// The criteria of an exact MATCH. Unlike a criterion, its text is always a wildcard, so <c>~</c>
+    /// escapes the next char even when there is no <c>*</c> or <c>?</c>.
+    /// </summary>
+    internal static Criteria CreateLookup(ScalarValue target, CalcContext ctx)
+        => Create(target, ctx.Culture, ctx.DateSystem, isLookup: true);
+
+    private static Criteria Create(ScalarValue criteria, CultureInfo culture, DateSystem dateSystem, bool isLookup)
     {
         if (criteria.IsText)
         {
@@ -70,15 +82,15 @@ internal sealed class Criteria
             var (prefix, comparison) = GetComparison(criteriaText);
             var operandText = criteriaText[prefix.Length..];
             var operand = ScalarValue.Parse(operandText, culture, dateSystem);
-            return new Criteria(comparison, operand, culture, dateSystem);
+            return new Criteria(comparison, operand, culture, dateSystem, isLookup);
         }
 
         // If criteria is real blank (either through cell reference or IF(TRUE,))
         // it is interpreted as number 0.
         if (criteria.IsBlank)
-            return new Criteria(Comparison.Equal, 0, culture, dateSystem);
+            return new Criteria(Comparison.Equal, 0, culture, dateSystem, isLookup);
 
-        return new Criteria(Comparison.None, criteria, culture, dateSystem);
+        return new Criteria(Comparison.None, criteria, culture, dateSystem, isLookup);
 
         static (string Prefix, Comparison Comparison) GetComparison(string criteriaText)
         {
@@ -162,14 +174,20 @@ internal sealed class Criteria
 
         return _comparison switch
         {
-            Comparison.Equal or Comparison.None => new Wildcard(actual).Matches(value.GetText().AsSpan()),
-            Comparison.NotEqual => !new Wildcard(actual).Matches(value.GetText().AsSpan()),
+            Comparison.Equal or Comparison.None => TextMatches(value.GetText(), actual),
+            Comparison.NotEqual => !TextMatches(value.GetText(), actual),
             Comparison.LessThan => _culture.CompareInfo.Compare(value.GetText(), actual) < 0,
             Comparison.LessOrEqualTo => _culture.CompareInfo.Compare(value.GetText(), actual) <= 0,
             Comparison.GreaterThan => _culture.CompareInfo.Compare(value.GetText(), actual) > 0,
             Comparison.GreaterOrEqualTo => _culture.CompareInfo.Compare(value.GetText(), actual) >= 0,
             _ => throw new UnreachableException()
         };
+    }
+
+    private bool TextMatches(string text, string pattern)
+    {
+        var wildcard = new Wildcard(pattern);
+        return _isLookup ? wildcard.Matches(text.AsSpan()) : wildcard.MatchesCriteria(text.AsSpan());
     }
 
     private bool CompareError(ScalarValue value, XLError actual)
