@@ -1,6 +1,8 @@
 using System;
 using System.Globalization;
 
+#pragma warning disable S1244 // Intentional exact float comparison: equal doubles round alike without the rounding
+
 namespace XLibur.Excel.CalcEngine;
 
 /// <summary>
