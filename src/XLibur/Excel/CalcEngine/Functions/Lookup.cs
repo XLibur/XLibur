@@ -24,7 +24,7 @@ internal static class Lookup
         ce.RegisterFunction("INDEX", 2, 4, AdaptIndex(Index), FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.Only, 0); // Uses an index to choose a value from a reference or array
         ce.RegisterFunction("INDIRECT", 1, 2, Indirect, FunctionFlags.Range | FunctionFlags.Volatile | FunctionFlags.ReturnsReference); // Returns a reference indicated by a text value
         ce.RegisterFunction("LOOKUP", 2, 3, LookupVectorOrArray, FunctionFlags.Range, AllowRange.Only, 1, 2); // Looks up values in a vector or array
-        ce.RegisterFunction("MATCH", 2, 3, AdaptMatch(Match), FunctionFlags.Range, AllowRange.Only, 1); // Looks up values in a reference or array
+        ce.RegisterFunction("MATCH", 2, 3, Match, FunctionFlags.Range, AllowRange.Only, 1); // Looks up values in a reference or array
         //ce.RegisterFunction("OFFSET", , Offset); // Returns a reference offset from a given reference
         ce.RegisterFunction("ROW", 0, 1, Row, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Returns the row number of a reference
         ce.RegisterFunction("ROWS", 1, 1, Adapt(Rows), FunctionFlags.Range, AllowRange.All); // Returns the number of rows in a reference
@@ -177,16 +177,29 @@ internal static class Lookup
         return array[rowNumber - 1, colNumber - 1].ToAnyValue();
     }
 
-    private static ScalarValue Match(CalcContext ctx, ScalarValue target, AnyValue lookupArray, int matchType)
+    private static AnyValue Match(CalcContext ctx, Span<AnyValue> args)
     {
-        if (target.IsBlank)
-            return XLError.NoValueAvailable;
+        if (!ToScalarValue(args[0], ctx).TryPickT0(out var target, out var targetError))
+            return targetError;
 
         if (target.TryPickError(out var error))
             return error;
 
-        if (!lookupArray.TryPickCollectionArray(out var array, ctx))
+        // A lookup array that is a single value is read as a number, before the match type, and
+        // never searched: MATCH(1,1/0,"x") is #DIV/0!, MATCH(1,"x",0) is #VALUE!, MATCH(1,1,0) is #N/A.
+        var lookupArray = args[1];
+        if (lookupArray.TryPickScalar(out var scalar, out _)
+            && !scalar.ToNumber(ctx).TryPickT0(out _, out var lookupArrayError))
+            return lookupArrayError;
+
+        var matchTypeConverted = args.Length > 2 ? ToNumber(args[2], ctx) : 1;
+        if (!matchTypeConverted.TryPickT0(out var matchTypeNumber, out var matchTypeError))
+            return matchTypeError;
+
+        if (target.IsBlank || !lookupArray.TryPickCollectionArray(out var array, ctx))
             return XLError.NoValueAvailable;
+
+        var matchType = (int)matchTypeNumber;
 
         // Match only supports arrays with one row or one column.
         // Normalize to an array with one column in both cases.
@@ -883,7 +896,7 @@ internal static class Lookup
         if (!NormalizeLookupValue(lookupArgument).TryPickT0(out var lookupValue, out var lookupError))
             return lookupError;
 
-        if (!ResolveRangeToArray(p[1], ctx).TryPickT0(out var array, out var rangeError))
+        if (!ResolveLookupVector(p[1], ctx).TryPickT0(out var array, out var rangeError))
             return rangeError;
 
         if (p.Length == 2)
@@ -892,7 +905,7 @@ internal static class Lookup
         if (array.Height != 1 && array.Width != 1)
             return XLError.NoValueAvailable;
 
-        if (!ResolveRangeToArray(p[2], ctx).TryPickT0(out var result, out var resultError))
+        if (!ResolveLookupVector(p[2], ctx).TryPickT0(out var result, out var resultError))
             return resultError;
 
         var index = MatchAscending(lookupValue, array.Height == 1 ? new TransposedArray(array) : array, ScalarValueComparer.SortIgnoreCase);
@@ -904,6 +917,19 @@ internal static class Lookup
             return XLError.NoValueAvailable;
 
         return (result.Height == 1 ? result[0, index] : result[index, 0]).ToAnyValue();
+    }
+
+    /// <summary>
+    /// Unlike the table of VLOOKUP, a single value is a vector of one, in a legacy formula too:
+    /// LOOKUP(5,5,7) is 7 and LOOKUP(5,"a") is #N/A. An error is returned before any search:
+    /// LOOKUP(5,6,1/0) is #DIV/0!.
+    /// </summary>
+    private static OneOf<Array, XLError> ResolveLookupVector(AnyValue value, CalcContext ctx)
+    {
+        if (!value.TryPickScalar(out var scalar, out _))
+            return ResolveRangeToArray(value, ctx);
+
+        return scalar.TryPickError(out var error) ? error : new ScalarArray(scalar, 1, 1);
     }
 
     /// <summary>The array form of LOOKUP: search the first row or column, return from the last.</summary>

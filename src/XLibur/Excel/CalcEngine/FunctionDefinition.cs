@@ -138,38 +138,25 @@ internal sealed class FunctionDefinition
     }
 
     /// <summary>
-    /// Normalize arguments. Single params are broadcast to the total array size,
-    /// multi params are converted from scalars other than an error to 1x1 arrays and references are kept.
+    /// Normalize arguments. Single params are broadcast to the total array size, multi params are kept.
     /// </summary>
     private void NormalizeArguments(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            ref var arg = ref args[i];
-            var isSingleParam = IsParameterSingleValue(i);
-
-            // A reference stays one, so that INDEX(A1:B2,0,1) returns the range A1:A2. An array of
-            // references stays one too, for CallElement to pick its elements. A missing argument
-            // stays missing, which no element of an array is.
-            if (isSingleParam ? arg.IsMissing : (arg.IsReference || TakenReferences(arg) is not null))
+            // A multi param keeps a reference, so that INDEX(A1:B2,0,1) returns the range A1:A2, and
+            // an array of references, for CallElement to pick its elements. It keeps a single value
+            // too, as in a legacy formula, instead of making it the 1x1 array of 18.17.2.4:
+            // {=MATCH(5,5,0)} is #N/A while {=MATCH(5,{5},0)} is 1, and {=INDEX(NA(),2)} is #N/A
+            // while {=INDEX({#N/A},2)} is #REF!. A missing argument stays missing, which no element of
+            // an array is.
+            if (!IsParameterSingleValue(i) || args[i].IsMissing)
                 continue;
 
-            var argIsSingle = arg.TryPickSingleOrMultiValue(out var single, out var multi, ctx);
-            if (isSingleParam)
-            {
-                arg = argIsSingle
-                    ? new ScalarArray(single, totalColumns, totalRows)
-                    : multi!.Broadcast(totalRows, totalColumns);
-            }
-            else if (argIsSingle && !single.IsError && !single.IsBlank)
-            {
-                // 18.17.2.4 When a function expects a multi-valued argument but a single-valued
-                // expression is passed, that single-valued argument is treated as a 1x1 array.
-                // Excel passes an error on as it is, as in a legacy formula: {=INDEX(NA(),2)}
-                // and {=ROWS(NA())} are #N/A, while {=INDEX({#N/A},2)} is #REF!. An argument
-                // written empty stays empty, so TEXTSPLIT("a",,) still sees no delimiter.
-                arg = new ScalarArray(single, 1, 1);
-            }
+            ref var arg = ref args[i];
+            arg = arg.TryPickSingleOrMultiValue(out var single, out var multi, ctx)
+                ? new ScalarArray(single, totalColumns, totalRows)
+                : multi!.Broadcast(totalRows, totalColumns);
         }
     }
 
