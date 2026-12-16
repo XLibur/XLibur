@@ -24,16 +24,16 @@ internal static class Financial
         // Excel reads a par written empty, as in ACCRINTM(i,s,r,), as 1000, but a written 0 stays #NUM!.
         ce.RegisterStrictNumeric("ACCRINTM", 4, 5, AdaptLastOptional(AccrIntM, 0), [AsDate(0), AsDate(1), AsNumber(2), AsNumber(3), AsBasis(4)], FunctionFlags.Scalar,
             new MissingArguments(3, new Dictionary<int, double> { [3] = 1000 })); // Returns the accrued interest for a security that pays interest at maturity
-        ce.RegisterFunction("CUMIPMT", 6, 6, Adapt(CumIpmt), FunctionFlags.Scalar); // Returns the cumulative interest paid between two periods
-        ce.RegisterFunction("CUMPRINC", 6, 6, Adapt(CumPrinc), FunctionFlags.Scalar); // Returns the cumulative principal paid on a loan between two periods
+        ce.RegisterAddIn("CUMIPMT", 6, 6, Adapt(CumIpmt), FunctionFlags.Scalar); // Returns the cumulative interest paid between two periods
+        ce.RegisterAddIn("CUMPRINC", 6, 6, Adapt(CumPrinc), FunctionFlags.Scalar); // Returns the cumulative principal paid on a loan between two periods
         ce.RegisterFunction("DB", 4, 5, AdaptLastOptional(Db, 12), FunctionFlags.Scalar); // Returns the depreciation of an asset for a specified period by using the fixed-declining balance method
         ce.RegisterFunction("DDB", 4, 5, AdaptLastOptional(Ddb, 2), FunctionFlags.Scalar); // Returns the depreciation of an asset for a specified period by using the double-declining balance method or some other method that you specify
         ce.RegisterStrictNumeric("DISC", 4, 5, AdaptLastOptional(Disc, 0), discountSecurity, FunctionFlags.Scalar); // Returns the discount rate for a security
-        ce.RegisterFunction("DOLLARDE", 2, 2, Adapt(DollarDe), FunctionFlags.Scalar); // Converts a dollar price, expressed as a fraction, into a dollar price, expressed as a decimal number
-        ce.RegisterFunction("DOLLARFR", 2, 2, Adapt(DollarFr), FunctionFlags.Scalar); // Converts a dollar price, expressed as a decimal number, into a dollar price, expressed as a fraction
+        ce.RegisterAddIn("DOLLARDE", 2, 2, Adapt(DollarDe), FunctionFlags.Scalar); // Converts a dollar price, expressed as a fraction, into a dollar price, expressed as a decimal number
+        ce.RegisterAddIn("DOLLARFR", 2, 2, Adapt(DollarFr), FunctionFlags.Scalar); // Converts a dollar price, expressed as a decimal number, into a dollar price, expressed as a fraction
         ce.RegisterStrictNumeric("EFFECT", 2, 2, Adapt(Effect), twoNumbers, FunctionFlags.Scalar); // Returns the effective annual interest rate
         ce.RegisterFunction("FV", 3, 5, AdaptLastTwoOptional(Fv, 0, 0), FunctionFlags.Scalar); // Returns the future value of an investment
-        ce.RegisterFunction("FVSCHEDULE", 2, 2, FvSchedule, FunctionFlags.Range, AllowRange.Only, 1); // Returns the future value of an initial principal after applying a series of compound interest rates
+        ce.RegisterAddIn("FVSCHEDULE", 2, 2, FvSchedule, FunctionFlags.Range, AllowRange.Only, 1); // Returns the future value of an initial principal after applying a series of compound interest rates
         ce.RegisterStrictNumeric("INTRATE", 4, 5, AdaptLastOptional(IntRate, 0), discountSecurity, FunctionFlags.Scalar); // Returns the interest rate for a fully invested security
         ce.RegisterFunction("IPMT", 4, 6, AdaptLastTwoOptional(Ipmt, 0, 0), FunctionFlags.Scalar); // Returns the interest payment for an investment for a given period
         ce.RegisterFunction("IRR", 1, 2, Irr, FunctionFlags.Range, AllowRange.Only, 0); // Returns the internal rate of return for a series of cash flows
@@ -57,8 +57,8 @@ internal static class Financial
         ce.RegisterStrictNumeric("TBILLPRICE", 3, 3, Adapt(TBillPrice), treasuryBill, FunctionFlags.Scalar); // Returns the price per $100 face value for a Treasury bill
         ce.RegisterStrictNumeric("TBILLYIELD", 3, 3, Adapt(TBillYield), treasuryBill, FunctionFlags.Scalar); // Returns the yield for a Treasury bill
         ce.RegisterFunction("VDB", 5, 7, AdaptLastTwoOptional(Vdb, 2, false), FunctionFlags.Scalar); // Returns the depreciation of an asset for a specified or partial period by using a declining balance method
-        ce.RegisterFunction("XIRR", 2, 3, XIrr, FunctionFlags.Range, AllowRange.Only, 0, 1); // Returns the internal rate of return for a schedule of cash flows that is not necessarily periodic
-        ce.RegisterFunction("XNPV", 3, 3, XNpv, FunctionFlags.Range, AllowRange.Only, 1, 2); // Returns the net present value for a schedule of cash flows that is not necessarily periodic
+        ce.RegisterAddIn("XIRR", 2, 3, XIrr, FunctionFlags.Range, AllowRange.Only, 0, 1); // Returns the internal rate of return for a schedule of cash flows that is not necessarily periodic
+        ce.RegisterAddIn("XNPV", 3, 3, XNpv, FunctionFlags.Range, AllowRange.Only, 1, 2); // Returns the net present value for a schedule of cash flows that is not necessarily periodic
         ce.RegisterStrictNumeric("YIELDDISC", 4, 5, AdaptLastOptional(YieldDisc, 0), discountSecurity, FunctionFlags.Scalar); // Returns the annual yield for a discounted security
         ce.RegisterStrictNumeric("YIELDMAT", 5, 6, AdaptLastOptional(YieldMat, 0), paysAtMaturity, FunctionFlags.Scalar); // Returns the annual yield of a security that pays interest at maturity
     }
