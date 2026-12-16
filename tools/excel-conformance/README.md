@@ -31,6 +31,9 @@ A file with the line `# date1904: true` holds cases for a workbook in the 1904 d
 `Workbook.Date1904` for that file, and the runner sets `Use1904DateSystem`. The ids of its cases are counted
 apart, as `YEAR@1904#1`, so rows appended to another file do not renumber them.
 
+A file with the line `# multithreaded-calculation: false` is recorded with multithreaded calculation off. Every
+other file is recorded with it on, as Excel has it by default. See [Multithreaded calculation](#multithreaded-calculation).
+
 Ids are positional. Append new cases at the end of a function's rows and never reorder or delete, or the
 ids in `known-diffs.tsv` stop matching.
 
@@ -242,8 +245,23 @@ answer changed, or when Excel's stored answer no longer matches the row.
 - Keep locale-dependent text out of cases (`VALUE("1/2/2020")`). The corpus is en-US.
 - Volatile and environment functions (`TODAY`, `NOW`, `RAND`, `INFO`) are not for this corpus. `CELL("filename")` is
   recorded only for the recorder's unsaved workbook, where it is empty.
-- The recorder turns off multithreaded calculation in its Excel instance. With it on, `=WEEKNUM(43831,255)` gives 1
-  right after `=WEEKNUM(43831,2.5)` instead of `#NUM!`, in any cell or workbook of the instance, and only on some
-  runs. With it off, a re-record of the whole corpus in file order and in reverse order gives the same answers.
-  With it off, `{=IFERROR(LEN(A2:A3),5)+SUM(ROW())}` over `K1:K3` is 7, 8 and `#N/A`; with it on, Excel's
-  default, it is 7, 11 and `#N/A`, as XLibur gives. That row is in `known-diffs.tsv` (#1417).
+- An empty cell that an earlier case used reads differently from a cell no case used, so a full re-record of
+  `strict-numeric.tsv` changes 13 `MAP` rows that read an empty `A1` (#1421). Keep the committed answers.
+
+## Multithreaded calculation
+
+The recorder records with multithreaded calculation on, as Excel has it by default, so the corpus holds what
+users see. `-SingleThreaded` records every file with it off, to compare the two settings.
+
+The setting changes three of the 25.7k cases. Excel 16.0.20625, December 2026: one re-record of the whole
+corpus with it off, and three with it on (two in file order, one in reverse file order).
+
+- `{=IFERROR(LEN(A2:A3),5)+SUM(ROW())}` over `K1:K3` (`FORMULAARRAY#1297`, #1417). With it on, it is 7, 11 and
+  `#N/A`. With it off, `CalculateFull` gives 8 in K2, but the value Excel computes when the formula is entered is
+  still 11. The three runs with it on agree, and the formula alone in a new workbook gives 11 every time.
+- `=WEEKNUM(43831,255)` and `=WEEKNUM(43831,1000000)` (`WEEKNUM#32`, `WEEKNUM#33`). Each is `#NUM!` alone. With
+  it on, each gives 1 right after `=WEEKNUM(43831,2.5)`, in any cell or workbook of the instance, and only on
+  some runs: 16 of 20 in #1302, 3 of 3 here. No clear of the cells, new workbook or full rebuild stops it. So
+  `date.tsv` is recorded with it off (#1278).
+
+Every other case gives the same answer with the setting on or off, and the three runs with it on agree.
