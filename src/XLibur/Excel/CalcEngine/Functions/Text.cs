@@ -99,11 +99,9 @@ internal static class Text
             AllowRange.Only, 1); // Returns the text before a delimiter
         ce.RegisterFunction("TEXTJOIN", 3, 255, Adapt(TextJoin), FunctionFlags.Range | FunctionFlags.Future,
             AllowRange.Except, 0, 1); // Joins text via delimiter
-        // AllowRange.All keeps the array-formula engine from broadcasting the arguments element by
-        // element: TEXTSPLIT produces the array itself, and reduces its own arguments.
         ce.RegisterFunction("TEXTSPLIT", 2, 6, TextSplit,
             FunctionFlags.Range | FunctionFlags.Future | FunctionFlags.ReturnsArray,
-            AllowRange.All); // Splits text into a grid on column and row delimiters
+            AllowRange.Except, 0, 3, 4); // Splits text into a grid on column and row delimiters
         ce.RegisterFunction("TRIM", 1, 1, Adapt(Trim), FunctionFlags.Scalar); // Removes spaces from text
         ce.RegisterFunction("UNICHAR", 1, 1, Adapt(UniChar),
             FunctionFlags.Scalar | FunctionFlags.Future); // Returns the character for a Unicode code point
