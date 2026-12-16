@@ -6,6 +6,75 @@ namespace XLibur.Excel.CalcEngine.Functions;
 
 public static class XLMath
 {
+    private const double SmallestNormal = 2.2250738585072014E-308;
+
+    /// <summary>
+    /// <paramref name="sum"/>, the result of adding a number to <paramref name="left"/>, or 0 when the
+    /// binary exponent field of the sum is 50 or more below that of <paramref name="left"/>. Excel 97
+    /// and later set the result of an addition or subtraction that is the last operation of a formula
+    /// to 0 when it is at or very close to zero (KB 78113), so <c>=0.1+0.2-0.3</c> is 0 while
+    /// <c>=1*(0.5-0.4-0.1)</c> keeps its residue. Measured in Excel 16 (#1303): within one power of two
+    /// of the left operand, a residue of 7 steps of a double is 0 and one of 8 steps is kept; a
+    /// subnormal residue has exponent field 0, so it is kept up to a left operand of 2^-974 and set
+    /// to 0 from 2^-973. SUM applies it to its last addition (#1323).
+    /// </summary>
+    internal static double ZeroIfCancelled(double left, double sum)
+    {
+        return ExponentField(left) - ExponentField(sum) >= 50 ? 0 : sum;
+
+        static int ExponentField(double x) => (int)(BitConverter.DoubleToInt64Bits(x) >> 52) & 0x7FF;
+    }
+
+    /// <summary>
+    /// Excel gives 0 for a product or a quotient that is a subnormal double (#1324). An addition
+    /// keeps one.
+    /// </summary>
+    internal static double ZeroIfSubnormal(double value) => double.IsSubnormal(value) ? 0 : value;
+
+    /// <summary>
+    /// A quotient as Excel's <c>/</c> computes it: a divisor below the smallest normal double is
+    /// #DIV/0!, as 0 is (#1324).
+    /// </summary>
+    internal static OneOf<double, XLError> Divide(double dividend, double divisor)
+    {
+        if (Math.Abs(divisor) < SmallestNormal)
+            return XLError.DivisionByZero;
+
+        return ZeroIfSubnormal(dividend / divisor);
+    }
+
+    /// <summary>
+    /// <c>x^y</c> as Excel's <c>^</c> and POWER compute it. Measured in Excel 16 (#1324), a negative
+    /// power behaves as <c>1 / x^-y</c>: it is #DIV/0! when <c>x^-y</c> is below the smallest normal
+    /// double. A subnormal result is 0, except for a positive fractional <paramref name="y"/>.
+    /// </summary>
+    internal static OneOf<double, XLError> Power(double x, double y)
+    {
+        // A negative x with a fractional y has no real power, so it is #NUM!, except an odd root:
+        // when y is 1/n for an odd n, the real root is negative, and POWER(-8,1/3) is -1.9999999999999998.
+        var isPowerFraction = y % 1 != 0;
+        if (x < 0 && isPowerFraction)
+            return IsOddRoot(y) ? -Math.Pow(-x, y) : XLError.NumberInvalid;
+
+        if (x == 0 && y == 0)
+            return XLError.NumberInvalid;
+
+        if (y < 0 && Math.Pow(Math.Abs(x), -y) < SmallestNormal)
+            return XLError.DivisionByZero;
+
+        var power = Math.Pow(x, y);
+        if (double.IsInfinity(power) || double.IsNaN(power))
+            return XLError.NumberInvalid;
+
+        return y > 0 && isPowerFraction ? power : ZeroIfSubnormal(power);
+    }
+
+    private static bool IsOddRoot(double y)
+    {
+        var n = Math.Round(1 / y);
+        return 1 / n == y && Math.Abs(n % 2) == 1;
+    }
+
     public static double DegreesToRadians(double degrees)
     {
         return Math.PI / 180.0 * degrees;

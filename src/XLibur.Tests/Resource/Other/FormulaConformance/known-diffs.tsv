@@ -51,7 +51,6 @@ EOMONTH	EOMONTH@1904#14	number:30	number:-1431	In a 1904 workbook Excel's Analys
 NETWORKDAYS	NETWORKDAYS@1904#7	number:23	number:22	In a 1904 workbook Excel's Analysis ToolPak functions read a text date 1462 days later than it is. XLibur reads the date the text names.	#1228
 NETWORKDAYS.INTL	NETWORKDAYS.INTL@1904#3	number:23	number:22	In a 1904 workbook Excel's Analysis ToolPak functions read a text date 1462 days later than it is. XLibur reads the date the text names.	#1228
 PRICE	PRICE@1904#3	number:83.33055061738166	error:#NUM!	In a 1904 workbook Excel answers #NUM! in this function for a serial of 2955542 or more, 1462 days before the end of the date range. XLibur takes serials to 2957003.	#1228
-TEXT	TEXT@1904#37	text:-1	text:1904-01-02	Excel shows a negative number with the date of its negative section, and no sign. XLibur shows the number.	#1228
 WEEKNUM	WEEKNUM@1904#11	number:1	number:0	In a 1904 workbook Excel's Analysis ToolPak functions read a text date 1462 days later than it is. XLibur reads the date the text names.	#1228
 WORKDAY	WORKDAY@1904#11	number:2957003	error:#NUM!	In a 1904 workbook Excel answers #NUM! in this function for a serial of 2955542 or more, 1462 days before the end of the date range. XLibur takes serials to 2957003.	#1228
 WORKDAY	WORKDAY@1904#12	number:2957001	error:#NUM!	In a 1904 workbook Excel answers #NUM! in this function for a serial of 2955542 or more, 1462 days before the end of the date range. XLibur takes serials to 2957003.	#1228
@@ -76,7 +75,6 @@ IF	IF#47	number:5	error:#VALUE!	In a one-cell array formula Excel answers #VALUE
 CHOOSE	CHOOSE#10	number:5	error:#VALUE!	In a one-cell array formula Excel answers #VALUE! for an IF or CHOOSE array when any branch is a reference of more than one area, even when the first element picks another branch. INDEX, SUM and a target of two cells see the element. XLibur gives the first element.	#1218
 TEXT	TEXT#21	error:#VALUE!	text:256204800	An elapsed format alone has no limit in Excel. XLibur formats the duration as a TimeSpan, which ends at 10675199 days, so a larger serial is #VALUE!.	#1244
 TEXT	TEXT#22	error:#VALUE!	text:86400000000000000000	An elapsed format alone has no limit in Excel. XLibur formats the duration as a TimeSpan, which ends at 10675199 days, so a larger serial is #VALUE!.	#1244
-TEXT	TEXT#25	text:-240000000	text:14400000000	Excel formats a negative number with the second section of an elapsed format and drops the sign. XLibur puts the sign before the first section, as it does for a negative date in the 1904 date system.	#1244
 XIRR	XIRR#1	number:0.09971358593414117	number:0.0997135818004608	Excel stops its iteration about 4E-9 from the rate. The exact rate is 1.1^(365/366)-1 = 0.09971358593414137, which XLibur's answer matches to 2E-16. The case is here to show XIRR, unlike XNPV, takes a first date of 0.	#1231
 INDEX	INDEX#51	number:2	error:#REF!	In an array formula Excel gives each cell the result for one element of the array, through every function around the call, unless the array is written N(IF(1,...)). XLibur calls INDEX for each element and passes on an array of the first cell of each result. Excel shows the outer INDEX of the cell A1, which has no second row, XLibur the second value of its array.	#1222
 INDEX	INDEX#71	number:3	number:11	In an array formula Excel gives each cell the result for one element of the array, through every function around the call, unless the array is written N(IF(1,...)). XLibur calls INDEX for each element and passes on an array of the first cell of each result. Excel shows SUM of row 1, XLibur the sum of the first cell of each row.	#1222
@@ -100,16 +98,10 @@ XMATCH	XMATCH#142	error:#VALUE!	number:2	Excel's PCRE2 reads \x{41} as a braced 
 XMATCH	XMATCH#143	error:#VALUE!	number:2	Excel's PCRE2 reads \K as a match start reset. .NET rejects the pattern.	#1321
 XMATCH	XMATCH#144	error:#VALUE!	number:1	Excel's PCRE2 reads \N as any character but a line feed. .NET rejects the pattern.	#1321
 XMATCH	XMATCH#145	error:#VALUE!	number:1	Excel's PCRE2 reads \R as any newline sequence. .NET rejects the pattern.	#1321
-MAP	MAP#16	number:2	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
-MAP	MAP#17	number:1	number:2	Excel's COUNTA counts a blank or missing element of an array. XLibur skips it.	#1327
 MAP	MAP#20	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329
 MAP	MAP#24	rejected:	error:#N/A	XLibur refuses the operator @ before a dynamic array function at parse.	#1330
 MAP	MAP#28	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329
 MAP	MAP#29	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329
-MAP	MAP#33	number:0	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
-MAP	MAP#34	number:3	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
-MAP	MAP#35	number:3	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
-MAP	MAP#37	number:3	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
 MAP	MAP#49	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329
 COUNTA	COUNTA#39	number:1	number:2	In a normal formula XLibur reads IF with an array condition for its first element only, so COUNTA sees one value. Excel lifts IF over the array.	#1301
 SUM	SUM#28	number:0	number:1	In a normal formula XLibur reads IF with an array condition for its first element only, which is missing. Excel lifts IF over the array.	#1301

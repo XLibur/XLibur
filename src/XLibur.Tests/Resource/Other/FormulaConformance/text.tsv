@@ -738,6 +738,46 @@ SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,4294967295}))	#VALUE!	error	issue 1307: a sort order past the int range
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,-4294967297}))	#VALUE!	error	issue 1307: a sort order below the int range
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,1,4294967295))	#VALUE!	error	issue 1307: a single sort order past the int range
+SUM	math	A1=2;B1=-1.9999999999999984	=SUM(A1,B1)	0	number	issue 1323: 7 steps of a double below 2, set to 0
+SUM	math	A1=2;B1=-1.9999999999999982	=SUM(A1,B1)	0	number	issue 1323: 8 steps, the step of the first argument 2 is twice as large
+SUM	math	A1=2;B1=-1.9999999999999982	=SUM(B1,A1)	1.7763568394002505E-15	number	issue 1323: 8 steps of the first argument, keeps the residue
+SUM	math	A1=2;B1=-1.9999999999999964	=SUM(A1,B1)	3.552713678800501E-15	number	issue 1323: 16 steps, keeps the residue
+SUM	math	A1=2;B1=-1.9999999999999984	=1*SUM(A1,B1)	0	number	issue 1323: the rule holds wherever SUM sits
+SUM	math	A1=0.30000000000000004;B1=-0.3	=SUM(A1,B1)	0	number	issue 1323
+SUM	math	A1=1;B1=-1.0000000000000016;C1=1;D1=-1.0000000000000016	=SUM(A1:D1)	-3.1086244689504383E-15	number	issue 1323: only the last addition is checked, against the total before it
+SUM	math	A1=2;B1=-1.9999999999999984;C1=2;D1=-1.9999999999999984	=SUM(A1:D1)	0	number	issue 1323: the total before the last addition is 2 plus 8 steps
+SUM	math	A1=2;B1=-1.9999999999999984;C1=0	=SUM(A1:C1)	1.5543122344752192E-15	number	issue 1323: a cell holding 0 is the last addition, so the residue is kept
+SUM	math	A1=2;B1=-1.9999999999999984;C1="x"	=SUM(A1:C1)	0	number	issue 1323: text in a range is not an addition
+SUM	math	A1=2;B1=-1.9999999999999984;C1=1E-20	=SUM(A1,C1,B1)	0	number	issue 1323
+SUM	math	A1=2;B1=-1.9999999999999984;C1=1E-20	=SUM(A1,B1,C1)	1.5543222344752191E-15	number	issue 1323
+SUM	math	A1=2;B1=-1.9999999999999984;A2=1E-20;B2=0	=SUM(A1:B2)	1.5543222344752191E-15	number	issue 1323: a range is added row by row
+SUM	math	A1=2;B1=-1.9999999999999984	=SUM(A1,B1,)	1.5543122344752192E-15	number	issue 1323: an empty argument
+SUM	math	A1=2;B1=-1.9999999999999984	=SUM(A1,B1,1,-1)	0	number	issue 1323
+SUBTOTAL	math	A1=2;B1=-1.9999999999999984	=SUBTOTAL(9,A1:B1)	0	number	issue 1323: SUBTOTAL 9 follows SUM
+SUBTOTAL	math	A1=2;B1=-1.9999999999999984	=SUBTOTAL(109,A1:B1)	0	number	issue 1323
+SUBTOTAL	math	A1=2;B1=-1.9999999999999982	=SUBTOTAL(1,A1:B1)	0	number	issue 1323: SUBTOTAL 1 follows AVERAGE
+AGGREGATE	math	A1=2;B1=-1.9999999999999984	=AGGREGATE(9,4,A1:B1)	0	number	issue 1323: AGGREGATE 9 follows SUM
+AGGREGATE	math	A1=2;B1=-1.9999999999999982	=AGGREGATE(1,4,A1:B1)	0	number	issue 1323
+AVERAGE	math	A1=2;B1=-1.9999999999999982	=AVERAGE(A1,B1)	0	number	issue 1323: AVERAGE divides the SUM result
+AVERAGE	math	A1=2;B1=-1.9999999999999982	=AVERAGE(B1,A1)	8.881784197001252E-16	number	issue 1323
+AVERAGEA	math	A1=2;B1=-1.9999999999999982	=AVERAGEA(A1:B1)	0	number	issue 1323
+AVERAGEIF	math	A1=2;B1=-1.9999999999999982	=AVERAGEIF(A1:B1,"<>x")	8.881784197001252E-16	number	issue 1323: AVERAGEIF keeps the residue
+SUMIF	math	A1=2;B1=-1.9999999999999984	=SUMIF(A1:B1,"<>x")	1.5543122344752192E-15	number	issue 1323: SUMIF keeps the residue
+SUMIFS	math	A1=2;B1=-1.9999999999999984	=SUMIFS(A1:B1,A1:B1,"<>x")	1.5543122344752192E-15	number	issue 1323: SUMIFS keeps the residue
+SUMPRODUCT	math	A1=2;B1=-1.9999999999999984	=SUMPRODUCT(A1:B1)	1.5543122344752192E-15	number	issue 1323: SUMPRODUCT keeps the residue
+OPERATOR	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=1/C1	#DIV/0!	error	issue 1324: a subnormal divisor is #DIV/0!
+OPERATOR	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=C1/C1	#DIV/0!	error	issue 1324
+OPERATOR	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=C1/0.5	-3.337610787760802E-308	number	issue 1324: a subnormal operand with a normal result is kept
+OPERATOR	math	A1=2.2323972485981933E-103	=A1^-3	#DIV/0!	error	issue 1324: A1^3 is subnormal, so A1^-3 is #DIV/0!
+OPERATOR	math	A1=1E-200	=A1^-2	#DIV/0!	error	issue 1324: A1^2 is 0
+OPERATOR	math	A1=1E-250	=A1^-1.5	#DIV/0!	error	issue 1324
+OPERATOR	math		=0^-1	#DIV/0!	error	issue 1324
+OPERATOR	math		=0^-0.5	#DIV/0!	error	issue 1324
+OPERATOR	math		=2^1024	#NUM!	error	issue 1324
+OPERATOR	math		=(-8)^(1/3)	-1.9999999999999998	number	issue 1324: ^ takes an odd root as POWER does
+POWER	math	A1=2.2323972485981933E-103	=POWER(A1,-3)	#DIV/0!	error	issue 1324
+POWER	math	A1=1E-250	=POWER(A1,-1.5)	#DIV/0!	error	issue 1324
+POWER	math	A1=9.332636185032189E-302	=POWER(A1,1.02)	8.900295434028071E-308	number	issue 1324
 TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:A3,1))	TRUE	bool	issue 1306: TAKE of a range is a reference
 TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:B3,2,1))	TRUE	bool	issue 1306: TAKE of a range is a reference
 TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:B3,-1))	TRUE	bool	issue 1306: TAKE of a range is a reference
