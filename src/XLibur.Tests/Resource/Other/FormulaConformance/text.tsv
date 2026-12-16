@@ -1245,3 +1245,110 @@ WRAPCOLS	lookup		=COLUMNS(WRAPCOLS(MAKEARRAY(1048577,1,LAMBDA(r,c,1)),1))	104857
 OPERATOR	logical	A1=1E-310	=A1=0	TRUE	bool	issue 1367: a subnormal number in a cell is 0
 OPERATOR	logical	A1=-1E-308	=A1*1E300	0	number	issue 1367
 OPERATOR	logical	A1=-1E-308	=ISNUMBER(A1)	TRUE	bool	issue 1367
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ABS(INDIRECT({"A1";"B2"})))}	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDIRECT({"A1";"B2"})+0)}	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(LEN(INDIRECT({"A1";"B2"})))}	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(VALUE(INDIRECT({"A1";"B2"})))}	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ISNUMBER(INDIRECT({"A1";"B2"}))+0)}	0	number	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ISERROR(INDIRECT({"A1";"B2"}))+0)}	2	number	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IFERROR(INDIRECT({"A1";"B2"}),5))}	10	number	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ERROR.TYPE(INDIRECT({"A1";"X"})))}	7	number	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IF(INDIRECT({"A1";"B2"}),1,0))}	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(MEDIAN(INDIRECT({"A1:A3";"B1:B3"})))	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(LARGE(INDIRECT({"A1:A3";"B1:B3"}),1))	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=MODE(INDIRECT({"A1";"A1";"A3"}))	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(--INDIRECT({"A1";"B2"}))	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(INDIRECT({"A1";"B2"}),{1;1})	0	number	issue 1357: SUMPRODUCT reads an element of an array of references as no number
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(INDIRECT({"A1";"X"}))	#REF!	error	issue 1357: SUMPRODUCT reads an element of an array of references as no number
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(N(INDIRECT({"A1";"B2"})))	21	number	issue 1357: SUMPRODUCT reads an element of an array of references as no number
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(SUMSQ(INDIRECT({"A1:A3";"B1:B3"})))	101	number	issue 1357: SUM, AVERAGE, MAX and the like read the top-left cell of each element of an array of references
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(AVERAGE(INDIRECT({"A1:A3";"B1:B3"})))	5.5	number	issue 1357: SUM, AVERAGE, MAX and the like read the top-left cell of each element of an array of references
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(STDEV(INDIRECT({"A1:A3";"B1:B3"})))	6.363961030678928	number	issue 1357: SUM, AVERAGE, MAX and the like read the top-left cell of each element of an array of references
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(PRODUCT(INDIRECT({"A1:A3";"B1:B3"})))	10	number	issue 1357: SUM, AVERAGE, MAX and the like read the top-left cell of each element of an array of references
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(MAX(INDIRECT({"C1";"C2"})))	-5	number	issue 1357: SUM, AVERAGE, MAX and the like read the top-left cell of each element of an array of references
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(MAXA(INDIRECT({"C1:C3";"C2"})))	-5	number	issue 1357: SUM, AVERAGE, MAX and the like read the top-left cell of each element of an array of references
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(N(INDIRECT({"C1";"C3"})))	1	number	issue 1357: SUM, AVERAGE, MAX and the like read the top-left cell of each element of an array of references
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(LEN(T(INDIRECT({"C3";"A1"}))))	1	number	issue 1357: SUM, AVERAGE, MAX and the like read the top-left cell of each element of an array of references
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(COUNTA(INDIRECT({"A1";"X"})))	2	number	issue 1357: SUM, AVERAGE, MAX and the like read the top-left cell of each element of an array of references
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMX2PY2(INDIRECT({"A1";"B2"}),{1;1})	#NUM!	error	issue 1357: two arrays of references, no element read as a number
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=CORREL(INDIRECT({"A1";"B2"}),{1;2})	#NUM!	error	issue 1357: two arrays of references, no element read as a number
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(IFS(TRUE,A1:A3))	3	number	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(IFS(TRUE,A1:A3))	6	number	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMIF(IFS(TRUE,A1:A3),">1")	5	number	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(IFS(TRUE,A1:A3))}	TRUE	bool	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(IFS(FALSE,1,TRUE,A1))}	TRUE	bool	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROW(IFS(TRUE,A2:A3))	2	number	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMNS(IFS(TRUE,A1:B3))	2	number	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(IFS(TRUE,A1:A3,TRUE,1))	6	number	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(IFS(TRUE,INDIRECT("A1:A3")))	TRUE	bool	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IFS(TRUE,(A1:A2,B1:B2))	#VALUE!	error	issue 1359: IFS returns the value it picks as it is, so a range stays a reference
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IFS({TRUE;FALSE},1,TRUE,2)	1	number	issue 1359: IFS over an array condition picks a value for each element
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(IFS({TRUE;FALSE},A1:A2,TRUE,B1:B2))	21	number	issue 1359: IFS over an array condition picks a value for each element
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IFS({TRUE,FALSE},1)	1	number	issue 1359: IFS over an array condition picks a value for each element
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IFS({1;0},"a",{0;1},"b")	a	text	issue 1359: IFS over an array condition picks a value for each element
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(IFS({TRUE;FALSE},A1:A3,TRUE,B1:B2))	3	number	issue 1359: IFS over an array condition picks a value for each element
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDEX(IFS({TRUE;FALSE},A1:A2,TRUE,B1:B2),2)}	20	number	issue 1359: IFS over an array condition picks a value for each element
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDEX(IFS(A1:A3>1,B1:B3,TRUE,0),3)}	30	number	issue 1359: IFS over an array condition picks a value for each element
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDEX(IFS(TRUE,A1:A3,{TRUE;FALSE},1),3)}	3	number	issue 1359: IFS over an array condition picks a value for each element
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDEX(IFS({FALSE;TRUE},A1:A2),1)}	#N/A	error	issue 1359: IFS over an array condition picks a value for each element
+IFS	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IFS(TRUE,1/0,TRUE,2)	#DIV/0!	error	issue 1359: IFS over an array condition picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(SWITCH(1,1,A1:A3))	3	number	issue 1359: SWITCH returns the value it picks as it is, so a range stays a reference
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(SWITCH(2,1,5,A1:A3))	3	number	issue 1359: SWITCH returns the value it picks as it is, so a range stays a reference
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SWITCH(1,1,A1:A3))	6	number	issue 1359: SWITCH returns the value it picks as it is, so a range stays a reference
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMIF(SWITCH(1,1,A1:A3),">1")	5	number	issue 1359: SWITCH returns the value it picks as it is, so a range stays a reference
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(SWITCH(1,1,A1:A3))}	TRUE	bool	issue 1359: SWITCH returns the value it picks as it is, so a range stays a reference
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(SWITCH(2,1,5,A1))}	TRUE	bool	issue 1359: SWITCH returns the value it picks as it is, so a range stays a reference
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(SWITCH(9,1,A1:A3,B1:B3))}	TRUE	bool	issue 1359: SWITCH returns the value it picks as it is, so a range stays a reference
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROW(SWITCH(1,1,A2:A3))	2	number	issue 1359: SWITCH returns the value it picks as it is, so a range stays a reference
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SWITCH(1,1,(A1:A2,B1:B2))	#VALUE!	error	issue 1359: SWITCH returns the value it picks as it is, so a range stays a reference
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SWITCH({1;2},1,"a",2,"b")	a	text	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SWITCH(1,{1;2},"a","b")	a	text	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SWITCH({1;3},1,"a","z")	a	text	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SWITCH("a",{"a";"b"},1,2)	1	number	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDEX(SWITCH(A1:A3,2,B1:B3,0),2)}	20	number	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDEX(SWITCH({1;2},1,A1:A2,2,B1:B2),2)}	20	number	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(SWITCH(A1:A3,1,10,2,20,0))}	30	number	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDEX(SWITCH(A1:A2,1,B1:B3),3)}	#N/A	error	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SWITCH(1,2,1/0,1,3)	3	number	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SWITCH(1,1/0,2,1,3)	#DIV/0!	error	issue 1359: SWITCH over an array picks a value for each element
+SWITCH	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SWITCH(1,{1;2},A1:A2,B1:B2)	1	number	issue 1359: SWITCH over an array picks a value for each element
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(TAKE(A1:A3,J9))}	FALSE	bool	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ROWS(TAKE(A1:A3,J9))}	#CALC!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TAKE(A1:A3,J9)}	#CALC!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TAKE(A1:A3,,J9)}	#CALC!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(TAKE(A1:A3,,J9))}	FALSE	bool	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ROWS(TAKE(A1:B3,2,J9))}	#CALC!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TAKE({1;2;3},J9)}	#CALC!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TAKE(A1:A3,LET(x,J9,x))}	#CALC!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TAKE(A1:A3,IF(TRUE,J9))}	#CALC!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TAKE(A1:A3,INDEX(J9:J10,1))}	#CALC!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(TAKE(A1:A3,J9))	#CALC!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:A3,J9))	FALSE	bool	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ROWS(DROP(A1:A3,J9))}	3	number	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(DROP(A1:A3,J9))}	TRUE	bool	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=COLUMNS(DROP(A1:B3,,J9))}	2	number	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+EXPAND	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=EXPAND(A1:A3,J9)}	#VALUE!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+EXPAND	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=EXPAND(A1:A3,,J9)}	#VALUE!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+EXPAND	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ROWS(EXPAND(A1:A3,J9))}	#VALUE!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+EXPAND	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(EXPAND(A1:A3,J9))	#VALUE!	error	issue 1366: an empty cell is a count of 0, in a normal formula and an array formula alike
+LET	logical		=EDATE(LET(m,{1},m),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+LET	logical		=EDATE(1,LET(m,{1},m))	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+LET	logical		=EOMONTH(LET(m,{1},m),0)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+LET	logical		=WORKDAY(LET(m,{1},m),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+LET	logical		=ERF(LET(m,{1},m))	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+LET	logical		=DEC2BIN(LET(m,{1},m))	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+LET	logical		=EDATE(LET(m,MAP(1,LAMBDA(x,x)),m),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+LET	logical		=EDATE(LET(m,1,m),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
+LET	logical		=EDATE(LET(m,{1},m)+0,1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
+LET	logical		=LET(m,{1},EDATE(m,1))	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
+IFS	logical		=EDATE(IFS(TRUE,{1}),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+SWITCH	logical		=EDATE(SWITCH(1,1,{1}),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+TAKE	lookup		=EDATE(TAKE({1,2},1,1),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+DROP	lookup		=EDATE(DROP({1,2},,1),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+INDEX	lookup		=EDATE(INDEX(TOCOL({1,3}),1),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+INDEX	lookup		=EDATE(INDEX({1,3},1,0),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+INDEX	lookup		=EDATE(INDEX({1,3},1),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
+XLOOKUP	lookup		=EDATE(XLOOKUP(1,{1},{1}),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
+LAMBDA	logical		=EDATE(LAMBDA(x,x)({1}),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
+MAP	logical		=EDATE(MAP(1,LAMBDA(x,x)),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
+SEQUENCE	math		=EDATE(SEQUENCE(1),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call

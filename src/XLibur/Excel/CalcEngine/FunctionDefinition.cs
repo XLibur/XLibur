@@ -79,6 +79,7 @@ internal sealed class FunctionDefinition
     public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args)
     {
         args = PassMissing(TakeMissingElements(args));
+        ReadReferencedCells(args);
         RejectRanges(args);
         if (CalcContext.UseImplicitIntersection)
             IntersectArguments(ctx, args);
@@ -95,6 +96,7 @@ internal sealed class FunctionDefinition
     private AnyValue LiftOverArrays(CalcContext ctx, Span<AnyValue> args)
     {
         args = PassMissing(args);
+        ReadReferencedCells(args);
         RejectRanges(args);
         if (_flags.HasFlag(FunctionFlags.ReturnsArray) && _allowRanges == AllowRange.All)
             return _function(ctx, args);
@@ -140,6 +142,22 @@ internal sealed class FunctionDefinition
         }
 
         return args;
+    }
+
+    /// <summary>
+    /// Replace each array of references with the values of its cells, for a function with
+    /// <see cref="FunctionFlags.ReadsReferencedCells"/>.
+    /// </summary>
+    private void ReadReferencedCells(Span<AnyValue> args)
+    {
+        if (!_flags.HasFlag(FunctionFlags.ReadsReferencedCells))
+            return;
+
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (args[i].TryPickArray(out var array) && array is ArrayOfReferences references)
+                args[i] = references.CellValues;
+        }
     }
 
     /// <summary>

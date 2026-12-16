@@ -24,7 +24,7 @@ internal static class Information
         // ReturnsArray passes the argument whole in an array formula, as ROW does, so a reference stays one.
         ce.RegisterFunction("ISREF", 1, 1, Adapt(IsRef), FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All);
         ce.RegisterFunction("ISTEXT", 1, 1, Adapt(IsText), FunctionFlags.Scalar);
-        ce.RegisterFunction("N", 1, 1, Adapt(N), FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("N", 1, 1, Adapt(N), FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
         ce.RegisterFunction("NA", 0, 0, NA, FunctionFlags.Scalar);
         ce.RegisterFunction("TYPE", 1, 1, WithFunctionValue(Adapt(Type), 128), FunctionFlags.Range | FunctionFlags.TakesFunctionValue, AllowRange.All);
     }

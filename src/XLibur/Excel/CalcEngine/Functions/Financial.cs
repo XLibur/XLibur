@@ -41,7 +41,7 @@ internal static class Financial
         ce.RegisterFunction("MIRR", 3, 3, Mirr, FunctionFlags.Range, AllowRange.Only, 0); // Returns the internal rate of return where positive and negative cash flows are financed at different rates
         ce.RegisterStrictNumeric("NOMINAL", 2, 2, Adapt(Nominal), twoNumbers, FunctionFlags.Scalar); // Returns the annual nominal interest rate
         ce.RegisterFunction("NPER", 3, 5, AdaptLastTwoOptional(Nper, 0, 0), FunctionFlags.Scalar); // Returns the number of periods for an investment
-        ce.RegisterFunction("NPV", 2, 255, Npv, FunctionFlags.Range, AllowRange.Except, 0); // Returns the net present value of an investment based on a series of periodic cash flows and a discount rate
+        ce.RegisterFunction("NPV", 2, 255, Npv, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.Except, 0); // Returns the net present value of an investment based on a series of periodic cash flows and a discount rate
         ce.RegisterFunction("PDURATION", 3, 3, Adapt(PDuration), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the number of periods required by an investment to reach a specified value
         ce.RegisterFunction("PMT", 3, 5, AdaptLastTwoOptional(Pmt, 0, 0), FunctionFlags.Scalar); // Returns the periodic payment for an annuity
         ce.RegisterFunction("PPMT", 4, 6, AdaptLastTwoOptional(Ppmt, 0, 0), FunctionFlags.Scalar); // Returns the payment on the principal for an investment for a given period

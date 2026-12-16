@@ -67,7 +67,10 @@ internal sealed class ChosenArray : Array
         }
     }
 
-    private static bool TryGet(Array array, int y, int x, out ScalarValue value)
+    /// <summary>
+    /// The element at a position of the array repeated in a dimension of 1, or false past its end.
+    /// </summary>
+    internal static bool TryGet(Array array, int y, int x, out ScalarValue value)
     {
         var row = array.Height == 1 ? 0 : y;
         var column = array.Width == 1 ? 0 : x;

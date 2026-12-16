@@ -21,8 +21,8 @@ internal static class Statistical
 
     public static void Register(FunctionRegistry ce)
     {
-        ce.RegisterFunction("AVERAGE", 1, int.MaxValue, Average, FunctionFlags.Range, AllowRange.All); // Returns the average (arithmetic mean) of the arguments
-        ce.RegisterFunction("AVERAGEA", 1, int.MaxValue, AverageA, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("AVERAGE", 1, int.MaxValue, Average, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All); // Returns the average (arithmetic mean) of the arguments
+        ce.RegisterFunction("AVERAGEA", 1, int.MaxValue, AverageA, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
         ce.RegisterFunction("AVERAGEIF", 2, 3, AdaptLastOptional(AverageIf), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, 0, 2); // Returns the average of cells that meet a criterion
         ce.RegisterFunction("AVERAGEIFS", 3, 255, AdaptIfs(AverageIfs), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, ValueAndCriteriaRangeParams); // Returns the average of cells that meet multiple criteria
         //BETADIST	Returns the beta cumulative distribution function
@@ -42,7 +42,7 @@ internal static class Statistical
         ce.RegisterFunction("COUNTIFS", 2, 255, AdaptIfs(CountIfs), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, Enumerable.Range(0, 128).Select(x => x * 2).ToArray());
         //COVAR	Returns covariance, the average of the products of paired deviations
         //CRITBINOM	Returns the smallest value for which the cumulative binomial distribution is less than or equal to a criterion value
-        ce.RegisterFunction("DEVSQ", 1, 255, DevSq, FunctionFlags.Range, AllowRange.All); // Returns the sum of squares of deviations
+        ce.RegisterFunction("DEVSQ", 1, 255, DevSq, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All); // Returns the sum of squares of deviations
         //EXPONDIST	Returns the exponential distribution
         //FDIST	Returns the F probability distribution
         //FINV	Returns the inverse of the F probability distribution
@@ -54,7 +54,7 @@ internal static class Statistical
         //GAMMADIST	Returns the gamma distribution
         //GAMMAINV	Returns the inverse of the gamma cumulative distribution
         //GAMMALN	Returns the natural logarithm of the gamma function, Γ(x)
-        ce.RegisterFunction("GEOMEAN", 1, 255, GeoMean, FunctionFlags.Range, AllowRange.All); // Returns the geometric mean
+        ce.RegisterFunction("GEOMEAN", 1, 255, GeoMean, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All); // Returns the geometric mean
         //GROWTH	Returns values along an exponential trend
         //HARMEAN	Returns the harmonic mean
         //HYPGEOMDIST	Returns the hypergeometric distribution
@@ -66,12 +66,12 @@ internal static class Statistical
         //LOGEST	Returns the parameters of an exponential trend
         //LOGINV	Returns the inverse of the lognormal distribution
         //LOGNORMDIST	Returns the cumulative lognormal distribution
-        ce.RegisterFunction("MAX", 1, 255, Max, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("MAXA", 1, int.MaxValue, MaxA, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("MAX", 1, 255, Max, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("MAXA", 1, int.MaxValue, MaxA, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
         ce.RegisterFunction("MAXIFS", 3, 255, AdaptIfs(MaxIfs), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, ValueAndCriteriaRangeParams); // Returns the maximum of cells that meet multiple criteria
         ce.RegisterFunction("MEDIAN", 1, int.MaxValue, Median, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("MIN", 1, int.MaxValue, Min, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("MINA", 1, int.MaxValue, MinA, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("MIN", 1, int.MaxValue, Min, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("MINA", 1, int.MaxValue, MinA, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
         ce.RegisterFunction("MINIFS", 3, 255, AdaptIfs(MinIfs), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, ValueAndCriteriaRangeParams); // Returns the minimum of cells that meet multiple criteria
         ce.RegisterFunction("MODE", 1, 255, Mode, FunctionFlags.Range, AllowRange.All); // Returns the most common value in a data set
         ce.RegisterFunction("MODE.SNGL", 1, 255, Mode, FunctionFlags.Range, AllowRange.All);
@@ -95,20 +95,20 @@ internal static class Statistical
         ce.RegisterFunction("QUARTILE", 2, 2, AdaptArrayErrorFirst(Quartile), FunctionFlags.Range, AllowRange.Only, 0); // Returns the quartile of a data set
         ce.RegisterFunction("QUARTILE.INC", 2, 2, AdaptArrayErrorFirst(Quartile), FunctionFlags.Range, AllowRange.Only, 0);
         ce.RegisterFunction("QUARTILE.EXC", 2, 2, Adapt(QuartileExc), FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 0); // The quartile, exclusive of the endpoints
-        ce.RegisterFunction("RANK", 2, 3, Rank, FunctionFlags.Range, AllowRange.Only, 1); // Returns the rank of a number in a list of numbers
-        ce.RegisterFunction("RANK.EQ", 2, 3, Rank, FunctionFlags.Range, AllowRange.Only, 1);
-        ce.RegisterFunction("RANK.AVG", 2, 3, RankAvg, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 1); // Rank, with tied values sharing the average of the ranks they span
+        ce.RegisterFunction("RANK", 2, 3, Rank, FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, 1); // Returns the rank of a number in a list of numbers
+        ce.RegisterFunction("RANK.EQ", 2, 3, Rank, FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, 1);
+        ce.RegisterFunction("RANK.AVG", 2, 3, RankAvg, FunctionFlags.Range | FunctionFlags.TakesReferences | FunctionFlags.Future, AllowRange.Only, 1); // Rank, with tied values sharing the average of the ranks they span
         //RSQ	Returns the square of the Pearson product moment correlation coefficient
         //SKEW	Returns the skewness of a distribution
         //SLOPE	Returns the slope of the linear regression line
         ce.RegisterFunction("SMALL", 2, 2, AdaptArrayErrorFirst(Small), FunctionFlags.Range, AllowRange.Only, 0); // Returns the k-th smallest value in a data set
         ce.RegisterFunction("STANDARDIZE", 3, 3, Adapt(Standardize), FunctionFlags.Scalar); // Returns a normalized value
-        ce.RegisterFunction("STDEV", 1, int.MaxValue, StDev, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("STDEVA", 1, int.MaxValue, StDevA, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("STDEVP", 1, int.MaxValue, StDevP, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("STDEVPA", 1, int.MaxValue, StDevPA, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("STDEV.S", 1, int.MaxValue, StDev, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("STDEV.P", 1, int.MaxValue, StDevP, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("STDEV", 1, int.MaxValue, StDev, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("STDEVA", 1, int.MaxValue, StDevA, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("STDEVP", 1, int.MaxValue, StDevP, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("STDEVPA", 1, int.MaxValue, StDevPA, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("STDEV.S", 1, int.MaxValue, StDev, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("STDEV.P", 1, int.MaxValue, StDevP, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
         //STEYX	Returns the standard error of the predicted y-value for each x in the regression
         //TDIST	Returns the Student's t-distribution
         ce.RegisterFunction("TINV", 2, 2, Adapt(TInv2S), FunctionFlags.Scalar); // Returns the two-tailed inverse of the Student's t-distribution (legacy)
@@ -117,12 +117,12 @@ internal static class Statistical
         //TREND	Returns values along a linear trend
         //TRIMMEAN	Returns the mean of the interior of a data set
         //TTEST	Returns the probability associated with a Student's t-test
-        ce.RegisterFunction("VAR", 1, int.MaxValue, Var, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("VARA", 1, int.MaxValue, VarA, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("VARP", 1, int.MaxValue, VarP, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("VARPA", 1, int.MaxValue, VarPA, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("VAR.S", 1, int.MaxValue, Var, FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("VAR.P", 1, int.MaxValue, VarP, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("VAR", 1, int.MaxValue, Var, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("VARA", 1, int.MaxValue, VarA, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("VARP", 1, int.MaxValue, VarP, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("VARPA", 1, int.MaxValue, VarPA, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("VAR.S", 1, int.MaxValue, Var, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
+        ce.RegisterFunction("VAR.P", 1, int.MaxValue, VarP, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
         //WEIBULL	Returns the Weibull distribution
         //ZTEST	Returns the one-tailed probability-value of a z-test
     }

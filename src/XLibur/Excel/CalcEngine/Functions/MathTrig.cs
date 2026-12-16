@@ -93,7 +93,7 @@ internal static class MathTrig
         ce.RegisterFunction("ODD", 1, 1, Adapt(Odd), FunctionFlags.Scalar);
         ce.RegisterFunction("PI", 0, 0, Adapt(Pi), FunctionFlags.Scalar);
         ce.RegisterFunction("POWER", 2, 2, Adapt(Power), FunctionFlags.Scalar);
-        ce.RegisterFunction("PRODUCT", 1, 255, Product, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("PRODUCT", 1, 255, Product, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
         ce.RegisterStrictNumeric("QUOTIENT", 2, 2, Adapt(Quotient), [AsNumber(0), AsNumber(1)], FunctionFlags.Scalar);
         ce.RegisterFunction("RADIANS", 1, 1, Adapt(Radians), FunctionFlags.Scalar);
         ce.RegisterFunction("RAND", 0, 0, Adapt(Rand), FunctionFlags.Scalar | FunctionFlags.Volatile);
@@ -111,11 +111,11 @@ internal static class MathTrig
         ce.RegisterFunction("SQRT", 1, 1, Adapt(Sqrt), FunctionFlags.Scalar);
         ce.RegisterAddIn("SQRTPI", 1, 1, Adapt(SqrtPi), FunctionFlags.Scalar);
         ce.RegisterFunction("SUBTOTAL", 2, 255, Adapt(Subtotal), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Except, 0);
-        ce.RegisterFunction("SUM", 1, int.MaxValue, Sum, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("SUM", 1, int.MaxValue, Sum, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
         ce.RegisterFunction("SUMIF", 2, 3, AdaptLastOptional(SumIf), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, 0, 2);
         ce.RegisterFunction("SUMIFS", 3, 255, AdaptIfs(SumIfs), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, SumIfsAllowedRangeParams);
         ce.RegisterFunction("SUMPRODUCT", 1, 30, Adapt(SumProduct), FunctionFlags.Range, AllowRange.All);
-        ce.RegisterFunction("SUMSQ", 1, 255, SumSq, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("SUMSQ", 1, 255, SumSq, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All);
         ce.RegisterFunction("SUMX2MY2", 2, 2, SumX2My2, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("SUMX2PY2", 2, 2, SumX2Py2, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("SUMXMY2", 2, 2, SumXMy2, FunctionFlags.Range, AllowRange.All);
@@ -1359,6 +1359,14 @@ internal static class MathTrig
     {
         if (areas.Length < 1)
             return XLError.IncompatibleValue;
+
+        // Excel multiplies a reference in an array of references as no number, not as #VALUE!:
+        // SUMPRODUCT(INDIRECT({"A1";"B2"})) is 0.
+        for (var i = 0; i < areas.Length; ++i)
+        {
+            if (areas[i] is ArrayOfReferences references)
+                areas[i] = references.WithReferencesBlank();
+        }
 
         // An error argument is the result before any size check: SUMPRODUCT(A1:A3,#N/A) is #N/A.
         foreach (var area in areas)

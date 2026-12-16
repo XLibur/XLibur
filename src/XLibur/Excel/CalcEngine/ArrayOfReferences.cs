@@ -2,26 +2,48 @@ namespace XLibur.Excel.CalcEngine;
 
 /// <summary>
 /// The array a <see cref="FunctionFlags.ReturnsReference"/> function gives when it is lifted over an
-/// array, as <c>INDIRECT({"A1:A3";"B1:B3"})</c> does. Its value at each position is the top-left
-/// value of that element, which is what <c>SUM</c> and every other function reads. A
-/// <see cref="FunctionFlags.TakesReferences"/> function reads the elements and runs once for each.
+/// array, as <c>INDIRECT({"A1:A3";"B1:B3"})</c> does. Read as a value, an element that is a reference
+/// is <c>#VALUE!</c>, as Excel reads it: <c>=COUNT(INDIRECT({"A1";"B2"}))</c> is 0. A
+/// <see cref="FunctionFlags.ReadsReferencedCells"/> function reads the top-left cell of each element
+/// instead (<see cref="CellValues"/>), and a <see cref="FunctionFlags.TakesReferences"/> function reads
+/// the elements and runs once for each.
 /// </summary>
 internal sealed class ArrayOfReferences : Array
 {
-    private readonly ScalarValue[,] _values;
+    private readonly ScalarValue[,] _cellValues;
     private readonly AnyValue[,] _elements;
 
-    public ArrayOfReferences(ScalarValue[,] values, AnyValue[,] elements)
+    public ArrayOfReferences(ScalarValue[,] cellValues, AnyValue[,] elements)
     {
-        _values = values;
+        _cellValues = cellValues;
         _elements = elements;
     }
 
-    public override int Width => _values.GetLength(1);
+    public override int Width => _cellValues.GetLength(1);
 
-    public override int Height => _values.GetLength(0);
+    public override int Height => _cellValues.GetLength(0);
 
-    public override ScalarValue this[int y, int x] => _values[y, x];
+    public override ScalarValue this[int y, int x] => _elements[y, x].IsReference ? XLError.IncompatibleValue : _cellValues[y, x];
+
+    /// <summary>
+    /// The value of the top-left cell of each element, and an element that is an error as it is.
+    /// </summary>
+    public Array CellValues => new ConstArray(_cellValues);
+
+    /// <summary>
+    /// The array SUMPRODUCT reads, in which an element that is a reference is no number.
+    /// </summary>
+    public Array WithReferencesBlank()
+    {
+        var values = new ScalarValue[Height, Width];
+        for (var y = 0; y < Height; ++y)
+        {
+            for (var x = 0; x < Width; ++x)
+                values[y, x] = _elements[y, x].IsReference ? ScalarValue.Blank : _cellValues[y, x];
+        }
+
+        return new ConstArray(values);
+    }
 
     /// <summary>
     /// The element at a position of the array broadcast to a larger size, as
