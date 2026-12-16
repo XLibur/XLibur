@@ -1480,3 +1480,31 @@ N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=N(IF(1,{1;2;3}))}	1	number	issu
 N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=N(IF(1,{1;2;3}))+0}	1	number	issue 1377: one-cell array formula, the first element of an array that reaches the cell
 N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=-N(IF(1,{1;2;3}))}	-1	number	issue 1377: one-cell array formula, the first element of an array that reaches the cell
 N	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ABS(N(IF(1,{1;2;3})))}	1	number	issue 1377: one-cell array formula, the first element of an array that reaches the cell
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(IFERROR(1/0,A1:A3))	3	number	a parameter that takes a range whole in Excel
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(IFERROR(1/0,A1:A3))	1	number	a parameter that takes a range whole in Excel
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IFERROR(1/0,A1:A3))}	6	number	a parameter that takes a range whole in Excel
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(IFERROR(1/0,A1:A3))	6	number	a parameter that takes a range whole in Excel
+IFNA	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(IFNA(NA(),A1:A3))	3	number	a parameter that takes a range whole in Excel
+IFNA	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IFNA(NA(),A1:A3))}	6	number	a parameter that takes a range whole in Excel
+IFNA	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IFNA(NA(),INDIRECT({"A1";"B2"})))}	1	number	a parameter that takes a range whole in Excel
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IMSUM(A1:A3)	6	text	a parameter that takes a range whole in Excel
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IMSUM(A1:A3,B1:B2)	36	text	a parameter that takes a range whole in Excel
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=IMSUM(A1:A3)}	6	text	a parameter that takes a range whole in Excel
+IMPRODUCT	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=IMPRODUCT(A1:A3)	6	text	a parameter that takes a range whole in Excel
+IMPRODUCT	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=IMPRODUCT(A1:A3)}	6	text	a parameter that takes a range whole in Excel
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(A1:A2,TRUE,"x","y","z")	x1y2z	text	a parameter that takes a range whole in Excel
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TEXTJOIN(A1:A2,TRUE,"x","y","z")}	x1y2z	text	a parameter that takes a range whole in Excel
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(-INDIRECT({"A1";"B2"}))}	#VALUE!	error	issue 1222: one-cell array formula, an operator of values is lifted over the references of INDIRECT, and a range operator reduces its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=-INDIRECT({"A1";"B2"})}	-1	number	issue 1222: one-cell array formula, an operator of values is lifted over the references of INDIRECT, and a range operator reduces its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDIRECT({"A1";"B2"}):B3)}	66	number	issue 1222: one-cell array formula, an operator of values is lifted over the references of INDIRECT, and a range operator reduces its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,INDIRECT({"A2";"A3"})+0))}	2	number	issue 1222: one-cell array formula, an operator of values is lifted over the references of INDIRECT, and a range operator reduces its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IF(INDIRECT({"A1";"B2"}),5))}	#VALUE!	error	issue 1222: one-cell array formula, an operator of values is lifted over the references of INDIRECT, and a range operator reduces its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(IF(1,INDIRECT({"A1";"B2"})))}	1	number	issue 1222: one-cell array formula, an operator of values is lifted over the references of INDIRECT, and a range operator reduces its constant
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(CHOOSE(1,INDIRECT({"A1";"B2"})))}	1	number	issue 1222: one-cell array formula, an operator of values is lifted over the references of INDIRECT, and a range operator reduces its constant
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ABS(TRANSPOSE(INDIRECT({"A1:A3";"B1:B3"}))))}	#VALUE!	error	issue 1222: one-cell array formula, TRANSPOSE keeps the references of INDIRECT
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ROWS(TRANSPOSE(INDIRECT({"A1:A3";"B1:B3"})))}	1	number	issue 1222: one-cell array formula, TRANSPOSE keeps the references of INDIRECT
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=COUNT(TRANSPOSE(INDIRECT({"A1:A3";"B1:B3"})))}	0	number	issue 1222: one-cell array formula, TRANSPOSE keeps the references of INDIRECT
+TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(TRANSPOSE(INDIRECT({"A1:A3";"B1:B3"})),1,2))}	60	number	issue 1222: one-cell array formula, TRANSPOSE keeps the references of INDIRECT
+EDATE	datetime	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=EDATE(IF(TRUE,{1;2}),1)}	32	number	issue 1222: one-cell array formula, EDATE is lifted over the array of a call that can return a reference
+EDATE	datetime	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(EDATE(IF(TRUE,{1;2}),1))}	65	number	issue 1222: one-cell array formula, EDATE is lifted over the array of a call that can return a reference
+EDATE	datetime	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:A3,EDATE(A2:A3,0)))}	#VALUE!	error	issue 1222: one-cell array formula, EDATE is lifted over the array of a call that can return a reference

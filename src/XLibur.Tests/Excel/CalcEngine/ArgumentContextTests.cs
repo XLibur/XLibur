@@ -167,6 +167,60 @@ public class ArgumentContextTests
     }
 
     /// <summary>
+    /// An array formula in one cell has no <c>@</c> before a call. Where the normal formula writes
+    /// one before the <c>INDIRECT</c> (<c>C</c>), in a place where the parameter keeps a constant, the
+    /// array formula lifts the function over the array of references. Where the normal formula
+    /// writes the <c>@</c> before the constant of the <c>INDIRECT</c>, the array formula reduces
+    /// that constant too (#1222).
+    /// </summary>
+    [Test]
+    public async Task EachParameter_LiftsOverTheArrayOfIndirectWhereExcelWritesTheAtBeforeTheCall()
+    {
+        using var wb = new XLWorkbook();
+        var differences = new List<string>();
+        var compared = 0;
+        foreach (var line in ReadLines("argument-contexts.tsv").Where(x => x[0] != '#'))
+        {
+            var f = line.Split('\t');
+            if (!wb.CalcEngine.Functions.TryGetFunc(f[0], out FunctionDefinition? function))
+                continue;
+
+            for (var i = 0; i < f[13].Length; ++i)
+            {
+                for (var place = 0; place < Places.Length; ++place)
+                {
+                    var constant = f[5 + place];
+                    var indirect = f[13 + place];
+                    if (i >= constant.Length || i >= indirect.Length || constant[i] != '-' || indirect[i] is not ('@' or 'C'))
+                        continue;
+
+                    compared++;
+                    var lifts = CalculationVisitor.LiftsOverReferences(function!, i, function!.ArgumentContextOf(i));
+                    var isKnown = LiftKnownToDiffer.TryGetValue(f[0], out var differs) && differs(i);
+                    if (lifts != (indirect[i] == 'C') && !isKnown)
+                        differences.Add($"{f[0]} argument {i + 1}, place {place}: Excel {indirect[i]}, XLibur lifts {lifts}");
+                }
+            }
+        }
+
+        await Assert.That(differences).IsEmpty();
+        await Assert.That(compared).IsGreaterThan(1000);
+    }
+
+    /// <summary>
+    /// Functions with a parameter XLibur registers for one value where Excel takes a range whole, by
+    /// the index of the parameter (#1387).
+    /// </summary>
+    private static readonly Dictionary<string, Func<int, bool>> LiftKnownToDiffer = new()
+    {
+        ["IFERROR"] = static i => i == 1,
+        ["IFNA"] = static i => i == 1,
+        ["IMPRODUCT"] = static _ => true,
+        ["IMSUM"] = static _ => true,
+        ["TEXTJOIN"] = static i => i == 0,
+    };
+
+    /// <summary>
     /// What <c>CalculationVisitor</c> has, where a function is called, for a range, a constant and
     /// the constant of a call that returns references: at the top of a formula, inside <c>SUM</c>
     /// and inside <c>SUMPRODUCT</c>.

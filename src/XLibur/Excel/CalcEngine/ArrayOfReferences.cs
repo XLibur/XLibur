@@ -46,6 +46,27 @@ internal sealed class ArrayOfReferences : Array
     }
 
     /// <summary>
+    /// The array with its rows as columns, which <c>TRANSPOSE</c> gives: its elements stay references,
+    /// so <c>{=SUM(TRANSPOSE(INDIRECT({"A1:A3";"B1:B3"})))}</c> adds A1 and B1 as it does without
+    /// the <c>TRANSPOSE</c>.
+    /// </summary>
+    public ArrayOfReferences Transposed()
+    {
+        var values = new ScalarValue[Width, Height];
+        var elements = new AnyValue[Width, Height];
+        for (var y = 0; y < Height; ++y)
+        {
+            for (var x = 0; x < Width; ++x)
+            {
+                values[x, y] = _cellValues[y, x];
+                elements[x, y] = _elements[y, x];
+            }
+        }
+
+        return new ArrayOfReferences(values, elements);
+    }
+
+    /// <summary>
     /// The element at a position of the array broadcast to a larger size, as
     /// <see cref="Array.Broadcast"/> does: a single row or column repeats, and a position past
     /// the end of a longer side is <c>#N/A</c>.

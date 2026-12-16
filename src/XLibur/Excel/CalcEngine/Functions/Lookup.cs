@@ -404,7 +404,7 @@ internal static class Lookup
         if (value.TryPickSingleOrMultiValue(out var single, out var multi, ctx))
             return single.IsBlank ? 0 : single.ToAnyValue();
 
-        return new TransposedArray(multi!);
+        return multi is ArrayOfReferences references ? references.Transposed() : new TransposedArray(multi!);
     }
 
     private static AnyValue Vlookup(CalcContext ctx, ScalarValue lookupValue, AnyValue rangeValue, double columnNumber, bool approximateSearchFlag)

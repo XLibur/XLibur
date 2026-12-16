@@ -473,6 +473,25 @@ internal readonly struct AnyValue
     }
 
     /// <summary>
+    /// A reference of many cells as the one cell the formula reads where it reduces a range: the
+    /// cell <see cref="ImplicitIntersection"/> gives in a normal formula, and the top-left cell in
+    /// an array formula in one cell (<see cref="ArrayReduction.TopLeft"/>), where a reference of
+    /// many areas is <c>#VALUE!</c> as well. Anything else is itself.
+    /// </summary>
+    internal AnyValue ReduceReference(CalcContext context)
+    {
+        if (context.Reduction != ArrayReduction.TopLeft || _index != ReferenceValue)
+            return ImplicitIntersection(context);
+
+        var reference = RefAsReference;
+        if (reference.AreaCount != 1)
+            return XLError.IncompatibleValue;
+
+        var topLeft = reference[0].FirstAddress;
+        return new Reference(new XLRangeAddress(topLeft, topLeft));
+    }
+
+    /// <summary>
     /// Create a new reference that has one area that contains both operands or #VALUE! if not possible.
     /// </summary>
     public static AnyValue ReferenceRange(in AnyValue left, in AnyValue right, CalcContext ctx)
@@ -558,7 +577,7 @@ internal readonly struct AnyValue
         // D38. A unary operator intersects its operand for the same reason a binary one does:
         // Excel stores `=-B1:B3` in C3 as `=-@B1:B3` and shows -B3. Postfix `%` takes this path
         // too (`=B1:B3%` is stored as `=@B1:B3%`).
-        var intersected = context.IntersectOperands ? value.ImplicitIntersection(context) : value;
+        var intersected = context.IntersectOperands ? value.ReduceReference(context) : value;
 
         var isSingle = intersected.TryPickSingleOrMultiValue(out var single, out var array, context);
         if (isSingle)
@@ -744,8 +763,8 @@ internal readonly struct AnyValue
         //
         // Intersecting also spares the materialisation: an intersected operand is one cell, so the
         // whole-column case stops building a 1,048,576-element array to discard all but one of it.
-        var intersectedLeft = context.IntersectOperands ? left.ImplicitIntersection(context) : left;
-        var intersectedRight = context.IntersectOperands ? right.ImplicitIntersection(context) : right;
+        var intersectedLeft = context.IntersectOperands ? left.ReduceReference(context) : left;
+        var intersectedRight = context.IntersectOperands ? right.ReduceReference(context) : right;
 
         var isLeftSingle = intersectedLeft.TryPickSingleOrMultiValue(out var leftSingle, out var leftArray, context);
         var isRightSingle = intersectedRight.TryPickSingleOrMultiValue(out var rightSingle, out var rightArray, context);
