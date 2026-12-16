@@ -505,11 +505,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             args[i] = parameters[i].Accept(context, this);
 
             if (intersectsRanges)
-            {
-                args[i] = keepsArray && args[i].TryPickArray(out var kept)
-                    ? KeptArray(parameters[i], args[i], kept!, reducesConstants)
-                    : IntersectArgument(context, function, i, parameter, parameters[i], args[i]);
-            }
+                args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], reducesConstants);
 
             if (!isIf)
                 continue;
@@ -527,11 +523,15 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// An argument where its parameter intersects a range. A parameter for one value reduces the array
     /// of a call that can return a reference, and its range is intersected when the function is called.
     /// A parameter XLibur registers as taking a range that Excel reads as one value
-    /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here.
+    /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here. An array a parameter that
+    /// takes a reference is given whole is <see cref="KeptArray"/>.
     /// </summary>
     private AnyValue IntersectArgument(CalcContext context, FunctionDefinition function, int index,
-        ParameterContext parameter, ValueNode node, AnyValue value)
+        ParameterContext parameter, ValueNode node, AnyValue value, bool reducesConstants)
     {
+        if (KeepsArray(context, function, index, node, intersectsRanges: true) && value.TryPickArray(out var array))
+            return KeptArray(node, value, array!, reducesConstants);
+
         if (function.IsParameterSingleValue(index))
         {
             // A normal formula intersects the range when the function is called. An array formula
