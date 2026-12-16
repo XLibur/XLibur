@@ -34,11 +34,11 @@ internal static class DynamicArray
     private static readonly int[] SortOrderParams = Enumerable.Range(1, 127).Select(static i => 2 * i).ToArray();
 
     /// <summary>
-    /// How long a match mode 3 pattern may run on one element. It comes from the workbook, so it
-    /// is bounded. A timeout is wall-clock time, so it is long enough that a thread paused mid-match
-    /// does not reach it (#817).
+    /// How long one match mode 3 lookup may run over the whole lookup array. The pattern comes from
+    /// the workbook, so it is bounded. A timeout is wall-clock time, so it is long enough that a
+    /// thread paused mid-match does not reach it (#817).
     /// </summary>
-    private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(1);
+    internal static TimeSpan RegexBudget { get; set; } = TimeSpan.FromSeconds(1);
 
     public static void Register(FunctionRegistry ce)
     {
@@ -982,7 +982,7 @@ internal static class DynamicArray
     /// XLOOKUP/XMATCH match mode 3: the first element, in search order, whose text the regular
     /// expression <paramref name="pattern"/> matches anywhere, case sensitive. A number is read as its
     /// text, a blank as the empty text, and an error element is skipped. An invalid pattern, or one
-    /// that runs past <see cref="RegexTimeout"/>, is <c>#VALUE!</c>, as Excel answers when PCRE2 gives
+    /// that runs past <see cref="RegexBudget"/>, is <c>#VALUE!</c>, as Excel answers when PCRE2 gives
     /// up on a catastrophic pattern. .NET reads the PCRE2 syntax Excel uses, except for constructs
     /// such as POSIX classes and possessive quantifiers (#1321).
     /// </summary>
@@ -990,7 +990,7 @@ internal static class DynamicArray
     {
         try
         {
-            var regex = new Regex(pattern, RegexOptions.CultureInvariant, RegexTimeout);
+            var regex = new Regex(pattern, RegexOptions.CultureInvariant, RegexBudget);
             foreach (var i in SearchOrder(length, searchMode))
             {
                 if (Element(array, vertical, i).ToText(ctx.Culture).TryPickT0(out var text, out _) && regex.IsMatch(text))
