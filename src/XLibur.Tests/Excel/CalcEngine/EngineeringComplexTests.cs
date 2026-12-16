@@ -14,6 +14,7 @@ public class EngineeringComplexTests
     [Test]
     [Arguments("COMPLEX(3, 4)", "3+4i")]
     [Arguments("COMPLEX(3, 4, \"j\")", "3+4j")]
+    [Arguments("COMPLEX(3, 4, \"\")", "3+4i")] // Excel writes i for an empty suffix.
     [Arguments("COMPLEX(0, 1)", "i")] // A unit coefficient is written bare.
     [Arguments("COMPLEX(1, 0)", "1")] // No imaginary part at all.
     [Arguments("COMPLEX(0, 0)", "0")]
@@ -28,7 +29,6 @@ public class EngineeringComplexTests
     [Test]
     [Arguments("COMPLEX(3, 4, \"k\")")] // Only i and j name the imaginary unit.
     [Arguments("COMPLEX(3, 4, \"I\")")] // The suffix is case sensitive.
-    [Arguments("COMPLEX(3, 4, \"\")")]
     public async Task Complex_UnknownSuffixReturnsIncompatibleValue(string formula)
     {
         await Assert.That(XLWorkbook.EvaluateExpr(formula)).IsEqualTo(XLError.IncompatibleValue);

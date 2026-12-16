@@ -105,7 +105,7 @@ internal readonly struct ScalarValue
             XLDataType.Text => cellValue.GetText(),
             XLDataType.Error => cellValue.GetError(),
             XLDataType.DateTime => dateSystem.FromModelSerial(cellValue.GetUnifiedNumber()),
-            XLDataType.TimeSpan => cellValue.GetTimeSpan().ToSerialDateTime(),
+            XLDataType.TimeSpan => cellValue.GetUnifiedNumber(),
             _ => throw new InvalidOperationException()
         };
     }
