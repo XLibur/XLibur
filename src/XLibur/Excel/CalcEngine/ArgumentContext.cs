@@ -171,6 +171,7 @@ internal static class ArgumentContexts
         ["NETWORKDAYS"] = "IIIIIA",
         ["NETWORKDAYS.INTL"] = "IIIIIIIA",
         ["NPV"] = "IIIA",
+        ["OFFSET"] = "IR",
         ["OR"] = "IA",
         ["PEARSON"] = "AA",
         ["PERCENTILE"] = "IAII",
@@ -279,6 +280,7 @@ internal static class ArgumentContexts
         ["IFNA"] = CallResult.Operand,
         ["INDEX"] = CallResult.Reference,
         ["INDIRECT"] = CallResult.Reference,
+        ["OFFSET"] = CallResult.Reference,
         ["ROW"] = CallResult.Operand,
     };
 

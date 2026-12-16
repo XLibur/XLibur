@@ -27,7 +27,7 @@ namespace XLibur.Report.Functions;
 /// </para>
 /// <para>
 /// Evaluation happens with no grid: at the time a template expression runs there is no cell to be
-/// relative to. Functions that need one (<c>ROW</c>, <c>OFFSET</c>, <c>INDIRECT</c> and the like)
+/// relative to. Functions that need one (<c>ROW</c>, <c>COLUMN</c>, <c>INDIRECT</c> and the like)
 /// report that they were called outside a worksheet rather than returning something misleading.
 /// Cell references belong in real Excel formulas, which generation expands and Excel evaluates.
 /// </para>

@@ -97,10 +97,11 @@ Results are **typed**. `{{ SUM(…) }}` over decimals lands in a number cell tha
 and total, not text that looks like a number.
 
 :::caution Functions that need a grid
-`OFFSET`, `INDIRECT`, `ROW`, `COLUMN` and the other context-dependent functions are registered
+`INDIRECT`, `ROW`, `COLUMN` and the other context-dependent functions are registered
 like the rest, but a template expression is evaluated before there is a cell to be relative to.
 Calling one reports that it was used outside a worksheet rather than returning something
-misleading.
+misleading. `OFFSET` needs a reference, which a template expression cannot give it, so it is
+`#VALUE!`, as in Excel.
 
 Write a real Excel formula for those and let Excel evaluate it.
 :::
