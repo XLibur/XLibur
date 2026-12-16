@@ -618,6 +618,19 @@ DROP	lookup	B1=1;B2=2;B3=3;C1=10;C2=20;C3=30	=DROP(B1:C3,,{1;2})	10	number	issue
 DROP	lookup	B1=1;B2=2;B3=3;C1=10;C2=20;C3=30	{=DROP(B1:C3,{1;2},1)}	20	number	issue 1292: lifted over a reference in an array formula
 DROP	lookup	B1=1;B2=2;B3=3;C1=10;C2=20;C3=30	=DROP(B1:C3,{1;2},1)	#VALUE!	error	issue 1292: a legacy formula intersects the reference of each element
 TAKE	lookup	B1=1;B2=2;B3=3;C1=10;C2=20;C3=30	=TAKE(B1:C3,{1;-1},{-1;1})	10	number	issue 1292: lifted over rows and columns in a legacy formula
+OPERATOR	math	A1=1;B1=1.0000000000000016	=A1-B1	0	number	issue 1303: 7 steps of a double apart, set to 0
+OPERATOR	math	A1=1;B1=1.0000000000000018	=A1-B1	-1.7763568394002505E-15	number	issue 1303: 8 steps apart, keeps the residue
+OPERATOR	math	A1=9.5;B1=9.500000000000014	=A1-B1	-1.4210854715202004E-14	number	issue 1303: 8 steps apart, keeps the residue
+OPERATOR	math	A1=4503599627370496;B1=4503599627370503	=A1-B1	0	number	issue 1303: 7 steps apart, set to 0
+OPERATOR	math	A1=4503599627370496;B1=4503599627370504	=A1-B1	-8	number	issue 1303: 8 steps apart, keeps the residue
+OPERATOR	math	A1=2;B1=1.9999999999999982	=A1-B1	0	number	issue 1303: the step is that of the left operand, 2
+OPERATOR	math	A1=2;B1=1.9999999999999982	=B1-A1	-1.7763568394002505E-15	number	issue 1303: the step is that of the left operand, below 2
+OPERATOR	math	A1=2;B1=1.9999999999999964	=A1-B1	3.552713678800501E-15	number	issue 1303: 8 steps of the left operand 2 apart
+OPERATOR	math	A1=1;B1=-1.0000000000000018	=A1+B1	-1.7763568394002505E-15	number	issue 1303: + follows the same rule
+OPERATOR	math	A1=1;B1=-1.0000000000000016	=A1+B1	0	number	issue 1303: + follows the same rule
+OPERATOR	math	A1=1;B1=1.0000000000000002	=(A1-B1)	-2.220446049250313E-16	number	issue 1303: parentheses at the root keep the residue
+OPERATOR	math	A1=1;B1=1.0000000000000002	=(A1)-(B1)	0	number	issue 1303: parentheses around the operands do not
+OPERATOR	math	A1=1;B1=1.0000000000000002	=IF(TRUE,A1-B1)	-2.220446049250313E-16	number	issue 1303: a function at the root keeps the residue
 IFS	logical		=IFS(TRUE,)&"x"	0x	text	issue 1319: IFS passes a missing value on as 0
 IFS	logical		=ISNUMBER(IFS(TRUE,))	TRUE	bool	issue 1319: IFS passes a missing value on as 0
 IFS	logical		{=IFS(TRUE,)&"x"}	0x	text	issue 1319: IFS passes a missing value on as 0

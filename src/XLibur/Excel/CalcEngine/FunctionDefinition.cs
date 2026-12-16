@@ -58,7 +58,7 @@ internal sealed class FunctionDefinition
 
     public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args)
     {
-        args = PassMissing(args);
+        args = PassMissing(TakeMissingElements(args));
         RejectRanges(args);
         if (CalcContext.UseImplicitIntersection)
             IntersectArguments(ctx, args);
@@ -99,6 +99,25 @@ internal sealed class FunctionDefinition
 
     private Span<AnyValue> PassMissing(Span<AnyValue> args)
         => _missingArguments is null ? args : _missingArguments.Pass(args);
+
+    /// <summary>
+    /// The arguments, with each array given for one value replaced by a missing value when its first
+    /// element is missing, because that element is the value the function reads: Excel gives
+    /// <c>#N/A</c> for <c>EDATE(MAP(1,LAMBDA(x,IF(TRUE,,1))),1)</c> (#1295).
+    /// </summary>
+    private Span<AnyValue> TakeMissingElements(Span<AnyValue> args)
+    {
+        if (_missingArguments is null)
+            return args;
+
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (IsParameterSingleValue(i) && args[i].TryPickArray(out var array) && array![0, 0].IsMissing)
+                args[i] = AnyValue.Missing;
+        }
+
+        return args;
+    }
 
     /// <summary>
     /// The result of the function, in which only a function with
@@ -220,7 +239,7 @@ internal sealed class FunctionDefinition
                 itemArgs[i] = arg;
         }
 
-        return _function(ctx, itemArgs);
+        return _function(ctx, PassMissing(itemArgs));
     }
 
     private ScalarValue EvaluateSingleElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column)
