@@ -21,6 +21,7 @@ internal readonly struct AnyValue
     private const int ArrayValue = 5;
     private const int ReferenceValue = 6;
     private const int LambdaValue = 7;
+    private const int MissingValue = 8;
 
     private readonly byte _index;
     private readonly bool _logical;
@@ -49,9 +50,20 @@ internal readonly struct AnyValue
     }
 
     /// <summary>
-    /// A value of a blank cell or missing argument. Conversion methods mostly treat blank like 0 or an empty string.
+    /// A value of a blank cell. Conversion methods mostly treat blank like 0 or an empty string.
     /// </summary>
     public static readonly AnyValue Blank = new(BlankValue, false, 0, default, null);
+
+    /// <summary>
+    /// The value of an argument written empty, as the first one of <c>IF(TRUE,,1)</c>, or of a
+    /// <c>LAMBDA</c> parameter the call left out. It is blank to everything that reads a value: an
+    /// operator, a cell, an element of an array and most functions. Excel keeps it apart from a blank
+    /// value only while it is passed on as it is, by <c>LET</c>, a <c>LAMBDA</c>, parentheses, unary
+    /// plus and a function with <see cref="FunctionFlags.ReturnsMissing"/>, so that
+    /// <c>EDATE(IF(TRUE,,1),1)</c> is <c>#N/A</c> as <c>EDATE(,1)</c> is, and <c>ISOMITTED</c> is TRUE
+    /// for it (#1246).
+    /// </summary>
+    public static readonly AnyValue Missing = new(MissingValue, false, 0, default, null);
 
     public static AnyValue From(bool logical) => new(LogicalValue, logical, 0, default, null);
 
@@ -107,7 +119,9 @@ internal readonly struct AnyValue
 
     public static implicit operator AnyValue(Reference reference) => From(reference);
 
-    public bool IsBlank => _index == BlankValue;
+    public bool IsBlank => _index is BlankValue or MissingValue;
+
+    public bool IsMissing => _index == MissingValue;
 
     public bool IsLogical => _index == LogicalValue;
 
@@ -132,7 +146,7 @@ internal readonly struct AnyValue
     {
         scalar = _index switch
         {
-            BlankValue => ScalarValue.Blank,
+            BlankValue or MissingValue => ScalarValue.Blank,
             LogicalValue => _logical,
             NumberValue => _number,
             TextValue => RefAsText,
@@ -150,7 +164,7 @@ internal readonly struct AnyValue
         // A function value read as a value is #VALUE!, so everything that reduces an argument or an
         // operand to a scalar reads that, as Excel does: SUM(LAMBDA(x,x)) and LAMBDA(x,x)&"a" are both
         // #VALUE!.
-        return _index <= ErrorValue || _index == LambdaValue;
+        return _index <= ErrorValue || _index is LambdaValue or MissingValue;
     }
 
     public bool TryPickLambda([NotNullWhen(true)] out LambdaFunction? lambda)
@@ -415,7 +429,7 @@ internal readonly struct AnyValue
     {
         return _index switch
         {
-            BlankValue => transformBlank(),
+            BlankValue or MissingValue => transformBlank(),
             LogicalValue => transformLogical(_logical),
             NumberValue => transformNumber(_number),
             TextValue => transformText(RefAsText),
@@ -802,7 +816,7 @@ internal readonly struct AnyValue
     ///     <item>Logical is always greater than any text (thus transitively greater than any number)</item>
     ///     <item>Text is always greater than any number, even if empty string</item>
     ///     <item>Logical are compared by value</item>
-    ///     <item>Numbers are compared by value</item>
+    ///     <item>Numbers are compared rounded to 15 significant digits (see <see cref="NumberComparison"/>)</item>
     ///     <item>Text is compared by through case insensitive comparison for workbook culture.</item>
     ///     <item>
     ///         If any argument is error, return error (general rule for all operators).
@@ -837,7 +851,7 @@ internal readonly struct AnyValue
             (leftNumber, _) => right.Match<OneOf<int, XLError>, double>(leftNumber,
                 leftNumber => leftNumber.CompareTo(0.0),
                 (rightLogical, _) => -1,
-                (rightNumber, leftNumber) => leftNumber.CompareTo(rightNumber),
+                (rightNumber, leftNumber) => NumberComparison.Compare(leftNumber, rightNumber),
                 (rightText, _) => -1,
                 (rightError, _) => rightError),
             (leftText, culture) => right.Match<OneOf<int, XLError>, string, CultureInfo>(leftText, culture,
@@ -855,6 +869,7 @@ internal readonly struct AnyValue
         return _index switch
         {
             BlankValue => "Blank",
+            MissingValue => "Missing",
             LogicalValue => $"Logical: {_logical.ToString().ToUpper()}",
             NumberValue => $"Number: {_number}",
             TextValue => $"Text: {RefAsText}",

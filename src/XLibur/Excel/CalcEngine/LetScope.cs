@@ -29,18 +29,15 @@ internal sealed class LetScope<TValue>
     private readonly string _name;
     private readonly TValue _value;
     private readonly LetScope<TValue>? _outer;
-    private readonly bool _isOmitted;
 
     /// <param name="name">The name, as the formula writes it.</param>
     /// <param name="value">What the name stands for.</param>
     /// <param name="outer">The names bound before it.</param>
-    /// <param name="isOmitted">Whether the name is a parameter whose argument the call left out.</param>
-    internal LetScope(string name, TValue value, LetScope<TValue>? outer, bool isOmitted = false)
+    internal LetScope(string name, TValue value, LetScope<TValue>? outer)
     {
         _name = BareName(name);
         _value = value;
         _outer = outer;
-        _isOmitted = isOmitted;
     }
 
     /// <summary>Finds the value the innermost binding of <paramref name="name"/> gives it.</summary>
@@ -57,22 +54,6 @@ internal sealed class LetScope<TValue>
         }
 
         value = default!;
-        return false;
-    }
-
-    /// <summary>
-    /// Whether the innermost binding of <paramref name="name"/> is of a parameter whose argument the
-    /// call left out, as <c>ISOMITTED</c> asks. <c>false</c> for a name the scope does not bind.
-    /// </summary>
-    internal bool IsOmitted(string name)
-    {
-        var bare = BareName(name);
-        for (var scope = this; scope is not null; scope = scope._outer)
-        {
-            if (string.Equals(scope._name, bare, StringComparison.OrdinalIgnoreCase))
-                return scope._isOmitted;
-        }
-
         return false;
     }
 

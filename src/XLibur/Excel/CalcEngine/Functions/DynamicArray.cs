@@ -807,7 +807,7 @@ internal static class DynamicArray
 
         var index = FindMatch(lookupArray, vertical, lookupValue, matchMode, searchMode);
         if (index < 0)
-            return args.Length > 3 ? args[3] : XLError.NoValueAvailable;
+            return args.Length > 3 && !args[3].IsMissing ? args[3] : XLError.NoValueAvailable;
 
         return ReturnLine(returnArray, vertical, length, index);
     }
