@@ -128,10 +128,7 @@ internal sealed class FunctionRegistry
     public void RegisterFunction(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
         FunctionFlags flags, AllowRange allowRanges = AllowRange.None, params int[] markedParams)
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams)
-        {
-            ParameterContexts = ArgumentContexts.Of(functionName),
-        });
+        Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, allowRanges, markedParams));
     }
 
     /// <summary>
@@ -153,7 +150,7 @@ internal sealed class FunctionRegistry
         ArgumentRead[] reads, FunctionFlags flags, AllowRange allowRanges = AllowRange.None, params int[] markedParams)
 #pragma warning restore S107
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, reads), flags,
+        Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, reads), flags,
             allowRanges, markedParams, IndexesOf(reads), new MissingArguments(minParams)));
     }
 
@@ -166,7 +163,7 @@ internal sealed class FunctionRegistry
     public void RegisterStrictNumeric(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
         ArgumentRead[] reads, FunctionFlags flags, MissingArguments missing)
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, reads), flags,
+        Add(functionName, new FunctionDefinition(minParams, maxParams, ReadInOrder(fn, reads), flags,
             AllowRange.None, [], IndexesOf(reads), missing));
     }
 
@@ -177,7 +174,7 @@ internal sealed class FunctionRegistry
     /// </summary>
     public void RegisterAddIn(string functionName, int minParams, int maxParams, CalcEngineFunction fn, FunctionFlags flags)
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [],
+        Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [],
             missingArguments: new MissingArguments(minParams)));
     }
 
@@ -191,7 +188,14 @@ internal sealed class FunctionRegistry
     public void RegisterRejectingRanges(string functionName, int minParams, int maxParams, CalcEngineFunction fn,
         int[] scalarParams, FunctionFlags flags)
     {
-        _func.Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [], scalarParams));
+        Add(functionName, new FunctionDefinition(minParams, maxParams, fn, flags, AllowRange.None, [], scalarParams));
+    }
+
+    private void Add(string functionName, FunctionDefinition definition)
+    {
+        definition.ParameterContexts = ArgumentContexts.Of(functionName);
+        definition.Result = ArgumentContexts.ResultOf(functionName);
+        _func.Add(functionName, definition);
     }
 
     private static int[] IndexesOf(ArgumentRead[] reads) => System.Array.ConvertAll(reads, static read => read.Index);

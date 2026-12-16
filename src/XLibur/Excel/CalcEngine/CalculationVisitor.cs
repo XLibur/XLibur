@@ -48,12 +48,12 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     public AnyValue Visit(CalcContext context, ArrayNode node)
     {
-        return node.Value;
+        return context.IntersectConstants ? node.Value[0, 0].ToAnyValue() : node.Value;
     }
 
     public AnyValue Visit(CalcContext context, UnaryNode node)
     {
-        var arg = node.Expression.Accept(context, this);
+        var arg = Operand(context, node.Expression);
 
         return node.Operation switch
         {
@@ -68,8 +68,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     public AnyValue Visit(CalcContext context, BinaryNode node)
     {
-        var leftArg = node.LeftExpression.Accept(context, this);
-        var rightArg = node.RightExpression.Accept(context, this);
+        var leftArg = Operand(context, node.LeftExpression);
+        var rightArg = Operand(context, node.RightExpression);
 
         return node.Operation switch
         {
@@ -115,36 +115,80 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var args = new Span<AnyValue>(pool, 0, parameters.Count);
 
         // D38. An argument is evaluated in the context its parameter supplies
-        // (FunctionDefinition.ArgumentContextOf), so the flag is set for each argument. It must be
-        // restored afterwards rather than assumed false: a function call can appear inside an
+        // (FunctionDefinition.ArgumentContextOf), so the flags are set for each argument. They must
+        // be restored afterwards rather than assumed false: a function call can appear inside an
         // operand of a top-level operator (`=A1+SUM(B1:B3)*C1:C3`), and the operator after the
         // call still has to intersect.
-        var outerIntersectOperands = context.IntersectOperands;
-
-        // Inside an argument that takes an array, a normal formula lifts a call over its arrays as
-        // an array formula does: `=SUMPRODUCT(ABS(A1:A3-2))` adds three values.
-        var liftsOverArrays = context.IsArrayCalculation || (context.IntersectsAtRoot && !outerIntersectOperands);
+        var outerRanges = context.IntersectOperands;
+        var outerConstants = context.IntersectConstants;
         try
         {
-            if (EvaluateArguments(context, fn!, parameters, args, outerIntersectOperands) is { } pickedFunction)
+            if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants) is { } pickedFunction)
                 return pickedFunction;
 
-            // The flag is off for the call itself. A few functions apply an operator to their own
+            // A normal formula lifts a call over its arrays and ranges, as an array formula does,
+            // inside an argument that takes an array: `=SUMPRODUCT(ABS(A1:A3-2))` adds three
+            // values. Where only a constant keeps its array it lifts over that: `=SUM(ABS({1,-2}))`
+            // is 3. A call with nothing to lift over is called as on its own.
+            var liftsOverArrays = context.IsArrayCalculation ||
+                                  (context.IntersectsAtRoot && !(outerRanges && outerConstants) &&
+                                   fn!.HasManyForSingleValue(args, rangesToo: !outerRanges));
+            if (liftsOverArrays && context.IntersectsAtRoot)
+                IntersectRanges(context, fn!, args, outerRanges);
+
+            // The flags are off for the call itself. A few functions apply an operator to their own
             // arguments from inside the body — SWITCH compares with AnyValue.IsEqual — and an
             // operator reached that way is not a top-level operator of the formula, whatever the
-            // enclosing context was. The finally restores it.
+            // enclosing context was. The finally restores them.
             context.IntersectOperands = false;
+            context.IntersectConstants = false;
             var writtenEmpty = WrittenEmpty(parameters);
-            return liftsOverArrays
+            var result = liftsOverArrays
                 ? fn!.CallAsArray(context, args, writtenEmpty)
                 : fn!.CallFunction(context, args, writtenEmpty);
+
+            var intersectsResult = fn!.Result == CallResult.Operand ? outerRanges : outerConstants;
+            return intersectsResult ? TopLeft(result) : result;
         }
         finally
         {
-            context.IntersectOperands = outerIntersectOperands;
+            context.IntersectOperands = outerRanges;
+            context.IntersectConstants = outerConstants;
             _argsPool.Return(pool);
         }
     }
+
+    /// <summary>
+    /// The operand of an operator. Where the operator intersects a range, Excel writes an
+    /// <c>@</c> before a name or a call that can return a reference: <c>=SUM(CHOOSE({1,2},5,7)+0)</c>
+    /// is <c>=SUM(@CHOOSE({1,2},5,7)+0)</c>.
+    /// </summary>
+    private AnyValue Operand(CalcContext context, ValueNode node)
+    {
+        var value = node.Accept(context, this);
+        return context.IntersectOperands ? IntersectAsReference(node, value) : value;
+    }
+
+    /// <summary>
+    /// The top-left element of an array that a name or a call that can return a reference gave,
+    /// which Excel intersects as it does a range. Any other value is itself.
+    /// </summary>
+    private AnyValue IntersectAsReference(ValueNode node, AnyValue value)
+    {
+        if (!value.IsArray)
+            return value;
+
+        var isWrittenAsReference = node switch
+        {
+            NameNode => true,
+            FunctionNode call => _functions.TryGetFunc(call.Name, out var function) && function!.Result == CallResult.Reference,
+            _ => false,
+        };
+        return isWrittenAsReference ? TopLeft(value) : value;
+    }
+
+    private static AnyValue TopLeft(AnyValue value)
+        => value.TryPickArray(out var array) ? array![0, 0].ToAnyValue() : value;
 
     public AnyValue Visit(CalcContext context, ReferenceNode node)
     {
@@ -202,8 +246,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         if (root is not BinaryNode { Operation: BinaryOp.Add or BinaryOp.Sub } node)
             return root.Accept(context, this);
 
-        var leftArg = node.LeftExpression.Accept(context, this);
-        var rightArg = node.RightExpression.Accept(context, this);
+        var leftArg = Operand(context, node.LeftExpression);
+        var rightArg = Operand(context, node.RightExpression);
         return node.Operation == BinaryOp.Add
             ? AnyValue.RootBinaryPlus(leftArg, rightArg, context)
             : AnyValue.RootBinaryMinus(leftArg, rightArg, context);
@@ -237,7 +281,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 return XLError.IncompatibleValue;
         }
 
+        // Excel writes no @ before an array constant in a LET, and writes one before the LET where
+        // it would before the constant: =SUMPRODUCT(INDEX(A1:B3,LET(x,{2,3},x),1)) has @LET(. An
+        // operator in a LET always intersects: =SUMPRODUCT(LET(x,{1,2,3},x*2)) has @x*2, and is 2.
         var outer = context.LetScope;
+        var outerRanges = context.IntersectOperands;
+        var outerConstants = context.IntersectConstants;
+        context.IntersectOperands = context.IntersectsAtRoot;
+        context.IntersectConstants = false;
         try
         {
             for (var i = 0; i < parameters.Count - 1; i += 2)
@@ -251,11 +302,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 context.LetScope = new LetScope<AnyValue>(((NameNode)parameters[i]).Name, value, context.LetScope);
             }
 
-            return parameters[^1].Accept(context, this);
+            var result = parameters[^1].Accept(context, this);
+            return outerConstants ? TopLeft(result) : result;
         }
         finally
         {
             context.LetScope = outer;
+            context.IntersectOperands = outerRanges;
+            context.IntersectConstants = outerConstants;
         }
     }
 
@@ -312,7 +366,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// path, reading each argument as values, would make it <c>#VALUE!</c>; otherwise null.
     /// </returns>
     private AnyValue? EvaluateArguments(CalcContext context, FunctionDefinition function,
-        IReadOnlyList<ValueNode> parameters, Span<AnyValue> args, bool outerIntersectOperands)
+        IReadOnlyList<ValueNode> parameters, Span<AnyValue> args, bool outerRanges, bool outerConstants)
     {
         var isIf = ReferenceEquals(function, If);
         var unused = 0;
@@ -324,19 +378,16 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 continue;
             }
 
-            var intersects = function.ArgumentContextOf(i) switch
-            {
-                ArgumentContext.Array => false,
-                ArgumentContext.Value => context.IntersectsAtRoot,
-                _ => outerIntersectOperands,
-            };
-            context.IntersectOperands = intersects;
+            var parameter = function.ArgumentContextOf(i);
+            var intersectsRanges = Intersects(context, parameter.Ranges, outerRanges);
+            context.IntersectOperands = intersectsRanges;
+            context.IntersectConstants = parameter.Constants == ArgumentContext.AsRange
+                ? outerRanges
+                : Intersects(context, parameter.Constants, outerConstants);
             args[i] = parameters[i].Accept(context, this);
 
-            // The call is lifted over its arrays, and this argument is not one: Excel stores
-            // `=SUMPRODUCT(VLOOKUP(A1:A3,B1:C3,2))` with `@A1:A3`.
-            if (intersects && !outerIntersectOperands && function.IsParameterSingleValue(i))
-                args[i] = args[i].ImplicitIntersection(context);
+            if (intersectsRanges && function.IsParameterSingleValue(i))
+                args[i] = IntersectAsReference(parameters[i], args[i]);
 
             if (!isIf)
                 continue;
@@ -349,6 +400,27 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
         return null;
     }
+
+    /// <summary>
+    /// A call that is lifted over its arrays is not lifted over a range where Excel intersects it:
+    /// it stores <c>=SUMPRODUCT(VLOOKUP(A1:A3,B1:C3,2))</c> with <c>@A1:A3</c>.
+    /// </summary>
+    private static void IntersectRanges(CalcContext context, FunctionDefinition function, Span<AnyValue> args, bool outerRanges)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (function.IsParameterSingleValue(i) && !function.RejectsRange(i) &&
+                Intersects(context, function.ArgumentContextOf(i).Ranges, outerRanges))
+                args[i] = args[i].ImplicitIntersection(context);
+        }
+    }
+
+    private static bool Intersects(CalcContext context, ArgumentContext parameter, bool outer) => parameter switch
+    {
+        ArgumentContext.Array => false,
+        ArgumentContext.Value => context.IntersectsAtRoot,
+        _ => outer,
+    };
 
     /// <summary>
     /// The arguments written empty, as in <c>EDATE(,1)</c>, a bit by index. The parser makes each a
@@ -493,15 +565,27 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         if (!target.TryPickLambda(out var lambda))
             return target.TryPickError(out var error) ? error : XLError.IncompatibleValue;
 
-        var values = new AnyValue?[arguments.Count];
-        for (var i = 0; i < values.Length; ++i)
+        // As in a LET, Excel writes the @ before the call and not before a constant in it:
+        // =LAMBDA(x,SUM(x))({1,2}) is 3.
+        var outerConstants = context.IntersectConstants;
+        context.IntersectConstants = false;
+        try
         {
-            values[i] = arguments[i] is ScalarNode { Value.IsBlank: true }
-                ? (AnyValue?)null
-                : arguments[i].Accept(context, this);
-        }
+            var values = new AnyValue?[arguments.Count];
+            for (var i = 0; i < values.Length; ++i)
+            {
+                values[i] = arguments[i] is ScalarNode { Value.IsBlank: true }
+                    ? (AnyValue?)null
+                    : arguments[i].Accept(context, this);
+            }
 
-        return Invoke(context, lambda, values);
+            var result = Invoke(context, lambda, values);
+            return outerConstants ? TopLeft(result) : result;
+        }
+        finally
+        {
+            context.IntersectConstants = outerConstants;
+        }
     }
 
     /// <summary>

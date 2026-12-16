@@ -60,13 +60,19 @@ internal sealed class FunctionDefinition
     /// The context of each parameter, the last one standing for every later parameter. Empty when
     /// they all inherit. See <see cref="ArgumentContexts"/>.
     /// </summary>
-    internal ArgumentContext[] ParameterContexts { get; init; } = [];
+    internal ParameterContext[] ParameterContexts { get; set; } = [];
 
-    internal ArgumentContext ArgumentContextOf(int paramIndex)
+    /// <summary>
+    /// Which context decides whether the array a call returns is reduced to its top-left element.
+    /// See <see cref="ArgumentContexts"/>.
+    /// </summary>
+    internal CallResult Result { get; set; }
+
+    internal ParameterContext ArgumentContextOf(int paramIndex)
     {
         var contexts = ParameterContexts;
         return contexts.Length == 0
-            ? ArgumentContext.Inherit
+            ? default
             : contexts[Math.Min(paramIndex, contexts.Length - 1)];
     }
 
@@ -100,7 +106,7 @@ internal sealed class FunctionDefinition
             return CallFunction(ctx, args);
 
         var (totalRows, totalColumns) = GetScalarArgsMaxSize(args);
-        var liftsOverArrayOfOne = ctx.IsDynamicArrayCalculation && HasArrayForSingleValue(args);
+        var liftsOverArrayOfOne = ctx.IsDynamicArrayCalculation && HasManyForSingleValue(args, rangesToo: false);
         NormalizeArguments(ctx, args, totalRows, totalColumns);
 
         // With nothing to lift the function is called once, and Excel keeps its whole result:
@@ -265,11 +271,28 @@ internal sealed class FunctionDefinition
         return (maxRows, maxColumns);
     }
 
-    private bool HasArrayForSingleValue(Span<AnyValue> args)
+    /// <summary>
+    /// Whether a reference of more than one cell for the parameter is <c>#VALUE!</c>, which no
+    /// implicit intersection may come before.
+    /// </summary>
+    internal bool RejectsRange(int paramIndex) => _rejectRangeParams.Contains(paramIndex);
+
+    /// <summary>
+    /// Whether an argument for one value has many, which a call can be lifted over: an array, or
+    /// with <paramref name="rangesToo"/> a reference of more than one cell.
+    /// </summary>
+    internal bool HasManyForSingleValue(Span<AnyValue> args, bool rangesToo)
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            if (args[i].IsArray && IsParameterSingleValue(i))
+            if (!IsParameterSingleValue(i))
+                continue;
+
+            if (args[i].IsArray)
+                return true;
+
+            if (rangesToo && args[i].TryPickReference(out var reference, out _)
+                          && (reference!.AreaCount > 1 || reference[0].NumberOfCells > 1))
                 return true;
         }
 

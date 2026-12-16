@@ -250,6 +250,27 @@ Also verified against Excel, all at `C3` with `A1=42`, `B1=100`, `B2=7`, `B3=5`:
 takes an array (`SUMPRODUCT`), or always intersects (`IF`, `CHOOSE`, the index of `INDEX`). A call inside
 an argument that takes an array is lifted over its arrays, so `=SUMPRODUCT(ABS(A1:A3-2))` adds three
 values. `TTest_MatchesTheTDistributionOfEachTestStatistic` now enters its statistic as an array formula.
+
+A parameter has a second context, for an array constant, which Excel decides apart from the first:
+
+| Formula as entered | Excel stores | Why |
+| --- | --- | --- |
+| `=SUMPRODUCT(INDEX(A1:B3,{2,3},1))` | `INDEX(A1:B3,@{2,3},1)` | The row of `INDEX` reduces a constant to its top-left element. |
+| `=SUMPRODUCT(CHOOSE({2,1},5,7))` | unchanged | The index of `CHOOSE` intersects a range and keeps a constant. |
+| `=SUM(ABS({1,-2}))` | unchanged | An argument of `SUM` intersects a range and keeps a constant, so the call is lifted over it and the result is 3. |
+| `=SUM(VLOOKUP(2,A1:B3,{1,2},0))` | `VLOOKUP(2,A1:B3,@{1,2},0)` | The column of `VLOOKUP` reduces a constant where the call intersects a range. |
+
+The array a call returns follows one of the two contexts, by its function (`CallResult`):
+
+- Most functions follow the constants: `=SUM(SEQUENCE(3))` is 6, and `INDEX(A1:B3,@SEQUENCE(2),1)`.
+- `ROW`, `COLUMN`, `IFERROR` and `IFNA` follow the ranges: `=SUM(ROW(A1:A2))` is `=SUM(@ROW(A1:A2))`, 1.
+- `CHOOSE`, `IF`, `INDEX` and `INDIRECT` can return a reference. Excel reduces their array where it would
+  intersect a range: `=SUM(CHOOSE({1,2},5,7))` is 12 and `=SUM(@CHOOSE({1,2},5,7)+0)` is 5. A name is
+  the same: `=LET(x,{1,-2},SUM(ABS(@x)))` is 1.
+
+Not closed, see #1301: `IF` with an array for its condition returns one value in a normal formula, and
+the index of `CHOOSE`, the condition of `IF` and the argument of `TRANSPOSE` do not intersect as Excel does.
+
 The rest of this section describes the state before #1232.
 
 1. **Inside a function argument, nothing intersects.** Excel intersects inside SUM, MIN, AVERAGE and

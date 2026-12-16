@@ -92,6 +92,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
         RecalculateSheetId = recalculateSheetId;
         IsArrayCalculation = false;
         IntersectOperands = intersectOperands;
+        IntersectConstants = intersectOperands;
         IntersectsAtRoot = intersectOperands;
         LetScope = null;
         LambdaDepth = 0;
@@ -236,8 +237,17 @@ internal sealed class CalcContext : IStructuredReferenceScope
     internal bool IntersectOperands { get; set; }
 
     /// <summary>
-    /// The value <see cref="IntersectOperands"/> has at the root of the formula: set for the normal
-    /// formula of a cell. An argument with <see cref="ArgumentContext.Value"/> goes back to it.
+    /// Should an array constant be reduced to its top-left element where it is written? Excel does
+    /// this for a legacy formula: <c>=SUMPRODUCT(INDEX(A1:B3,{2,3},1))</c> is stored as
+    /// <c>INDEX(A1:B3,@{2,3},1)</c>. <see cref="CalculationVisitor"/> owns it, as it owns
+    /// <see cref="IntersectOperands"/>, from <see cref="ParameterContext.Constants"/>.
+    /// </summary>
+    internal bool IntersectConstants { get; set; }
+
+    /// <summary>
+    /// The value <see cref="IntersectOperands"/> and <see cref="IntersectConstants"/> have at the
+    /// root of the formula: set for the normal formula of a cell. An argument with
+    /// <see cref="ArgumentContext.Value"/> goes back to it.
     /// </summary>
     internal bool IntersectsAtRoot { get; private set; }
 

@@ -46,11 +46,13 @@ public class ArgumentContextTests
     }
 
     /// <summary>
-    /// <c>argument-contexts.tsv</c> has, for each argument of a function, whether Excel intersects an
-    /// operator over a range there: at the top of a formula, then inside <c>SUMPRODUCT</c>.
+    /// <c>argument-contexts.tsv</c> has, for each argument of a function, whether Excel writes an
+    /// <c>@</c> there, at the top of a formula and then inside <c>SUMPRODUCT</c>: before a range
+    /// under an operator, before an array constant, which it also has inside <c>SUM</c>, and before
+    /// a call that returns an array.
     /// </summary>
     [Test]
-    public async Task EachParameter_HasTheContextExcelRecorded()
+    public async Task EachParameter_HasTheContextsExcelRecorded()
     {
         using var wb = new XLWorkbook();
         var differences = new List<string>();
@@ -58,32 +60,85 @@ public class ArgumentContextTests
         foreach (var line in ReadLines("argument-contexts.tsv").Where(x => x[0] != '#'))
         {
             var f = line.Split('\t');
-            var (name, top, nested) = (f[0], f[3], f[4]);
+            var name = f[0];
             if (!wb.CalcEngine.Functions.TryGetFunc(name, out FunctionDefinition? function))
                 continue;
 
-            for (var i = 0; i < Math.Min(top.Length, nested.Length); ++i)
+            for (var i = 0; i < f[3].Length; ++i)
             {
-                // Any other pair is an argument Excel takes no operator in: it needs a reference.
-                ArgumentContext? recorded = (top[i], nested[i]) switch
-                {
-                    ('@', '-') => ArgumentContext.Inherit,
-                    ('-', '-') => ArgumentContext.Array,
-                    ('@', '@') => ArgumentContext.Value,
-                    _ => null,
-                };
-                if (recorded is null)
-                    continue;
-
-                compared++;
                 var actual = function!.ArgumentContextOf(i);
-                if (actual != recorded)
-                    differences.Add($"{name} argument {i + 1}: Excel {recorded}, XLibur {actual}");
+                Compare("ranges", RecordedContext(i, f[3], f[4]), actual.Ranges);
+                Compare("constants", RecordedContext(i, f[5], f[6], f[7]), actual.Constants);
+                Compare("calls", RecordedContext(i, f[8], f[9]), actual.Ranges);
+
+                void Compare(string kind, ArgumentContext? recorded, ArgumentContext xlibur)
+                {
+                    if (recorded is null)
+                        return;
+
+                    compared++;
+                    if (xlibur != recorded)
+                        differences.Add($"{name} argument {i + 1}, {kind}: Excel {recorded}, XLibur {xlibur}");
+                }
             }
         }
 
         await Assert.That(differences).IsEmpty();
-        await Assert.That(compared).IsGreaterThan(1000);
+        await Assert.That(compared).IsGreaterThan(3000);
+    }
+
+    /// <summary>
+    /// The last column of <c>argument-contexts.tsv</c> has where Excel writes an <c>@</c> before a
+    /// call of the function: as an argument of <c>SUM</c>, as the index of <c>CHOOSE</c> and as the
+    /// row of <c>INDEX</c>, the last two inside <c>SUMPRODUCT</c>.
+    /// </summary>
+    [Test]
+    public async Task EachFunction_HasTheCallResultExcelRecorded()
+    {
+        using var wb = new XLWorkbook();
+        var differences = new List<string>();
+        var compared = 0;
+        foreach (var line in ReadLines("argument-contexts.tsv").Where(x => x[0] != '#'))
+        {
+            var f = line.Split('\t');
+            if (!wb.CalcEngine.Functions.TryGetFunc(f[0], out FunctionDefinition? function))
+                continue;
+
+            // 'R' is a function Excel refuses with a range for each argument.
+            CallResult? recorded = f[12] switch
+            {
+                "@@@" => CallResult.Operand,
+                "-@@" => CallResult.Reference,
+                "--@" or "---" => CallResult.Constant,
+                _ => null,
+            };
+            if (recorded is null)
+                continue;
+
+            compared++;
+            if (function!.Result != recorded)
+                differences.Add($"{f[0]}: Excel {recorded}, XLibur {function.Result}");
+        }
+
+        await Assert.That(differences).IsEmpty();
+        await Assert.That(compared).IsGreaterThan(300);
+    }
+
+    // The patterns of an argument at the top of a formula, for a constant inside SUM, and inside
+    // SUMPRODUCT. Any other is an argument Excel refuses that way: it needs a reference.
+    private static ArgumentContext? RecordedContext(int index, params string[] patterns)
+    {
+        if (patterns.Any(x => index >= x.Length))
+            return null;
+
+        return string.Concat(patterns.Select(x => x[index])) switch
+        {
+            "@-" or "@--" => ArgumentContext.Inherit,
+            "--" or "---" => ArgumentContext.Array,
+            "@@" or "@@@" => ArgumentContext.Value,
+            "@@-" => ArgumentContext.AsRange,
+            _ => null,
+        };
     }
 
     public static IEnumerable<Func<GridRow>> Grid()

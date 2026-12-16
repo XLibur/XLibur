@@ -514,3 +514,15 @@ K1	=SUMPRODUCT(ABS((G1:G2,H1)))	=SUMPRODUCT(ABS((G1:G2,H1)))	#VALUE!	error
 K1	=SUM(ABS({1,-2}),G1:G3)	=SUM(ABS({1,-2}),G1:G3)	9	number
 K1	=SUMPRODUCT(VLOOKUP(G1:G3,G1:H3,2,0))	=SUMPRODUCT(VLOOKUP(@G1:G3,G1:H3,2,0))	10	number
 K1	=SUM(VLOOKUP(G1:G3,G1:H3,{1,2},0))	=SUM(VLOOKUP(@G1:G3,G1:H3,@{1,2},0))	1	number
+K1	=LET(x,SEQUENCE(3),SUM(x*2))	=LET(x,SEQUENCE(3),SUM(@x*2))	2	number
+K1	=LET(x,{1,2,3},SUM(x*2))	=LET(x,{1,2,3},SUM(@x*2))	2	number
+K1	=LET(x,G1:G3,SUM(x*2))	=LET(x,G1:G3,SUM(@x*2))	2	number
+K1	=SUM(LET(x,{1,2,3},x*2))	=SUM(LET(x,{1,2,3},@x*2))	2	number
+K1	=SUMPRODUCT(LET(x,{1,2,3},x*2))	=SUMPRODUCT(LET(x,{1,2,3},@x*2))	2	number
+K1	=LET(x,{1,2,3},SUMPRODUCT(x*2))	=LET(x,{1,2,3},SUMPRODUCT(x*2))	12	number
+K1	=SUM(SMALL(ROW(A1:A3),2))	=SUM(SMALL(@ROW(A1:A3),2))	#NUM!	error
+K1	=SMALL(ROW(A1:A3),2)	=SMALL(@ROW(A1:A3),2)	#NUM!	error
+K1	=VLOOKUP(2,CHOOSE({1,2},H1:H3/10,G1:G3),2,0)	=VLOOKUP(2,CHOOSE({1,2},@H1:H3/10,G1:G3),2,0)	#N/A	error
+K1	=SUM(TEXT({1,2},"0")+0)	=SUM(TEXT({1,2},"0")+0)	3	number
+K1	=SUM(--TEXT(SEQUENCE(2),"0"))	=SUM(--TEXT(SEQUENCE(2),"0"))	3	number
+K1	=TEXT(SEQUENCE(3),"0")	=TEXT(@SEQUENCE(3),"0")	1	text
