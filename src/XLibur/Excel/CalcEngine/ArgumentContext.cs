@@ -139,20 +139,31 @@ internal enum CallResult : byte
 internal static class ArgumentContexts
 {
     /// <summary>
+    /// The contexts of <c>SUMIFS</c> and the like: the range to tally, then a criteria range and its
+    /// criteria, for as many pairs as a call can have.
+    /// </summary>
+    private static readonly string IfsRanges = "IA" + string.Concat(Enumerable.Repeat("IAII", 127));
+
+    /// <summary>
     /// Two letters a parameter, its context of ranges and then of constants: <c>A</c> array,
     /// <c>V</c> value, <c>I</c> inherit, <c>R</c> as a range. The last pair is also every later
-    /// parameter. Excel refuses a constant in a parameter of <c>SUBTOTAL</c> or <c>SUMIF</c> that
-    /// takes only references, so the recording has none there; such a parameter keeps the array a
-    /// call returns, as <c>=SUBTOTAL(9,LET(r,{#N/A},r))</c> is <c>#VALUE!</c> (#1385).
+    /// parameter. Excel refuses a constant in a parameter that takes only references, so the
+    /// recording has none there. Such a parameter of <c>SUBTOTAL</c>, the <c>*IF</c> and <c>*IFS</c>
+    /// functions, <c>RANK</c>, <c>COUNTBLANK</c> and <c>AREAS</c> keeps the array a call returns, as
+    /// <c>=SUBTOTAL(9,LET(r,{#N/A},r))</c> and <c>=COUNTIF(LET(r,{#N/A},r),1)</c> are <c>#VALUE!</c>
+    /// (#1385, #1390).
     /// </summary>
     private static readonly Dictionary<string, string> Recorded = new(StringComparer.OrdinalIgnoreCase)
     {
         ["AGGREGATE"] = "IIIIAAII",
         ["AND"] = "IA",
+        ["AREAS"] = "IA",
         ["ARRAYTOTEXT"] = "AAII",
         ["AVEDEV"] = "IA",
         ["AVERAGE"] = "IA",
         ["AVERAGEA"] = "IA",
+        ["AVERAGEIF"] = "IAIIIA",
+        ["AVERAGEIFS"] = IfsRanges,
         ["BYCOL"] = "AAVV",
         ["BYROW"] = "AAVV",
         ["CELL"] = "VVII",
@@ -166,6 +177,9 @@ internal static class ArgumentContexts
         ["CORREL"] = "AA",
         ["COUNT"] = "IA",
         ["COUNTA"] = "IA",
+        ["COUNTBLANK"] = "IA",
+        ["COUNTIF"] = "IAII",
+        ["COUNTIFS"] = string.Concat(Enumerable.Repeat("IAII", 128)),
         ["COVAR"] = "AA",
         ["COVARIANCE.P"] = "AA",
         ["COVARIANCE.S"] = "AA",
@@ -208,10 +222,12 @@ internal static class ArgumentContexts
         ["MATCH"] = "IIIAII",
         ["MAX"] = "IA",
         ["MAXA"] = "IA",
+        ["MAXIFS"] = IfsRanges,
         ["MDETERM"] = "AA",
         ["MEDIAN"] = "IA",
         ["MIN"] = "IA",
         ["MINA"] = "IA",
+        ["MINIFS"] = IfsRanges,
         ["MINVERSE"] = "AA",
         ["MIRR"] = "AAII",
         ["MMULT"] = "AA",
@@ -236,6 +252,9 @@ internal static class ArgumentContexts
         ["QUARTILE"] = "IAII",
         ["QUARTILE.EXC"] = "IAII",
         ["QUARTILE.INC"] = "IAII",
+        ["RANK"] = "IIIAII",
+        ["RANK.AVG"] = "IIIAII",
+        ["RANK.EQ"] = "IIIAII",
         ["REDUCE"] = "VAAAVV",
         ["ROWS"] = "AA",
         ["RSQ"] = "AA",
@@ -259,6 +278,7 @@ internal static class ArgumentContexts
         ["SUBTOTAL"] = "IIIA",
         ["SUM"] = "IA",
         ["SUMIF"] = "IAIIIA",
+        ["SUMIFS"] = IfsRanges,
         ["SUMPRODUCT"] = "AA",
         ["SUMSQ"] = "IA",
         ["SUMX2MY2"] = "AA",
