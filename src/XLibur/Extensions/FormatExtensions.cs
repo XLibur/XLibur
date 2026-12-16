@@ -30,19 +30,17 @@ internal static class FormatExtensions
     private static bool HasOneSection(string format)
     {
         var quoted = false;
-        for (var i = 0; i < format.Length; i++)
+        var escaped = false;
+        foreach (var c in format)
         {
-            switch (format[i])
-            {
-                case '"':
-                    quoted = !quoted;
-                    break;
-                case '\\' when !quoted:
-                    i++;
-                    break;
-                case ';' when !quoted:
-                    return false;
-            }
+            if (escaped)
+                escaped = false;
+            else if (c == '"')
+                quoted = !quoted;
+            else if (!quoted && c == '\\')
+                escaped = true;
+            else if (!quoted && c == ';')
+                return false;
         }
 
         return true;
