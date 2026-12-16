@@ -227,14 +227,20 @@ internal static class Lookup
         return index;
     }
 
-    /// <summary>MATCH with match type 0: the first element that satisfies the target as a criteria.</summary>
+    /// <summary>
+    /// MATCH with match type 0: the first element that satisfies the target as a criteria, except
+    /// that a number must equal the target in every bit, where a criteria rounds to 15 digits.
+    /// </summary>
     private static int MatchUnsorted(ScalarValue target, Array data, CalcContext ctx)
     {
         var criteria = Criteria.Create(target, ctx);
         for (var i = 0; i < data.Height; ++i)
         {
             var value = data[i, 0];
-            if (target.HaveSameType(value) && criteria.Match(value))
+            if (!target.HaveSameType(value))
+                continue;
+
+            if (target.IsNumber ? value.GetNumber() == target.GetNumber() : criteria.Match(value))
                 return i;
         }
 

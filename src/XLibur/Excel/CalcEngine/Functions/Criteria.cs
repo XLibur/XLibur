@@ -152,7 +152,7 @@ internal sealed class Criteria
             return _comparison == Comparison.NotEqual;
         }
 
-        return Compare(number.CompareTo(actual));
+        return Compare(NumberComparison.Compare(number, actual));
     }
 
     private bool CompareText(ScalarValue value, string actual)
