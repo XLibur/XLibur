@@ -1,6 +1,7 @@
 using System;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using XLibur.Excel.CalcEngine.Functions;
 using XLibur.Extensions;
 using CollectionValue = XLibur.Excel.CalcEngine.OneOf<XLibur.Excel.CalcEngine.Array, XLibur.Excel.CalcEngine.Reference>;
 
@@ -550,7 +551,7 @@ internal readonly struct AnyValue
         => UnaryOperation(this, x => -x, context);
 
     public AnyValue UnaryPercent(CalcContext context)
-        => UnaryOperation(this, x => x / 100.0, context);
+        => UnaryOperation(this, x => XLMath.ZeroIfSubnormal(x / 100.0), context);
 
     private static AnyValue UnaryOperation(in AnyValue value, Func<double, double> operatorFn, CalcContext context)
     {
@@ -599,45 +600,28 @@ internal readonly struct AnyValue
 
     /// <summary>
     /// The <c>+</c> at the root of a cell formula, where a sum at or very near zero is exactly 0
-    /// (see <see cref="SubtractToZero"/>).
+    /// (see <see cref="XLMath.ZeroIfCancelled"/>).
     /// </summary>
     public static AnyValue RootBinaryPlus(in AnyValue left, in AnyValue right, CalcContext context)
     {
         return BinaryOperation(in left, in right,
             static (in leftItem, in rightItem, ctx) =>
             {
-                return BinaryArithmeticOp(in leftItem, in rightItem, static (lhs, rhs) => SubtractToZero(lhs, -rhs), ctx);
+                return BinaryArithmeticOp(in leftItem, in rightItem, static (lhs, rhs) => XLMath.ZeroIfCancelled(lhs, lhs + rhs), ctx);
             }, context);
     }
 
     /// <summary>
     /// The <c>-</c> at the root of a cell formula, where a difference at or very near zero is
-    /// exactly 0 (see <see cref="SubtractToZero"/>).
+    /// exactly 0 (see <see cref="XLMath.ZeroIfCancelled"/>).
     /// </summary>
     public static AnyValue RootBinaryMinus(in AnyValue left, in AnyValue right, CalcContext context)
     {
         return BinaryOperation(in left, in right,
             static (in leftItem, in rightItem, ctx) =>
             {
-                return BinaryArithmeticOp(in leftItem, in rightItem, static (lhs, rhs) => SubtractToZero(lhs, rhs), ctx);
+                return BinaryArithmeticOp(in leftItem, in rightItem, static (lhs, rhs) => XLMath.ZeroIfCancelled(lhs, lhs - rhs), ctx);
             }, context);
-    }
-
-    /// <summary>
-    /// <c>lhs - rhs</c>, or 0 when the binary exponent field of the difference is 50 or more below
-    /// that of <paramref name="lhs"/>. Excel 97 and later set the result of an addition or subtraction
-    /// that is the last operation of a formula to 0 when it is at or very close to zero (KB 78113),
-    /// so <c>=0.1+0.2-0.3</c> is 0 while <c>=1*(0.5-0.4-0.1)</c> keeps its residue. Measured in
-    /// Excel 16 (#1303): within one power of two of the left operand, a residue of 7 steps of a double
-    /// is 0 and one of 8 steps is kept; a subnormal residue has exponent field 0, so it is kept
-    /// up to a left operand of 2^-974 and set to 0 from 2^-973.
-    /// </summary>
-    private static double SubtractToZero(double lhs, double rhs)
-    {
-        var difference = lhs - rhs;
-        return ExponentField(lhs) - ExponentField(difference) >= 50 ? 0 : difference;
-
-        static int ExponentField(double x) => (int)(BitConverter.DoubleToInt64Bits(x) >> 52) & 0x7FF;
     }
 
     public static AnyValue BinaryMult(in AnyValue left, in AnyValue right, CalcContext context)
@@ -645,7 +629,7 @@ internal readonly struct AnyValue
         return BinaryOperation(in left, in right,
             static (in leftItem, in rightItem, ctx) =>
             {
-                return BinaryArithmeticOp(in leftItem, in rightItem, static (lhs, rhs) => lhs * rhs, ctx);
+                return BinaryArithmeticOp(in leftItem, in rightItem, static (lhs, rhs) => XLMath.ZeroIfSubnormal(lhs * rhs), ctx);
             }, context);
     }
 
@@ -654,8 +638,7 @@ internal readonly struct AnyValue
         return BinaryOperation(in left, in right,
             static (in leftItem, in rightItem, ctx) =>
             {
-                return BinaryArithmeticOp(in leftItem, in rightItem,
-                    static (lhs, rhs) => rhs == 0.0 ? XLError.DivisionByZero : lhs / rhs, ctx);
+                return BinaryArithmeticOp(in leftItem, in rightItem, XLMath.Divide, ctx);
             }, context);
     }
 
@@ -664,8 +647,7 @@ internal readonly struct AnyValue
         return BinaryOperation(in left, in right,
             static (in leftItem, in rightItem, ctx) =>
             {
-                return BinaryArithmeticOp(in leftItem, in rightItem,
-                    static (lhs, rhs) => lhs == 0 && rhs == 0 ? XLError.NumberInvalid : Math.Pow(lhs, rhs), ctx);
+                return BinaryArithmeticOp(in leftItem, in rightItem, XLMath.Power, ctx);
             }, context);
     }
 

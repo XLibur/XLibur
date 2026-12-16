@@ -83,9 +83,13 @@ internal static class Lookup
         return array[rowIndex, column].ToAnyValue();
     }
 
+    /// <summary>The friendly name, or else the link. A blank or missing friendly name is 0 (#1340).</summary>
     private static AnyValue Hyperlink(CalcContext ctx, string linkLocation, ScalarValue? friendlyName)
     {
-        return friendlyName?.ToAnyValue() ?? linkLocation;
+        if (friendlyName is not { } name)
+            return linkLocation;
+
+        return name.IsBlank ? 0 : name.ToAnyValue();
     }
 
     public static AnyValue Index(CalcContext ctx, AnyValue value, List<int> p)
@@ -372,10 +376,14 @@ internal static class Lookup
         return RowsOrColumns(value, true);
     }
 
+    /// <summary>
+    /// A single value is itself, except that a blank or missing one is 0, the value a cell would
+    /// show. An element of an array stays blank (#1340).
+    /// </summary>
     private static AnyValue Transpose(CalcContext ctx, AnyValue value)
     {
         if (value.TryPickSingleOrMultiValue(out var single, out var multi, ctx))
-            return single.ToAnyValue();
+            return single.IsBlank ? 0 : single.ToAnyValue();
 
         return new TransposedArray(multi!);
     }

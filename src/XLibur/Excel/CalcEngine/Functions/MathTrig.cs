@@ -919,29 +919,7 @@ internal static class MathTrig
 
     private static ScalarValue Power(CalcContext ctx, double x, double y)
     {
-        // A negative x with a fractional y has no real power, so it is #NUM!, except an odd root:
-        // when y is 1/n for an odd n, the real root is negative, and POWER(-8,1/3) is -1.9999999999999998.
-        var isPowerFraction = y % 1 != 0;
-        if (x < 0 && isPowerFraction)
-            return IsOddRoot(y) ? -Math.Pow(-x, y) : XLError.NumberInvalid;
-
-        if (x == 0 && y == 0)
-            return XLError.NumberInvalid;
-
-        if (x == 0 && y < 0)
-            return XLError.DivisionByZero;
-
-        var power = Math.Pow(x, y);
-        if (double.IsInfinity(power) || double.IsNaN(power))
-            return XLError.NumberInvalid;
-
-        return power;
-    }
-
-    private static bool IsOddRoot(double y)
-    {
-        var n = Math.Round(1 / y);
-        return 1 / n == y && Math.Abs(n % 2) == 1;
+        return XLMath.Power(x, y).Match<ScalarValue>(power => power, error => error);
     }
 
     private static AnyValue Product(CalcContext ctx, Span<AnyValue> args)
@@ -1299,9 +1277,23 @@ internal static class MathTrig
         return Sum(ctx, args, TallyNumbers.Default);
     }
 
+    /// <summary>
+    /// SUM, and SUBTOTAL and AGGREGATE function 9. Measured in Excel 16 (#1323), the numbers are added
+    /// in order, a range row by row, and the last addition is 0 when it cancels, as a <c>+</c> at the
+    /// root of a formula is (see <see cref="XLMath.ZeroIfCancelled"/>). SUMIF and SUMIFS keep the residue.
+    /// </summary>
     private static AnyValue Sum(CalcContext ctx, Span<AnyValue> args, ITally tally)
     {
-        var result = tally.Tally(ctx, args, new SumState(0));
+        var result = tally.Tally(ctx, args, new SumState(0, 0));
+        if (!result.TryPickT0(out var state, out var error))
+            return error;
+
+        return XLMath.ZeroIfCancelled(state.PreviousTotal, state.Total);
+    }
+
+    private static AnyValue SumOfMatches(CalcContext ctx, AnyValue sumRange, ITally tally)
+    {
+        var result = tally.Tally(ctx, [sumRange], new SumState(0, 0));
         if (!result.TryPickT0(out var state, out var error))
             return error;
 
@@ -1317,7 +1309,7 @@ internal static class MathTrig
         if (!TallyCriteria.TryCreateSingle(ctx, range, selectionCriteria, sumRange, null, out var tally, out var error))
             return error;
 
-        return Sum(ctx, new[] { sumRange }, tally);
+        return SumOfMatches(ctx, sumRange, tally);
     }
 
     private static AnyValue SumIfs(CalcContext ctx, AnyValue sumRange, List<(AnyValue Range, ScalarValue Criteria)> criteriaRanges)
@@ -1325,7 +1317,7 @@ internal static class MathTrig
         if (!TallyCriteria.TryCreate(ctx, sumRange, criteriaRanges, null, out var tally, out var error))
             return error;
 
-        return Sum(ctx, new[] { sumRange }, tally);
+        return SumOfMatches(ctx, sumRange, tally);
     }
 
     private static AnyValue SumProduct(CalcContext _, Array[] areas)
@@ -1404,10 +1396,10 @@ internal static class MathTrig
     /// </summary>
     private static bool TryMultiplyCells(Array[] areas, int rowIdx, int colIdx, out double product, out XLError error)
     {
-        product = 1.0;
-        foreach (var area in areas)
+        product = 0;
+        for (var i = 0; i < areas.Length; i++)
         {
-            var scalar = area[rowIdx, colIdx];
+            var scalar = areas[i][rowIdx, colIdx];
 
             if (scalar.TryPickError(out error))
                 return false;
@@ -1415,7 +1407,7 @@ internal static class MathTrig
             if (!scalar.TryPickNumber(out var number))
                 number = 0;
 
-            product *= number;
+            product = i == 0 ? number : XLMath.ZeroIfSubnormal(product * number);
         }
 
         error = default;
@@ -1597,9 +1589,9 @@ internal static class MathTrig
         return allForms;
     }
 
-    private readonly record struct SumState(double Total) : ITallyState<SumState>
+    private readonly record struct SumState(double Total, double PreviousTotal) : ITallyState<SumState>
     {
-        public SumState Tally(double number) => new(Total + number);
+        public SumState Tally(double number) => new(Total + number, Total);
     }
 
     private readonly record struct SumSqState(double Total) : ITallyState<SumSqState>
@@ -1612,6 +1604,6 @@ internal static class MathTrig
 
     private readonly record struct ProductState(double Result, bool HasValues) : ITallyState<ProductState>
     {
-        public ProductState Tally(double number) => new(Result * number, true);
+        public ProductState Tally(double number) => new(HasValues ? XLMath.ZeroIfSubnormal(Result * number) : number, true);
     }
 }

@@ -6213,3 +6213,110 @@ ISOMITTED	information		=ISOMITTED(@LET(a,MAP(1,LAMBDA(x,IF(TRUE,,1))),a))	TRUE	b
 ISOMITTED	information		=ISOMITTED(LET(a,MAP(1,LAMBDA(x,IF(TRUE,,1))),a))	FALSE	bool	issue 1232: LET keeps the array
 ISOMITTED	information		=ISOMITTED(CHOOSE(1,MAP(1,LAMBDA(x,IF(TRUE,,1)))))	FALSE	bool	issue 1232: CHOOSE keeps the array
 MAP	logical		=EDATE(MAP(1,LAMBDA(x,IF(TRUE,,1))),1)	#N/A	error	issue 1232: Excel writes @ before MAP and EDATE gets the missing element
+MAP	statistical		=SUM(1,MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=SUMSQ(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=AVERAGEA(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=MAXA(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=MIN(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=MINA(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=MEDIAN(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=MODE(MAP({1,3},LAMBDA(x,IF(x=1,,x))),3)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=MODE.SNGL(MAP({1,3},LAMBDA(x,IF(x=1,,x))),3)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=STDEV(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=STDEV.S(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=STDEVA(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=STDEV.P(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=STDEVPA(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=VAR(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=VAR.S(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=VARA(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=VAR.P(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=VARPA(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=DEVSQ(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=GEOMEAN(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=HARMEAN(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=AVEDEV(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=SKEW(MAP({1,3},LAMBDA(x,IF(x=1,,x))),4,6)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=KURT(MAP({1,3},LAMBDA(x,IF(x=1,,x))),4,6,7)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=TRIMMEAN(MAP({1,3},LAMBDA(x,IF(x=1,,x))),0)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=LARGE(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=SMALL(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=PERCENTILE(MAP({1,3},LAMBDA(x,IF(x=1,,x))),0.5)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=PERCENTILE.INC(MAP({1,3},LAMBDA(x,IF(x=1,,x))),0.5)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=PERCENTILE.EXC(MAP({1,3},LAMBDA(x,IF(x=1,,x))),0.5)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=QUARTILE(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=QUARTILE.INC(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=RANK.EQ(3,MAP({1,3},LAMBDA(x,IF(x=1,,x))))		rejected	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=INDEX(MODE.MULT(MAP({1,3},LAMBDA(x,IF(x=1,,x))),3),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=NPV(0.1,MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=AGGREGATE(14,6,MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=AGGREGATE(14,4,MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=AGGREGATE(15,6,MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=AGGREGATE(16,6,MAP({1,3},LAMBDA(x,IF(x=1,,x))),0.5)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=AGGREGATE(17,6,MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)	#N/A	error	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=COUNTBLANK(MAP({1,3},LAMBDA(x,IF(x=1,,x))))		rejected	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=TEXTJOIN(",",TRUE,MAP({1,3},LAMBDA(x,IF(x=1,,x))))	3	text	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=SUM(MAP({1,3},LAMBDA(x,IF(x=1,,x)))+0)	3	number	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=AGGREGATE(14,6,MAP({1,3},LAMBDA(x,IF(x=1,,x)))+0,1)	3	number	issue 1326: an aggregate of an array with a missing element
+MAP	statistical		=AGGREGATE(14,6,MAP({1,3},LAMBDA(x,IF(x=1,#DIV/0!,x))),1)	3	number	issue 1326: option 6 skips an error element
+MAP	statistical		=MAX(MAP({1,3},LAMBDA(x,IF(x=1,#DIV/0!,x))),MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#DIV/0!	error	issue 1326: the error read first wins
+MAP	statistical		=MAX(MAP({1,3},LAMBDA(x,IF(x=1,,x))),MAP({1,3},LAMBDA(x,IF(x=1,#DIV/0!,x))))	#N/A	error	issue 1326: the missing element read first wins
+MAP	statistical		=SUM({1,3},MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1326: a missing element in a later argument
+MAP	statistical		=SUM(CHOOSECOLS(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1,2))	#N/A	error	issue 1326: a missing element kept by CHOOSECOLS
+MAP	statistical		=SUM(TOCOL(MAP({1,3},LAMBDA(x,IF(x=1,,x)))))	#N/A	error	issue 1326: a missing element kept by TOCOL
+MAP	statistical		=COUNTA(TOCOL(MAP({1,3},LAMBDA(x,IF(x=1,,x)))))	2	number	issue 1326: a missing element kept by TOCOL
+MAP	statistical		=SUM(TAKE(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1,2))	#N/A	error	issue 1326: a missing element kept by TAKE
+MAP	statistical		=SUM(SORT(MAP({1,3},LAMBDA(x,IF(x=1,,x))),,,TRUE))	#N/A	error	issue 1326: a missing element kept by SORT
+MAP	statistical		=SUM(VSTACK(MAP({1,3},LAMBDA(x,IF(x=1,,x)))))	#N/A	error	issue 1326: a missing element kept by VSTACK
+MAP	statistical		=SUM(LET(m,MAP({1,3},LAMBDA(x,IF(x=1,,x))),m))	#N/A	error	issue 1326: a missing element kept by LET
+MAP	statistical		=SUM(IF(TRUE,MAP({1,3},LAMBDA(x,IF(x=1,,x)))))	#N/A	error	issue 1326: a missing element kept by IF
+MAP	statistical	A1=	=SUM(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=AVERAGE(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=AVERAGEA(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=MAX(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=COUNT(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))))	1	number	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=COUNTA(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))))	2	number	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=COUNTA(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))),A1)	2	number	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=CONCAT(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))))	3	text	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=ISOMITTED(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,A1,x))),1))	TRUE	bool	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=EDATE(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,A1,x))),1),1)	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=SUM(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,A1,x))),1),1)	1	number	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=;B1=3	=SUM(MAP(A1:B1,LAMBDA(x,x)))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=;B1=3	=SUM(MAP({1,3},LAMBDA(x,IF(x=1,INDEX(A1:B1,1,1),x))))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=;B1=3	=SUM(MAP({1,3},LAMBDA(x,IF(x=1,CHOOSECOLS(A1:B1,1),x))))	3	number	issue 1326: a blank element of a one-element array stays blank
+MAP	statistical	A1=;B1=3	=COUNTA(MAP({1,3},LAMBDA(x,IF(x=1,CHOOSECOLS(A1:B1,1),x))))	2	number	issue 1326: a blank element of a one-element array stays blank
+MAP	statistical	A1=	=SUM(MAP({1,3},LAMBDA(x,IF(x=1,A1+0,x))))	3	number	issue 1326: an operator gives 0
+MAP	statistical	A1=	=SUM(MAP({1,3},LAMBDA(x,IF(x=1,"",x))))	3	number	issue 1326: the empty string is text
+MAP	statistical	A1=	=COUNTA(MAP({1,3},LAMBDA(x,IF(x=1,"",x))))	2	number	issue 1327: COUNTA counts the empty string in an array
+MAP	statistical	A1=	=SUM(BYROW({1;3},LAMBDA(r,IF(INDEX(r,1)=1,A1,3))))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=SUM(BYCOL({1,3},LAMBDA(c,IF(INDEX(c,1)=1,A1,3))))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=SUM(MAKEARRAY(1,2,LAMBDA(r,c,IF(c=1,A1,3))))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=	=SUM(SCAN(0,{1,3},LAMBDA(a,x,IF(x=1,A1,x))))	#N/A	error	issue 1326: a function that gives an empty cell gives a missing element
+MAP	statistical	A1=;B1=3	=SUM(SCAN(,A1:B1,LAMBDA(a,x,x)))	#N/A	error	issue 1326: SCAN without an initial value over an empty cell
+MAP	statistical	A1=;B1=3	=SUM(SCAN(,B1:C1,LAMBDA(a,x,a)))	6	number	issue 1326: SCAN without an initial value, the accumulator stays a number
+COUNTA	statistical	A1=;B1=3	=COUNTA(CHOOSECOLS(A1:B1,1,2))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(CHOOSEROWS(A1:B1,1))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(TOCOL(A1:B1))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(HSTACK(A1,B1))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(VSTACK(A1:B1))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(FILTER(A1:B1,{TRUE,TRUE}))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(SORT(A1:B1,,,TRUE))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(UNIQUE(A1:B1,TRUE))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(WRAPROWS(A1:B1,2))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(EXPAND(B1,1,2,A1))	2	number	issue 1327: COUNTA counts a blank element of an array
+COUNT	statistical	A1=;B1=3	=COUNT(CHOOSECOLS(A1:B1,1,2))	1	number	issue 1327: other functions skip a blank element of an array
+SUM	statistical	A1=;B1=3	=SUM(CHOOSECOLS(A1:B1,1,2))	3	number	issue 1327: other functions skip a blank element of an array
+AVERAGE	statistical	A1=;B1=3	=AVERAGE(CHOOSECOLS(A1:B1,1,2))	3	number	issue 1327: other functions skip a blank element of an array
+AVERAGEA	statistical	A1=;B1=3	=AVERAGEA(CHOOSECOLS(A1:B1,1,2))	3	number	issue 1327: other functions skip a blank element of an array
+MINA	statistical	A1=;B1=3	=MINA(CHOOSECOLS(A1:B1,1,2))	3	number	issue 1327: other functions skip a blank element of an array
+MAXA	statistical	A1=;B1=3	=MAXA(CHOOSECOLS(A1:B1,1,2))	3	number	issue 1327: other functions skip a blank element of an array
+STDEVA	statistical	A1=;B1=3	=STDEVA(CHOOSECOLS(A1:B1,1,2),1)	1.4142135623730951	number	issue 1327: other functions skip a blank element of an array
+VARPA	statistical	A1=;B1=3	=VARPA(CHOOSECOLS(A1:B1,1,2))	0	number	issue 1327: other functions skip a blank element of an array
+PRODUCT	statistical	A1=;B1=3	=PRODUCT(CHOOSECOLS(A1:B1,1,2))	3	number	issue 1327: other functions skip a blank element of an array
+AGGREGATE	statistical	A1=;B1=3	=AGGREGATE(14,6,CHOOSECOLS(A1:B1,1,2),1)	3	number	issue 1327: other functions skip a blank element of an array
+TEXTJOIN	statistical	A1=;B1=3	=TEXTJOIN(",",FALSE,CHOOSECOLS(A1:B1,1,2))	,3	text	issue 1327: other functions skip a blank element of an array
+TEXTJOIN	statistical	A1=;B1=3	=TEXTJOIN(",",TRUE,CHOOSECOLS(A1:B1,1,2))	3	text	issue 1327: other functions skip a blank element of an array
+NPV	statistical	A1=;B1=3	=NPV(0.1,CHOOSECOLS(A1:B1,1,2))	2.727272727272727	number	issue 1327: other functions skip a blank element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA({"a",TRUE,#N/A,1})	4	number	issue 1327: COUNTA counts every element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(MAP({1,2,3},LAMBDA(x,CHOOSE(x,"a",TRUE,#N/A))))	3	number	issue 1327: COUNTA counts every element of an array
+COUNTA	statistical	A1=;B1=3	=COUNTA(A1:B1,CHOOSECOLS(A1:B1,1,2))	3	number	issue 1327: a range skips an empty cell, an array counts it
