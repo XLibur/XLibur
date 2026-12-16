@@ -130,6 +130,3 @@ INDIRECT	INDIRECT#56	number:2	error:#N/A	Excel's MATCH finds nothing in an array
 INDIRECT	INDIRECT#57	number:2	number:1	Excel reduces the array constant of INDIRECT to its first element when ROWS at the root of a normal formula takes the result. XLibur keeps the constant, and counts two references.	#1358
 INDIRECT	INDIRECT#58	number:20	error:#REF!	Excel reduces the array constant of INDIRECT to its first element in the array of INDEX, so there is no second row. XLibur keeps the constant, and gives the second reference.	#1358
 INDIRECT	INDIRECT#60	error:#VALUE!	number:20	Excel reduces the array constant of INDIRECT to its first element in the lookup array of XLOOKUP. XLibur keeps the constant, and the array of references is not as long as the return array.	#1358
-COUNTA	COUNTA#56	number:1	number:2	Excel evaluates IF once for each element of an array condition in a normal formula. XLibur reads the first element, so COUNTA sees one value.	#1301
-COUNTA	COUNTA#57	number:1	number:2	Excel evaluates IF once for each element of an array condition in a normal formula. XLibur reads the first element, so COUNTA sees one value.	#1301
-COUNTA	COUNTA#59	number:1	number:2	Excel evaluates IF once for each element of an array condition in a normal formula. XLibur reads the first element, so COUNTA sees one value.	#1301
