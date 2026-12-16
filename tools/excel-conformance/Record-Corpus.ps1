@@ -119,6 +119,9 @@ try {
     $xl = New-Object -ComObject Excel.Application
     $xl.Visible = $false
     $xl.DisplayAlerts = $false
+    # With multithreaded calculation an answer can depend on earlier cases: WEEKNUM(43831,255) gives #NUM!
+    # alone but 1 right after WEEKNUM(43831,2.5), even in another cell or workbook (#1278).
+    $xl.MultiThreadedCalculation.Enabled = $false
     $wb = $xl.Workbooks.Add()
     $ws = $wb.Worksheets.Item(1)
 

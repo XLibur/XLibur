@@ -469,6 +469,61 @@ TEXT	text		=TEXT(-1/86400,"[ss]")	-01	text	#1229 a tiny negative number
 TEXT	text		=TEXT(-1/86400,"[h]:mm:ss")	#VALUE!	error	#1229 a tiny negative number
 TEXT	text		=TEXT(-1/86400,"hh:mm;[Red]-hh:mm")	#VALUE!	error	#1229 a tiny negative number
 TEXT	text		=TEXT(-1/86400,"yyyy-mm-dd")	#VALUE!	error	#1229 a tiny negative number
+T	text		{=T(5)}		text	array formula, number
+T	text		{=T("a")}	a	text	array formula, text
+T	text		{=T(TRUE)}		text	array formula, bool
+T	text		{=T(#N/A)}	#N/A	error	array formula, error
+T	text		{=T({5})}		text	array formula, 1x1 array
+TEXTBEFORE	text		=TEXTBEFORE("a,b","")		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("a,b","")	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text	J1=	=TEXTBEFORE("a,b",J1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text	J1=	=TEXTAFTER("a,b",J1)	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",2)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("abc","",2)	abc	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",3)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",4)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",-1)	abc	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("abc","",-1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",-2)	abc	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("abc","",-2)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",-4)	abc	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("abc","",-4)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",1,0,1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("abc","",1,0,1)	abc	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",2,0,1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("abc","",2,0,1)	abc	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",-1,0,1)	abc	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("abc","",-1,0,1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",-2,0,1)	abc	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",1,1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",5,,,"nf")		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("abc","",-5,,,"nf")		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("a,b",{",",""})		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("a,b",{",",""})	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("a,b",{"",","})		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("a,b",{",",""},2)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("a,b",{",",""},2)	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("a,b",{",",""},3)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("a,b",{",",""},-1)	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("a,b",{",",""},-1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("a,b",{",",""},-2)	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("a,b",{",",""},-2)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE(",b",{",",""})		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER(",b",{",",""})	,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("","")		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text		=TEXTAFTER("","")		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("","",-1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("","",2)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("","",1,0,1)		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text	J1=",";J2=";"	{=TEXTBEFORE("a;b,c",J1:J2)}	a	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text	J1=",";J2=	{=TEXTAFTER("a,b",J1:J2)}	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text	J1=",";J2=	{=TEXTAFTER("a,b",J1:J2,-1)}		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTAFTER	text	J1=",";J2==""	{=TEXTAFTER("a,b",J1:J2)}	a,b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text	J1=	{=TEXTBEFORE("a,b",J1)}		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text	J1=	{=TEXTBEFORE("a,b",J1:J2)}		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text	J1=",";J2=";"	{=TEXTBEFORE("a;b,c",J1:J2,-1)}	a;b	text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("a,b",{"",""})		text	#1305 an empty delimiter, Excel 16.0.20625
+TEXTBEFORE	text		=TEXTBEFORE("abc","",0)	#VALUE!	error	#1305 an empty delimiter, Excel 16.0.20625
 EXACT	text	A1=1;B1=1.0000000000000038	=EXACT(A1,B1)	TRUE	bool	issue 1285: both numbers become the text 1
 EXACT	text	A1=1;B1=1.0000000000000053	=EXACT(A1,B1)	FALSE	bool	issue 1285: 1.0000000000000053 becomes the text 1.00000000000001
 OPERATOR	logical	A1=0.8333333333333335;B1=0.833333333333333	=A1=B1	TRUE	bool	issue 1285: = compares numbers rounded to 15 significant digits; these round alike
