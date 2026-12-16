@@ -1146,6 +1146,105 @@ INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(INDIRECT({"A1";"B2"}),2)
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TAKE(INDIRECT({"A1:A3";"B1:B3"}),1))	1	number	an array constant of INDIRECT in an argument that takes an array
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(XLOOKUP(2,INDIRECT({"A1:A3";"A2:A3"}),B1:B3))	20	number	an array constant of INDIRECT in an argument that takes an array
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(ROWS(INDIRECT({"A1";"B2"})))	2	number	an array constant of INDIRECT in an argument that takes an array
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(C1,1)=0	TRUE	bool	issue 1349: a subnormal product is 0
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(1,C1)=0	TRUE	bool	issue 1349
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(C1,2)=0	FALSE	bool	issue 1349: a normal product is kept
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293	=INDEX(MMULT(A1:B1,{1;-1}),1)=0	FALSE	bool	issue 1349: a subnormal sum of products is kept
+MMULT	math	A1=4E-308;B1=0	=INDEX(MMULT(A1:B1,{0.5;1}),1)=0	TRUE	bool	issue 1349
+TRIMMEAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=TRIMMEAN(C1,0)=0	TRUE	bool	issue 1349: a subnormal mean is 0
+TRIMMEAN	statistical	A1=4E-308;B1=0	=TRIMMEAN(A1:B1,0)=0	TRUE	bool	issue 1349
+TRIMMEAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=TRIMMEAN((C1,C1),0)=0	TRUE	bool	issue 1349
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,1)	0	number	issue 1349: a subnormal remainder whose result rounds to the divisor is 0
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-C1,-1)	0	number	issue 1349
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,1E-307)	8.331194606119598E-308	number	issue 1349: a subnormal remainder with a normal result is kept
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1)	#NUM!	error	issue 1349: a subnormal result is #NUM!
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-C1,1)	#NUM!	error	issue 1349
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1E-307)	#NUM!	error	issue 1349
+MEDIAN	statistical	A1=4E-308;B1=0	=MEDIAN(A1:B1)=0	TRUE	bool	issue 1349: a subnormal mean of the two middle values is 0
+MEDIAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MEDIAN(C1)=0	FALSE	bool	issue 1349: a single middle value is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMNS(INDIRECT({"A1","B2"}))	1	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(INDIRECT({"A1:A3";"B1:B3"}),2))	2	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(INDEX(INDIRECT({"A1:A3";"B1:B3"}),2))	2	number	an array constant of INDIRECT in an argument that takes a reference, inside SUMPRODUCT
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(INDIRECT({"A1:A3";"B1:B3"}),{1;2}))	1	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(XLOOKUP(2,INDIRECT({"A1:A3";"A2:A3"}),B1:B3))	20	number	an array constant of INDIRECT in an argument that takes a reference, inside SUMPRODUCT
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(XLOOKUP(2,A1:A3,INDIRECT({"B1:B3";"A1:A3"})))	20	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(DROP(INDIRECT({"A1:A3";"B1:B3"}),1))	5	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(FILTER(INDIRECT({"A1:A3";"B1:B3"}),TRUE))	6	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(VSTACK(INDIRECT({"A1:A3";"B1:B3"})))	6	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TOCOL(INDIRECT({"A1:A3";"B1:B3"})))	6	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(CHOOSECOLS(INDIRECT({"A1:B3";"A2:B3"}),1))	6	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(HLOOKUP(1,INDIRECT({"A1:B3";"A2:B3"}),2,0))	2	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SORT(INDIRECT({"A1:A3";"B1:B3"})))	11	number	an array constant of INDIRECT kept in an argument that takes an array
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(ROWS(INDIRECT({"A1";"B2"})))	2	number	ROWS of each reference, inside SUM
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(SUM(INDIRECT({"A1";"B2"})))	21	number	SUM of each reference, inside SUMPRODUCT
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(INDIRECT({"A1";"B2"}))	TRUE	bool	an array constant of INDIRECT reduced at the root
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(ROW(INDIRECT({"A2";"B3"})))	2	number	an array constant of INDIRECT in ROW, which SUM intersects
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(ROW(INDIRECT({"A2";"B3"})))	2	number	an array constant of INDIRECT in ROW, inside SUMPRODUCT
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(INDIRECT({"A1";"A2";"A3"}))))	1	number	an array constant of INDIRECT in N, in the row of INDEX
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDIRECT(T(IF(1,{"A1";"B2"}))))	21	number	an array from T(IF(1,...)) is not reduced, and INDIRECT is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))))	6	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(INDEX(A1:A3,N(IF(1,{1;2;3}))))	6	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:B3,N(IF(1,{1;2;3})),2))	60	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:B3,0,N(IF(1,{1,2}))))	11	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX((A1:A3,B1:B3),1,1,N(IF(1,{1,2}))))	11	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SUMIF(INDEX(A1:B3,0,N(IF(1,{1,2}))),">1"))	#VALUE!	error	INDEX lifted over N(IF(1,...)) gives values, which SUMIF refuses
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,ABS(N(IF(1,{1;2;3})))))	6	number	ABS of an array from N(IF(1,...)) is not reduced either
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(N(IF(1,{1;2;3})))))	6	number	N of an array from N(IF(1,...)) is not reduced either
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(CHOOSE({1;2;3},1,2,3))))	6	number	an array from N(CHOOSE(...)) is not reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(INDEX({1;2;3},0))))	6	number	an array from N(INDEX(...)) is not reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))+0))	6	number	an operator does not reduce an array from N(IF(1,...))
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,T(IF(1,{"1";"2";"3"}))))	6	number	an array from T(IF(1,...)) is not reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(A1:A3,N(IF(1,{1;2;3})))	1	number	INDEX lifted over N(IF(1,...)) at the root
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N({1;2;3})))	1	number	an array constant in N is reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,IF(1,{1;2;3})))	1	number	the array of IF is reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(SEQUENCE(3))))	1	number	the array of SEQUENCE in N is reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(A1:A3+0)))	1	number	a range under an operator in N is intersected
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(IF(1,A1:A3))))	1	number	N of a reference is its first cell
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(VLOOKUP(N(IF(1,{1;2})),A1:B3,2,0))	30	number	an array from N(IF(1,...)) is not reduced, and VLOOKUP is lifted over it
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX({1,2},0,1))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX({1;2},1))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX({1,2;3,4},1,0))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX(A1:A2+0,1))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX(5,0))	1	number	TYPE of INDEX of one value
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TYPE(INDIRECT({"A1";"B2"})))	1	number	TYPE reduces the result of INDIRECT
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(TYPE(INDIRECT({"A1";"B2"})))	64	number	TYPE inside SUMPRODUCT keeps the array
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(CHOOSE({1,2},5,7))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TYPE(SEQUENCE(2)))	64	number	TYPE of SEQUENCE is an array
+MAKEARRAY	logical		=ROWS(MAKEARRAY(1048577,1,LAMBDA(r,c,1)))	1048577	number	issue 1368: MAKEARRAY is not limited to the sheet
+MAKEARRAY	logical		=ROWS(MAKEARRAY(2000000,1,LAMBDA(r,c,1)))	2000000	number	issue 1368
+MAKEARRAY	logical		=COLUMNS(MAKEARRAY(1,16385,LAMBDA(r,c,1)))	16385	number	issue 1368
+MAKEARRAY	logical		=COLUMNS(MAKEARRAY(1,1048577,LAMBDA(r,c,1)))	1048577	number	issue 1368
+MAKEARRAY	logical		=ROWS(MAKEARRAY(2147483648,1,LAMBDA(r,c,1)))	#VALUE!	error	issue 1368: a size past the largest 32-bit integer is #VALUE!
+MAKEARRAY	logical		=COLUMNS(MAKEARRAY(1,1E10,LAMBDA(r,c,1)))	#VALUE!	error	issue 1368
+EXPAND	lookup		=COLUMNS(EXPAND(1,1,16385))	16385	number	issue 1368: EXPAND allows 1048576 on each axis
+EXPAND	lookup		=COLUMNS(EXPAND(1,1,1048576))	1048576	number	issue 1368
+EXPAND	lookup		=COLUMNS(EXPAND(1,1,1048577))	#NUM!	error	issue 1368
+EXPAND	lookup		=ROWS(EXPAND(1,1048577,1))	#NUM!	error	issue 1368
+EXPAND	lookup		=COLUMNS(EXPAND(1,1,2147483648))	#VALUE!	error	issue 1368
+EXPAND	lookup		=ROWS(EXPAND(MAKEARRAY(1048577,1,LAMBDA(r,c,1)),,1))	#NUM!	error	issue 1368: an array past 1048576 is #NUM! even when it is not grown
+EXPAND	lookup		=ROWS(EXPAND(MAKEARRAY(1048576,1,LAMBDA(r,c,1)),,2))	1048576	number	issue 1368
+VSTACK	lookup		=ROWS(VSTACK(SEQUENCE(1048575),1))	1048576	number	issue 1368: a stack past 1048576 on either axis is #NUM!
+VSTACK	lookup		=ROWS(VSTACK(SEQUENCE(1048576),1))	#NUM!	error	issue 1368
+VSTACK	lookup		=ROWS(VSTACK(MAKEARRAY(1048577,1,LAMBDA(r,c,1))))	#NUM!	error	issue 1368
+HSTACK	lookup		=COLUMNS(HSTACK(SEQUENCE(1,16384),SEQUENCE(1,16384)))	32768	number	issue 1368
+HSTACK	lookup		=COLUMNS(HSTACK(SEQUENCE(1,1048576),1))	#NUM!	error	issue 1368
+TOCOL	lookup		=ROWS(TOCOL(SEQUENCE(524288,2)))	1048576	number	issue 1368: a result past 1048576 is #NUM!
+TOCOL	lookup		=ROWS(TOCOL(SEQUENCE(524289,2)))	#NUM!	error	issue 1368
+TOCOL	lookup		=ROWS(TOCOL(MAKEARRAY(1048577,1,LAMBDA(r,c,1))))	#NUM!	error	issue 1368
+TOROW	lookup		=COLUMNS(TOROW(SEQUENCE(1,1048576)))	1048576	number	issue 1368
+TOROW	lookup		=COLUMNS(TOROW(SEQUENCE(1024,1025)))	#NUM!	error	issue 1368
+WRAPROWS	lookup		=COLUMNS(WRAPROWS({1,2,3},5))	3	number	issue 1368: a wrap count past the length gives one piece as long as the vector
+WRAPROWS	lookup		=INDEX(WRAPROWS({1,2,3},2),2,2)	#N/A	error	issue 1368
+WRAPROWS	lookup		=COLUMNS(WRAPROWS(SEQUENCE(5),1048577))	5	number	issue 1368
+WRAPROWS	lookup		=COLUMNS(WRAPROWS(SEQUENCE(5),2147483648))	#NUM!	error	issue 1368
+WRAPROWS	lookup		=ROWS(WRAPROWS(MAKEARRAY(1,1048577,LAMBDA(r,c,1)),1))	1048577	number	issue 1368: WRAPROWS is not limited to the sheet
+WRAPCOLS	lookup		=ROWS(WRAPCOLS({1,2,3},5))	3	number	issue 1368
+WRAPCOLS	lookup		=ROWS(WRAPCOLS(SEQUENCE(5),1048577))	5	number	issue 1368
+WRAPCOLS	lookup		=COLUMNS(WRAPCOLS(SEQUENCE(1048576),1))	1048576	number	issue 1368
+WRAPCOLS	lookup		=COLUMNS(WRAPCOLS(MAKEARRAY(1048577,1,LAMBDA(r,c,1)),1))	1048577	number	issue 1368
+OPERATOR	logical	A1=1E-310	=A1=0	TRUE	bool	issue 1367: a subnormal number in a cell is 0
+OPERATOR	logical	A1=-1E-308	=A1*1E300	0	number	issue 1367
+OPERATOR	logical	A1=-1E-308	=ISNUMBER(A1)	TRUE	bool	issue 1367
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(ABS(INDIRECT({"A1";"B2"})))}	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDIRECT({"A1";"B2"})+0)}	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(LEN(INDIRECT({"A1";"B2"})))}	#VALUE!	error	issue 1357: an element of an array of references reads as #VALUE!
@@ -1253,19 +1352,3 @@ XLOOKUP	lookup		=EDATE(XLOOKUP(1,{1},{1}),1)	32	number	issue 1329: one value fro
 LAMBDA	logical		=EDATE(LAMBDA(x,x)({1}),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
 MAP	logical		=EDATE(MAP(1,LAMBDA(x,x)),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
 SEQUENCE	math		=EDATE(SEQUENCE(1),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
-MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(C1,1)=0	TRUE	bool	issue 1349: a subnormal product is 0
-MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(1,C1)=0	TRUE	bool	issue 1349
-MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(C1,2)=0	FALSE	bool	issue 1349: a normal product is kept
-MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293	=INDEX(MMULT(A1:B1,{1;-1}),1)=0	FALSE	bool	issue 1349: a subnormal sum of products is kept
-MMULT	math	A1=4E-308;B1=0	=INDEX(MMULT(A1:B1,{0.5;1}),1)=0	TRUE	bool	issue 1349
-TRIMMEAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=TRIMMEAN(C1,0)=0	TRUE	bool	issue 1349: a subnormal mean is 0
-TRIMMEAN	statistical	A1=4E-308;B1=0	=TRIMMEAN(A1:B1,0)=0	TRUE	bool	issue 1349
-TRIMMEAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=TRIMMEAN((C1,C1),0)=0	TRUE	bool	issue 1349
-MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,1)	0	number	issue 1349: a subnormal remainder whose result rounds to the divisor is 0
-MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-C1,-1)	0	number	issue 1349
-MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,1E-307)	8.331194606119598E-308	number	issue 1349: a subnormal remainder with a normal result is kept
-MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1)	#NUM!	error	issue 1349: a subnormal result is #NUM!
-MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-C1,1)	#NUM!	error	issue 1349
-MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1E-307)	#NUM!	error	issue 1349
-MEDIAN	statistical	A1=4E-308;B1=0	=MEDIAN(A1:B1)=0	TRUE	bool	issue 1349: a subnormal mean of the two middle values is 0
-MEDIAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MEDIAN(C1)=0	FALSE	bool	issue 1349: a single middle value is kept

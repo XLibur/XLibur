@@ -103,7 +103,7 @@ internal sealed class XLWorksheetDataInserter(XLWorksheet worksheet)
                 styleSlice.Set(point, modifiedStyle);
             }
 
-            valueSlice.SetCellValue(point, value);
+            valueSlice.SetCellValue(point, value.ZeroIfSubnormal());
             column++;
         }
     }

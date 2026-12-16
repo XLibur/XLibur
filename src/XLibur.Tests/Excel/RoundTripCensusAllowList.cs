@@ -45,7 +45,7 @@ internal static class RoundTripCensusAllowList
     private const string ValidationsMerged = "data validations with the same rule are written as one (SaveOptions.ConsolidateDataValidationRanges), and a rule moves between the main and the x14 form as its formula needs";
     private const string ConditionalAlignment = "a conditional format cannot apply alignment, so its dxf is written without one";
     private const string SharedFormulas = "a shared formula is written as a formula in each cell";
-    private const string DirtyFormula = "a formula an edit left dirty, which XLibur cannot evaluate, is written with no cached value and no t, so Excel recalculates it (ADR 0001, #962)";
+    private const string DirtyFormula = "a formula an edit left dirty, such as one XLibur cannot evaluate or one that reads cells through INDIRECT, is written with no cached value and no t, so Excel recalculates it (ADR 0001, #962, #1363)";
     private const string Volatile = "ca and aca mark a volatile formula, which Excel works out from the formula when it loads the file";
     private const string CalcChain = "the calculation chain is a cache, rebuilt from the formulas the save writes";
     private const string Spans = "spans is an optional hint, written only for the rows the save writes from the model";
@@ -252,7 +252,7 @@ internal static class RoundTripCensusAllowList
         new(SpreadsheetmlWorksheet, "f@t=shared", SharedFormulas),
         new(SpreadsheetmlWorksheet, "f@aca", Volatile),
         new(SpreadsheetmlWorksheet, "f@ca", Volatile),
-        new(SpreadsheetmlWorksheet, "f/v", DirtyFormula, 1),
+        new(SpreadsheetmlWorksheet, "f/v", DirtyFormula, 2),
         new(SpreadsheetmlWorksheet, "c@t=e", DirtyFormula, 1),
         new(SpreadsheetmlCalcChain, "c", CalcChain),
         new(SpreadsheetmlCalcChain, "c@a", CalcChain),

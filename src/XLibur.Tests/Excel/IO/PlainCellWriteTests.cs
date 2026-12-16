@@ -34,8 +34,7 @@ public class PlainCellWriteTests
     [Arguments(1E+15, "1000000000000000")]
     [Arguments(1E+16, "10000000000000000")]
     [Arguments(1E+17, "1E+17")]
-    [Arguments(4.94065645841247E-324, "5E-324")]
-    [Arguments(2.2250738585072009E-308, "2.225073858507201E-308")]
+    [Arguments(2.2250738585072014E-308, "2.2250738585072014E-308")]
     [Arguments(double.MaxValue, "1.7976931348623157E+308")]
     public async Task A_number_cell_holds_the_round_trip_text_of_its_number(double number, string text)
     {

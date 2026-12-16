@@ -62,6 +62,7 @@ public class DynamicArrayFunctionTests
     [Arguments("SUM(MMULT(SEQUENCE(1048576),SEQUENCE(1,16384)))")]
     [Arguments("SUM(MMULT(B:XFD,1))")]
     [Arguments("SUM(ABS(SEQUENCE(1048576)*SEQUENCE(1,16384)))")]
+    [Arguments("ROWS(HSTACK(SEQUENCE(1048576)*SEQUENCE(1,100)))")]
     public async Task An_array_too_large_to_calculate_is_number_invalid(string formula)
     {
         // Excel 16 stops calculating the workbook ("Excel ran out of resources") for an array of more
