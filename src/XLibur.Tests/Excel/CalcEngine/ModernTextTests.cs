@@ -324,23 +324,25 @@ public class ModernTextTests
         }
     }
 
-    // Two more shapes of the matrix (spec 37) for TEXTSPLIT's ignore_empty: a column-range needing
-    // implicit intersection, and a multi-area reference. The single-cell-reference and literal shapes
-    // are covered above and by TextSplit_CanDropEmptyPieces respectively.
+    // Two more shapes of the matrix (spec 37) for TEXTSPLIT's ignore_empty: a column range, and a
+    // multi-area reference. The single-cell-reference and literal shapes are covered above and by
+    // TextSplit_CanDropEmptyPieces respectively.
 
     [Test]
-    public async Task TextSplit_ReadsIgnoreEmptyFromAColumnRangeViaImplicitIntersection()
+    public async Task TextSplit_LiftsOverAColumnRangeOfIgnoreEmpty()
     {
+        // Excel 16.0.20527 calls TEXTSPLIT once for each cell and keeps the first piece of each,
+        // a column of three that fills E2:F2 with "a" (#1270).
         var ws = NewSheet(out var wb);
         using (wb)
         {
             ws.Cell("H1").Value = false;
-            ws.Cell("H2").Value = true; // Intersects at the formula's own row, 2.
+            ws.Cell("H2").Value = true;
             ws.Cell("H3").Value = false;
             ws.Range("E2:F2").FormulaArrayA1 = "TEXTSPLIT(\"a,,b\", \",\", , H1:H3)";
 
             await Assert.That(ws.Cell("E2").Value).IsEqualTo("a");
-            await Assert.That(ws.Cell("F2").Value).IsEqualTo("b");
+            await Assert.That(ws.Cell("F2").Value).IsEqualTo("a");
         }
     }
 
