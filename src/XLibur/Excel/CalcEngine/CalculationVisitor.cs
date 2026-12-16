@@ -584,7 +584,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.IntersectReferenceConstants = !LiftsOverReferences(context, function, i, parameter, reducesConstants) &&
                                                   IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
             var reducesReferences = ReducesReferencesFirst(context, function, i, parameter, reducesConstants, intersectsResult);
-            args[i] = ElementOfReferences(context, parameters[i], parameters[i].Accept(context, this), reducesReferences);
+            args[i] = ElementOfReferences(context, parameters[i].Accept(context, this), reducesReferences);
 
             if (intersectsRanges)
                 args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], reducesConstants);
@@ -674,11 +674,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
            && context.Reduction != ArrayReduction.None && !reducesConstants && LiftsOverReferences(function, index, parameter);
 
     /// <summary>
-    /// The element of the array of references a call that can return a reference gave, where the
-    /// formula <paramref name="reduces"/> it (<see cref="ReducesReferencesFirst"/>). Any other value
-    /// is itself.
+    /// The element of an array of references, where the formula <paramref name="reduces"/> it
+    /// (<see cref="ReducesReferencesFirst"/>). Any other value is itself.
     /// </summary>
-    private static AnyValue ElementOfReferences(CalcContext context, ValueNode node, AnyValue value, bool reduces)
+    private static AnyValue ElementOfReferences(CalcContext context, AnyValue value, bool reduces)
         => reduces && value.TryPickArray(out var array) && array is ArrayOfReferences
             ? context.ElementOf(array)
             : value;
