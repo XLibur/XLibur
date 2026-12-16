@@ -124,6 +124,22 @@ public class ArgumentContextTests
         await Assert.That(compared).IsGreaterThan(300);
     }
 
+    [Test]
+    public async Task EachRecordedFunction_HasWellFormedContexts()
+    {
+        foreach (var name in ArgumentContexts.RecordedFunctions)
+            await Assert.That(ArgumentContexts.Of(name)).IsNotEmpty().Because(name);
+    }
+
+    [Test]
+    [Arguments("IAI")]
+    [Arguments("IX")]
+    [Arguments("ia")]
+    public async Task Parse_RejectsLettersThatAreNotPairsOfContexts(string letters)
+    {
+        await Assert.That(() => ArgumentContexts.Parse(letters)).Throws<ArgumentException>();
+    }
+
     // The patterns of an argument at the top of a formula, for a constant inside SUM, and inside
     // SUMPRODUCT. Any other is an argument Excel refuses that way: it needs a reference.
     private static ArgumentContext? RecordedContext(int index, params string[] patterns)

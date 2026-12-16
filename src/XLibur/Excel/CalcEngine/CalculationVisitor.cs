@@ -563,9 +563,11 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         if (!target.TryPickLambda(out var lambda))
             return target.TryPickError(out var error) ? error : XLError.IncompatibleValue;
 
-        // As in a LET, Excel writes the @ before the call and not before a constant in it:
-        // =LAMBDA(x,SUM(x))({1,2}) is 3.
+        // As in a LET, Excel writes the @ before the call and not before a constant in it, and an
+        // operator in an argument always intersects: =SUMPRODUCT(LAMBDA(x,x)(A1:A3+1)) has @A1:A3.
+        var outerRanges = context.IntersectOperands;
         var outerConstants = context.IntersectConstants;
+        context.IntersectOperands = context.IntersectsAtRoot;
         context.IntersectConstants = false;
         try
         {
@@ -580,6 +582,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         }
         finally
         {
+            context.IntersectOperands = outerRanges;
             context.IntersectConstants = outerConstants;
         }
     }
@@ -598,9 +601,32 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// <exception cref="LambdaDepthException">The call is too deep.</exception>
     internal AnyValue Invoke(CalcContext context, LambdaFunction lambda, AnyValue?[] arguments)
     {
-        if (lambda.Function is { } function)
-            return InvokeFunction(context, function, arguments);
+        // A function called by its name runs with the flags off, as a call written by its name does
+        // (Visit(FunctionNode)). The body of a LAMBDA runs as the body of a LET, however it is called:
+        // Excel stores =SUM(MAP(G1:G2,LAMBDA(x,SUM(A1:A3+x)))) with @A1:A3+@x.
+        var outerRanges = context.IntersectOperands;
+        var outerConstants = context.IntersectConstants;
+        context.IntersectConstants = false;
+        try
+        {
+            if (lambda.Function is { } function)
+            {
+                context.IntersectOperands = false;
+                return InvokeFunction(context, function, arguments);
+            }
 
+            context.IntersectOperands = context.IntersectsAtRoot;
+            return InvokeBody(context, lambda, arguments);
+        }
+        finally
+        {
+            context.IntersectOperands = outerRanges;
+            context.IntersectConstants = outerConstants;
+        }
+    }
+
+    private AnyValue InvokeBody(CalcContext context, LambdaFunction lambda, AnyValue?[] arguments)
+    {
         if (arguments.Length > lambda.Parameters.Count || arguments.Length < lambda.RequiredParameterCount)
             return XLError.IncompatibleValue;
 
@@ -612,7 +638,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         // so every thread reaches the same depth.
         if (!RuntimeHelpers.TryEnsureSufficientExecutionStack())
             return OnFreshStack((Visitor: this, Context: context, Lambda: lambda, Arguments: arguments),
-                static s => s.Visitor.Invoke(s.Context, s.Lambda, s.Arguments));
+                static s => s.Visitor.InvokeBody(s.Context, s.Lambda, s.Arguments));
 
         var scope = lambda.Scope;
         for (var i = 0; i < lambda.Parameters.Count; ++i)
@@ -642,6 +668,11 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// Calls one of Excel's functions passed by its name, <c>MAP(A1:A3,ABS)</c>, with values. The wrong
     /// number of arguments is <c>#VALUE!</c>, as Excel gives <c>MAP(A1:A3,IF)</c>.
     /// </summary>
+    /// <remarks>
+    /// It takes an array or a range element by element, in a normal formula too:
+    /// <c>=SUM(LAMBDA(f,f(G1:G3))(ABS))</c> adds three values in any row, and <c>BYROW(G1:H2,ABS)</c>
+    /// is <c>#CALC!</c>, as each row gives an array.
+    /// </remarks>
     private static AnyValue InvokeFunction(CalcContext context, FunctionDefinition function, AnyValue?[] arguments)
     {
         if (arguments.Length < function.MinParams || (function.MaxParams >= 0 && arguments.Length > function.MaxParams))
@@ -651,19 +682,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         for (var i = 0; i < values.Length; ++i)
             values[i] = arguments[i] ?? AnyValue.Missing;
 
-        var outerIntersectOperands = context.IntersectOperands;
-        try
-        {
-            // As a call by the function's name: in an array formula it takes an array element by element.
-            context.IntersectOperands = false;
-            return context.IsArrayCalculation
-                ? function.CallAsArray(context, values)
-                : function.CallFunction(context, values);
-        }
-        finally
-        {
-            context.IntersectOperands = outerIntersectOperands;
-        }
+        return function.CallAsArray(context, values);
     }
 
     /// <summary>

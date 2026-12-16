@@ -254,9 +254,18 @@ internal static class ArgumentContexts
     /// every later parameter. Empty for a function whose parameters all inherit.
     /// </summary>
     public static ParameterContext[] Of(string functionName)
+        => Recorded.TryGetValue(functionName, out var letters) ? Parse(letters) : [];
+
+    public static CallResult ResultOf(string functionName)
+        => RecordedResults.GetValueOrDefault(functionName);
+
+    public static IEnumerable<string> RecordedFunctions => Recorded.Keys;
+
+    /// <exception cref="ArgumentException">The letters are not pairs of <c>A</c>, <c>V</c>, <c>I</c> and <c>R</c>.</exception>
+    public static ParameterContext[] Parse(string letters)
     {
-        if (!Recorded.TryGetValue(functionName, out var letters))
-            return [];
+        if (letters.Length % 2 != 0)
+            throw new ArgumentException($"'{letters}' does not have two letters for each parameter.", nameof(letters));
 
         var contexts = new ParameterContext[letters.Length / 2];
         for (var i = 0; i < contexts.Length; ++i)
@@ -265,14 +274,12 @@ internal static class ArgumentContexts
         return contexts;
     }
 
-    public static CallResult ResultOf(string functionName)
-        => RecordedResults.GetValueOrDefault(functionName);
-
     private static ArgumentContext Parse(char letter) => letter switch
     {
+        'I' => ArgumentContext.Inherit,
         'A' => ArgumentContext.Array,
         'V' => ArgumentContext.Value,
         'R' => ArgumentContext.AsRange,
-        _ => ArgumentContext.Inherit,
+        _ => throw new ArgumentException($"'{letter}' is no argument context.", nameof(letter)),
     };
 }
