@@ -5,7 +5,7 @@ using XLibur.Excel.CalcEngine;
 
 namespace XLibur.Tests.Excel.CalcEngine;
 
-/// <summary>How an Analysis ToolPak function reads an argument written empty (#1214).</summary>
+/// <summary>How an Analysis ToolPak function reads a missing argument (#1214, #1246).</summary>
 public class MissingArgumentsTests
 {
     [Test]
@@ -13,22 +13,19 @@ public class MissingArgumentsTests
     {
         AnyValue[] args = [AnyValue.Blank, 1];
 
-        var passed = new MissingArguments(2).Pass(args, writtenEmpty: 0).ToArray();
+        var passed = new MissingArguments(2).Pass(args).ToArray();
 
         await Assert.That(passed.Length).IsEqualTo(2);
         await Assert.That(passed[0].IsBlank).IsTrue();
     }
 
     [Test]
-    public async Task Each_kind_of_argument_written_empty_is_passed_as_Excel_passes_it()
+    public async Task Each_kind_of_missing_argument_is_passed_as_Excel_passes_it()
     {
-        AnyValue[] args = [AnyValue.Blank, AnyValue.Blank, AnyValue.Blank, 7, AnyValue.Blank, AnyValue.Blank];
+        AnyValue[] args = [AnyValue.Missing, AnyValue.Missing, AnyValue.Missing, 7, AnyValue.Missing, AnyValue.Missing];
         var missing = new MissingArguments(1, new Dictionary<int, double> { [2] = 1000 });
-        var writtenEmpty = 0u;
-        foreach (var index in new[] { 0, 1, 2, 4, 5 })
-            writtenEmpty = MissingArguments.With(writtenEmpty, index);
 
-        var passed = missing.Pass(args, writtenEmpty).ToArray();
+        var passed = missing.Pass(args).ToArray();
 
         await Assert.That(passed.Length).IsEqualTo(4);
         await Assert.That(passed[0].TryPickError(out var error) && error == XLError.NoValueAvailable).IsTrue();
@@ -37,15 +34,14 @@ public class MissingArgumentsTests
     }
 
     [Test]
-    public async Task An_argument_past_the_mask_is_never_written_empty()
+    public async Task A_missing_value_reads_as_a_blank_value()
     {
-        var args = new AnyValue[40];
-        System.Array.Fill(args, AnyValue.Blank);
+        var missing = AnyValue.Missing;
 
-        var writtenEmpty = MissingArguments.With(0, 39);
-        var passed = new MissingArguments(0).Pass(args, writtenEmpty).ToArray();
-
-        await Assert.That(writtenEmpty).IsEqualTo(0u);
-        await Assert.That(passed.Length).IsEqualTo(40);
+        await Assert.That(missing.IsMissing).IsTrue();
+        await Assert.That(missing.IsBlank).IsTrue();
+        await Assert.That(AnyValue.Blank.IsMissing).IsFalse();
+        await Assert.That(missing.TryPickScalar(out var scalar, out _) && scalar.IsBlank).IsTrue();
+        await Assert.That(missing.ToString()).IsEqualTo("Missing");
     }
 }
