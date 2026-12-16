@@ -518,6 +518,15 @@ internal static class ArgumentContexts
         => CanReturnReference(functionName)
            && System.Array.Exists(Of(functionName), x => x.Constants is ArgumentContext.Value or ArgumentContext.AsRange);
 
+    /// <summary>
+    /// Whether <paramref name="functionName"/> returns one of its arguments, which its conditions pick:
+    /// it can return a reference, and reads a range given bare for a condition as one value
+    /// (<see cref="ParameterContext.TakesValue"/>) but keeps one given for a result. <c>IF</c>,
+    /// <c>CHOOSE</c>, <c>IFS</c> and <c>SWITCH</c> do.
+    /// </summary>
+    public static bool PicksArgument(string functionName)
+        => CanReturnReference(functionName) && RecordedValues.TryGetValue(functionName, out var values) && values.Contains('-');
+
     public static IEnumerable<string> RecordedFunctions => Recorded.Keys;
 
     /// <exception cref="ArgumentException">The letters are not pairs of <c>A</c>, <c>V</c>, <c>I</c> and <c>R</c>.</exception>
