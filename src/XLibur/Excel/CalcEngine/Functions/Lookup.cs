@@ -896,7 +896,7 @@ internal static class Lookup
         if (!NormalizeLookupValue(lookupArgument).TryPickT0(out var lookupValue, out var lookupError))
             return lookupError;
 
-        if (!ResolveRangeToArray(p[1], ctx).TryPickT0(out var array, out var rangeError))
+        if (!ResolveLookupVector(p[1], ctx).TryPickT0(out var array, out var rangeError))
             return rangeError;
 
         if (p.Length == 2)
@@ -905,7 +905,7 @@ internal static class Lookup
         if (array.Height != 1 && array.Width != 1)
             return XLError.NoValueAvailable;
 
-        if (!ResolveRangeToArray(p[2], ctx).TryPickT0(out var result, out var resultError))
+        if (!ResolveLookupVector(p[2], ctx).TryPickT0(out var result, out var resultError))
             return resultError;
 
         var index = MatchAscending(lookupValue, array.Height == 1 ? new TransposedArray(array) : array, ScalarValueComparer.SortIgnoreCase);
@@ -917,6 +917,19 @@ internal static class Lookup
             return XLError.NoValueAvailable;
 
         return (result.Height == 1 ? result[0, index] : result[index, 0]).ToAnyValue();
+    }
+
+    /// <summary>
+    /// Unlike the table of VLOOKUP, a single value is a vector of one, in a legacy formula too:
+    /// LOOKUP(5,5,7) is 7 and LOOKUP(5,"a") is #N/A. An error is returned before any search:
+    /// LOOKUP(5,6,1/0) is #DIV/0!.
+    /// </summary>
+    private static OneOf<Array, XLError> ResolveLookupVector(AnyValue value, CalcContext ctx)
+    {
+        if (!value.TryPickScalar(out var scalar, out _))
+            return ResolveRangeToArray(value, ctx);
+
+        return scalar.TryPickError(out var error) ? error : new ScalarArray(scalar, 1, 1);
     }
 
     /// <summary>The array form of LOOKUP: search the first row or column, return from the last.</summary>
