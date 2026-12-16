@@ -5675,3 +5675,262 @@ CHOOSE	lookup		{=CHOOSE(1,"a")}	a	text	array formula, text
 CHOOSE	lookup		{=CHOOSE(1,TRUE)}	TRUE	bool	array formula, bool
 CHOOSE	lookup		{=CHOOSE(1,#N/A)}	#N/A	error	array formula, error
 CHOOSE	lookup		{=CHOOSE(1,{5})}	5	number	array formula, 1x1 array
+IF	logical		=IF(TRUE,,1)+1	1	number	issue 1246: an operator reads a missing value as 0
+IF	logical		=IF(TRUE,,1)&"x"	x	text	issue 1246: an operator reads a missing value as empty text
+IF	logical		=IF(TRUE,,1)=0	TRUE	bool	issue 1246: a missing value equals 0
+IF	logical		=IF(TRUE,,1)=""	TRUE	bool	issue 1246: a missing value equals empty text
+IF	logical		=IF(TRUE,)	0	number	issue 1246: an empty true branch in a cell is 0
+IF	logical		=IF(FALSE,1,)	0	number	issue 1246: an empty false branch in a cell is 0
+IF	logical		=IF(IF(TRUE,,1),"t","f")	f	text	issue 1246: a missing condition is FALSE
+IF	logical		{=IF({TRUE,FALSE},,1)}	0	number	issue 1246: an element of an array is blank, not missing
+ISBLANK	information		=ISBLANK(IF(TRUE,,1))	TRUE	bool	issue 1246: a missing value is blank
+TYPE	information		=TYPE(IF(TRUE,,1))	1	number	issue 1246: a missing value has the type of a number
+SUM	math		=SUM(IF(TRUE,,1),1)	1	number	issue 1246: a missing value is 0
+COUNT	statistical		=COUNT(IF(TRUE,,1))	1	number	issue 1246: a missing value counts, as an empty argument does
+MAX	statistical		=MAX(IF(TRUE,,1),-4)	0	number	issue 1246: a missing value is 0, where an empty cell is skipped
+AND	logical		=AND(IF(TRUE,,1),TRUE)	FALSE	bool	issue 1246: a missing value is FALSE
+ROUND	math		=ROUND(1.5,IF(TRUE,,1))	2	number	issue 1246: a missing value is 0
+LEFT	text		=LEFT("abc",IF(TRUE,,1))		text	issue 1246: a missing value is 0, not the default
+IFERROR	logical		=IFERROR(IF(TRUE,,1),9)	0	number	issue 1246: a missing value is no error
+EDATE	date		=EDATE(IF(TRUE,,1),1)	#N/A	error	issue 1246: the empty true branch of IF is missing
+EDATE	date		=EDATE(IF(FALSE,1,),1)	#N/A	error	issue 1246: the empty false branch of IF is missing
+EDATE	date		=EDATE(1,IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in argument 2
+EDATE	date		=EDATE(IF(TRUE,),1)	#N/A	error	issue 1246: the empty last branch of IF is missing
+EDATE	date		=EDATE(IF(TRUE,IF(TRUE,,1),1),1)	#N/A	error	issue 1246: IF passes a missing value on
+EDATE	date	A1=1;A3=3;B1=10;B2=20;B3=30	=EDATE(IF(A1,,1),1)	#N/A	error	issue 1246: the condition is a cell
+EDATE	date	A1=1;A3=3;B1=10;B2=20;B3=30	=EDATE(IF(TRUE,A2,1),1)	31	number	issue 1246: an empty cell is blank, not missing
+EDATE	date		=EDATE(+IF(TRUE,,1),1)	#N/A	error	issue 1246: unary plus keeps a missing value
+EDATE	date		=EDATE((IF(TRUE,,1)),1)	#N/A	error	issue 1246: parentheses keep a missing value
+EDATE	date		=EDATE(@IF(TRUE,,1),1)	#N/A	error	issue 1246: implicit intersection keeps a missing value
+EDATE	date		=EDATE(N(IF(TRUE,,1)),1)	31	number	issue 1246: the result of a function is not missing
+EDATE	date		=EDATE(IF(TRUE,,1)+0,1)	31	number	issue 1246: the result of an operator is not missing
+EDATE	date		=IFERROR(EDATE(IF(TRUE,,1),1),"caught")	caught	text	issue 1246: the #N/A is an error value
+EDATE	date		{=EDATE(IF(TRUE,,1),1)}	#N/A	error	issue 1246: in an array formula
+EDATE	date		{=EDATE(IF({TRUE,FALSE},,1),1)}	31	number	issue 1246: an element of the array IF gives is blank
+EDATE	date		{=INDEX(EDATE(IF({TRUE,FALSE},,1),1),2)}	32	number	issue 1246: an element of the array IF gives is blank
+EDATE	date		{=EDATE(IF(TRUE,,1),{1,2})}	#N/A	error	issue 1246: missing against an array in argument 2
+EDATE	date		{=INDEX(EDATE(IF(TRUE,,1),{1,2}),2)}	#N/A	error	issue 1246: missing against an array in argument 2
+EOMONTH	date		=EOMONTH(IF(TRUE,,1),1)	#N/A	error	issue 1246: a missing value in argument 1
+EOMONTH	date		=EOMONTH(1,IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in argument 2
+YEARFRAC	date		=YEARFRAC(IF(TRUE,,1),400)	#N/A	error	issue 1246: a missing value in a required argument
+YEARFRAC	date		=YEARFRAC(1,400,IF(TRUE,,1))	1.0888888888888888	number	issue 1246: a missing value in the optional basis
+WORKDAY	date		=WORKDAY(IF(TRUE,,1),1)	#N/A	error	issue 1246: a missing value in a required argument
+WORKDAY	date		=WORKDAY(1,1,IF(TRUE,,1))	2	number	issue 1246: missing optional holidays
+NETWORKDAYS	date		=NETWORKDAYS(1,10,IF(TRUE,,1))	7	number	issue 1246: missing optional holidays
+WEEKNUM	date		=WEEKNUM(IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in a required argument
+WEEKNUM	date		=WEEKNUM(40000,IF(TRUE,,1))	28	number	issue 1246: a missing optional return type
+PRICE	financial		=PRICE(IF(TRUE,,1),50000,0.05,0.06,100,2)	#N/A	error	issue 1246: a missing value in a required argument
+ACCRINTM	financial		=ACCRINTM(1,400,0.1,IF(TRUE,,1))	108.88888888888889	number	issue 1246: a missing par takes 1000
+ACCRINTM	financial		=ACCRINTM(1,400,0.1,IF(TRUE,,1),0)	108.88888888888889	number	issue 1246: a missing par takes 1000
+ACCRINTM	financial		=ACCRINTM(1,400,0.1,1000,IF(TRUE,,1))	108.88888888888889	number	issue 1246: a missing last argument is left out
+ERF	engineering		=ERF(IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in argument 1
+ERF	engineering		=ERF(1,IF(TRUE,,1))	#N/A	error	issue 1246: a missing upper limit has no default
+BIN2DEC	engineering		=BIN2DEC(IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in the only argument
+HEX2DEC	engineering		=HEX2DEC(IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in the only argument
+DEC2BIN	engineering		=DEC2BIN(5,IF(TRUE,,1))	101	text	issue 1246: missing optional places
+DELTA	engineering		=DELTA(IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in a required argument
+DELTA	engineering		=DELTA(1,IF(TRUE,,1))	0	number	issue 1246: a missing optional argument
+GESTEP	engineering		=GESTEP(IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in a required argument
+COMPLEX	engineering		=COMPLEX(IF(TRUE,,1),1)	#N/A	error	issue 1246: a missing value in a required argument
+COMPLEX	engineering		=COMPLEX(1,1,IF(TRUE,,1))	1+i	text	issue 1246: a missing optional suffix
+IMABS	engineering		=IMABS(IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in the only argument
+CONVERT	engineering		=CONVERT(IF(TRUE,,1),"m","ft")	#N/A	error	issue 1246: a missing value in a required argument
+MROUND	math		=MROUND(IF(TRUE,,1),2)	#N/A	error	issue 1246: a missing value in a required argument
+QUOTIENT	math		=QUOTIENT(IF(TRUE,,1),2)	#N/A	error	issue 1246: a missing value in a required argument
+FACTDOUBLE	math		=FACTDOUBLE(IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in the only argument
+ISODD	information		=ISODD(IF(TRUE,,1))	#N/A	error	issue 1246: a missing value in the only argument
+CHOOSE	lookup		=CHOOSE(1,,2)	0	number	issue 1246: an empty value in a cell is 0
+CHOOSE	lookup		=EDATE(CHOOSE(1,,2),1)	#N/A	error	issue 1246: CHOOSE gives an empty value as missing
+CHOOSE	lookup		=EDATE(CHOOSE(2,1,),1)	#N/A	error	issue 1246: CHOOSE gives an empty last value as missing
+CHOOSE	lookup		{=EDATE(CHOOSE(1,,2),1)}	#N/A	error	issue 1246: in an array formula
+CHOOSE	lookup		=CHOOSE(IF(TRUE,,1),5,6)	#VALUE!	error	issue 1246: a missing index is 0
+IFERROR	logical		=IFERROR(1/0,)	0	number	issue 1246: an empty alternative in a cell is 0
+IFERROR	logical		=EDATE(IFERROR(,1),1)	#N/A	error	issue 1246: IFERROR gives an empty value as missing
+IFERROR	logical		=EDATE(IFERROR(1/0,),1)	#N/A	error	issue 1246: IFERROR gives an empty alternative as missing
+IFERROR	logical		=EDATE(IFERROR(IF(TRUE,,1),5),1)	#N/A	error	issue 1246: IFERROR passes a missing value on
+IFERROR	logical		{=EDATE(IFERROR(,1),1)}	#N/A	error	issue 1246: in an array formula
+IFERROR	logical		{=INDEX(IFERROR({1,#N/A},),2)}	0	number	issue 1246: an empty alternative for an element of an array is blank
+IFERROR	logical		{=EDATE(INDEX(IFERROR({1,#N/A},),2),1)}	31	number	issue 1246: an empty alternative for an element of an array is blank
+IFNA	logical		=EDATE(IFNA(NA(),),1)	#N/A	error	issue 1246: IFNA gives an empty alternative as missing
+IFNA	logical		=IFNA(IF(TRUE,,1),"na")	0	number	issue 1246: a missing value is no error
+IFS	logical		=IFS(TRUE,)	0	number	issue 1246: an empty value in a cell is 0
+IFS	logical		=EDATE(IFS(TRUE,),1)	31	number	issue 1246: IFS gives an empty value as blank
+IFS	logical		=EDATE(IFS(TRUE,IF(TRUE,,1)),1)	31	number	issue 1246: IFS gives a missing value as blank
+SWITCH	logical		=SWITCH(1,1,)	0	number	issue 1246: an empty result in a cell is 0
+SWITCH	logical		=EDATE(SWITCH(1,1,),1)	31	number	issue 1246: SWITCH gives an empty result as blank
+SWITCH	logical		=EDATE(SWITCH(2,1,5,),1)	31	number	issue 1246: SWITCH gives an empty default as blank
+SWITCH	logical		=EDATE(SWITCH(1,1,IF(TRUE,,1)),1)	31	number	issue 1246: SWITCH gives a missing value as blank
+LET	logical		=LET(a,,EDATE(a,1))	#N/A	error	issue 1246: a name bound to an empty value is missing
+LET	logical		=LET(a,,a)	0	number	issue 1246: a missing name in a cell is 0
+LET	logical		=LET(a,IF(TRUE,,1),EDATE(a,1))	#N/A	error	issue 1246: a name bound to a missing value
+LET	logical		=LET(a,IF(TRUE,,1),a)	0	number	issue 1246: a missing name in a cell is 0
+LET	logical		=LET(a,IF(TRUE,,1),ISBLANK(a))	TRUE	bool	issue 1246: a missing name is blank
+LET	logical		=LET(a,IF(TRUE,,1),b,a,EDATE(b,1))	#N/A	error	issue 1246: a name bound to a missing name
+LET	logical		=LET(a,1,)	0	number	issue 1246: an empty body in a cell is 0
+LET	logical		=EDATE(LET(a,1,),1)	#N/A	error	issue 1246: an empty body is missing
+LET	logical		{=LET(a,IF(TRUE,,1),EDATE(a,1))}	#N/A	error	issue 1246: in an array formula
+LET	logical		=LET(f,EDATE,f(IF(TRUE,,1),1))	#N/A	error	issue 1246: a missing value in a call of EDATE by value
+LET	logical		=LET(f,LAMBDA([a],a),EDATE(f(),1))	#N/A	error	issue 1246: a LAMBDA gives its omitted parameter as missing
+LAMBDA	logical		=LAMBDA(a,b,EDATE(a,b))(,1)	#N/A	error	issue 1246: an empty argument 1
+LAMBDA	logical		=LAMBDA(a,b,EDATE(a,b))(1,)	#N/A	error	issue 1246: an empty argument 2
+LAMBDA	logical		=LAMBDA([a],EDATE(a,1))()	#N/A	error	issue 1246: an optional parameter left out
+LAMBDA	logical		=LAMBDA(a,[b],EDATE(b,a))(1)	#N/A	error	issue 1246: an optional parameter left out
+LAMBDA	logical		=LAMBDA([a],a)()	0	number	issue 1246: a missing parameter in a cell is 0
+LAMBDA	logical		=LAMBDA([a],ISBLANK(a))()	TRUE	bool	issue 1246: a missing parameter is blank
+LAMBDA	logical		=LAMBDA([a],a="")()	TRUE	bool	issue 1246: a missing parameter equals empty text
+LAMBDA	logical		=LAMBDA([a],COUNT(a))()	1	number	issue 1246: a missing parameter counts, as an empty argument does
+LAMBDA	logical		=LAMBDA(a,a)(IF(TRUE,,1))	0	number	issue 1246: a missing argument in a cell is 0
+LAMBDA	logical		=LAMBDA(a,b,a+b)(,1)	1	number	issue 1246: an operator reads a missing parameter as 0
+LAMBDA	logical		=LAMBDA(a,b,LAMBDA(c,EDATE(c,b))(a))(,1)	#N/A	error	issue 1246: a missing parameter passed to another LAMBDA
+LAMBDA	logical		=LAMBDA(a,[b],LAMBDA(c,EDATE(c,1))(b))(1)	#N/A	error	issue 1246: an omitted parameter passed to another LAMBDA
+LAMBDA	logical		=EDATE(LAMBDA([a],a)(),1)	#N/A	error	issue 1246: a LAMBDA gives its omitted parameter as missing
+LAMBDA	logical		=EDATE(LAMBDA(a,a)(IF(TRUE,,1)),1)	#N/A	error	issue 1246: a LAMBDA gives a missing argument as missing
+LAMBDA	logical		=EDATE(LAMBDA(a,[b],b)(1),1)	#N/A	error	issue 1246: a LAMBDA gives its omitted parameter as missing
+LAMBDA	logical		=EDATE(LAMBDA(IF(TRUE,,1))(),1)	#N/A	error	issue 1246: a LAMBDA gives a missing body as missing
+LAMBDA	logical	A1=1;A3=3;B1=10;B2=20;B3=30	=LAMBDA(a,EDATE(a,1))(A2)	31	number	issue 1246: an empty cell is blank, not missing
+LAMBDA	logical		=LAMBDA(a,b,DEC2BIN(a,b))(5,)	101	text	issue 1246: a missing last argument is left out
+LAMBDA	logical		{=LAMBDA(a,b,EDATE(a,b))(,1)}	#N/A	error	issue 1246: in an array formula
+LAMBDA	logical		{=LAMBDA(a,EDATE(a,1))(IF(TRUE,,1))}	#N/A	error	issue 1246: in an array formula
+MAP	logical		=INDEX(MAP({1,2},LAMBDA(x,EDATE(IF(x=1,,x),1))),1)	#N/A	error	issue 1246: a missing value inside the function MAP calls
+MAP	logical		=INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1)	0	number	issue 1246: a missing result for an element is 0 in a cell
+MAP	logical		=INDEX(MAP({1,2},LAMBDA(x,ISBLANK(IF(x=1,,x)))),1)	TRUE	bool	issue 1246: a missing value inside the function MAP calls
+BYROW	logical		=INDEX(BYROW({1;2},LAMBDA(r,EDATE(IF(TRUE,,1),r))),1)	#N/A	error	issue 1246: a missing value inside the function BYROW calls
+MAKEARRAY	logical		=INDEX(MAKEARRAY(1,2,LAMBDA(r,c,EDATE(IF(TRUE,,1),c))),1,2)	#N/A	error	issue 1246: a missing value inside the function MAKEARRAY calls
+MAP	logical		=EDATE(MAP(1,LAMBDA(x,IF(TRUE,,1))),1)	#N/A	error	issue 1246: a missing result for an element stays missing in the array
+MAP	logical		=EDATE(INDEX(MAP({1,2},LAMBDA(x,IF(TRUE,,1))),1),1)	#N/A	error	issue 1246: a missing result for an element stays missing in the array
+ISOMITTED	information		=ISOMITTED(IF(TRUE,,1))	TRUE	bool	issue 1246: the empty branch of IF
+ISOMITTED	information	A1=1;A3=3;B1=10;B2=20;B3=30	=ISOMITTED(A2)	FALSE	bool	issue 1246: an empty cell is not missing
+ISOMITTED	information		=ISOMITTED(1)	FALSE	bool	issue 1246: a number
+ISOMITTED	information	A1=1;A3=3;B1=10;B2=20;B3=30	=ISOMITTED(IF(TRUE,A2,1))	FALSE	bool	issue 1246: an empty cell through IF is not missing
+ISOMITTED	information		=ISOMITTED(+IF(TRUE,,1))	TRUE	bool	issue 1246: unary plus keeps a missing value
+ISOMITTED	information		=ISOMITTED((IF(TRUE,,1)))	TRUE	bool	issue 1246: parentheses keep a missing value
+ISOMITTED	information		=ISOMITTED(@IF(TRUE,,1))	TRUE	bool	issue 1246: implicit intersection keeps a missing value
+ISOMITTED	information		=ISOMITTED(IF(TRUE,,1)+0)	FALSE	bool	issue 1246: the result of an operator is not missing
+ISOMITTED	information		=ISOMITTED(-IF(TRUE,,1))	FALSE	bool	issue 1246: the result of an operator is not missing
+ISOMITTED	information		=ISOMITTED(IF(TRUE,,1)%)	FALSE	bool	issue 1246: the result of an operator is not missing
+ISOMITTED	information		=ISOMITTED(IF(TRUE,,1)&"")	FALSE	bool	issue 1246: the result of an operator is not missing
+ISOMITTED	information		=ISOMITTED(N(IF(TRUE,,1)))	FALSE	bool	issue 1246: the result of a function is not missing
+ISOMITTED	information		=ISOMITTED(T(IF(TRUE,,1)))	FALSE	bool	issue 1246: the result of a function is not missing
+ISOMITTED	information		=ISOMITTED(SUM(IF(TRUE,,1)))	FALSE	bool	issue 1246: the result of a function is not missing
+ISOMITTED	information		=ISOMITTED(CHOOSE(1,,2))	TRUE	bool	issue 1246: CHOOSE gives an empty value as missing
+ISOMITTED	information		=ISOMITTED(IFERROR(,1))	TRUE	bool	issue 1246: IFERROR gives an empty value as missing
+ISOMITTED	information		=ISOMITTED(IFERROR(IF(TRUE,,1),))	TRUE	bool	issue 1246: IFERROR passes a missing value on
+ISOMITTED	information		=ISOMITTED(IFERROR(1/0,IF(TRUE,,1)))	TRUE	bool	issue 1246: IFERROR gives a missing alternative as missing
+ISOMITTED	information		=ISOMITTED(IFNA(,1))	TRUE	bool	issue 1246: IFNA gives an empty value as missing
+ISOMITTED	information		=ISOMITTED(IFNA(NA(),))	TRUE	bool	issue 1246: IFNA gives an empty alternative as missing
+ISOMITTED	information		=ISOMITTED(IFS(TRUE,))	FALSE	bool	issue 1246: IFS gives an empty value as blank
+ISOMITTED	information		=ISOMITTED(IFS(TRUE,IF(TRUE,,1)))	FALSE	bool	issue 1246: IFS gives a missing value as blank
+ISOMITTED	information		=ISOMITTED(SWITCH(1,1,))	FALSE	bool	issue 1246: SWITCH gives an empty result as blank
+ISOMITTED	information		=ISOMITTED(SWITCH(1,1,IF(TRUE,,1)))	FALSE	bool	issue 1246: SWITCH gives a missing result as blank
+ISOMITTED	information		=ISOMITTED(SWITCH(2,1,5,IF(TRUE,,1)))	FALSE	bool	issue 1246: SWITCH gives a missing default as blank
+ISOMITTED	information		=ISOMITTED(IF(TRUE,IFS(TRUE,),1))	FALSE	bool	issue 1246: IFS gives an empty value as blank
+ISOMITTED	information		=ISOMITTED(LET(a,1,))	TRUE	bool	issue 1246: an empty LET body is missing
+ISOMITTED	information		=ISOMITTED(LET(a,,a))	TRUE	bool	issue 1246: a LET name bound to an empty value
+ISOMITTED	information		=ISOMITTED(LET(a,IF(TRUE,,1),a))	TRUE	bool	issue 1246: a LET name bound to a missing value
+ISOMITTED	information		=ISOMITTED(LET(a,1,b,,b))	TRUE	bool	issue 1246: a LET name bound to an empty value
+ISOMITTED	information		=LET(a,,ISOMITTED(a))	TRUE	bool	issue 1246: a LET name bound to an empty value
+ISOMITTED	information		=ISOMITTED(LAMBDA([a],a)())	TRUE	bool	issue 1246: a LAMBDA gives its omitted parameter as missing
+ISOMITTED	information		=ISOMITTED(LAMBDA(a,a)(IF(TRUE,,1)))	TRUE	bool	issue 1246: a LAMBDA gives a missing argument as missing
+ISOMITTED	information		=ISOMITTED(LAMBDA(f,f())(LAMBDA(IF(TRUE,,1))))	TRUE	bool	issue 1246: a LAMBDA gives a missing body as missing
+ISOMITTED	information		=LAMBDA(a,ISOMITTED(a))(IF(TRUE,,1))	TRUE	bool	issue 1246: a parameter whose argument is a missing value
+ISOMITTED	information	A1=1;A3=3;B1=10;B2=20;B3=30	=LAMBDA(a,ISOMITTED(a))(A2)	FALSE	bool	issue 1246: a parameter whose argument is an empty cell
+ISOMITTED	information		=LAMBDA(a,[b],ISOMITTED(b))(1,IF(TRUE,,1))	TRUE	bool	issue 1246: an optional parameter whose argument is a missing value
+ISOMITTED	information		=LAMBDA(a,[b],ISOMITTED(b))(1,)	TRUE	bool	issue 1246: an optional parameter whose argument is empty
+ISOMITTED	information		=LAMBDA(a,[b],ISOMITTED(b))(1)	TRUE	bool	issue 1246: an optional parameter left out
+ISOMITTED	information		=LAMBDA(a,b,ISOMITTED(b))(IF(TRUE,,1),IF(TRUE,,1))	TRUE	bool	issue 1246: a required parameter whose argument is a missing value
+ISOMITTED	information		=LAMBDA(a,[b],LAMBDA(c,ISOMITTED(c))(b))(1)	TRUE	bool	issue 1246: an omitted parameter passed to another LAMBDA
+ISOMITTED	information		=LAMBDA(a,b,ISOMITTED(a)&ISOMITTED(b))(,)	TRUETRUE	text	issue 1246: both arguments empty
+ISOMITTED	information		=LAMBDA(a,b,ISOMITTED(a)&ISOMITTED(b))(1,)	FALSETRUE	text	issue 1246: the last argument empty
+ISOMITTED	information		=LAMBDA(a,[b],[c],IF(ISOMITTED(b),"o","g")&IF(ISOMITTED(c),"o","g"))(1,,3)	og	text	issue 1246: an empty argument between two given
+ISOMITTED	information		=LAMBDA(a,[b],[c],IF(ISOMITTED(b),"o","g")&IF(ISOMITTED(c),"o","g"))(1,IF(TRUE,,1),IFS(TRUE,))	og	text	issue 1246: missing from IF, blank from IFS
+ISOMITTED	information		=ISOMITTED(INDEX(IF({1,0},,1),1))	FALSE	bool	issue 1246: an element of an array is blank, not missing
+ISOMITTED	information		=ISOMITTED(INDEX(IF(TRUE,,1),1))	FALSE	bool	issue 1246: the result of a function is not missing
+ISOMITTED	information		=ISOMITTED(HSTACK(IF(TRUE,,1)))	FALSE	bool	issue 1246: the result of a function is not missing
+ISOMITTED	information		=ISOMITTED(MAP(1,LAMBDA(x,IF(TRUE,,1))))	FALSE	bool	issue 1246: an array is not missing
+ISOMITTED	information	A1=1;A3=3;B1=10;B2=20;B3=30	=ISOMITTED(XLOOKUP(9,A1:A3,B1:B3,))	FALSE	bool	issue 1246: an error is not missing
+ISOMITTED	information		=ISOMITTED(XLOOKUP(1,{1},IF(TRUE,,1)))	FALSE	bool	issue 1246: a value XLOOKUP returns is not missing
+ISOMITTED	information		=INDEX(MAP({1,2},LAMBDA(x,ISOMITTED(IF(x=1,,x)))),1)	TRUE	bool	issue 1246: inside the function MAP calls
+ISOMITTED	information		=INDEX(MAP({1,2},LAMBDA(x,[y],ISOMITTED(y))),1)	TRUE	bool	issue 1246: a parameter MAP gives no argument
+ISOMITTED	information		=INDEX(BYROW({1;2},LAMBDA(r,ISOMITTED(IF(TRUE,,1)))),1)	TRUE	bool	issue 1246: inside the function BYROW calls
+ISOMITTED	information		{=ISOMITTED(IF(TRUE,,1))}	TRUE	bool	issue 1246: in an array formula
+ISOMITTED	information		{=ISOMITTED(CHOOSE(1,,2))}	TRUE	bool	issue 1246: in an array formula
+ISOMITTED	information		{=ISOMITTED(IFERROR(,1))}	TRUE	bool	issue 1246: in an array formula
+ISOMITTED	information		{=ISOMITTED(IFERROR(1/0,))}	TRUE	bool	issue 1246: in an array formula
+ISOMITTED	information		{=ISOMITTED(INDEX(IFERROR({1,#N/A},),2))}	FALSE	bool	issue 1246: an element of an array is blank, not missing
+ISOMITTED	information		{=ISOMITTED(LAMBDA([a],a)())}	TRUE	bool	issue 1246: in an array formula
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(9,A1:A3,B1:B3,)	#N/A	error	issue 1246: if_not_found written empty, no match
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(9,A1:A3,B1:B3,,0)	#N/A	error	issue 1246: if_not_found written empty before match_mode, no match
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(9,A1:A3,B1:B3,IF(TRUE,,1))	#N/A	error	issue 1246: a missing if_not_found, no match
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(9,A1:A3,B1:B3,LAMBDA([a],a)())	#N/A	error	issue 1246: a missing if_not_found, no match
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=LAMBDA([n],XLOOKUP(9,A1:A3,B1:B3,n))()	#N/A	error	issue 1246: an omitted parameter as if_not_found, no match
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(9,A1:A3,B1:B3,A2)	0	number	issue 1246: an empty cell as if_not_found is its value
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(9,A1:A3,B1:B3,"nf")	nf	text	issue 1246: if_not_found given
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=IFERROR(XLOOKUP(9,A1:A3,B1:B3,),"nf")	nf	text	issue 1246: the #N/A is an error value
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=EDATE(XLOOKUP(9,A1:A3,B1:B3,),1)	#N/A	error	issue 1246: the #N/A is an error value
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(1,A1:A3,B1:B3,,,)	10	number	issue 1246: every optional argument written empty, a match
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(1,A1:A3,B1:B3,,IF(TRUE,,1))	10	number	issue 1246: a missing match_mode is 0
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(1,A1:A3,B1:B3,,,IF(TRUE,,1))	10	number	issue 1246: a missing search_mode
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(IF(TRUE,,1),A1:A3,B1:B3)	20	number	issue 1246: a missing lookup value finds the empty cell
+XLOOKUP	lookup	A1=1;A3=3;B1=10;B2=20;B3=30	{=XLOOKUP(9,A1:A3,B1:B3,IF(TRUE,,1))}	#N/A	error	issue 1246: in an array formula
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",,A1:A3)	1,3	text	issue 1246: ignore_empty written empty is TRUE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",IF(TRUE,,1),A1:A3)	1,3	text	issue 1246: a missing ignore_empty is TRUE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",LAMBDA([a],a)(),A1:A3)	1,3	text	issue 1246: a missing ignore_empty is TRUE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=LAMBDA(d,[e],TEXTJOIN(d,e,A1:A3))(",")	1,3	text	issue 1246: an omitted parameter as ignore_empty is TRUE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",A2,A1:A3)	1,,3	text	issue 1246: an empty cell as ignore_empty is FALSE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",TRUE,A1:A3)	1,3	text	issue 1246: ignore_empty TRUE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",FALSE,A1:A3)	1,,3	text	issue 1246: ignore_empty FALSE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",0,A1:A3)	1,,3	text	issue 1246: ignore_empty 0
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",","",A1:A3)	#VALUE!	error	issue 1246: ignore_empty empty text
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",,A1,,A3)	1,3	text	issue 1246: ignore_empty and a text written empty
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",,A1:A3,)	1,3	text	issue 1246: ignore_empty and the last text written empty
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",,A1,IF(TRUE,,1))	1	text	issue 1246: ignore_empty written empty, a missing text
+TEXTJOIN	text		=TEXTJOIN(",",,)		text	issue 1246: ignore_empty and the only text written empty
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",FALSE,A1,)	1,	text	issue 1246: a text written empty is joined when ignore_empty is FALSE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",FALSE,A1,IF(TRUE,,1))	1,	text	issue 1246: a missing text is joined when ignore_empty is FALSE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",FALSE,,A1)	,1	text	issue 1246: a text written empty is joined when ignore_empty is FALSE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",FALSE,A1,,A3)	1,,3	text	issue 1246: a text written empty is joined when ignore_empty is FALSE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",TRUE,A1,IF(TRUE,,1),A3)	1,3	text	issue 1246: a missing text is skipped when ignore_empty is TRUE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(",",A2,A1,)	1,	text	issue 1246: an empty cell as ignore_empty is FALSE
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(,TRUE,A1:A3)	13	text	issue 1246: a delimiter written empty is empty text
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(,,A1:A3)	13	text	issue 1246: delimiter and ignore_empty written empty
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(,FALSE,A1:A3)	13	text	issue 1246: a delimiter written empty is empty text
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	=TEXTJOIN(IF(TRUE,,1),TRUE,A1:A3)	13	text	issue 1246: a missing delimiter is empty text
+TEXTJOIN	text	A1=1;A3=3;B1=10;B2=20;B3=30	{=TEXTJOIN(",",IF(TRUE,,1),A1:A3)}	1,3	text	issue 1246: in an array formula
+EDATE	date		=EDATE(-IF(TRUE,,1),1)	31	number	issue 1246: the result of unary minus is not missing
+EDATE	date		=EDATE(IF(TRUE,,1)*1,1)	31	number	issue 1246: the result of an operator is not missing
+INDEX	lookup		=INDEX(IF(TRUE,,1),1)	#VALUE!	error	issue 1246: INDEX of a missing value is #VALUE!
+INDEX	lookup		=TYPE(INDEX(IF(TRUE,,1),1))	16	number	issue 1246: INDEX of a missing value is an error
+INDEX	lookup		=EDATE(INDEX(IF(TRUE,,1),1),1)	#VALUE!	error	issue 1246: INDEX of a missing value is #VALUE!, not missing
+INDEX	lookup		=EDATE(INDEX(IF(TRUE,,1),1,1),1)	#VALUE!	error	issue 1246: INDEX of a missing value is #VALUE!, not missing
+INDEX	lookup		=ISOMITTED(INDEX(IF(TRUE,,1),1,1))	FALSE	bool	issue 1246: INDEX of a missing value is not missing
+INDEX	lookup		=EDATE(INDEX(IFS(TRUE,IF(TRUE,,1)),1),1)	31	number	issue 1246: INDEX of a blank value from IFS is blank
+EDATE	date	A1=1;A3=3;B1=10;B2=20;B3=30	=EDATE(XLOOKUP(9,A1:A3,B1:B3,IF(TRUE,,1)),1)	#N/A	error	issue 1246: XLOOKUP with a missing if_not_found and no match is #N/A
+EDATE	date		=EDATE(XLOOKUP(1,{1},IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: XLOOKUP that finds a missing value gives #VALUE!, not missing
+EDATE	date		=EDATE(T(IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: T of a missing value is #VALUE!
+IFS	logical		=EDATE(IFS(FALSE,1,TRUE,IF(TRUE,,1)),1)	31	number	issue 1246: IFS gives a missing value as blank
+SWITCH	logical		=EDATE(SWITCH(2,1,5,IF(TRUE,,1)),1)	31	number	issue 1246: SWITCH gives a missing default as blank
+CHOOSECOLS	lookup		=EDATE(CHOOSECOLS(IF(TRUE,,1),1),1)	#VALUE!	error	issue 1246: CHOOSECOLS of a missing value is #VALUE!, not missing
+CHOOSECOLS	lookup		=ISOMITTED(CHOOSECOLS(IF(TRUE,,1),1))	FALSE	bool	issue 1246: CHOOSECOLS of a missing value is not missing
+LOOKUP	lookup		=EDATE(LOOKUP(1,1,IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: LOOKUP that finds a missing value gives #VALUE!, not missing
+LOOKUP	lookup		=ISOMITTED(LOOKUP(1,1,IF(TRUE,,1)))	FALSE	bool	issue 1246: LOOKUP that finds a missing value is not missing
+VSTACK	lookup		=EDATE(VSTACK(IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: VSTACK of a missing value is #VALUE!
+HSTACK	lookup		=EDATE(HSTACK(IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: HSTACK of a missing value is #VALUE!
+TAKE	lookup		=EDATE(TAKE(IF(TRUE,,1),1),1)	#VALUE!	error	issue 1246: TAKE of a missing value is #VALUE!
+SORT	lookup		=EDATE(SORT(IF(TRUE,,1)),1)	31	number	issue 1246: SORT gives a missing value as blank
+TRANSPOSE	lookup		=EDATE(TRANSPOSE(IF(TRUE,,1)),1)	31	number	issue 1246: TRANSPOSE gives a missing value as blank
+INDEX	lookup		=EDATE(INDEX(IFS(TRUE,),1),1)	31	number	issue 1246: INDEX of a blank value is blank
+EDATE	date		=EDATE(XLOOKUP(1,{1},IFS(TRUE,)),1)	31	number	issue 1246: XLOOKUP that finds a blank value gives it as blank
+CHOOSECOLS	lookup		=EDATE(CHOOSECOLS(IFS(TRUE,),1),1)	31	number	issue 1246: CHOOSECOLS of a blank value is blank
+LOOKUP	lookup		=LOOKUP(1,1,IF(TRUE,,1))	#VALUE!	error	issue 1246: LOOKUP that finds a missing value gives #VALUE!
+LOOKUP	lookup		=LOOKUP(1,1,IFS(TRUE,))	0	number	issue 1246: LOOKUP that finds a blank value gives it as blank
+LOOKUP	lookup		=EDATE(LOOKUP(1,1,IFS(TRUE,)),1)	31	number	issue 1246: LOOKUP that finds a blank value gives it as blank
+SORT	lookup		=SORT(IF(TRUE,,1))	0	number	issue 1246: SORT gives a missing value as blank
+SORT	lookup		=EDATE(SORT(IFS(TRUE,)),1)	31	number	issue 1246: SORT gives a blank value as blank
+UNIQUE	lookup		=EDATE(UNIQUE(IF(TRUE,,1)),1)	31	number	issue 1246: UNIQUE gives a missing value as blank
+FILTER	lookup		=EDATE(FILTER(IF(TRUE,,1),TRUE),1)	#VALUE!	error	issue 1246: FILTER of a missing value is #VALUE!
+TOCOL	lookup		=EDATE(TOCOL(IF(TRUE,,1)),1)	#VALUE!	error	issue 1246: TOCOL of a missing value is #VALUE!
+DROP	lookup		=EDATE(DROP(IF(TRUE,,1),0),1)	#VALUE!	error	issue 1246: DROP of a missing value is #VALUE!
+XMATCH	lookup		=XMATCH(5,IF(TRUE,,1))	#VALUE!	error	issue 1246: a missing lookup array
+XLOOKUP	lookup		=XLOOKUP(5,IF(TRUE,,1),7)	#VALUE!	error	issue 1246: a missing lookup array
+XLOOKUP	lookup		=XLOOKUP(5,5,IF(TRUE,,1))	#VALUE!	error	issue 1246: a missing return array
+XLOOKUP	lookup		=LAMBDA([a],XLOOKUP(5,a,7))()	#VALUE!	error	issue 1246: an omitted parameter as the lookup array

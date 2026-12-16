@@ -43,7 +43,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     public AnyValue Visit(CalcContext context, ScalarNode node)
     {
-        return node.Value.ToAnyValue();
+        // The parser makes an argument written empty a blank constant, which no other formula text
+        // can be.
+        return node.Value.IsBlank ? AnyValue.Missing : node.Value.ToAnyValue();
     }
 
     public AnyValue Visit(CalcContext context, ArrayNode node)
@@ -103,7 +105,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         if (node.Prefix is null && string.Equals(node.Name, "LAMBDA", StringComparison.OrdinalIgnoreCase))
             return DefineLambda(context, node.Parameters);
 
-        // ISOMITTED asks about the binding of its argument, not its value.
+        // ISOMITTED asks whether its argument is missing, before anything reads it as a value.
         if (node.Prefix is null && string.Equals(node.Name, "ISOMITTED", StringComparison.OrdinalIgnoreCase))
             return EvaluateIsOmitted(context, node.Parameters);
 
@@ -134,10 +136,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             // apply an operator to their own arguments from inside the body — SWITCH compares with
             // AnyValue.IsEqual — and an operator reached that way is not a top-level operator of
             // the formula, whatever the enclosing context was. The finally restores it.
-            var writtenEmpty = WrittenEmpty(parameters);
             return !context.IsArrayCalculation
-                ? fn!.CallFunction(context, args, writtenEmpty)
-                : fn!.CallAsArray(context, args, writtenEmpty);
+                ? fn!.CallFunction(context, args)
+                : fn!.CallAsArray(context, args);
         }
         finally
         {
@@ -217,7 +218,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// <para>
     /// A value is bound as it evaluates: a range stays a reference, so <c>LET(r,A1:A3,INDEX(r,2))</c>
     /// is 2, and an error is the value of its name, which reaches the result only where the name is
-    /// used: <c>LET(x,1/0,5)</c> is 5, as in Excel. A computed array is bound through
+    /// used: <c>LET(x,1/0,5)</c> is 5, as in Excel. A value written empty is missing, and so is its
+    /// name: <c>LET(a,,EDATE(a,1))</c> is <c>#N/A</c>. A computed array is bound through
     /// <see cref="MemoizedArray"/>, so a name read many times computes its elements once.
     /// </para>
     /// <para>
@@ -332,22 +334,6 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     }
 
     /// <summary>
-    /// The arguments written empty, as in <c>EDATE(,1)</c>, a bit by index. The parser makes each a
-    /// blank constant, which no other formula text can be.
-    /// </summary>
-    private static uint WrittenEmpty(IReadOnlyList<ValueNode> parameters)
-    {
-        var writtenEmpty = 0u;
-        for (var i = 0; i < parameters.Count; ++i)
-        {
-            if (parameters[i] is ScalarNode { Value.IsBlank: true })
-                writtenEmpty = MissingArguments.With(writtenEmpty, i);
-        }
-
-        return writtenEmpty;
-    }
-
-    /// <summary>
     /// The branches of an <c>IF</c> its condition leaves unused, as bits by argument index: the false
     /// branch when the condition is true, the true branch when it is false, and both when it is an
     /// error, which is the result of the <c>IF</c>.
@@ -433,15 +419,16 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     };
 
     /// <summary>
-    /// <c>ISOMITTED(name)</c>: whether the name is a parameter whose argument the call left out. Any
-    /// other argument, such as a cell, is not omitted.
+    /// <c>ISOMITTED(value)</c>: whether the value is missing (<see cref="AnyValue.Missing"/>), as a
+    /// parameter is whose argument the call left out, and as <c>IF(TRUE,,1)</c> is. A blank value, such
+    /// as an empty cell, is not.
     /// </summary>
-    private static AnyValue EvaluateIsOmitted(CalcContext context, IReadOnlyList<ValueNode> parameters)
+    private AnyValue EvaluateIsOmitted(CalcContext context, IReadOnlyList<ValueNode> parameters)
     {
         if (parameters.Count != 1)
             return XLError.IncompatibleValue;
 
-        return parameters[0] is NameNode { Prefix: null } name && context.LetScope is { } scope && scope.IsOmitted(name.Name);
+        return parameters[0].Accept(context, this).IsMissing;
     }
 
     /// <summary>
@@ -467,7 +454,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// <remarks>
     /// Each argument is evaluated where the call is, before the function, and an error is the value of
     /// its parameter, so <c>LAMBDA(x,5)(1/0)</c> is 5, as in Excel. An argument left empty, <c>(1,)</c>,
-    /// is omitted.
+    /// is missing.
     /// </remarks>
     private AnyValue Call(CalcContext context, AnyValue target, IReadOnlyList<ValueNode> arguments)
     {
@@ -476,11 +463,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
         var values = new AnyValue?[arguments.Count];
         for (var i = 0; i < values.Length; ++i)
-        {
-            values[i] = arguments[i] is ScalarNode { Value.IsBlank: true }
-                ? (AnyValue?)null
-                : arguments[i].Accept(context, this);
-        }
+            values[i] = arguments[i].Accept(context, this);
 
         return Invoke(context, lambda, values);
     }
@@ -493,8 +476,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// The body is evaluated with each parameter bound to its argument, in the scope the lambda was
     /// written in, not the one it is called from, as a <c>LET</c> binds a value: a range stays a
     /// reference, and a computed array is memoized. An optional parameter whose argument the call left
-    /// out, or any parameter whose argument is empty, is blank, and <c>ISOMITTED</c> tells it. A call
-    /// with more arguments than parameters, or fewer than the required ones, is <c>#VALUE!</c>.
+    /// out is missing, as one whose argument is empty or a missing value is, and <c>ISOMITTED</c> tells
+    /// it. A call with more arguments than parameters, or fewer than the required ones, is <c>#VALUE!</c>.
     /// </remarks>
     /// <exception cref="LambdaDepthException">The call is too deep.</exception>
     internal AnyValue Invoke(CalcContext context, LambdaFunction lambda, AnyValue?[] arguments)
@@ -518,12 +501,11 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var scope = lambda.Scope;
         for (var i = 0; i < lambda.Parameters.Count; ++i)
         {
-            var argument = i < arguments.Length ? arguments[i] : null;
-            var value = argument ?? AnyValue.Blank;
+            var value = (i < arguments.Length ? arguments[i] : null) ?? AnyValue.Missing;
             if (value.TryPickArray(out var array))
                 value = MemoizedArray.Of(array!);
 
-            scope = new LetScope<AnyValue>(lambda.Parameters[i], value, scope, isOmitted: argument is null);
+            scope = new LetScope<AnyValue>(lambda.Parameters[i], value, scope);
         }
 
         var callerScope = context.LetScope;
@@ -550,13 +532,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             return XLError.IncompatibleValue;
 
         var values = new AnyValue[arguments.Length];
-        var writtenEmpty = 0u;
         for (var i = 0; i < values.Length; ++i)
-        {
-            values[i] = arguments[i] ?? AnyValue.Blank;
-            if (arguments[i] is null)
-                writtenEmpty = MissingArguments.With(writtenEmpty, i);
-        }
+            values[i] = arguments[i] ?? AnyValue.Missing;
 
         var outerIntersectOperands = context.IntersectOperands;
         try
@@ -564,8 +541,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             // As a call by the function's name: in an array formula it takes an array element by element.
             context.IntersectOperands = false;
             return context.IsArrayCalculation
-                ? function.CallAsArray(context, values, writtenEmpty)
-                : function.CallFunction(context, values, writtenEmpty);
+                ? function.CallAsArray(context, values)
+                : function.CallFunction(context, values);
         }
         finally
         {

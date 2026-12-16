@@ -102,3 +102,15 @@ XMATCH	XMATCH#142	error:#VALUE!	number:2	Excel's PCRE2 reads \x{41} as a braced 
 XMATCH	XMATCH#143	error:#VALUE!	number:2	Excel's PCRE2 reads \K as a match start reset. .NET rejects the pattern.	#1321
 XMATCH	XMATCH#144	error:#VALUE!	number:1	Excel's PCRE2 reads \N as any character but a line feed. .NET rejects the pattern.	#1321
 XMATCH	XMATCH#145	error:#VALUE!	number:1	Excel's PCRE2 reads \R as any newline sequence. .NET rejects the pattern.	#1321
+MAP	MAP#4	number:31	error:#N/A	Excel keeps a missing result of the function as a missing element of the array MAP returns, and EDATE reads it as #N/A. XLibur has a missing value only outside an array, so the element is blank and EDATE reads 0.	#1295
+MAP	MAP#5	number:31	error:#N/A	Excel keeps a missing result of the function as a missing element of the array MAP returns, and EDATE reads it as #N/A. XLibur has a missing value only outside an array, so the element is blank and EDATE reads 0.	#1295
+INDEX	INDEX#98	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
+INDEX	INDEX#99	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
+CHOOSECOLS	CHOOSECOLS#3	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
+EDATE	EDATE#150	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for XLOOKUP's return array into #VALUE!.	#1319
+SORT	SORT#1	error:#VALUE!	number:31	Excel reads a missing or blank value as an array of one blank in SORT. XLibur turns it into #VALUE!.	#1319
+SORT	SORT#2	error:#VALUE!	number:0	Excel reads a missing or blank value as an array of one blank in SORT. XLibur turns it into #VALUE!.	#1319
+SORT	SORT#3	error:#VALUE!	number:31	Excel reads a missing or blank value as an array of one blank in SORT. XLibur turns it into #VALUE!.	#1319
+UNIQUE	UNIQUE#1	error:#VALUE!	number:31	Excel reads a missing value as an array of one blank in UNIQUE. XLibur turns it into #VALUE!.	#1319
+LOOKUP	LOOKUP#55	number:31	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
+LOOKUP	LOOKUP#57	number:0	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
