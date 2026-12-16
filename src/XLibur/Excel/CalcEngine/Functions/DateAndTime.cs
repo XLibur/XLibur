@@ -1016,16 +1016,9 @@ internal static class DateAndTime
             return false;
         }
 
-        if (serialDateTime < 0 || serialDateTime > ctx.DateSystemUpperLimit - 1)
-        {
-            serialDate = default;
-            error = XLError.NumberInvalid;
-            return false;
-        }
-
-        serialDate = (int)Math.Truncate(serialDateTime);
-        error = default;
-        return true;
+        var isDate = TryGetDate(ctx, serialDateTime, out serialDate);
+        error = isDate ? default : XLError.NumberInvalid;
+        return isDate;
     }
 
     private static bool TryGetDate(CalcContext ctx, double serialDateTime, out int serialDate)
