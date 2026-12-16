@@ -36,6 +36,33 @@ internal enum ArgumentContext : byte
 }
 
 /// <summary>
+/// How a formula reduces an array to one value, in the places where Excel reduces one.
+/// </summary>
+internal enum ArrayReduction : byte
+{
+    /// <summary>
+    /// Nowhere: an array formula over several cells, a dynamic array formula, a defined name and a
+    /// formula evaluated without a cell.
+    /// </summary>
+    None,
+
+    /// <summary>
+    /// The normal formula of a cell. A range gives the cell on the row or the column of the formula,
+    /// where <see cref="ParameterContext.Ranges"/> says, and a constant its top-left element, where
+    /// <see cref="ParameterContext.Constants"/> says.
+    /// </summary>
+    Intersection,
+
+    /// <summary>
+    /// An array formula in one cell. Where the normal formula reduces a constant, a constant, a
+    /// range and the array of a call all give their top-left element. Everywhere else the call is
+    /// lifted, where the normal formula intersects a range: <c>{=SUM(VLOOKUP(A2:A3,A1:B3,2,0))}</c>
+    /// looks up A2 alone, and <c>{=SUM(IF(A1:A3>1,1,0))}</c> counts in all three cells.
+    /// </summary>
+    TopLeft,
+}
+
+/// <summary>
 /// The two contexts of a parameter. Excel decides them apart: <c>=SUMPRODUCT(CHOOSE(A1:A2+0,5,7))</c>
 /// is <c>CHOOSE(@A1:A2+0,5,7)</c>, and <c>=SUMPRODUCT(CHOOSE({2,1},5,7))</c> keeps its constant.
 /// </summary>

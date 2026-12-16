@@ -917,7 +917,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             var leftTopCorner = range.FirstPoint;
             var masterCell = sheet.Cell(leftTopCorner.Row, leftTopCorner.Column);
             var array = EvaluateArrayFormula(formula.GetAst(this, leftTopCorner), masterCell, recalculateSheetId, demandDriven,
-                isDynamic: false);
+                isDynamic: false, range.Height == 1 && range.Width == 1 ? ArrayReduction.TopLeft : ArrayReduction.None);
 
             // The array from formula can be smaller or larger than the
             // range of cells it should fit into. Broadcast it to the size.
@@ -997,7 +997,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         // in a cell does not. EvaluateArrayFormula builds its context separately and leaves
         // this false, so array and dynamic-array formulas are unaffected.
         ctx.Reuse(wb, ws, address, recursive, recalculateSheetId,
-            intersectOperands: CalcContext.UseImplicitIntersection && address is not null, demandDriven);
+            CalcContext.UseImplicitIntersection && address is not null ? ArrayReduction.Intersection : ArrayReduction.None, demandDriven);
 
         try
         {
@@ -1067,12 +1067,13 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     }
 
     private Array EvaluateArrayFormula(Formula formula, XLCell masterCell, uint? recalculateSheetId, bool demandDriven,
-        bool isDynamic)
+        bool isDynamic, ArrayReduction reduction)
     {
         var ctx = new CalcContext(this, _culture, masterCell)
         {
             IsArrayCalculation = true,
             IsDynamicArrayCalculation = isDynamic,
+            Reduction = reduction,
             RecalculateSheetId = recalculateSheetId,
             DemandDriven = demandDriven,
         };
@@ -1104,7 +1105,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
 
         var masterCell = sheet.Cell(anchor.Row, anchor.Column);
         var array = EvaluateArrayFormula(formula.GetAst(this, anchor), masterCell, recalculateSheetId, demandDriven,
-            isDynamic: true);
+            isDynamic: true, ArrayReduction.None);
         if (demandDriven)
         {
             // A reference (or an array wrapping one) reads its cells lazily, and a read can calculate a dirty precedent that
