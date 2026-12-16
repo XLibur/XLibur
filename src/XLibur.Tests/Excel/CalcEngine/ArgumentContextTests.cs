@@ -270,6 +270,22 @@ public class ArgumentContextTests
         };
     }
 
+    /// <summary>
+    /// The functions whose call makes Excel evaluate an array formula over several cells for each
+    /// cell, as the <c>K1:L3{=...}</c> rows of the conformance corpus record (#1222).
+    /// </summary>
+    [Test]
+    public async Task TheFunctionsThatKeepAReferenceForEachCell_AreTheOnesExcelRecorded()
+    {
+        using var wb = new XLWorkbook();
+        var names = ReadLines("argument-contexts.tsv").Where(x => x[0] != '#')
+            .Select(x => x.Split('\t')[0])
+            .Where(x => wb.CalcEngine.Functions.TryGetFunc(x, out FunctionDefinition? function) && function!.KeepsReferencePerCell)
+            .Order(StringComparer.Ordinal);
+
+        await Assert.That(names).IsEquivalentTo(["DROP", "INDEX", "INDIRECT", "OFFSET", "TAKE", "XLOOKUP"]);
+    }
+
     [Test]
     public async Task EachRecordedFunction_HasWellFormedContexts()
     {

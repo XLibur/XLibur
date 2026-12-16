@@ -474,21 +474,25 @@ internal readonly struct AnyValue
 
     /// <summary>
     /// A reference of many cells as the one cell the formula reads where it reduces a range. In an
-    /// array formula in one cell (<see cref="ArrayReduction.TopLeft"/>) that is the top-left cell, and
-    /// a reference of many areas is <c>#VALUE!</c>. With any other <see cref="CalcContext.Reduction"/>,
+    /// array formula evaluated for one of its cells (<see cref="ArrayReduction.Element"/>) that is
+    /// the cell at the position of that cell (<see cref="CalcContext.ElementOf(XLRangeAddress)"/>),
+    /// and a reference of many areas is <c>#VALUE!</c>. With any other <see cref="CalcContext.Reduction"/>,
     /// and for any value that is not a reference, it is what <see cref="ImplicitIntersection"/> gives.
     /// </summary>
     internal AnyValue ReduceReference(CalcContext context)
     {
-        if (context.Reduction != ArrayReduction.TopLeft || _index != ReferenceValue)
+        if (context.Reduction != ArrayReduction.Element || _index != ReferenceValue)
             return ImplicitIntersection(context);
 
         var reference = RefAsReference;
-        if (reference.AreaCount != 1)
-            return XLError.IncompatibleValue;
+        if (reference.IsSingleCell())
+            return this;
 
-        var topLeft = reference[0].FirstAddress;
-        return new Reference(new XLRangeAddress(topLeft, topLeft));
+        context.ReducedArray = true;
+        if (context.IsEvaluatedWhole)
+            return this;
+
+        return reference.AreaCount == 1 ? context.ElementOf(reference[0]) : XLError.IncompatibleValue;
     }
 
     /// <summary>

@@ -19,9 +19,9 @@ One TSV row per case, seven columns:
 | function | function under test; the case id is `function#n`, n counting rows of that function in file order |
 | family | math, text, logical, information, lookup, statistical, date |
 | setup | cells to fill, `A1=5;A2="x";A3=#N/A;A4=TRUE;A5==SUM(1,2)`. Nothing after `=` is an empty cell. Use cells A to J |
-| formula | entered in `K1`. Written `{=...}`, it is entered as an array formula over `K1` alone, so the case records its top-left value |
-| excel_value | recorded. Numbers as a round-trip string, text with `\\ \t \n \r` escaped (a lone surrogate as `\uXXXX`), `TRUE`/`FALSE`, or an error code |
-| excel_type | recorded: `number`, `text`, `bool`, `error`, `empty`, `rejected` (Excel refused the formula at entry) |
+| formula | entered in `K1`. Written `{=...}`, it is entered as an array formula over `K1` alone, so the case records its top-left value. Written `K1:L3{=...}`, it is entered as one array formula over that range, and the case records every cell |
+| excel_value | recorded. Numbers as a round-trip string, text with `\\ \t \n \r` escaped (a lone surrogate as `\uXXXX`), `TRUE`/`FALSE`, or an error code. For a `grid`, each cell as `type:value`, the cells of a row joined with `\|`, the rows with `\|\|` |
+| excel_type | recorded: `number`, `text`, `bool`, `error`, `empty`, `rejected` (Excel refused the formula at entry), `grid` (the cells of an array formula over a range) |
 | note | free text |
 
 The first lines are `# excel_build:` and `# recorded:`, written by the recorder. The runner rejects a file
@@ -44,7 +44,8 @@ ids in `known-diffs.tsv` stop matching.
 
 The recorder enters formulas with `Range.Formula` (legacy semantics, no spilling), so a spilled array result is
 not covered. A `{=...}` formula is entered with `Range.FormulaArray` over `K1` alone, so only its top-left value
-is recorded; wrap it in `INDEX(...,n)` to record another element. It refuses to run if Excel's decimal and thousands separators are not `.` and `,`.
+is recorded; wrap it in `INDEX(...,n)` to record another element. A `K1:L3{=...}` formula is entered with
+`Range.FormulaArray` over that range, and every cell is recorded. The text of a cell must not contain `|`. It refuses to run if Excel's decimal and thousands separators are not `.` and `,`.
 
 ## Generate cases for a function family
 
@@ -117,7 +118,37 @@ the `{=...}` rows of the conformance corpus record what it does:
 - In the `indirect` columns, `@` is where the array formula reduces the constant of the call too. `C` is
   where it lifts the function over the array of references, because it has no `@` before a call.
 
-An array formula over several cells does not follow these rules, and XLibur reduces nothing in one.
+An array formula over several cells is evaluated in one of two ways (#1222). The `K1:L3{=...}` rows of
+`formula-array.tsv` record what Excel does:
+
+- Whole, when it has no call that keeps a reference for each cell. It reduces nothing, lifts each function,
+  and each cell shows the element at its position in the result. A cell outside the result shows `#N/A`.
+- Once for each cell, when it has such a call. Each evaluation follows the rules of an array formula in one
+  cell, with one change: where those rules take the top-left element, it takes the element at the position
+  of the cell in the range of the formula. An array of one row or one column gives the same element to
+  every column or row. A cell outside the array gets `#N/A`. The cell then shows the element at its position
+  in what its evaluation gives.
+
+A call keeps a reference for each cell when all of these are true:
+
+- The function can return a reference and reduces a constant in one of its parameters: `INDEX`, `INDIRECT`,
+  `OFFSET`, `TAKE`, `DROP`, `XLOOKUP`. `IF` and `CHOOSE` do not.
+- The rules for one cell reduce an array in its arguments, and the call is lifted over that array.
+- The call is in a place that takes a reference: an operand of `:`, a union or an intersection, the value
+  of a `LET` name, or an argument for a parameter that takes a range. A parameter that takes a range is one
+  whose range the normal formula does not intersect, or whose constant it reads as a range, and whose
+  array of references it does not keep. The operand of a value operator, the top of the formula and a
+  parameter such as the number of `ABS` are not.
+
+So `{=SUM(INDEX(A1:A3,{1;2;3}))}` over `K1:K3` gives 1, 2 and 3, and `{=SUM(ABS(INDEX(A1:A3,{1;2;3})))}`
+gives 6 in each cell. `{=SUM(VLOOKUP({2;3},A1:B3,2,0))}` gives 50 in each cell, because `VLOOKUP` returns no
+reference. Next to a call that keeps a reference, its constant is reduced for each cell too.
+
+`ROW()` and `COLUMN()` with no argument give the rows and columns of the range of the formula. In an
+evaluation for one cell they give the rows from the first row of the range to the row of the cell, and the
+columns likewise.
+
+`known-diffs.tsv` holds the cases this rule does not fit.
 
 ## CELL format codes
 
@@ -129,7 +160,8 @@ XLibur against the file.
 ## Comparison rules
 
 Numbers match within relative 1e-12 (absolute 1e-300 near zero). Text is ordinal. An error must be the same
-code. Empty, zero and the empty string are different types. Dates are compared as serial numbers.
+code. Empty, zero and the empty string are different types. Dates are compared as serial numbers. A `grid`
+matches when it has the same rows and columns and each cell matches by these rules.
 
 One exception: a formula Excel refuses at entry (`rejected`) matches XLibur refusing it or evaluating it to any
 error value, because such a formula cannot exist in a workbook Excel wrote. XLibur evaluating it to a number,

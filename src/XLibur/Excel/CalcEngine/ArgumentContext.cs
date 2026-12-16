@@ -41,8 +41,8 @@ internal enum ArgumentContext : byte
 internal enum ArrayReduction : byte
 {
     /// <summary>
-    /// Nowhere: an array formula over several cells, a dynamic array formula, a defined name and a
-    /// formula evaluated without a cell.
+    /// Nowhere: an array formula over several cells that keeps no reference for each cell, a dynamic
+    /// array formula, a defined name and a formula evaluated without a cell.
     /// </summary>
     None,
 
@@ -54,12 +54,20 @@ internal enum ArrayReduction : byte
     Intersection,
 
     /// <summary>
-    /// An array formula in one cell. Where the normal formula reduces a constant, a constant, a
-    /// range and the array of a call all give their top-left element. Everywhere else the call is
-    /// lifted, where the normal formula intersects a range: <c>{=SUM(VLOOKUP(A2:A3,A1:B3,2,0))}</c>
-    /// looks up A2 alone, and <c>{=SUM(IF(A1:A3>1,1,0))}</c> counts in all three cells.
+    /// An array formula evaluated for one of its cells. Where the normal formula reduces a constant,
+    /// a constant, a range and the array of a call all give the element at the position of the cell
+    /// in the range of the formula (<see cref="CalcContext.ElementOf(Array)"/>), which for a formula in
+    /// one cell is the top-left one. Everywhere else the call is lifted, where the normal formula
+    /// intersects a range: <c>{=SUM(VLOOKUP(A2:A3,A1:B3,2,0))}</c> looks up A2 alone, and
+    /// <c>{=SUM(IF(A1:A3>1,1,0))}</c> counts in all three cells.
     /// </summary>
-    TopLeft,
+    /// <remarks>
+    /// An array formula over several cells is evaluated this way, once for each cell, when it keeps
+    /// a reference for each cell (<see cref="CalcContext.KeepsReferencePerCell"/>):
+    /// <c>{=SUM(INDEX(A1:B3,{1;2},0))}</c> over K1:K3 is 11, 22 and <c>#N/A</c>. Otherwise it is
+    /// evaluated once with <see cref="None"/>.
+    /// </remarks>
+    Element,
 }
 
 /// <summary>
@@ -483,6 +491,17 @@ internal static class ArgumentContexts
     /// <summary>Whether a call of <paramref name="functionName"/> can return a reference.</summary>
     public static bool CanReturnReference(string functionName)
         => ResultOf(functionName) == CallResult.Reference || OtherReferenceResults.Contains(functionName);
+
+    /// <summary>
+    /// Whether an array formula over several cells keeps the reference a call of
+    /// <paramref name="functionName"/> returns for each cell: the function can return a reference,
+    /// and has a parameter that reduces a constant. <c>INDEX</c>, <c>INDIRECT</c>, <c>OFFSET</c>,
+    /// <c>TAKE</c>, <c>DROP</c> and <c>XLOOKUP</c> do. <c>IF</c> and <c>CHOOSE</c> keep a constant,
+    /// and are lifted over it.
+    /// </summary>
+    public static bool KeepsReferencePerCell(string functionName)
+        => CanReturnReference(functionName)
+           && System.Array.Exists(Of(functionName), x => x.Constants is ArgumentContext.Value or ArgumentContext.AsRange);
 
     public static IEnumerable<string> RecordedFunctions => Recorded.Keys;
 
