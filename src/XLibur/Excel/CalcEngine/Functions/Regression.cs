@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using XLibur.Excel.CalcEngine.Functions;
 using static XLibur.Excel.CalcEngine.Functions.SampleStatistics;
 using static XLibur.Excel.CalcEngine.Functions.SignatureAdapter;
@@ -20,6 +21,14 @@ namespace XLibur.Excel.CalcEngine;
 /// </summary>
 internal static class Regression
 {
+    /// <summary>
+    /// How much of its own length a predictor column has to keep, as a share of its sum of squares,
+    /// after the columns before it are taken out, not to count as a combination of them. Excel 16
+    /// drops a predictor that keeps 4.52E-13 of it and fits one that keeps 4.57E-13, with or without
+    /// an intercept and at any scale or shift of the data.
+    /// </summary>
+    private const double CollinearityTolerance = 4.55e-13;
+
     public static void Register(FunctionRegistry ce)
     {
         ce.RegisterFunction("AVEDEV", 1, 255, AveDev, FunctionFlags.Range, AllowRange.All); // Average of the absolute deviations from the mean
@@ -469,18 +478,22 @@ internal static class Regression
     /// </summary>
     private static AnyValue Frequency(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickCollectionArray(out var dataArray, ctx))
+        if (!TryPickArray(ctx, args[0], out var dataArray))
             return XLError.IncompatibleValue;
 
         var data = new List<double>();
-        if (!TryCollectNumbers(dataArray!, data, out var dataError))
+        if (!TryCollectNumbers(dataArray, data, out var dataError))
             return dataError;
 
         var bins = new List<double>();
         if (!TryCollectBins(ctx, args[1], bins, out var binError))
             return binError;
 
-        // With no bins at all every value lands in the single overflow bucket.
+        // With no numeric bin Excel still returns two counts, nothing and then every value, as if
+        // the one bin were below every number.
+        if (bins.Count == 0)
+            bins.Add(double.NegativeInfinity);
+
         var counts = new ScalarValue[bins.Count + 1, 1];
         for (var i = 0; i <= bins.Count; i++)
             counts[i, 0] = CountInBin(data, bins, i);
@@ -528,24 +541,14 @@ internal static class Regression
 
     /// <summary>
     /// Reads FREQUENCY's bins, which Excel accepts as a range, an array or a single value. Anything
-    /// else leaves the bins empty, which is not an error — it puts every data point in the one
-    /// overflow bucket.
+    /// else that is not a number is no bin.
     /// </summary>
     private static bool TryCollectBins(CalcContext ctx, in AnyValue arg, List<double> into, out XLError error)
     {
-        if (arg.TryPickCollectionArray(out var binArray, ctx))
-            return TryCollectNumbers(binArray!, into, out error);
+        if (TryPickArray(ctx, arg, out var binArray))
+            return TryCollectNumbers(binArray, into, out error);
 
         error = default;
-        if (!arg.TryPickScalar(out var scalar, out _))
-            return true;
-
-        if (scalar.TryPickError(out error))
-            return false;
-
-        if (scalar.TryPickNumber(out var number))
-            into.Add(number);
-
         return true;
     }
 
@@ -569,8 +572,9 @@ internal static class Regression
     /// The observations of a fit, laid out as a design matrix. Excel lets the caller orient the data
     /// either way — y down a column with each predictor in its own column, or y across a row with
     /// each predictor in its own row — so both are read into the same shape here.
+    /// <c>Fitted</c> lists the predictors that take part in the fit, in order.
     /// </summary>
-    private readonly record struct Design(double[,] X, double[] Y, int Observations, int Predictors, bool Vertical);
+    private readonly record struct Design(double[,] X, double[] Y, int Observations, int Predictors, bool Vertical, int[] Fitted);
 
     private static AnyValue LinearFit(CalcContext ctx, Span<AnyValue> args, bool exponential)
     {
@@ -655,15 +659,15 @@ internal static class Regression
             return true;
         }
 
-        if (!args[2].TryPickCollectionArray(out var newArray, ctx))
+        if (!TryPickArray(ctx, args[2], out var newArray))
         {
             newX = new double[0, 0];
             newCount = 0;
-            error = XLError.IncompatibleValue;
+            error = XLError.CellReference;
             return false;
         }
 
-        return TryReadPredictors(ctx, newArray!, design.Predictors, design.Vertical, out newX, out newCount, out error);
+        return TryReadPredictors(newArray, design.Predictors, design.Vertical, out newX, out newCount, out error);
     }
 
     /// <summary>The value the fit predicts for row <paramref name="i"/> of <paramref name="newX"/>.</summary>
@@ -708,31 +712,131 @@ internal static class Regression
             return false;
         }
 
-        if (!args[0].TryPickCollectionArray(out var yArray, ctx))
+        if (!TryPickArray(ctx, args[0], out var yArray))
         {
-            error = XLError.IncompatibleValue;
+            // A reference of several areas, which Excel answers with #REF! in every array of a fit.
+            error = XLError.CellReference;
             return false;
         }
 
         // A column of y means each predictor is a column too; a row of y means each is a row.
-        var vertical = yArray!.Width == 1;
+        var vertical = yArray.Width == 1;
         var observations = vertical ? yArray.Height : yArray.Width;
 
-        if (!TryReadResponse(ctx, yArray, vertical, exponential, out var y, out error))
+        if (!TryReadResponse(yArray, vertical, exponential, out var y, out error))
             return false;
 
         if (!TryReadDesignMatrix(ctx, args, vertical, observations, out var x, out var predictors, out error))
             return false;
 
-        design = new Design(x, y, observations, predictors, vertical);
+        design = new Design(x, y, observations, predictors, vertical, IndependentPredictors(x, constant));
         return true;
+    }
+
+    /// <summary>
+    /// The predictors that are no linear combination of the others, or of the intercept when there
+    /// is one. Excel leaves the rest out of the fit and reports each with a coefficient and a
+    /// standard error of zero, so TREND(5) is 5: one observation leaves nothing for a slope.
+    /// </summary>
+    /// <remarks>
+    /// Gram-Schmidt on the predictor columns, centred when the fit has an intercept, taking the
+    /// longest remaining column first. Of two collinear predictors that keeps the larger, as Excel
+    /// does: LINEST({1;2;3;5},{1,2;2,4;3,6;4,8}) drops the first.
+    /// </remarks>
+    private static int[] IndependentPredictors(double[,] x, bool constant)
+    {
+        var predictors = x.GetLength(1);
+        var columns = new double[predictors][];
+        var lengths = new double[predictors];
+        var remaining = new List<int>();
+        for (var p = 0; p < predictors; p++)
+        {
+            columns[p] = PredictorColumn(x, p, constant);
+            lengths[p] = SumOfSquares(columns[p]);
+            remaining.Add(p);
+        }
+
+        var fitted = new List<int>();
+        while (true)
+        {
+            // A column left with nothing of its own is a combination of the ones already taken.
+            remaining.RemoveAll(p => SumOfSquares(columns[p]) <= CollinearityTolerance * lengths[p]);
+            if (remaining.Count == 0)
+                break;
+
+            var longest = Longest(columns, remaining);
+            remaining.Remove(longest);
+            fitted.Add(longest);
+
+            foreach (var p in remaining)
+                RemoveProjection(columns[p], columns[longest]);
+        }
+
+        fitted.Sort();
+        return fitted.ToArray();
+    }
+
+    /// <summary>The one of the <paramref name="candidates"/> whose column has the largest sum of squares.</summary>
+    private static int Longest(double[][] columns, List<int> candidates)
+    {
+        var longest = candidates[0];
+        foreach (var p in candidates)
+        {
+            if (SumOfSquares(columns[p]) > SumOfSquares(columns[longest]))
+                longest = p;
+        }
+
+        return longest;
+    }
+
+    /// <summary>Take out of <paramref name="column"/> its projection on <paramref name="basis"/>.</summary>
+    private static void RemoveProjection(double[] column, double[] basis)
+    {
+        var projection = 0d;
+        for (var i = 0; i < column.Length; i++)
+            projection += column[i] * basis[i];
+
+        projection /= SumOfSquares(basis);
+        for (var i = 0; i < column.Length; i++)
+            column[i] -= projection * basis[i];
+    }
+
+    /// <summary>Predictor <paramref name="p"/> as a column, less its mean when the fit has an intercept.</summary>
+    private static double[] PredictorColumn(double[,] x, int p, bool constant)
+    {
+        var observations = x.GetLength(0);
+        var column = new double[observations];
+        var mean = 0d;
+        for (var i = 0; i < observations; i++)
+        {
+            column[i] = x[i, p];
+            mean += column[i];
+        }
+
+        if (constant)
+        {
+            mean /= observations;
+            for (var i = 0; i < observations; i++)
+                column[i] -= mean;
+        }
+
+        return column;
+    }
+
+    private static double SumOfSquares(double[] values)
+    {
+        var total = 0d;
+        foreach (var value in values)
+            total += value * value;
+
+        return total;
     }
 
     /// <summary>
     /// Read known_y into the response vector. LOGEST and GROWTH fit the logarithm of y rather than y
     /// itself, so for those the values are logged on the way in.
     /// </summary>
-    private static bool TryReadResponse(CalcContext ctx, Array yArray, bool vertical, bool exponential, out double[] y, out XLError error)
+    private static bool TryReadResponse(Array yArray, bool vertical, bool exponential, out double[] y, out XLError error)
     {
         error = default;
         var observations = vertical ? yArray.Height : yArray.Width;
@@ -740,7 +844,7 @@ internal static class Regression
 
         for (var i = 0; i < observations; i++)
         {
-            if (!TryReadNumber(ctx, OrientedCell(yArray, i, 0, vertical), out var value, out error))
+            if (!TryReadNumber(OrientedCell(yArray, i, 0, vertical), out var value, out error))
                 return false;
 
             if (exponential)
@@ -780,14 +884,14 @@ internal static class Regression
         }
 
         predictors = 0;
-        if (!args[1].TryPickCollectionArray(out var xArray, ctx))
+        if (!TryPickArray(ctx, args[1], out var xArray))
         {
             x = new double[0, 0];
-            error = XLError.IncompatibleValue;
+            error = XLError.CellReference;
             return false;
         }
 
-        if (!TryReadPredictors(ctx, xArray!, 0, vertical, out x, out var xObservations, out error))
+        if (!TryReadPredictors(xArray, 0, vertical, out x, out var xObservations, out error))
             return false;
 
         if (xObservations != observations)
@@ -804,7 +908,7 @@ internal static class Regression
     /// Read a block of predictor values. <paramref name="expected"/> is the number of predictors to
     /// insist on, or zero to take whatever the block holds.
     /// </summary>
-    private static bool TryReadPredictors(CalcContext ctx, Array array, int expected, bool vertical, out double[,] x, out int observations, out XLError error)
+    private static bool TryReadPredictors(Array array, int expected, bool vertical, out double[,] x, out int observations, out XLError error)
     {
         error = default;
         observations = vertical ? array.Height : array.Width;
@@ -825,13 +929,13 @@ internal static class Regression
         }
 
         x = new double[observations, predictors];
-        return TryFillPredictors(ctx, array, vertical, x, out error);
+        return TryFillPredictors(array, vertical, x, out error);
     }
 
     /// <summary>
     /// Read the block into <paramref name="x"/>, one row per observation and one column per predictor.
     /// </summary>
-    private static bool TryFillPredictors(CalcContext ctx, Array array, bool vertical, double[,] x, out XLError error)
+    private static bool TryFillPredictors(Array array, bool vertical, double[,] x, out XLError error)
     {
         error = default;
         var observations = x.GetLength(0);
@@ -840,7 +944,7 @@ internal static class Regression
         {
             for (var p = 0; p < predictors; p++)
             {
-                if (!TryReadNumber(ctx, OrientedCell(array, i, p, vertical), out var value, out error))
+                if (!TryReadNumber(OrientedCell(array, i, p, vertical), out var value, out error))
                     return false;
 
                 x[i, p] = value;
@@ -859,26 +963,34 @@ internal static class Regression
         return vertical ? array[observation, predictor] : array[predictor, observation];
     }
 
-    /// <summary>A value of the fit's data: an error stops the read, anything else is converted to a number.</summary>
-    private static bool TryReadNumber(CalcContext ctx, in ScalarValue scalar, out double value, out XLError error)
+    /// <summary>
+    /// A value of the fit's data, which has to be a number: Excel does not convert a logical, a
+    /// numeric text or a blank, and each is <c>#VALUE!</c>.
+    /// </summary>
+    private static bool TryReadNumber(in ScalarValue scalar, out double value, out XLError error)
     {
-        value = 0;
-        if (scalar.TryPickError(out error))
-            return false;
+        if (scalar.TryPickNumber(out value))
+        {
+            error = default;
+            return true;
+        }
 
-        return scalar.ToNumber(ctx).TryPickT0(out value, out error);
+        if (!scalar.TryPickError(out error))
+            error = XLError.IncompatibleValue;
+
+        return false;
     }
 
     /// <summary>
     /// Solve the normal equations XᵀX·β = Xᵀy. <paramref name="constant"/> false pins the intercept
-    /// at zero by dropping its column from the fit and reporting it as zero.
+    /// at zero by dropping its column from the fit and reporting it as zero. A predictor left out of
+    /// the fit is reported as zero too.
     /// </summary>
     private static bool TrySolve(in Design design, bool constant, out double[] coefficients)
     {
-        var terms = design.Predictors + 1;
-        coefficients = new double[terms];
+        coefficients = new double[design.Predictors + 1];
 
-        var columns = constant ? terms : design.Predictors;
+        var columns = FitColumns(design, constant);
         var normal = NormalMatrix(design, constant, columns);
         var rhs = new XLMatrix(columns, 1);
         for (var a = 0; a < columns; a++)
@@ -887,7 +999,7 @@ internal static class Regression
         try
         {
             var solution = normal.SolveWith(rhs);
-            CopySolution(solution, constant, design.Predictors, coefficients);
+            CopySolution(solution, constant, design.Fitted, coefficients);
         }
         catch (InvalidOperationException)
         {
@@ -912,27 +1024,26 @@ internal static class Regression
 
     /// <summary>
     /// Copy the solved β into <paramref name="coefficients"/>. Without a constant the solution has no
-    /// intercept, which stays zero.
+    /// intercept, which stays zero, and so does the coefficient of a predictor not in the fit.
     /// </summary>
-    private static void CopySolution(XLMatrix solution, bool constant, int predictors, double[] coefficients)
+    private static void CopySolution(XLMatrix solution, bool constant, int[] fitted, double[] coefficients)
     {
+        var first = constant ? 1 : 0;
         if (constant)
-        {
-            for (var i = 0; i < coefficients.Length; i++)
-                coefficients[i] = solution[i, 0];
-        }
-        else
-        {
-            for (var i = 0; i < predictors; i++)
-                coefficients[i + 1] = solution[i, 0];
-        }
+            coefficients[0] = solution[0, 0];
+
+        for (var i = 0; i < fitted.Length; i++)
+            coefficients[fitted[i] + 1] = solution[first + i, 0];
     }
 
-    /// <summary>Column <paramref name="index"/> of the design matrix, where column zero is the intercept's constant one.</summary>
+    /// <summary>How many columns of the design matrix take part in the fit: the intercept's, then each fitted predictor's.</summary>
+    private static int FitColumns(in Design design, bool constant) => (constant ? 1 : 0) + design.Fitted.Length;
+
+    /// <summary>Column <paramref name="index"/> of the fit, where column zero is the intercept's constant one.</summary>
     private static double Column(in Design design, bool constant, int index, int observation)
     {
-        var predictor = constant ? index - 1 : index;
-        return predictor < 0 ? 1 : design.X[observation, predictor];
+        var fitted = constant ? index - 1 : index;
+        return fitted < 0 ? 1 : design.X[observation, design.Fitted[fitted]];
     }
 
     private static double DotProduct(in Design design, bool constant, int a, int b)
@@ -963,16 +1074,20 @@ internal static class Regression
     {
         var width = design.Predictors + 1;
         var n = design.Observations;
-        var degreesOfFreedom = n - design.Predictors - (constant ? 1 : 0);
+        var fitted = design.Fitted.Length;
+        var degreesOfFreedom = n - FitColumns(design, constant);
 
         SumsOfSquares(design, constant, coefficients, out var residualSumOfSquares, out var totalSumOfSquares);
 
         var regressionSumOfSquares = totalSumOfSquares - residualSumOfSquares;
         var standardErrorOfY = degreesOfFreedom > 0 ? Math.Sqrt(residualSumOfSquares / degreesOfFreedom) : 0;
-        var rSquared = totalSumOfSquares > 0 ? regressionSumOfSquares / totalSumOfSquares : 0;
-        var fStatistic = design.Predictors > 0 && residualSumOfSquares > 0
-            ? regressionSumOfSquares / design.Predictors / (residualSumOfSquares / degreesOfFreedom)
-            : 0;
+
+        // Excel gives a flat y an r² of 1, and a fit with no residual an F of #NUM!, as there is
+        // nothing to divide by: LINEST({5,5,5},,TRUE,TRUE).
+        var rSquared = totalSumOfSquares > 0 ? regressionSumOfSquares / totalSumOfSquares : 1;
+        ScalarValue fStatistic = fitted > 0 && degreesOfFreedom > 0 && residualSumOfSquares > 0
+            ? regressionSumOfSquares / fitted / (residualSumOfSquares / degreesOfFreedom)
+            : XLError.NumberInvalid;
 
         var standardErrors = StandardErrors(design, constant, standardErrorOfY);
 
@@ -990,7 +1105,7 @@ internal static class Regression
     }
 
     /// <summary>A cell of the statistics rows that hold only two values; the rest of such a row is <c>#N/A</c>.</summary>
-    private static ScalarValue PairCell(int column, double first, double second)
+    private static ScalarValue PairCell(int column, ScalarValue first, ScalarValue second)
     {
         return column switch { 0 => first, 1 => second, _ => XLError.NoValueAvailable };
     }
@@ -1030,24 +1145,26 @@ internal static class Regression
     /// <summary>
     /// Standard errors of the coefficients, in the same reversed order as the coefficients: the
     /// square roots of the diagonal of (XᵀX)⁻¹ scaled by the standard error of y. When the
-    /// intercept is pinned at zero its error is reported as <c>#N/A</c>, as Excel does.
+    /// intercept is pinned at zero its error is reported as <c>#N/A</c>, and a predictor left out of
+    /// the fit has an error of zero, as Excel does.
     /// </summary>
     private static ScalarValue[] StandardErrors(in Design design, bool constant, double standardErrorOfY)
     {
-        var width = design.Predictors + 1;
-        var errors = new ScalarValue[width];
-        for (var i = 0; i < width; i++)
-            errors[i] = XLError.NoValueAvailable;
+        var errors = new ScalarValue[design.Predictors + 1];
+        for (var i = 0; i < design.Predictors; i++)
+            errors[i] = 0d;
+        errors[design.Predictors] = XLError.NoValueAvailable;
 
-        var columns = constant ? width : design.Predictors;
+        var columns = FitColumns(design, constant);
         var normal = NormalMatrix(design, constant, columns);
         if (!TryInvert(normal, columns, out var inverse))
             return errors;
 
-        for (var p = 0; p < design.Predictors; p++)
+        var first = constant ? 1 : 0;
+        for (var i = 0; i < design.Fitted.Length; i++)
         {
-            var index = constant ? p + 1 : p;
-            errors[design.Predictors - 1 - p] = standardErrorOfY * Math.Sqrt(Math.Abs(inverse[index, index]));
+            var index = first + i;
+            errors[design.Predictors - 1 - design.Fitted[i]] = standardErrorOfY * Math.Sqrt(Math.Abs(inverse[index, index]));
         }
 
         if (constant)
@@ -1081,6 +1198,26 @@ internal static class Regression
     #endregion
 
     #region Shared helpers
+
+    /// <summary>
+    /// An array argument as an array. Excel reads a single value given for one as a one-element
+    /// array, so TREND(5) is 5 and FREQUENCY(5,5) is 1. False only for a reference of several areas.
+    /// </summary>
+    private static bool TryPickArray(CalcContext ctx, in AnyValue arg, [NotNullWhen(true)] out Array? array)
+    {
+        if (arg.TryPickCollectionArray(out var collection, ctx))
+        {
+            array = collection!;
+            return true;
+        }
+
+        array = null;
+        if (!arg.TryPickScalar(out var scalar, out _))
+            return false;
+
+        array = new ScalarArray(scalar, 1, 1);
+        return true;
+    }
 
     private static List<ScalarValue> Flatten(Array array)
     {

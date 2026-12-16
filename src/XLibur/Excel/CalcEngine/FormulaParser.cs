@@ -434,7 +434,9 @@ internal sealed class FormulaParser
 
         public ValueNode Nested(string context, SymbolRange range, ValueNode node)
         {
-            return node;
+            return node is BinaryNode binary
+                ? new BinaryNode(binary.Operation, binary.LeftExpression, binary.RightExpression) { IsParenthesized = true }
+                : node;
         }
 
         private FunctionNode GetFunctionNode(PrefixNode? prefixNode, string functionName,
