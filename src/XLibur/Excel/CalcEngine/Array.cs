@@ -29,6 +29,14 @@ internal abstract class Array : IEnumerable<ScalarValue>
     public abstract ScalarValue this[int y, int x] { get; }
 
     /// <summary>
+    /// Whether an array of this size has more elements than Excel calculates. Excel 16 stops
+    /// calculating the workbook, with no value, for an array past about 2 GB of 24-byte elements:
+    /// it gave a value for 1046835×85 and 694466×128 elements and none for 1046836×85 and 694467×128
+    /// (#1351). A function gives #NUM! for such a size instead.
+    /// </summary>
+    public static bool IsTooLarge(int rows, int columns) => (long)rows * columns > int.MaxValue / 24;
+
+    /// <summary>
     /// An iterator over all elements of an array, from top to bottom, from left to right.
     /// </summary>
     public virtual IEnumerator<ScalarValue> GetEnumerator() => FlattenArray().GetEnumerator();

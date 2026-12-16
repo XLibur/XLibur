@@ -502,7 +502,7 @@ internal static class DynamicArray
     {
         if (height < array.Height || width < array.Width)
             return XLError.IncompatibleValue;
-        if (height > XLHelper.MaxRowNumber || width > XLHelper.MaxColumnNumber)
+        if (height > XLHelper.MaxRowNumber || width > XLHelper.MaxColumnNumber || Array.IsTooLarge(height, width))
             return XLError.NumberInvalid;
 
         return null;
@@ -590,6 +590,8 @@ internal static class DynamicArray
             return XLError.IncompatibleValue;
         if (rows < 1 || columns < 1)
             return EmptyResult;
+        if (Array.IsTooLarge((int)rows, (int)columns))
+            return XLError.NumberInvalid;
 
         return null;
     }
