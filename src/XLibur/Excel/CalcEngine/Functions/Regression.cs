@@ -737,19 +737,16 @@ internal static class Regression
     /// </remarks>
     private static int[] IndependentPredictors(double[,] x, bool constant)
     {
-        var observations = x.GetLength(0);
         var predictors = x.GetLength(1);
         var columns = new double[predictors][];
         var lengths = new double[predictors];
+        var remaining = new List<int>();
         for (var p = 0; p < predictors; p++)
         {
             columns[p] = PredictorColumn(x, p, constant);
             lengths[p] = SumOfSquares(columns[p]);
-        }
-
-        var remaining = new List<int>();
-        for (var p = 0; p < predictors; p++)
             remaining.Add(p);
+        }
 
         var fitted = new List<int>();
         while (true)
@@ -759,32 +756,41 @@ internal static class Regression
             if (remaining.Count == 0)
                 break;
 
-            var longest = remaining[0];
-            foreach (var p in remaining)
-            {
-                if (SumOfSquares(columns[p]) > SumOfSquares(columns[longest]))
-                    longest = p;
-            }
-
+            var longest = Longest(columns, remaining);
             remaining.Remove(longest);
             fitted.Add(longest);
 
-            var basis = columns[longest];
-            var basisLength = SumOfSquares(basis);
             foreach (var p in remaining)
-            {
-                var projection = 0d;
-                for (var i = 0; i < observations; i++)
-                    projection += columns[p][i] * basis[i];
-
-                projection /= basisLength;
-                for (var i = 0; i < observations; i++)
-                    columns[p][i] -= projection * basis[i];
-            }
+                RemoveProjection(columns[p], columns[longest]);
         }
 
         fitted.Sort();
         return fitted.ToArray();
+    }
+
+    /// <summary>The one of the <paramref name="candidates"/> whose column has the largest sum of squares.</summary>
+    private static int Longest(double[][] columns, List<int> candidates)
+    {
+        var longest = candidates[0];
+        foreach (var p in candidates)
+        {
+            if (SumOfSquares(columns[p]) > SumOfSquares(columns[longest]))
+                longest = p;
+        }
+
+        return longest;
+    }
+
+    /// <summary>Take out of <paramref name="column"/> its projection on <paramref name="basis"/>.</summary>
+    private static void RemoveProjection(double[] column, double[] basis)
+    {
+        var projection = 0d;
+        for (var i = 0; i < column.Length; i++)
+            projection += column[i] * basis[i];
+
+        projection /= SumOfSquares(basis);
+        for (var i = 0; i < column.Length; i++)
+            column[i] -= projection * basis[i];
     }
 
     /// <summary>
