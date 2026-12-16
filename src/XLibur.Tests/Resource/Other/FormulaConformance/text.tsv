@@ -1623,3 +1623,90 @@ RANGE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=A2:A3}	2	numb
 IF	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=IF(1,{4;5;6})}	4	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
 TRANSPOSE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=N(TRANSPOSE(A2:A3))}	2	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
 SEQUENCE	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=100;C2=200;C3=300	{=N(SEQUENCE(3,1,5))}	5	number	issue 1389: one-cell array formula, an array a plain call, constant or range gives at the root
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(IFERROR(1/0,A1:A3))	6	number	issue 1387: value_if_error takes a range whole
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=INDEX(IFERROR(1/0,A1:B3),2,2)	20	number	issue 1387: value_if_error takes a range whole
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=ROWS(IFERROR(1/0,(A1:A3,B1:B3)))	#VALUE!	error	issue 1387: a range of two areas is no array
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=ISREF(IFERROR(1/0,A1))	FALSE	bool	issue 1387: the range is given as its values, not as a reference
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(IFERROR({#N/A,#N/A},{5;6}))	22	number	issue 1387: the value and value_if_error are lifted element by element
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=SUM(IFERROR({1,#N/A},{5,6}))}	7	number	issue 1387: the value and value_if_error are lifted element by element
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(IFERROR({1,#N/A},{5,6}))	1	number	issue 1387: the call is reduced inside SUM
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=ROWS(IFERROR({1;#N/A;3},A1:A2))	3	number	issue 1387: the value and value_if_error are lifted element by element
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(IFERROR({1;#N/A;3},A1:A2))	6	number	issue 1387: the value and value_if_error are lifted element by element
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=SUM(IFERROR(1/(A1:A3-2),B1:B3))}	20	number	issue 1387: the value and value_if_error are lifted element by element
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(IFERROR(1/(A1:A3-2),B1:B3))	-1	number	issue 1387: a range under an operator in the value is intersected
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IFERROR(1/0,A1:A3)	1	number	issue 1387: the array of the call is reduced at the top
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=ROWS(IFERROR(A1:A3,B1:B3))}	3	number	issue 1387: the value and value_if_error are lifted element by element
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=ROWS(IFERROR(A1:A3,B1:B3))	1	number	issue 1387: a range given bare as the value is intersected
+IFERROR	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(IFERROR(A1:A3/0,B1:B2))	30	number	issue 1387: value_if_error takes a range whole
+IFNA	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(IFNA({1,#N/A,#DIV/0!},{5,6,7}))	#DIV/0!	error	issue 1387: the value and value_if_na are lifted element by element
+IFNA	logical	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(IFNA(NA(),A1:A3))	6	number	issue 1387: value_if_na takes a range whole
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM({1,2,3})	6	text	issue 1387: an argument takes an array whole
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM({1,"2i";"3",4})	8+2i	text	issue 1387: an argument takes an array whole
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM(A1:A4)	6	text	issue 1387: an empty cell of a range is 0
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM(D1:D3)	0	text	issue 1387: an empty cell of a range is 0
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM(C1:C2)	#VALUE!	error	issue 1387: a logical value in a range is #VALUE!
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM(C2:C3)	#NUM!	error	issue 1387: a text in a range that is no number is #NUM!
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM(A1:A3,TRUE)	#VALUE!	error	issue 1387: a logical value is #VALUE!
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM(TRUE)	#VALUE!	error	issue 1387: a logical value is #VALUE!
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM({1,#N/A})	#N/A	error	issue 1387: an error in an array
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM((A1:A3,B1:B3))	#VALUE!	error	issue 1387: a range of two areas
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM(INDIRECT({"A1";"B2"}))	1	text	issue 1387: the constant of INDIRECT is reduced at the top
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(IMSUM(INDIRECT({"A1";"B2"})))	#VALUE!	error	issue 1387: an array of references is #VALUE!
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM("x",#N/A)	#NUM!	error	issue 1387: the arguments are read in order
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM(#N/A,"x")	#N/A	error	issue 1387: the arguments are read in order
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM({"",1})	#NUM!	error	issue 1387: the empty string is no number
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM("")	#NUM!	error	issue 1387: the empty string is no number
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM("1+i",{"1+j"})	#VALUE!	error	issue 1387: the suffixes of an array must agree
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM(A1:A3+0)	1	text	issue 1387: a range under an operator is intersected
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=IMSUM(A1:A3+0)}	6	text	issue 1387: an array formula adds every element
+IMSUM	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMSUM({1;2}*{1,1})	6	text	issue 1387: an argument takes an array whole
+IMPRODUCT	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMPRODUCT(A1:A4)	0	text	issue 1387: an empty cell of a range is 0
+IMPRODUCT	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMPRODUCT({1,2;3,4})	24	text	issue 1387: an argument takes an array whole
+IMPRODUCT	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMPRODUCT(A1:A3,B1:B2)	1200	text	issue 1387: an argument takes a range whole
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN({"-","+"},TRUE,"a","b","c","d")	a-b+c-d	text	issue 1387: the delimiters are used in turn
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN(A1:B2,TRUE,"a","b","c","d","e")	a1b10c2d20e	text	issue 1387: the delimiters of a range are read by rows
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN(D1:D2,TRUE,"a","b","c")	abc	text	issue 1387: an empty cell is an empty delimiter
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN(A1:A2,FALSE,"a","","c")	a12c	text	issue 1387: an empty text joined takes a delimiter
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN(A1:A2,TRUE,"a","","c")	a1c	text	issue 1387: an empty text skipped takes no delimiter
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN({"-",#N/A},TRUE,"a","b")	#N/A	error	issue 1387: an error among the delimiters
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN({"-",#N/A},TRUE,"a")	#N/A	error	issue 1387: an error among the delimiters, none used
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN({"-",#N/A},TRUE,"a",#DIV/0!)	#DIV/0!	error	issue 1387: an error in a text comes before an error among the delimiters
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN({#N/A,"-"},"x","a")	#VALUE!	error	issue 1387: an error in ignore_empty comes before an error among the delimiters
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN(#N/A,"x","a")	#N/A	error	issue 1387: an error as the delimiter comes first
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN({"-",#N/A,#DIV/0!},TRUE,"a")	#N/A	error	issue 1387: the first error among the delimiters
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN((A1:A2,B1:B2),TRUE,"a","b","c")	#VALUE!	error	issue 1387: a range of two areas as the delimiter
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN(INDIRECT({"A1:A2";"B2"}),TRUE,"x","y","z")	x1y2z	text	issue 1387: the constant of INDIRECT is reduced at the top
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=ROWS(TEXTJOIN(INDIRECT({"A1";"B2"}),TRUE,"x","y"))	#VALUE!	error	issue 1376: an array of references as the delimiter is #VALUE!
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(LEN(TEXTJOIN(INDIRECT({"A1";"B2"}),TRUE,1,2)))	#VALUE!	error	issue 1376: an array of references as the delimiter is #VALUE!
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN(A1:A3+0,TRUE,"a","b","c","d")	a1b1c1d	text	issue 1387: a range under an operator is intersected
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=TEXTJOIN(A1:A3+0,TRUE,"a","b","c","d")}	a1b2c3d	text	issue 1387: an array formula keeps the array of the delimiter
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN({"-";"+"},TRUE,{"a","b";"c","d"})	a-b+c-d	text	issue 1387: the delimiters are used in turn
+TEXTJOIN	text	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=TEXTJOIN(C1:C2,TRUE,"a","b","c")	aTRUEb-5c	text	issue 1387: a logical value and a number as delimiters
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(MATCH(2,A1:A3,INDIRECT({"A1";"B2"})))	4	number	issue 1376: match_type takes a reference, and MATCH is lifted over an array of references
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(MATCH(2,A1:A3,INDIRECT({"B1:B2";"A1"})))	4	number	issue 1376: match_type takes a reference, and MATCH is lifted over an array of references
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=SUM(MATCH(2,A1:A3,INDIRECT({"A1";"B2"})))}	4	number	issue 1376: match_type takes a reference, and MATCH is lifted over an array of references
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(MATCH(2,A1:A3,INDIRECT({"A1";"B2"})))	4	number	issue 1376: match_type takes a reference, and MATCH is lifted over an array of references
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=MATCH(2,A1:A3,INDIRECT({"A1";"B2"}))	2	number	issue 1376: the constant of INDIRECT is reduced at the top
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(MATCH(2,A1:A3,INDIRECT({"A1";"zz zz"})))	#REF!	error	issue 1376: match_type takes a reference, and MATCH is lifted over an array of references
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(MATCH(2,A1:A3,LET(x,INDIRECT({"A1";"B2"}),x)))	2	number	issue 1376: the constant of INDIRECT is reduced inside LET
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(MATCH(2,A1:A3,B1:B2))	2	number	issue 1376: match_type reads one value of a range
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(MATCH(2,A1:A3,B1:B2))	2	number	issue 1376: match_type reads one value of a range
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(MATCH(2,A1:A3,{1,0}))	4	number	issue 1376: MATCH is lifted over an array constant inside SUM
+SQRTPI	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(SQRTPI(INDIRECT({"A1";"B2"})))	9.699108446117538	number	issue 1376: a ToolPak function inside SUM is lifted over an array of references
+SQRTPI	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUMPRODUCT(SQRTPI(INDIRECT({"A1";"B2"})))	9.699108446117538	number	issue 1376: a ToolPak function is lifted over an array of references
+SQRTPI	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	{=SUM(SQRTPI(INDIRECT({"A1";"B2"})))}	9.699108446117538	number	issue 1376: a ToolPak function is lifted over an array of references
+SQRTPI	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(SQRTPI(LET(x,INDIRECT({"A1";"B2"}),x)))	1.7724538509055159	number	issue 1376: the constant of INDIRECT is reduced inside LET
+SQRTPI	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(SQRTPI(INDIRECT({"A1:A2";"B2"})))	#VALUE!	error	issue 1376: a reference of more than one cell is #VALUE!
+SQRTPI	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SQRTPI(A1:A3)	#VALUE!	error	issue 1376: a ToolPak function rejects a range of more than one cell
+SQRTPI	math	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SQRTPI(IF(TRUE,{4}))	#VALUE!	error	issue 1376: a ToolPak function rejects the array of a call that can return a reference
+DOLLARDE	financial	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(DOLLARDE(INDIRECT({"A1";"B2"}),4))	21	number	issue 1376: a ToolPak function inside SUM is lifted over an array of references
+DOLLARDE	financial	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=DOLLARDE(A1:A3,4)	#VALUE!	error	issue 1376: a ToolPak function rejects a range of more than one cell
+BESSELJ	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(BESSELJ(INDIRECT({"A1";"B2"}),0))	0.9322223481142948	number	issue 1376: a ToolPak function inside SUM is lifted over an array of references
+IMREAL	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(IMREAL(INDIRECT({"A1";"B2"})))	21	number	issue 1376: a ToolPak function inside SUM is lifted over an array of references
+IMREAL	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=IMREAL(A1:A3)	#VALUE!	error	issue 1376: a ToolPak function rejects a range of more than one cell
+ERF.PRECISE	engineering	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(ERF.PRECISE(INDIRECT({"A1";"B2"})))	1.842700792949715	number	issue 1376: inside SUM the function is lifted over an array of references
+NETWORKDAYS.INTL	date	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(NETWORKDAYS.INTL(INDIRECT({"A1";"B2"}),100))	128	number	issue 1376: inside SUM the function is lifted over an array of references
+EDATE	date	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(EDATE(IF(TRUE,{1,2}),1))	65	number	issue 1376: inside SUM the function is lifted over the array of IF
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=SUM(MATCH(2,A1:A3,IF(TRUE,{1,0})))	4	number	issue 1376: inside SUM MATCH is lifted over the array of IF
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=MATCH(2,A1:A3,B2:B3)	#REF!	error	issue 1376: match_type intersects a range, #REF! where it cannot
+MATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=TRUE;C2=-5;C3="x"	=MATCH(2,A1:A3,C3)	#REF!	error	issue 1376: match_type read from a cell holding text is #REF!
