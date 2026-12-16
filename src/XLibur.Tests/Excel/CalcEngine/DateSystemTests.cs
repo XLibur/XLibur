@@ -150,13 +150,13 @@ public class DateSystemTests
     //   0.1                   yyyy-mm-dd hh:mm:ss  1904-01-01 02:24:00  =A1*10 is 1
     //   0.7                   d/m/yyyy h:mm        1/1/1904 16:48       =A1*10 is 7
     [Test]
-    [Arguments(1.5208333333333333, "[h]:mm", "36:30", "=A1*24", "36.5")]
-    [Arguments(0.006944444444444444, "yyyy-mm-dd hh:mm", "1904-01-01 00:10", "=TEXT(A1,\"[mm]\")", "10")]
-    [Arguments(0.006944444444444444, "yyyy-mm-dd hh:mm", "1904-01-01 00:10", "=TEXT(A1,\"[ss]\")", "600")]
-    [Arguments(0.1, "yyyy-mm-dd hh:mm:ss", "1904-01-01 02:24:00", "=A1*10", "1")]
-    [Arguments(0.7, "d/m/yyyy h:mm", "1/1/1904 16:48", "=A1*10", "7")]
+    [Arguments(1.5208333333333333, "[h]:mm", XLDataType.TimeSpan, "36:30", "=A1*24", "36.5")]
+    [Arguments(0.006944444444444444, "yyyy-mm-dd hh:mm", XLDataType.DateTime, "1904-01-01 00:10", "=TEXT(A1,\"[mm]\")", "10")]
+    [Arguments(0.006944444444444444, "yyyy-mm-dd hh:mm", XLDataType.DateTime, "1904-01-01 00:10", "=TEXT(A1,\"[ss]\")", "600")]
+    [Arguments(0.1, "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, "1904-01-01 02:24:00", "=A1*10", "1")]
+    [Arguments(0.7, "d/m/yyyy h:mm", XLDataType.DateTime, "1/1/1904 16:48", "=A1*10", "7")]
     public async Task A_loaded_1904_time_keeps_the_serial_the_file_holds(
-        double fileSerial, string format, string shown, string formula, string result)
+        double fileSerial, string format, XLDataType loadedAs, string shown, string formula, string result)
     {
         using var loaded = Reload(Workbook1904With(fileSerial, format));
         var ws = loaded.Worksheet(1);
@@ -164,7 +164,7 @@ public class DateSystemTests
         ws.Cell("C1").FormulaA1 = "=A1+0";
         ws.Cell("C1").Style.DateFormat.Format = format;
 
-        await Assert.That(ws.Cell("A1").DataType).IsEqualTo(XLDataType.DateTime);
+        await Assert.That(ws.Cell("A1").DataType).IsEqualTo(loadedAs);
         await Assert.That(ws.Cell("B1").Value.ToString(CultureInfo.InvariantCulture)).IsEqualTo(result);
         await Assert.That(ws.Cell("C1").Value).IsEqualTo((XLCellValue)fileSerial);
         await Assert.That(ws.Cell("A1").GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo(shown);
@@ -185,7 +185,7 @@ public class DateSystemTests
     [Test]
     public async Task A_loaded_1904_time_is_the_same_moment_in_the_1900_date_system()
     {
-        using var loaded = Reload(Workbook1904With(1.5208333333333333, "[h]:mm"));
+        using var loaded = Reload(Workbook1904With(1.5208333333333333, "yyyy-mm-dd hh:mm"));
         var ws = loaded.Worksheet(1);
         var moment = ws.Cell("A1").GetDateTime();
 
@@ -279,8 +279,9 @@ public class DateSystemTests
         await Assert.That(ws.Cell("B1").GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo(shown);
     }
 
+    // Excel 16.0.20527 shows the 1904 serial -0.75, 1903-12-31 06:00, as -1904-01-01 18:00 (#1265).
     [Test]
-    public async Task A_date_before_1904_is_shown_as_its_day_in_a_1904_workbook()
+    public async Task A_date_before_1904_is_shown_as_Excel_shows_its_negative_serial()
     {
         using var wb = new XLWorkbook();
         wb.Use1904DateSystem = true;
@@ -288,6 +289,46 @@ public class DateSystemTests
         cell.Value = new DateTime(1903, 12, 31, 6, 0, 0, DateTimeKind.Unspecified);
         cell.Style.DateFormat.Format = "yyyy-mm-dd hh:mm";
 
-        await Assert.That(cell.GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo("1903-12-31 06:00");
+        await Assert.That(cell.GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo("-1904-01-01 18:00");
+    }
+
+    // Excel 16.0.20527, 1904 date system. A negative serial is shown as a minus sign and the date of
+    // its magnitude. A format with a section for negative numbers shows that section instead (#1265).
+    [Test]
+    [Arguments(-1, "yyyy-mm-dd", "-1904-01-02")]
+    [Arguments(-1.5, "[h]:mm", "-36:00")]
+    [Arguments(-1361.25, "yyyy-mm-dd hh:mm", "-1907-09-23 06:00")]
+    [Arguments(-1, "yyyy-mm-dd\" a;b\"", "-1904-01-02 a;b")]
+    [Arguments(-1, "yyyy-mm-dd\\;", "-1904-01-02;")]
+    [Arguments(-1, "yyyy-mm-dd;0", "1")]
+    public async Task A_negative_1904_serial_is_shown_as_Excel_shows_it(double fileSerial, string format, string shown)
+    {
+        using var loaded = Reload(Workbook1904With(fileSerial, format));
+        var ws = loaded.Worksheet(1);
+        ws.Cell("B1").FormulaA1 = "=A1+0";
+        ws.Cell("B1").Style.DateFormat.Format = format;
+
+        await Assert.That(ws.Cell("A1").GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo(shown);
+        await Assert.That(ws.Cell("B1").GetFormattedString(CultureInfo.InvariantCulture)).IsEqualTo(shown);
+    }
+
+    // Excel 16.0.20527: DATE(2020,1,15) is 43845 in the 1900 date system and 42383 in the 1904 one.
+    [Test]
+    [Arguments(false, 43845)]
+    [Arguments(true, 42383)]
+    public async Task A_number_read_as_a_date_is_a_serial_of_the_workbook_date_system(bool use1904, double serial)
+    {
+        using var wb = new XLWorkbook();
+        wb.Use1904DateSystem = use1904;
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").FormulaA1 = "=DATE(2020,1,15)";
+        ws.Cell("A2").Value = serial;
+        ws.Cell("A3").Value = TimeSpan.FromDays(serial);
+
+        await Assert.That(ws.Cell("A1").GetValue<DateTime>()).IsEqualTo(Day);
+        await Assert.That(ws.Cell("A2").GetValue<DateTime?>()).IsEqualTo(Day);
+        await Assert.That(ws.Cell("A3").TryGetValue(out DateTime fromDuration)).IsTrue();
+        await Assert.That(fromDuration).IsEqualTo(Day);
+        await Assert.That(ws.GetValue<DateTime>(2, 1)).IsEqualTo(Day);
     }
 }

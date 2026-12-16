@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
+using XLibur.Excel.IO;
 using XLibur.Extensions;
 
 #pragma warning disable S1244 // Intentional exact float comparison for Excel formula compatibility
@@ -13,7 +14,12 @@ internal static partial class XLCellValueConverter
 {
     private static readonly Regex UtfPattern = UtfPatternGenerated();
 
-    internal static bool TryConvert<T>(XLCellValue currentValue, out T value)
+    /// <param name="currentValue">The value of a cell.</param>
+    /// <param name="use1904DateSystem">
+    /// Does the cell's workbook use the 1904 date system? A number read as a date is a serial of it.
+    /// </param>
+    /// <param name="value">The converted value.</param>
+    internal static bool TryConvert<T>(XLCellValue currentValue, bool use1904DateSystem, out T value)
     {
         var targetType = typeof(T);
 
@@ -32,7 +38,7 @@ internal static partial class XLCellValueConverter
         }
 
         var underlyingType = targetType.GetUnderlyingType();
-        if (TryConvertKnownTypes(currentValue, underlyingType, out value))
+        if (TryConvertKnownTypes(currentValue, underlyingType, use1904DateSystem, out value))
             return true;
 
         if (TryGetStringValue(out value, currentValue)) return true;
@@ -55,9 +61,10 @@ internal static partial class XLCellValueConverter
         return false;
     }
 
-    private static bool TryConvertKnownTypes<T>(XLCellValue currentValue, Type underlyingType, out T value)
+    private static bool TryConvertKnownTypes<T>(XLCellValue currentValue, Type underlyingType, bool use1904DateSystem,
+        out T value)
     {
-        if (underlyingType == typeof(DateTime) && currentValue.TryConvert(out DateTime dateTime))
+        if (underlyingType == typeof(DateTime) && ToDateValue(currentValue, use1904DateSystem).TryConvert(out DateTime dateTime))
         {
             value = (T)(object)dateTime;
             return true;
@@ -78,6 +85,18 @@ internal static partial class XLCellValueConverter
 
         value = default!;
         return false;
+    }
+
+    /// <summary>
+    /// The value as <see cref="XLCellValue.TryConvert(out DateTime)"/> reads it, which counts a
+    /// number in the 1900 date system. In a 1904 workbook a number is a 1904 serial (#1228).
+    /// </summary>
+    private static XLCellValue ToDateValue(XLCellValue currentValue, bool use1904DateSystem)
+    {
+        if (!use1904DateSystem || currentValue.IsDateTime || !currentValue.IsUnifiedNumber)
+            return currentValue;
+
+        return CellXmlWriter.FromFileSerialDateTime(currentValue.GetUnifiedNumber(), use1904DateSystem: true);
     }
 
     private static bool TryConvertError<T>(XLCellValue currentValue, out T value)

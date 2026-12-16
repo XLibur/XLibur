@@ -25,12 +25,31 @@ public class WorksheetSheetDataReaderTests
     [Arguments("mm:ss", XLDataType.TimeSpan)]
     [Arguments("MM:SS", XLDataType.TimeSpan)]
     [Arguments("[Red]0.00", XLDataType.Number)]
+    [Arguments("[hs]0.00", XLDataType.Number)]
+    [Arguments("[]0.00", XLDataType.Number)]
     [Arguments("\"Date: \"yyyy-MM-dd", XLDataType.DateTime)]
     [Arguments("[$-409]MMMM D, YYYY", XLDataType.DateTime)]
     public async Task GetDataTypeFromFormat_handles_mixed_case(string format, XLDataType expected)
     {
         var result = WorksheetSheetDataReader.GetDataTypeFromFormat(format);
         await Assert.That(result).IsEqualTo(expected);
+    }
+
+    /// <summary>
+    /// An elapsed time shows hours, minutes or seconds and no date, so <c>[h]:mm</c> is a duration
+    /// like <c>[h]:mm:ss</c> and <c>h:mm</c> are (#1266).
+    /// </summary>
+    [Test]
+    [Arguments("[h]:mm")]
+    [Arguments("[HH]:MM")]
+    [Arguments("[h]")]
+    [Arguments("[m]")]
+    [Arguments("[ss]")]
+    [Arguments("[Red][h]:mm")]
+    public async Task GetDataTypeFromFormat_reads_an_elapsed_time_as_a_duration(string format)
+    {
+        var result = WorksheetSheetDataReader.GetDataTypeFromFormat(format);
+        await Assert.That(result).IsEqualTo(XLDataType.TimeSpan);
     }
 
     [Test]
