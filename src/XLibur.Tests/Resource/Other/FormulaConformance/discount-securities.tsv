@@ -513,3 +513,4 @@ XNPV	financial	A1="5";B1=1	=XNPV(0.1,A1,B1)	5	number	issue 1393: a single cell o
 XNPV	financial	A1="5";A2=2;B1=1;B2=20	=XNPV(0.1,A1:A2,B1:B2)	#VALUE!	error	issue 1393: a first cell of numeric text
 XNPV	financial	A1=-1;A2=TRUE;B1=1;B2=20	=XNPV(0.1,A1:A2,B1:B2)	#NUM!	error	issue 1393: a logical later cell
 XNPV	financial	A1=-1;A2=;A3=2;B1=1;B2=;B3=20	=XNPV(0.1,A1:A3,B1:B3)	#NUM!	error	issue 1393: empty later cells
+XNPV	financial		=XNPV(0.1,{-1;2},{1;2958466})	#NUM!	error	issue 1393: a later date after 9999

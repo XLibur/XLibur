@@ -1210,29 +1210,108 @@ internal static class Financial
         // first date, rather than by a period index.
         if (!args[0].TryReduceToNumber(ctx, out var rate, out var rateError))
             return rateError;
+        if (!TryReadCells(ctx, args[1], out var flowCells, out var error))
+            return error;
+        if (!TryReadCells(ctx, args[2], out var dateCells, out error))
+            return error;
         if (rate <= -1)
             return XLError.NumberInvalid;
         // A reference an array of references holds is a missing flow or date (#1373).
         if (ArrayOfReferences.HoldsReference(args[1]) || ArrayOfReferences.HoldsReference(args[2]))
             return XLError.NumberInvalid;
-        // Excel's XNPV refuses a date before 1, where XIRR takes 0.
-        if (!TryCollectSchedule(ctx, args[1], args[2], earliestDate: 1, out var schedule, out var scheduleError))
-            return scheduleError;
+        if (flowCells.Length != dateCells.Length)
+            return XLError.NumberInvalid;
 
-        return XNpvOf(rate, schedule);
+        // Excel reads the first date and the first flow as values, where text or a logical is
+        // #VALUE!, and every later one as a strict number, where it is #NUM!.
+        if (!TryPickNumber(dateCells[0], XLError.IncompatibleValue, out var firstDate, out error))
+            return error;
+        var start = Math.Truncate(firstDate);
+        // Excel's XNPV refuses a date before 1, where XIRR takes 0.
+        if (start < 1 || start > Functions.DateAndTime.Year10K)
+            return XLError.NumberInvalid;
+        if (!TryPickNumber(flowCells[0], XLError.IncompatibleValue, out _, out error))
+            return error;
+
+        foreach (var flow in flowCells)
+        {
+            if (flow.TryPickError(out error))
+                return error;
+        }
+
+        var days = new double[dateCells.Length];
+        for (var i = 1; i < dateCells.Length; i++)
+        {
+            if (!TryPickNumber(dateCells[i], XLError.NumberInvalid, out var date, out error))
+                return error;
+            date = Math.Truncate(date);
+            if (date < start || date > Functions.DateAndTime.Year10K)
+                return XLError.NumberInvalid;
+            days[i] = date - start;
+        }
+
+        var total = 0d;
+        for (var i = 0; i < flowCells.Length; i++)
+        {
+            if (!flowCells[i].IsNumber)
+                return XLError.NumberInvalid;
+            var factor = Math.Pow(1 + rate, days[i] / 365.0);
+            if (double.IsInfinity(factor))
+                return XLError.NumberInvalid;
+            total += flowCells[i].GetNumber() / factor;
+        }
+
+        return total;
     }
 
     private static AnyValue XIrr(CalcContext ctx, Span<AnyValue> args)
     {
         // XIRR(values, dates, [guess]) — the rate at which XNPV of the schedule is zero.
-        if (!TryCollectSchedule(ctx, WithSingleCellsRead(args[0]), WithSingleCellsRead(args[1]), earliestDate: 0, out var schedule, out var scheduleError))
-            return scheduleError;
-
         var guess = 0.1;
-        if (args.Length > 2 && !args[2].TryReduceToNumber(ctx, out guess, out var guessError))
-            return guessError;
+        if (args.Length > 2)
+        {
+            if (!args[2].TryReduceToScalar(ctx, out var guessValue, out var guessError))
+                return guessError;
+            if (!TryCoerceToNumber(ctx, guessValue, out guess, out guessError))
+                return guessError;
+        }
+
+        if (!TryReadCells(ctx, WithSingleCellsRead(args[0]), out var flowCells, out var error))
+            return error;
+        if (!TryReadCells(ctx, WithSingleCellsRead(args[1]), out var dateCells, out error))
+            return error;
         if (guess <= -1)
             return XLError.NumberInvalid;
+        if (flowCells.Length != dateCells.Length)
+            return XLError.NumberInvalid;
+        if (flowCells.Length == 1)
+            return XLError.NoValueAvailable;
+
+        // Excel reads every date before any flow.
+        var dates = new double[dateCells.Length];
+        for (var i = 0; i < dateCells.Length; i++)
+        {
+            if (!TryCoerceToNumber(ctx, dateCells[i], out var date, out error))
+                return error;
+            if (date < 0 || Math.Truncate(date) > Functions.DateAndTime.Year10K)
+                return XLError.NumberInvalid;
+            dates[i] = Math.Truncate(date);
+        }
+
+        var schedule = new List<(double Amount, double Days)>(flowCells.Length);
+        for (var i = 0; i < flowCells.Length; i++)
+        {
+            if (!TryCoerceToNumber(ctx, flowCells[i], out var amount, out error))
+                return error;
+            schedule.Add((amount, dates[i] - dates[0]));
+        }
+
+        // Excel lets a flow of 0 fall before the first date, where it adds nothing.
+        foreach (var (amount, days) in schedule)
+        {
+            if (amount != 0 && days < 0)
+                return XLError.NumberInvalid;
+        }
 
         if (!HasPositiveAndNegativeAmounts(schedule))
             return XLError.NumberInvalid;
@@ -1267,26 +1346,31 @@ internal static class Financial
 
     /// <summary>
     /// Newton's method on XNPV from the <paramref name="guess"/>. Fails when the iteration hits a
-    /// non-finite value, a flat derivative, or doesn't converge within the iteration limit.
+    /// non-finite value or a flat derivative, or doesn't converge within the iteration limit.
     /// </summary>
     private static bool TryXIrrByNewton(List<(double Amount, double Days)> schedule, double guess, out double result)
     {
         const int maxIterations = 100;
         const double tolerance = 1e-9;
-        const double delta = 1e-7;
         var rate = guess;
         for (var iteration = 0; iteration < maxIterations; iteration++)
         {
             var value = XNpvOf(rate, schedule);
-            if (!double.IsFinite(value))
+            var derivative = XNpvDerivativeOf(rate, schedule);
+            if (!double.IsFinite(value) || !double.IsFinite(derivative) || derivative == 0.0)
                 break;
 
-            var derivative = (XNpvOf(rate + delta, schedule) - value) / delta;
-            if (derivative == 0.0 || double.IsNaN(derivative))
-                break;
+            var nextRate = rate - value / derivative;
+            if (nextRate <= -1)
+            {
+                // XNPV is undefined at a rate of -100% or less, so pull back halfway towards -1. A
+                // run of these steps closes in on -1, which is no root.
+                rate = (rate - 1) / 2;
+                continue;
+            }
 
-            var nextRate = XIrrNewtonStep(rate, value, derivative);
-            if (Math.Abs(nextRate - rate) < tolerance)
+            // Relative, because above 1E7 the spacing of doubles is wider than the tolerance.
+            if (Math.Abs(nextRate - rate) < tolerance * Math.Max(1, Math.Abs(nextRate)))
             {
                 result = nextRate;
                 return true;
@@ -1297,16 +1381,6 @@ internal static class Financial
 
         result = default;
         return false;
-    }
-
-    /// <summary>
-    /// One Newton step, pulled back halfway towards -1 when it would reach a rate of -100% or less,
-    /// where XNPV is undefined.
-    /// </summary>
-    private static double XIrrNewtonStep(double rate, double value, double derivative)
-    {
-        var nextRate = rate - value / derivative;
-        return nextRate <= -1 ? (rate - 1) / 2 : nextRate;
     }
 
     private static AnyValue XIrrByBisection(List<(double Amount, double Days)> schedule)
@@ -1356,66 +1430,78 @@ internal static class Financial
         return total;
     }
 
-    /// <summary>
-    /// Read the paired value/date arguments of XIRR and XNPV into amounts and day offsets from the
-    /// first date. The two arguments must hold the same number of cells, the first date must not be
-    /// before <paramref name="earliestDate"/>, and no date may fall before the first one.
-    /// </summary>
-    private static bool TryCollectSchedule(CalcContext ctx, in AnyValue valuesArg, in AnyValue datesArg, double earliestDate, out List<(double Amount, double Days)> schedule, out XLError error)
+    private static double XNpvDerivativeOf(double rate, List<(double Amount, double Days)> schedule)
     {
-        schedule = null!;
-
-        if (!TryReadAllNumbers(ctx, valuesArg, truncate: false, out var amounts, out error))
-            return false;
-
-        if (!TryReadAllNumbers(ctx, datesArg, truncate: true, out var dates, out error))
-            return false;
-
-        error = XLError.NumberInvalid;
-        if (amounts.Count != dates.Count || amounts.Count < 2)
-            return false;
-
-        var start = dates[0];
-        if (start < earliestDate)
-            return false;
-
-        var result = new List<(double Amount, double Days)>(amounts.Count);
-        for (var i = 0; i < amounts.Count; i++)
+        var total = 0d;
+        foreach (var (amount, days) in schedule)
         {
-            if (dates[i] < start)
-                return false;
-
-            result.Add((amounts[i], dates[i] - start));
+            var years = days / 365.0;
+            total -= years * amount / Math.Pow(1 + rate, years + 1);
         }
 
-        error = default;
-        schedule = result;
+        return total;
+    }
+
+    /// <summary>
+    /// The cells of a flows or dates argument of XIRR or XNPV, in row-major order, blanks
+    /// included. Excel reads a single value, or the cell of a single-cell reference, as a number
+    /// before it checks anything else of the arguments, so its error or #VALUE! comes first.
+    /// </summary>
+    private static bool TryReadCells(CalcContext ctx, in AnyValue arg, out ScalarValue[] cells, out XLError error)
+    {
+        if (!arg.TryPickSingleOrMultiValue(out var scalar, out var array, ctx))
+        {
+            cells = [.. array!];
+            error = default;
+            return true;
+        }
+
+        if (!TryCoerceToNumber(ctx, scalar, out var number, out error))
+        {
+            cells = [];
+            return false;
+        }
+
+        cells = [number];
         return true;
     }
 
     /// <summary>
-    /// Read every cell of <paramref name="arg"/> as a number, whole numbers only when
-    /// <paramref name="truncate"/> is set. An error, or a value that isn't a number, stops the walk
-    /// with its error.
+    /// A single flow or date, or any cell XIRR reads, as a number: a blank is 0, text must hold a
+    /// number and a logical is #VALUE!.
     /// </summary>
-    private static bool TryReadAllNumbers(CalcContext ctx, in AnyValue arg, bool truncate, out List<double> numbers, out XLError error)
+    private static bool TryCoerceToNumber(CalcContext ctx, in ScalarValue value, out double number, out XLError error)
     {
-        numbers = new List<double>();
-        foreach (var scalar in EnumerateScalars(ctx, arg))
+        if (value.IsLogical)
         {
-            if (scalar.IsError)
-            {
-                error = scalar.GetError();
-                return false;
-            }
-
-            if (!scalar.ToNumber(ctx).TryPickT0(out var number, out error))
-                return false;
-
-            numbers.Add(truncate ? Math.Truncate(number) : number);
+            number = default;
+            error = XLError.IncompatibleValue;
+            return false;
         }
 
-        error = default;
+        return value.ToNumber(ctx).TryPickT0(out number, out error);
+    }
+
+    /// <summary>
+    /// A cell that must already hold a number. Its own error wins; anything else that is not a
+    /// number is <paramref name="notNumber"/>.
+    /// </summary>
+    private static bool TryPickNumber(in ScalarValue value, XLError notNumber, out double number, out XLError error)
+    {
+        if (value.TryPickError(out error))
+        {
+            number = default;
+            return false;
+        }
+
+        if (!value.IsNumber)
+        {
+            number = default;
+            error = notNumber;
+            return false;
+        }
+
+        number = value.GetNumber();
         return true;
     }
 
