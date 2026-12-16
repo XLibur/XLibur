@@ -532,11 +532,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.TakesReference = TakesReference(function, i, parameter);
             context.IntersectReferenceConstants = !LiftsOverReferences(context, function, i, parameter, reducesConstants) &&
                                                   IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
-            args[i] = parameters[i].Accept(context, this);
-
-            if (ReducesReferencesFirst(context, function, i, parameter, reducesConstants, intersectsResult)
-                && CanReturnReference(parameters[i]) && args[i].TryPickArray(out var references) && references is ArrayOfReferences)
-                args[i] = context.ElementOf(references);
+            var reducesReferences = ReducesReferencesFirst(context, function, i, parameter, reducesConstants, intersectsResult);
+            args[i] = ElementOfReferences(context, parameters[i], parameters[i].Accept(context, this), reducesReferences);
 
             if (intersectsRanges)
                 args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], reducesConstants);
@@ -624,6 +621,16 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         ParameterContext parameter, bool reducesConstants, bool intersectsResult)
         => intersectsResult && function.ResultContext is CallResult.Operand or CallResult.Constant
            && LiftsOverReferences(context, function, index, parameter, reducesConstants);
+
+    /// <summary>
+    /// The element of the array of references a call that can return a reference gave, where the
+    /// formula <paramref name="reduces"/> it (<see cref="ReducesReferencesFirst"/>). Any other value
+    /// is itself.
+    /// </summary>
+    private static AnyValue ElementOfReferences(CalcContext context, ValueNode node, AnyValue value, bool reduces)
+        => reduces && CanReturnReference(node) && value.TryPickArray(out var array) && array is ArrayOfReferences
+            ? context.ElementOf(array)
+            : value;
 
     /// <summary>
     /// <see cref="LiftsOverReferences(CalcContext,FunctionDefinition,int,ParameterContext,bool)"/> by the
