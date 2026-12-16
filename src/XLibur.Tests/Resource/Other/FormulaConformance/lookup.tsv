@@ -194,3 +194,13 @@ INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(N(INDIRECT({"A1";"B2"})))
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDIRECT(T(IF(1,{"A1:A3";"B1:B3"}))))}	11	number	issue 1222: array formula, T(IF(1,...)) makes SUM add the first cell of each range
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(SUMIF(INDIRECT({"A1:A3";"B1:B3"}),">1"))}	65	number	array formula, SUMIF runs once for each range INDIRECT returns
 INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(SUBTOTAL(9,INDIRECT({"A1:A3";"B1:B3"})))}	66	number	array formula, SUBTOTAL runs once for each range INDIRECT returns
+SEQUENCE	math		{=ROWS(SEQUENCE({3}))}	3	number	issue 1270: array formula, an array of one element is nothing to lift, so SEQUENCE returns its whole result
+SEQUENCE	math		{=SUM(SEQUENCE({3}))}	6	number	issue 1270: array formula, SUM of the whole result for an array of one element
+SEQUENCE	math		{=SUM(SEQUENCE({2;3}))}	3	number	issue 1270: array formula, SEQUENCE for each element of an array of two
+SEQUENCE	math		{=INDEX(SEQUENCE(3,1,{10;20}),2)}	11	number	issue 1270: array formula, an array of two starts
+TEXTSPLIT	text		{=ROWS(TEXTSPLIT({"1,2"},,","))}	2	number	issue 1270: array formula, an array of one text is nothing to lift
+TEXTSPLIT	text		{=INDEX(TEXTSPLIT({"1,2";"3,4"},","),2,1)}	#REF!	error	issue 1270: array formula, TEXTSPLIT for each of two texts
+TAKE	lookup		{=ROWS(TAKE({1;2;3},{2}))}	2	number	issue 1270: array formula, an array of one row count is nothing to lift
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=XLOOKUP({2;3},A1:A3,B1:B3)}	20	number	issue 1270: array formula, XLOOKUP for each lookup value
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(XLOOKUP({2;3},A1:A3,B1:B3))}	20	number	issue 1270: array formula, SUM of XLOOKUP for each lookup value
+XMATCH	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(XMATCH({2;3},A1:A3))}	5	number	issue 1270: array formula, SUM of XMATCH for each lookup value

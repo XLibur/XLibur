@@ -8,7 +8,9 @@ namespace XLibur.Excel.CalcEngine;
 /// <summary>
 /// Modern dynamic-array worksheet functions (SEQUENCE, UNIQUE, SORT, SORTBY, FILTER, XLOOKUP,
 /// XMATCH). They are registered as <see cref="FunctionFlags.ReturnsArray"/> so the array-formula
-/// engine (see <c>FunctionDefinition.CallAsArray</c>) uses their whole array output. In a plain
+/// engine (see <c>FunctionDefinition.CallAsArray</c>) uses their whole array output. A parameter that
+/// takes a single value, such as the size of SEQUENCE or the lookup value of XLOOKUP, is marked, and
+/// the engine calls the function once for each element of an array given there (#1270). In a plain
 /// (non-array) formula the result collapses to its top-left element, matching Excel's implicit-
 /// intersection behaviour for pre-spill hosts; entered as an array formula the full result is
 /// written across the range. Actual grid <em>spilling</em> is a separate, later piece of work.
@@ -29,22 +31,22 @@ internal static class DynamicArray
     {
         ce.RegisterFunction("CHOOSECOLS", 2, 255, ChooseCols, Spilling, AllowRange.All); // Returns the specified columns from an array
         ce.RegisterFunction("CHOOSEROWS", 2, 255, ChooseRows, Spilling, AllowRange.All); // Returns the specified rows from an array
-        ce.RegisterFunction("DROP", 2, 3, Drop, Spilling, AllowRange.All); // Drops rows or columns from the start or end of an array
-        ce.RegisterFunction("EXPAND", 2, 4, Expand, Spilling, AllowRange.All); // Expands an array to the given dimensions
+        ce.RegisterFunction("DROP", 2, 3, Drop, Spilling, AllowRange.Except, 1, 2); // Drops rows or columns from the start or end of an array
+        ce.RegisterFunction("EXPAND", 2, 4, Expand, Spilling, AllowRange.Except, 1, 2); // Expands an array to the given dimensions
         ce.RegisterFunction("FILTER", 2, 3, Filter, Spilling, AllowRange.All); // Filters a range or array based on criteria
         ce.RegisterFunction("HSTACK", 1, 255, HStack, Spilling, AllowRange.All); // Appends arrays side by side
-        ce.RegisterFunction("SEQUENCE", 1, 4, Sequence, Spilling, AllowRange.All); // Generates a list of sequential numbers
-        ce.RegisterFunction("SORT", 1, 4, Sort, Spilling, AllowRange.All); // Sorts the contents of a range or array
+        ce.RegisterFunction("SEQUENCE", 1, 4, Sequence, FunctionFlags.ReturnsArray, AllowRange.None); // Generates a list of sequential numbers
+        ce.RegisterFunction("SORT", 1, 4, Sort, Spilling, AllowRange.Except, 3); // Sorts the contents of a range or array
         ce.RegisterFunction("SORTBY", 2, 255, SortBy, Spilling, AllowRange.All); // Sorts a range or array based on the values in a corresponding range or array
-        ce.RegisterFunction("TAKE", 2, 3, Take, Spilling, AllowRange.All); // Takes rows or columns from the start or end of an array
-        ce.RegisterFunction("TOCOL", 1, 3, ToCol, Spilling, AllowRange.All); // Returns the array as one column
-        ce.RegisterFunction("TOROW", 1, 3, ToRow, Spilling, AllowRange.All); // Returns the array as one row
-        ce.RegisterFunction("UNIQUE", 1, 3, Unique, Spilling, AllowRange.All); // Returns the distinct values from a range or array
+        ce.RegisterFunction("TAKE", 2, 3, Take, Spilling, AllowRange.Except, 1, 2); // Takes rows or columns from the start or end of an array
+        ce.RegisterFunction("TOCOL", 1, 3, ToCol, Spilling, AllowRange.Except, 1, 2); // Returns the array as one column
+        ce.RegisterFunction("TOROW", 1, 3, ToRow, Spilling, AllowRange.Except, 1, 2); // Returns the array as one row
+        ce.RegisterFunction("UNIQUE", 1, 3, Unique, Spilling, AllowRange.Except, 1, 2); // Returns the distinct values from a range or array
         ce.RegisterFunction("VSTACK", 1, 255, VStack, Spilling, AllowRange.All); // Appends arrays one below another
-        ce.RegisterFunction("WRAPCOLS", 2, 3, WrapCols, Spilling, AllowRange.All); // Wraps a vector into columns of a given length
-        ce.RegisterFunction("WRAPROWS", 2, 3, WrapRows, Spilling, AllowRange.All); // Wraps a vector into rows of a given length
-        ce.RegisterFunction("XLOOKUP", 3, 6, XLookup, Spilling, AllowRange.All); // Searches a range or array and returns the matching item(s)
-        ce.RegisterFunction("XMATCH", 2, 4, XMatch, FunctionFlags.Range, AllowRange.All); // Returns the relative position of an item in a range or array
+        ce.RegisterFunction("WRAPCOLS", 2, 3, WrapCols, Spilling, AllowRange.Except, 1, 2); // Wraps a vector into columns of a given length
+        ce.RegisterFunction("WRAPROWS", 2, 3, WrapRows, Spilling, AllowRange.Except, 1, 2); // Wraps a vector into rows of a given length
+        ce.RegisterFunction("XLOOKUP", 3, 6, XLookup, Spilling, AllowRange.Except, 0, 4, 5); // Searches a range or array and returns the matching item(s)
+        ce.RegisterFunction("XMATCH", 2, 4, XMatch, FunctionFlags.Range, AllowRange.Except, 0, 2, 3); // Returns the relative position of an item in a range or array
     }
 
     #region Stacking

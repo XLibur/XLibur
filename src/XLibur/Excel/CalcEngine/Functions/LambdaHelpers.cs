@@ -18,7 +18,8 @@ namespace XLibur.Excel.CalcEngine.Functions;
 /// </para>
 /// <para>
 /// They take every argument as it is, a range staying a reference, and return their array whole, so
-/// they are registered as functions that return an array and accept a range for every parameter.
+/// they are registered as functions that return an array and accept a range for every parameter. The
+/// size of <c>MAKEARRAY</c> is the exception: it takes a single value, so an array there is lifted.
 /// </para>
 /// </remarks>
 internal static class LambdaHelpers
@@ -29,7 +30,7 @@ internal static class LambdaHelpers
     {
         ce.RegisterFunction("BYCOL", 2, 2, ByCol, Spilling, AllowRange.All); // Applies a LAMBDA to each column and returns an array of the results
         ce.RegisterFunction("BYROW", 2, 2, ByRow, Spilling, AllowRange.All); // Applies a LAMBDA to each row and returns an array of the results
-        ce.RegisterFunction("MAKEARRAY", 3, 3, MakeArray, Spilling, AllowRange.All); // Returns a calculated array of a specified row and column size, by applying a LAMBDA
+        ce.RegisterFunction("MAKEARRAY", 3, 3, MakeArray, Spilling, AllowRange.Except, 0, 1); // Returns a calculated array of a specified row and column size, by applying a LAMBDA
         ce.RegisterFunction("MAP", 2, 255, Map, Spilling, AllowRange.All); // Returns an array formed by mapping each value in the array(s) to a new value by applying a LAMBDA
         ce.RegisterFunction("REDUCE", 2, 3, Reduce, Spilling, AllowRange.All); // Reduces an array to an accumulated value by applying a LAMBDA to each value
         ce.RegisterFunction("SCAN", 2, 3, Scan, Spilling, AllowRange.All); // Scans an array by applying a LAMBDA to each value and returns an array that has each intermediate value

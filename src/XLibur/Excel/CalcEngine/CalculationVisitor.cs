@@ -132,7 +132,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             // is 3. A call with nothing to lift over is called as on its own.
             var liftsOverArrays = context.IsArrayCalculation ||
                                   (context.IntersectsAtRoot && !(outerRanges && outerConstants) &&
-                                   fn!.HasManyForSingleValue(args, rangesToo: !outerRanges));
+                                   fn!.HasManyToLiftOver(args, rangesToo: !outerRanges));
             if (liftsOverArrays && context.IntersectsAtRoot)
                 IntersectRanges(context, fn!, args, outerRanges);
 

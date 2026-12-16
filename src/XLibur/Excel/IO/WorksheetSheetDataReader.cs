@@ -1330,6 +1330,9 @@ internal static class WorksheetSheetDataReader
         while (i < length)
         {
             var c = char.ToLowerInvariant(format[i]);
+            if (c == '[' && IsElapsedTime(format, i))
+                return XLDataType.TimeSpan;
+
             if (c is '"' or '[')
             {
                 i = IndexPastSection(format, i, c);
@@ -1357,6 +1360,29 @@ internal static class WorksheetSheetDataReader
         var close = open == '[' ? ']' : '"';
         var closeIndex = format.IndexOf(close, openIndex + 1);
         return closeIndex == -1 ? -1 : closeIndex + 1;
+    }
+
+    /// <summary>
+    /// Is the bracketed section that opens at <paramref name="openIndex"/> an elapsed time, such as
+    /// <c>[h]</c>, <c>[mm]</c> or <c>[ss]</c>? It shows a duration with no date (#1266).
+    /// </summary>
+    private static bool IsElapsedTime(string format, int openIndex)
+    {
+        var closeIndex = format.IndexOf(']', openIndex + 1);
+        if (closeIndex <= openIndex + 1)
+            return false;
+
+        var unit = char.ToLowerInvariant(format[openIndex + 1]);
+        if (unit is not ('h' or 'm' or 's'))
+            return false;
+
+        for (var j = openIndex + 2; j < closeIndex; j++)
+        {
+            if (char.ToLowerInvariant(format[j]) != unit)
+                return false;
+        }
+
+        return true;
     }
 
     private static XLDataType? ClassifyFormatChar(char c, string format, int i, int length)
