@@ -812,6 +812,506 @@ XMATCH	lookup	A1="x";A2=="a"&CHAR(13)&""&CHAR(10)&""	=XMATCH(".+\n",A1:A2,3)	#N/
 XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH(".{0,}\n",A1:A2,3)	#N/A	error	issue 1364: .{0,}\n
 XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(?i)^\n",A1:A2,3)	#N/A	error	issue 1364: (?m)(?i)^\n
 XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)(?i:^\n)",A1:A2,3)	#N/A	error	issue 1364: (?m)(?i:^\n)
+XMATCH	lookup		=XMATCH("(a)\g1",{"a","aa"},3)	2	number	issue 1345: (a)\g1
+XMATCH	lookup		=XMATCH("(a)\g{1}",{"a","aa"},3)	2	number	issue 1345: (a)\g{1}
+XMATCH	lookup		=XMATCH("(a)\g{-1}",{"a","aa"},3)	2	number	issue 1345: (a)\g{-1}
+XMATCH	lookup		=XMATCH("(a)\g-1",{"a","aa"},3)	2	number	issue 1345: (a)\g-1
+XMATCH	lookup		=XMATCH("(a)(b)\g{-2}",{"abb","aba"},3)	2	number	issue 1345: (a)(b)\g{-2}
+XMATCH	lookup		=XMATCH("(a)\g{+1}(b)",{"x","ab"},3)	#N/A	error	issue 1345: (a)\g{+1}(b)
+XMATCH	lookup		=XMATCH("(a)\g{0}",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g{0}
+XMATCH	lookup		=XMATCH("(a)\g0",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g0
+XMATCH	lookup		=XMATCH("(a)\g2",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g2
+XMATCH	lookup		=XMATCH("(a)\2",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\2
+XMATCH	lookup		=XMATCH("(a)\g{ 1 }",{"a","aa"},3)	2	number	issue 1345: (a)\g{ 1 }
+XMATCH	lookup		=XMATCH("(?<n>a)\g{n}",{"a","aa"},3)	2	number	issue 1345: (?<n>a)\g{n}
+XMATCH	lookup		=XMATCH("(?<n>a)\k{n}",{"a","aa"},3)	2	number	issue 1345: (?<n>a)\k{n}
+XMATCH	lookup		=XMATCH("(?<n>a)\k{ n }",{"a","aa"},3)	2	number	issue 1345: (?<n>a)\k{ n }
+XMATCH	lookup		=XMATCH("(?<n>a)\k'n'",{"a","aa"},3)	2	number	issue 1345: (?<n>a)\k'n'
+XMATCH	lookup		=XMATCH("(?P<n>a)(?P=n)",{"a","aa"},3)	2	number	issue 1345: (?P<n>a)(?P=n)
+XMATCH	lookup		=XMATCH("(?P<n>a)\k<n>",{"a","aa"},3)	2	number	issue 1345: (?P<n>a)\k<n>
+XMATCH	lookup		=XMATCH("(?<n>a)(?P=n)",{"a","aa"},3)	2	number	issue 1345: (?<n>a)(?P=n)
+XMATCH	lookup		=XMATCH("(a)\k<1>",{"a","aa"},3)	#VALUE!	error	issue 1345: (a)\k<1>
+XMATCH	lookup		=XMATCH("(a)\k{1}",{"a","aa"},3)	#VALUE!	error	issue 1345: (a)\k{1}
+XMATCH	lookup		=XMATCH("(?<n>a)\k<m>",{"x","aa"},3)	#VALUE!	error	issue 1345: (?<n>a)\k<m>
+XMATCH	lookup		=XMATCH("\k<n>(?<n>a)",{"x","aa"},3)	#N/A	error	issue 1345: \k<n>(?<n>a)
+XMATCH	lookup		=XMATCH("(a)\g",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g
+XMATCH	lookup		=XMATCH("(a)\g{",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g{
+XMATCH	lookup		=XMATCH("(a)\g{1",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g{1
+XMATCH	lookup		=XMATCH("(a)\g{-2}",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g{-2}
+XMATCH	lookup		=XMATCH("(a)\1+",{"a","aaa"},3)	2	number	issue 1345: (a)\1+
+XMATCH	lookup		=XMATCH("(a)\g{1}+",{"a","aaa"},3)	2	number	issue 1345: (a)\g{1}+
+XMATCH	lookup		=XMATCH("(?<n>a)\k<n>{2}",{"aa","aaa"},3)	2	number	issue 1345: (?<n>a)\k<n>{2}
+XMATCH	lookup		=XMATCH("(?<n>a)(b)\2",{"aba","abb"},3)	2	number	issue 1345: (?<n>a)(b)\2
+XMATCH	lookup		=XMATCH("(?<n>a)(b)\1",{"abb","aba"},3)	2	number	issue 1345: (?<n>a)(b)\1
+XMATCH	lookup		=XMATCH("(a)(?<n>b)(c)\3",{"abcb","abcc"},3)	2	number	issue 1345: (a)(?<n>b)(c)\3
+XMATCH	lookup		=XMATCH("(?<n>a)(b)\g{-1}",{"aba","abb"},3)	2	number	issue 1345: (?<n>a)(b)\g{-1}
+XMATCH	lookup		=XMATCH("(?<n>a)(b)\g{-2}",{"abb","aba"},3)	2	number	issue 1345: (?<n>a)(b)\g{-2}
+XMATCH	lookup		=XMATCH("(?n)(a)(?<x>b)\1",{"aba","abb"},3)	2	number	issue 1345: (?n)(a)(?<x>b)\1
+XMATCH	lookup		=XMATCH("(?n)(a)(b)\1",{"x","abb"},3)	#VALUE!	error	issue 1345: (?n)(a)(b)\1
+XMATCH	lookup		=XMATCH("(?n)(?<x>a)(?:b)\k<x>",{"x","aba"},3)	2	number	issue 1345: (?n)(?<x>a)(?:b)\k<x>
+XMATCH	lookup		=XMATCH("(a)(?-n:(b))\2",{"x","abb"},3)	2	number	issue 1345: (a)(?-n:(b))\2
+XMATCH	lookup		=XMATCH("(?|(a)|(b))\1",{"ab","bb"},3)	2	number	issue 1345: (?|(a)|(b))\1
+XMATCH	lookup		=XMATCH("(?|(a)|(b))(c)\2",{"acb","acc"},3)	2	number	issue 1345: (?|(a)|(b))(c)\2
+XMATCH	lookup		=XMATCH("(?|(a)(b)|(c))(d)\3",{"cdc","cdd"},3)	2	number	issue 1345: (?|(a)(b)|(c))(d)\3
+XMATCH	lookup		=XMATCH("(?|(a)|b)\1",{"b","aa"},3)	2	number	issue 1345: (?|(a)|b)\1
+XMATCH	lookup		=XMATCH("(?|(?<n>a)|(?<n>b))\k<n>",{"ab","bb"},3)	2	number	issue 1345: (?|(?<n>a)|(?<n>b))\k<n>
+XMATCH	lookup		=XMATCH("(?|(?<n>a)|(?<m>b))",{"x","b"},3)	#VALUE!	error	issue 1345: (?|(?<n>a)|(?<m>b))
+XMATCH	lookup		=XMATCH("(?|a|(b))+",{"x","b"},3)	2	number	issue 1345: (?|a|(b))+
+XMATCH	lookup		=XMATCH("^(?|(a)|(b)(c))\2$",{"ab","bcc"},3)	2	number	issue 1345: ^(?|(a)|(b)(c))\2$
+XMATCH	lookup		=XMATCH("(?<n>a)(?<n>b)",{"ab"},3)	#VALUE!	error	issue 1345: (?<n>a)(?<n>b)
+XMATCH	lookup		=XMATCH("(?J)(?<n>a)|(?<n>b)",{"x","b"},3)	2	number	issue 1345: (?J)(?<n>a)|(?<n>b)
+XMATCH	lookup		=XMATCH("(?J)(?<n>a)(?<n>b)\k<n>",{"abb","aba"},3)	2	number	issue 1345: (?J)(?<n>a)(?<n>b)\k<n>
+XMATCH	lookup		=XMATCH("(?J)(?:(?<n>a)|(?<n>b))\k<n>",{"ab","bb"},3)	2	number	issue 1345: (?J)(?:(?<n>a)|(?<n>b))\k<n>
+XMATCH	lookup		=XMATCH("(?J)(?:(?<n>a)|(?<n>b))(?P=n)",{"ab","bb"},3)	2	number	issue 1345: (?J)(?:(?<n>a)|(?<n>b))(?P=n)
+XMATCH	lookup		=XMATCH("(?J)(?:(?<n>a)|(?<n>b))(?(<n>)c|d)",{"bd","bc"},3)	2	number	issue 1345: (?J)(?:(?<n>a)|(?<n>b))(?(<n>)c|d)
+XMATCH	lookup		=XMATCH("(?J)(?:(?<n>a)|(?<n>b))\g{n}",{"ab","bb"},3)	2	number	issue 1345: (?J)(?:(?<n>a)|(?<n>b))\g{n}
+XMATCH	lookup		=XMATCH("(?J:(?<n>a)|(?<n>b))",{"x","b"},3)	2	number	issue 1345: (?J:(?<n>a)|(?<n>b))
+XMATCH	lookup		=XMATCH("(?<n>a)|(?J)(?<n>b)",{"x","b"},3)	2	number	issue 1345: (?<n>a)|(?J)(?<n>b)
+XMATCH	lookup		=XMATCH("(?-J)(?<n>a)|(?<n>b)",{"x","b"},3)	#VALUE!	error	issue 1345: (?-J)(?<n>a)|(?<n>b)
+XMATCH	lookup		=XMATCH("(?<n>a)(?<N>b)",{"x","ab"},3)	2	number	issue 1345: (?<n>a)(?<N>b)
+XMATCH	lookup		=XMATCH("(?<n>a)(?(<n>)b|c)",{"x","ab"},3)	2	number	issue 1345: (?<n>a)(?(<n>)b|c)
+XMATCH	lookup		=XMATCH("(?<n>a)(?('n')b|c)",{"x","ab"},3)	2	number	issue 1345: (?<n>a)(?('n')b|c)
+XMATCH	lookup		=XMATCH("(?<n>a)(?(n)b|c)",{"x","ab"},3)	2	number	issue 1345: (?<n>a)(?(n)b|c)
+XMATCH	lookup		=XMATCH("(?<n>a)?(?(m)b|c)",{"x","c"},3)	#VALUE!	error	issue 1345: (?<n>a)?(?(m)b|c)
+XMATCH	lookup		=XMATCH("(?(n)b|c)",{"x","c"},3)	#VALUE!	error	issue 1345: (?(n)b|c)
+XMATCH	lookup		=XMATCH("(a)?(?(+1)b|c)(d)",{"x","cd"},3)	2	number	issue 1345: (a)?(?(+1)b|c)(d)
+XMATCH	lookup		=XMATCH("(a)?(?(-1)b|c)",{"x","ab"},3)	2	number	issue 1345: (a)?(?(-1)b|c)
+XMATCH	lookup		=XMATCH("(a)?(?(1)b|c)",{"x","ab"},3)	2	number	issue 1345: (a)?(?(1)b|c)
+XMATCH	lookup		=XMATCH("(a)?(?(2)b|c)",{"x","c"},3)	#VALUE!	error	issue 1345: (a)?(?(2)b|c)
+XMATCH	lookup		=XMATCH("(?(R)a|b)",{"x","b"},3)	2	number	issue 1345: (?(R)a|b)
+XMATCH	lookup		=XMATCH("(?(R1)a|b)",{"x","b"},3)	#VALUE!	error	issue 1345: (?(R1)a|b)
+XMATCH	lookup		=XMATCH("(?(DEFINE)(?<n>a))b",{"x","b"},3)	2	number	issue 1345: (?(DEFINE)(?<n>a))b
+XMATCH	lookup		=XMATCH("(?(DEFINE)a|b)c",{"x","c"},3)	#VALUE!	error	issue 1345: (?(DEFINE)a|b)c
+XMATCH	lookup		=XMATCH("(?(?=a)ab|c)",{"x","c"},3)	2	number	issue 1345: (?(?=a)ab|c)
+XMATCH	lookup		=XMATCH("(?(?<=a)b|c)",{"x","ab"},3)	2	number	issue 1345: (?(?<=a)b|c)
+XMATCH	lookup		=XMATCH("(?(a)b|c)",{"x","c"},3)	#VALUE!	error	issue 1345: (?(a)b|c)
+XMATCH	lookup		=XMATCH("(a)?(?(1)b|c|d)",{"x","c"},3)	#VALUE!	error	issue 1345: (a)?(?(1)b|c|d)
+XMATCH	lookup		=XMATCH("(?(VERSION>=10.0)a|b)",{"x","a"},3)	2	number	issue 1345: (?(VERSION>=10.0)a|b)
+XMATCH	lookup		=XMATCH("(?P<n>a)",{"x","a"},3)	2	number	issue 1345: (?P<n>a)
+XMATCH	lookup		=XMATCH("(?P<n>a)(?P>n)",{"a","aa"},3)	2	number	issue 1345: (?P<n>a)(?P>n)
+XMATCH	lookup		=XMATCH("(?P<1>a)",{"x","a"},3)	#VALUE!	error	issue 1345: (?P<1>a)
+XMATCH	lookup		=XMATCH("(?P'n'a)",{"x","a"},3)	#VALUE!	error	issue 1345: (?P'n'a)
+XMATCH	lookup		=XMATCH("(?P=n)",{"x","a"},3)	#VALUE!	error	issue 1345: (?P=n)
+XMATCH	lookup		=XMATCH("(?<_n>a)\k<_n>",{"a","aa"},3)	2	number	issue 1345: (?<_n>a)\k<_n>
+XMATCH	lookup		=XMATCH("(?<n1>a)\k<n1>",{"a","aa"},3)	2	number	issue 1345: (?<n1>a)\k<n1>
+XMATCH	lookup		=XMATCH("(?<1n>a)",{"x","a"},3)	#VALUE!	error	issue 1345: (?<1n>a)
+XMATCH	lookup		=XMATCH("(?<é>a)\k<é>",{"a","aa"},3)	2	number	issue 1345: (?<é>a)\k<é>
+XMATCH	lookup		=XMATCH("(?<1>a)",{"a"},3)	#VALUE!	error	issue 1345: (?<1>a)
+XMATCH	lookup		=XMATCH("(?'1'a)",{"a"},3)	#VALUE!	error	issue 1345: (?'1'a)
+XMATCH	lookup		=XMATCH("(?<a>x)(?<b-a>y)",{"x","xy"},3)	#VALUE!	error	issue 1345: (?<a>x)(?<b-a>y)
+XMATCH	lookup		=XMATCH("(?<a>x)(?'b-a'y)",{"x","xy"},3)	#VALUE!	error	issue 1345: (?<a>x)(?'b-a'y)
+XMATCH	lookup		=XMATCH("(?<a>x)(?<-a>y)",{"x","xy"},3)	#VALUE!	error	issue 1345: (?<a>x)(?<-a>y)
+XMATCH	lookup		=XMATCH("(?<n>)",{"x"},3)	1	number	issue 1345: (?<n>)
+XMATCH	lookup		=XMATCH("(?<>a)",{"a"},3)	#VALUE!	error	issue 1345: (?<>a)
+XMATCH	lookup		=XMATCH("^(a|b(?1))$",{"c","bba"},3)	2	number	issue 1345: ^(a|b(?1))$
+XMATCH	lookup		=XMATCH("^(a)(?1)$",{"a","aa"},3)	2	number	issue 1345: ^(a)(?1)$
+XMATCH	lookup		=XMATCH("^(a)(?-1)$",{"a","aa"},3)	2	number	issue 1345: ^(a)(?-1)$
+XMATCH	lookup		=XMATCH("^(?+1)(a)$",{"a","aa"},3)	2	number	issue 1345: ^(?+1)(a)$
+XMATCH	lookup		=XMATCH("^(?<n>a)(?&n)$",{"a","aa"},3)	2	number	issue 1345: ^(?<n>a)(?&n)$
+XMATCH	lookup		=XMATCH("^(a)\g<1>$",{"a","aa"},3)	2	number	issue 1345: ^(a)\g<1>$
+XMATCH	lookup		=XMATCH("^(a)\g'1'$",{"a","aa"},3)	2	number	issue 1345: ^(a)\g'1'$
+XMATCH	lookup		=XMATCH("^(a)\g<-1>$",{"a","aa"},3)	2	number	issue 1345: ^(a)\g<-1>$
+XMATCH	lookup		=XMATCH("^(?<n>a)\g<n>$",{"a","aa"},3)	2	number	issue 1345: ^(?<n>a)\g<n>$
+XMATCH	lookup		=XMATCH("^(\((?R)?\))$",{"(()","(())"},3)	#N/A	error	issue 1345: ^(\((?R)?\))$
+XMATCH	lookup		=XMATCH("^(\((?0)?\))$",{"(()","(())"},3)	#N/A	error	issue 1345: ^(\((?0)?\))$
+XMATCH	lookup		=XMATCH("(?1)",{"a"},3)	#VALUE!	error	issue 1345: (?1)
+XMATCH	lookup		=XMATCH("^(a(?1)?b)$",{"ab","aabb"},3)	1	number	issue 1345: ^(a(?1)?b)$
+XMATCH	lookup		=XMATCH("(*FAIL)|a",{"x","a"},3)	2	number	issue 1345: (*FAIL)|a
+XMATCH	lookup		=XMATCH("(*F)|a",{"x","a"},3)	2	number	issue 1345: (*F)|a
+XMATCH	lookup		=XMATCH("a(*F)|b",{"a","b"},3)	2	number	issue 1345: a(*F)|b
+XMATCH	lookup		=XMATCH("(*ACCEPT)a",{"x"},3)	1	number	issue 1345: (*ACCEPT)a
+XMATCH	lookup		=XMATCH("a(*SKIP)(*F)|b",{"a","b"},3)	2	number	issue 1345: a(*SKIP)(*F)|b
+XMATCH	lookup		=XMATCH("a+(*COMMIT)b",{"aac","aab"},3)	2	number	issue 1345: a+(*COMMIT)b
+XMATCH	lookup		=XMATCH("a+(*PRUNE)b",{"aac","aab"},3)	2	number	issue 1345: a+(*PRUNE)b
+XMATCH	lookup		=XMATCH("a(*THEN)b|ac",{"x","ac"},3)	2	number	issue 1345: a(*THEN)b|ac
+XMATCH	lookup		=XMATCH("(*MARK:m)a",{"x","a"},3)	2	number	issue 1345: (*MARK:m)a
+XMATCH	lookup		=XMATCH("(*:m)a",{"x","a"},3)	2	number	issue 1345: (*:m)a
+XMATCH	lookup		=XMATCH("a(*SKIP:m)b",{"x","ab"},3)	2	number	issue 1345: a(*SKIP:m)b
+XMATCH	lookup		=XMATCH("(*FOO)a",{"a"},3)	#VALUE!	error	issue 1345: (*FOO)a
+XMATCH	lookup		=XMATCH("(*UCP)a",{"x","a"},3)	2	number	issue 1345: (*UCP)a
+XMATCH	lookup		=XMATCH("(*UTF)a",{"x","a"},3)	2	number	issue 1345: (*UTF)a
+XMATCH	lookup		=XMATCH("(*UTF8)a",{"x","a"},3)	#VALUE!	error	issue 1345: (*UTF8)a
+XMATCH	lookup		=XMATCH("(*NO_AUTO_POSSESS)a+b",{"x","aab"},3)	2	number	issue 1345: (*NO_AUTO_POSSESS)a+b
+XMATCH	lookup		=XMATCH("(*NO_START_OPT)a",{"x","a"},3)	2	number	issue 1345: (*NO_START_OPT)a
+XMATCH	lookup		=XMATCH("(*NO_DOTSTAR_ANCHOR).*a",{"x","ba"},3)	2	number	issue 1345: (*NO_DOTSTAR_ANCHOR).*a
+XMATCH	lookup		=XMATCH("(*NO_JIT)a",{"x","a"},3)	2	number	issue 1345: (*NO_JIT)a
+XMATCH	lookup		=XMATCH("(*LIMIT_MATCH=10)a",{"x","a"},3)	2	number	issue 1345: (*LIMIT_MATCH=10)a
+XMATCH	lookup		=XMATCH("(*LIMIT_DEPTH=10)a",{"x","a"},3)	2	number	issue 1345: (*LIMIT_DEPTH=10)a
+XMATCH	lookup		=XMATCH("(*LIMIT_HEAP=10)a",{"x","a"},3)	2	number	issue 1345: (*LIMIT_HEAP=10)a
+XMATCH	lookup		=XMATCH("(*NOTEMPTY)a?",{"x","a"},3)	2	number	issue 1345: (*NOTEMPTY)a?
+XMATCH	lookup		=XMATCH("(*NOTEMPTY_ATSTART)a?",{"x","a"},3)	1	number	issue 1345: (*NOTEMPTY_ATSTART)a?
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(10)	=XMATCH("(*CR)a$",A1:A2,3)	#N/A	error	issue 1345: (*CR)a$
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(13)	=XMATCH("(*LF)a$",A1:A2,3)	#N/A	error	issue 1345: (*LF)a$
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(13)	=XMATCH("(*CRLF)a$",A1:A2,3)	#N/A	error	issue 1345: (*CRLF)a$
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(13)	=XMATCH("(*ANYCRLF)a$",A1:A2,3)	2	number	issue 1345: (*ANYCRLF)a$
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(8232)	=XMATCH("(*ANY)a$",A1:A2,3)	2	number	issue 1345: (*ANY)a$
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(13)	=XMATCH("(*NUL)a$",A1:A2,3)	#N/A	error	issue 1345: (*NUL)a$
+XMATCH	lookup	A1="x";A2==UNICHAR(8232)	=XMATCH("(*BSR_ANYCRLF)^\R$",A1:A2,3)	#N/A	error	issue 1345: (*BSR_ANYCRLF)^\R$
+XMATCH	lookup	A1="x";A2==UNICHAR(8232)	=XMATCH("(*BSR_UNICODE)^\R$",A1:A2,3)	2	number	issue 1345: (*BSR_UNICODE)^\R$
+XMATCH	lookup		=XMATCH("a(*UCP)",{"x","a"},3)	#VALUE!	error	issue 1345: a(*UCP)
+XMATCH	lookup		=XMATCH("(*UCP)(*UTF)a",{"x","a"},3)	2	number	issue 1345: (*UCP)(*UTF)a
+XMATCH	lookup		=XMATCH("(*pla:a)a",{"x","a"},3)	2	number	issue 1345: (*pla:a)a
+XMATCH	lookup		=XMATCH("(*positive_lookahead:a)a",{"x","a"},3)	2	number	issue 1345: (*positive_lookahead:a)a
+XMATCH	lookup		=XMATCH("(*nla:a)b",{"a","b"},3)	2	number	issue 1345: (*nla:a)b
+XMATCH	lookup		=XMATCH("(*negative_lookahead:a)b",{"a","b"},3)	2	number	issue 1345: (*negative_lookahead:a)b
+XMATCH	lookup		=XMATCH("(*plb:a)b",{"b","ab"},3)	2	number	issue 1345: (*plb:a)b
+XMATCH	lookup		=XMATCH("(*positive_lookbehind:a)b",{"b","ab"},3)	2	number	issue 1345: (*positive_lookbehind:a)b
+XMATCH	lookup		=XMATCH("(*nlb:a)b",{"ab","b"},3)	2	number	issue 1345: (*nlb:a)b
+XMATCH	lookup		=XMATCH("(*negative_lookbehind:a)b",{"ab","b"},3)	2	number	issue 1345: (*negative_lookbehind:a)b
+XMATCH	lookup		=XMATCH("^(*atomic:a+)a",{"aa","x"},3)	#N/A	error	issue 1345: ^(*atomic:a+)a
+XMATCH	lookup		=XMATCH("^(*napla:a+)a",{"x","aa"},3)	2	number	issue 1345: ^(*napla:a+)a
+XMATCH	lookup		=XMATCH("^(?*a+)a",{"x","aa"},3)	2	number	issue 1345: ^(?*a+)a
+XMATCH	lookup		=XMATCH("(*sr:\w+)",{"x"},3)	1	number	issue 1345: (*sr:\w+)
+XMATCH	lookup		=XMATCH("(?C)a",{"x","a"},3)	#VALUE!	error	issue 1345: (?C)a
+XMATCH	lookup		=XMATCH("(?C1)a",{"x","a"},3)	#VALUE!	error	issue 1345: (?C1)a
+XMATCH	lookup		=XMATCH("(?C""t"")a",{"x","a"},3)	#VALUE!	error	issue 1345: (?C"t")a
+XMATCH	lookup		=XMATCH("(?U)a+",{"a"},3)	1	number	issue 1345: (?U)a+
+XMATCH	lookup		=XMATCH("(?U)^(?>a+)b",{"aab","ab"},3)	2	number	issue 1345: (?U)^(?>a+)b
+XMATCH	lookup		=XMATCH("(?U)^(?>a+?)b",{"x","aab"},3)	2	number	issue 1345: (?U)^(?>a+?)b
+XMATCH	lookup		=XMATCH("(?U)^(?>a{1,3})b",{"aab","ab"},3)	2	number	issue 1345: (?U)^(?>a{1,3})b
+XMATCH	lookup		=XMATCH("(?U)^(?>a*)b",{"aab","b"},3)	2	number	issue 1345: (?U)^(?>a*)b
+XMATCH	lookup		=XMATCH("(?U)^(?>a?)b",{"ab","b"},3)	2	number	issue 1345: (?U)^(?>a?)b
+XMATCH	lookup		=XMATCH("(?U)^(?>a++)b",{"x","aab"},3)	2	number	issue 1345: (?U)^(?>a++)b
+XMATCH	lookup		=XMATCH("(?U:^(?>a+))b",{"aab","ab"},3)	2	number	issue 1345: (?U:^(?>a+))b
+XMATCH	lookup		=XMATCH("(?U)(?-U)^(?>a+)b",{"x","aab"},3)	2	number	issue 1345: (?U)(?-U)^(?>a+)b
+XMATCH	lookup		=XMATCH("(?U)^(?>(?-U:a+))b",{"x","aab"},3)	2	number	issue 1345: (?U)^(?>(?-U:a+))b
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a)\d",A1:A2,3)	#N/A	error	issue 1345: (?a)\d
+XMATCH	lookup		=XMATCH("(?a)\d",{"x","5"},3)	2	number	issue 1345: (?a)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?aD)\d",A1:A2,3)	#N/A	error	issue 1345: (?aD)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(160)	=XMATCH("(?a)\s",A1:A2,3)	#N/A	error	issue 1345: (?a)\s
+XMATCH	lookup	A1="x";A2==UNICHAR(160)	=XMATCH("(?aS)\s",A1:A2,3)	#N/A	error	issue 1345: (?aS)\s
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?aT)[[:digit:]]",A1:A2,3)	#N/A	error	issue 1345: (?aT)[[:digit:]]
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?aP)[[:digit:]]",A1:A2,3)	#N/A	error	issue 1345: (?aP)[[:digit:]]
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a)\p{Nd}",A1:A2,3)	2	number	issue 1345: (?a)\p{Nd}
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a)[\d]",A1:A2,3)	#N/A	error	issue 1345: (?a)[\d]
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?-a)\d",A1:A2,3)	2	number	issue 1345: (?-a)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a)(?-a)\d",A1:A2,3)	2	number	issue 1345: (?a)(?-a)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a:\d)",A1:A2,3)	#N/A	error	issue 1345: (?a:\d)
+XMATCH	lookup	A1="x";A2==UNICHAR(8490)	=XMATCH("(?ai)k",A1:A2,3)	2	number	issue 1345: (?ai)k
+XMATCH	lookup	A1="x";A2==UNICHAR(8490)	=XMATCH("(?r)(?i)k",A1:A2,3)	#N/A	error	issue 1345: (?r)(?i)k
+XMATCH	lookup	A1="x";A2==UNICHAR(8490)	=XMATCH("(?ir)k",A1:A2,3)	#N/A	error	issue 1345: (?ir)k
+XMATCH	lookup	A1="x";A2==UNICHAR(383)	=XMATCH("(?ir)s",A1:A2,3)	#N/A	error	issue 1345: (?ir)s
+XMATCH	lookup	A1="x";A2==UNICHAR(8490)	=XMATCH("(?ir)[k]",A1:A2,3)	#N/A	error	issue 1345: (?ir)[k]
+XMATCH	lookup	A1="x";A2==UNICHAR(8490)	=XMATCH("(?i)k",A1:A2,3)	2	number	issue 1345: (?i)k
+XMATCH	lookup		=XMATCH("(?z)a",{"a"},3)	#VALUE!	error	issue 1345: (?z)a
+XMATCH	lookup		=XMATCH("(?X)a",{"a"},3)	#VALUE!	error	issue 1345: (?X)a
+XMATCH	lookup		=XMATCH("(?L)a",{"a"},3)	#VALUE!	error	issue 1345: (?L)a
+XMATCH	lookup		=XMATCH("^\X$",{"ab","x"},3)	2	number	issue 1345: ^\X$
+XMATCH	lookup		=XMATCH("^\X\X$",{"x","ab"},3)	2	number	issue 1345: ^\X\X$
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10);A2="x"	=XMATCH("^\X\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X\X$
+XMATCH	lookup		=XMATCH("a\X",{"a","ab"},3)	2	number	issue 1345: a\X
+XMATCH	lookup		=XMATCH("[\X]",{"X"},3)	#VALUE!	error	issue 1345: [\X]
+XMATCH	lookup		=XMATCH("(?<=a+)b",{"x","ab"},3)	#VALUE!	error	issue 1345: (?<=a+)b
+XMATCH	lookup		=XMATCH("(?<=a*)b",{"x","ab"},3)	#VALUE!	error	issue 1345: (?<=a*)b
+XMATCH	lookup		=XMATCH("(?<=a?)b",{"x","ab"},3)	2	number	issue 1345: (?<=a?)b
+XMATCH	lookup		=XMATCH("(?<=a{1,3})b",{"x","ab"},3)	2	number	issue 1345: (?<=a{1,3})b
+XMATCH	lookup		=XMATCH("(?<=a{0,255})b",{"x","ab"},3)	2	number	issue 1345: (?<=a{0,255})b
+XMATCH	lookup		=XMATCH("(?<=a{0,256})b",{"x","ab"},3)	#VALUE!	error	issue 1345: (?<=a{0,256})b
+XMATCH	lookup		=XMATCH("(?<=a{256})b",{"x","ab"},3)	#N/A	error	issue 1345: (?<=a{256})b
+XMATCH	lookup		=XMATCH("(?<=ab?)c",{"x","ac"},3)	2	number	issue 1345: (?<=ab?)c
+XMATCH	lookup		=XMATCH("(?<=a|bc)d",{"x","bcd"},3)	2	number	issue 1345: (?<=a|bc)d
+XMATCH	lookup		=XMATCH("(?<=(a|bc))d",{"x","bcd"},3)	2	number	issue 1345: (?<=(a|bc))d
+XMATCH	lookup		=XMATCH("(?<!a+)b",{"ab","b"},3)	#VALUE!	error	issue 1345: (?<!a+)b
+XMATCH	lookup		=XMATCH("(?<=\d+)b",{"x","1b"},3)	#VALUE!	error	issue 1345: (?<=\d+)b
+XMATCH	lookup		=XMATCH("(?<=a{2,})b",{"x","aab"},3)	#VALUE!	error	issue 1345: (?<=a{2,})b
+XMATCH	lookup		=XMATCH("(?<=\X)b",{"x","ab"},3)	#VALUE!	error	issue 1345: (?<=\X)b
+XMATCH	lookup	A1="x";A2==UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(?<=\R)b",A1:A2,3)	2	number	issue 1345: (?<=\R)b
+XMATCH	lookup		=XMATCH("(?<=(a)\1)b",{"x","aab"},3)	2	number	issue 1345: (?<=(a)\1)b
+XMATCH	lookup		=XMATCH("(?<=a(?=b)b)c",{"x","abc"},3)	2	number	issue 1345: (?<=a(?=b)b)c
+XMATCH	lookup		=XMATCH("(?<=(?:ab)+)c",{"x","abc"},3)	#VALUE!	error	issue 1345: (?<=(?:ab)+)c
+XMATCH	lookup		=XMATCH("(?<=a.?)b",{"x","ab"},3)	2	number	issue 1345: (?<=a.?)b
+XMATCH	lookup		=XMATCH("(?<=x(?<=a+)b)c",{"x","abc"},3)	#VALUE!	error	issue 1345: (?<=x(?<=a+)b)c
+XMATCH	lookup		=XMATCH("(?<=a(*F)|b)c",{"x","bc"},3)	2	number	issue 1345: (?<=a(*F)|b)c
+XMATCH	lookup		=XMATCH("(?<=\Ka)b",{"x","ab"},3)	#VALUE!	error	issue 1345: (?<=\Ka)b
+XMATCH	lookup	A1="x";A2==UNICHAR(9)	=XMATCH("\11",A1:A2,3)	#VALUE!	error	issue 1345: \11
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(9)	=XMATCH("(a)\11",A1:A2,3)	#VALUE!	error	issue 1345: (a)\11
+XMATCH	lookup	A1="x";A2==UNICHAR(0)	=XMATCH("\0",A1:A2,3)	#VALUE!	error	issue 1345: \0
+XMATCH	lookup	A1="x";A2==UNICHAR(10)	=XMATCH("\012",A1:A2,3)	2	number	issue 1345: \012
+XMATCH	lookup	A1="x";A2==UNICHAR(1)&"8"	=XMATCH("\18",A1:A2,3)	#VALUE!	error	issue 1345: \18
+XMATCH	lookup		=XMATCH("\8",{"x","8"},3)	#VALUE!	error	issue 1345: \8
+XMATCH	lookup		=XMATCH("\9",{"x","9"},3)	#VALUE!	error	issue 1345: \9
+XMATCH	lookup	A1="x";A2==UNICHAR(1)	=XMATCH("\1",A1:A2,3)	#VALUE!	error	issue 1345: \1
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(8)	=XMATCH("(a)\10",A1:A2,3)	#VALUE!	error	issue 1345: (a)\10
+XMATCH	lookup		=XMATCH("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10",{"abcdefghij","abcdefghijj"},3)	2	number	issue 1345: (a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\10
+XMATCH	lookup		=XMATCH("\111",{"x","I"},3)	2	number	issue 1345: \111
+XMATCH	lookup	A1="x";A2==UNICHAR(256)	=XMATCH("\400",A1:A2,3)	#VALUE!	error	issue 1345: \400
+XMATCH	lookup		=XMATCH("^(?<n>a)?(b)?(?(2)c|d)$",{"bd","bc"},3)	2	number	issue 1345: ^(?<n>a)?(b)?(?(2)c|d)$
+XMATCH	lookup		=XMATCH("^(?<n>a)?(b)?(?(1)c|d)$",{"ac","bd"},3)	1	number	issue 1345: ^(?<n>a)?(b)?(?(1)c|d)$
+XMATCH	lookup		=XMATCH("^(?|(a)|(b))(?(1)c|d)$",{"bd","bc"},3)	2	number	issue 1345: ^(?|(a)|(b))(?(1)c|d)$
+XMATCH	lookup		=XMATCH("^(?:(?<n>a)|(?<m>b))(?(<n>)c|d)$",{"ac","bd"},3)	1	number	issue 1345: ^(?:(?<n>a)|(?<m>b))(?(<n>)c|d)$
+XMATCH	lookup		=XMATCH("^(?J)(?:(?<n>a)|(?<n>b))(?(<n>)c|d)$",{"bd","bc"},3)	2	number	issue 1345: ^(?J)(?:(?<n>a)|(?<n>b))(?(<n>)c|d)$
+XMATCH	lookup		=XMATCH("^(?(R&n)a|b)$",{"x","b"},3)	#VALUE!	error	issue 1345: ^(?(R&n)a|b)$
+XMATCH	lookup		=XMATCH("^(?<n>x)?(?(R&n)a|b)$",{"a","b"},3)	2	number	issue 1345: ^(?<n>x)?(?(R&n)a|b)$
+XMATCH	lookup		=XMATCH("^(?<n>x)?(?(R2)a|b)$",{"a","b"},3)	#VALUE!	error	issue 1345: ^(?<n>x)?(?(R2)a|b)$
+XMATCH	lookup		=XMATCH("^(a)?(?(R1)a|b)$",{"a","b"},3)	2	number	issue 1345: ^(a)?(?(R1)a|b)$
+XMATCH	lookup		=XMATCH("^(?(DEFINE)(a))b\1$",{"x","ba"},3)	#N/A	error	issue 1345: ^(?(DEFINE)(a))b\1$
+XMATCH	lookup		=XMATCH("^(?(DEFINE)(a))+b$",{"x","b"},3)	2	number	issue 1345: ^(?(DEFINE)(a))+b$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.0)a|b)$",{"b","a"},3)	2	number	issue 1345: ^(?(VERSION>=10.0)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.40)a|b)$",{"b","a"},3)	2	number	issue 1345: ^(?(VERSION>=10.40)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.42)a|b)$",{"b","a"},3)	2	number	issue 1345: ^(?(VERSION>=10.42)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.43)a|b)$",{"b","a"},3)	2	number	issue 1345: ^(?(VERSION>=10.43)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.44)a|b)$",{"b","a"},3)	2	number	issue 1345: ^(?(VERSION>=10.44)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.45)a|b)$",{"b","a"},3)	2	number	issue 1345: ^(?(VERSION>=10.45)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.46)a|b)$",{"b","a"},3)	2	number	issue 1345: ^(?(VERSION>=10.46)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.47)a|b)$",{"b","a"},3)	1	number	issue 1345: ^(?(VERSION>=10.47)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=11)a|b)$",{"b","a"},3)	1	number	issue 1345: ^(?(VERSION>=11)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION=10.45)a|b)$",{"b","a"},3)	1	number	issue 1345: ^(?(VERSION=10.45)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.4)a|b)$",{"b","a"},3)	2	number	issue 1345: ^(?(VERSION>=10.4)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=10.400)a|b)$",{"b","a"},3)	#VALUE!	error	issue 1345: ^(?(VERSION>=10.400)a|b)$
+XMATCH	lookup		=XMATCH("^(?(VERSION>=x)a|b)$",{"b","a"},3)	#VALUE!	error	issue 1345: ^(?(VERSION>=x)a|b)$
+XMATCH	lookup		=XMATCH("a(*COMMIT)b|ac",{"x","ac"},3)	#N/A	error	issue 1345: a(*COMMIT)b|ac
+XMATCH	lookup		=XMATCH("a(*PRUNE)b|ac",{"x","ac"},3)	#N/A	error	issue 1345: a(*PRUNE)b|ac
+XMATCH	lookup		=XMATCH("aa(*SKIP)b|a",{"x","aab"},3)	2	number	issue 1345: aa(*SKIP)b|a
+XMATCH	lookup		=XMATCH("(?:a(*THEN)b|ac)",{"x","ac"},3)	2	number	issue 1345: (?:a(*THEN)b|ac)
+XMATCH	lookup		=XMATCH("a(*ACCEPT)b",{"x","a"},3)	2	number	issue 1345: a(*ACCEPT)b
+XMATCH	lookup		=XMATCH("^(a(*ACCEPT)b)c$",{"x","a"},3)	2	number	issue 1345: ^(a(*ACCEPT)b)c$
+XMATCH	lookup	A1="xy";A2=="e"&UNICHAR(769)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(13)&UNICHAR(10)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(10)&UNICHAR(13)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(127462)&UNICHAR(127482)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(127462)&UNICHAR(127482)&UNICHAR(127462)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(127462)&UNICHAR(127482)&UNICHAR(127462)	=XMATCH("^\X\X$",A1:A2,3)	1	number	issue 1345: ^\X\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(128104)&UNICHAR(8205)&UNICHAR(128105)&UNICHAR(8205)&UNICHAR(128103)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(128077)&UNICHAR(127997)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(4352)&UNICHAR(4449)&UNICHAR(4520)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(44032)&UNICHAR(4520)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(44032)&UNICHAR(4449)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(44033)&UNICHAR(4449)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(2325)&UNICHAR(2381)&UNICHAR(2359)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(2325)&UNICHAR(2381)&UNICHAR(8205)&UNICHAR(2359)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(2325)&UNICHAR(2307)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(1536)&"a"	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(13)&UNICHAR(769)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2=="a"&UNICHAR(8205)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(769)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(128512)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(10)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(169)&UNICHAR(8205)&UNICHAR(169)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2=="a"&UNICHAR(8205)&UNICHAR(169)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(4352)&UNICHAR(4352)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(4449)&UNICHAR(4449)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(4520)&UNICHAR(4520)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(4520)&UNICHAR(4352)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(8205)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2=="a"&UNICHAR(173)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(173)&"a"	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2=="a"&UNICHAR(8203)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2=="a"&UNICHAR(917536)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2=="a"&UNICHAR(127995)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(127995)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(3633)&UNICHAR(3635)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(3585)&UNICHAR(3635)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2=="a"&UNICHAR(65439)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(2381)&UNICHAR(2325)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(2325)&UNICHAR(2364)&UNICHAR(2381)&UNICHAR(2359)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(2453)&UNICHAR(2509)&UNICHAR(2453)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(127472)&UNICHAR(127462)&UNICHAR(769)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(1)&UNICHAR(769)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(8232)&UNICHAR(769)	=XMATCH("^\X$",A1:A2,3)	#N/A	error	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(57344)&UNICHAR(769)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(888)&UNICHAR(769)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(2306)&UNICHAR(2306)	=XMATCH("^\X$",A1:A2,3)	2	number	issue 1345: ^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(13)&UNICHAR(10)	=XMATCH("(?s)^\X$",A1:A2,3)	2	number	issue 1345: (?s)^\X$
+XMATCH	lookup	A1="xy";A2==UNICHAR(10)&UNICHAR(13)&"a"	=XMATCH("^\X\X\X$",A1:A2,3)	2	number	issue 1345: ^\X\X\X$
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?a)\w",A1:A2,3)	#N/A	error	issue 1345: (?a)\w
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?aW)\w",A1:A2,3)	#N/A	error	issue 1345: (?aW)\w
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?aD)\w",A1:A2,3)	2	number	issue 1345: (?aD)\w
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?a)\b",A1:A2,3)	#N/A	error	issue 1345: (?a)\b
+XMATCH	lookup	A1==UNICHAR(233);A2="!"	=XMATCH("(?a)\B",A1:A2,3)	1	number	issue 1345: (?a)\B
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?aP)[[:alpha:]]",A1:A2,3)	#N/A	error	issue 1345: (?aP)[[:alpha:]]
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?a)[[:alpha:]]",A1:A2,3)	#N/A	error	issue 1345: (?a)[[:alpha:]]
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?aT)[[:alpha:]]",A1:A2,3)	2	number	issue 1345: (?aT)[[:alpha:]]
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?a)[[:word:]]",A1:A2,3)	#N/A	error	issue 1345: (?a)[[:word:]]
+XMATCH	lookup	A1="!";A2==UNICHAR(160)	=XMATCH("(?a)[[:space:]]",A1:A2,3)	#N/A	error	issue 1345: (?a)[[:space:]]
+XMATCH	lookup	A1="a";A2==UNICHAR(161)	=XMATCH("(?a)[[:punct:]]",A1:A2,3)	#N/A	error	issue 1345: (?a)[[:punct:]]
+XMATCH	lookup	A1="a";A2==UNICHAR(201)	=XMATCH("(?a)[[:upper:]]",A1:A2,3)	#N/A	error	issue 1345: (?a)[[:upper:]]
+XMATCH	lookup	A1==UNICHAR(233);A2="!"	=XMATCH("(?a)\W",A1:A2,3)	1	number	issue 1345: (?a)\W
+XMATCH	lookup	A1==UNICHAR(1635);A2="!"	=XMATCH("(?a)\D",A1:A2,3)	1	number	issue 1345: (?a)\D
+XMATCH	lookup	A1==UNICHAR(1635);A2="!"	=XMATCH("(?a)[^\d]",A1:A2,3)	1	number	issue 1345: (?a)[^\d]
+XMATCH	lookup	A1==UNICHAR(233);A2="!"	=XMATCH("(?a)[\W]",A1:A2,3)	1	number	issue 1345: (?a)[\W]
+XMATCH	lookup	A1="!";A2==UNICHAR(160)	=XMATCH("(?a)\h",A1:A2,3)	2	number	issue 1345: (?a)\h
+XMATCH	lookup	A1="!";A2==UNICHAR(133)	=XMATCH("(?a)\v",A1:A2,3)	2	number	issue 1345: (?a)\v
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?a)\p{L}",A1:A2,3)	2	number	issue 1345: (?a)\p{L}
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?aD-a)\d",A1:A2,3)	2	number	issue 1345: (?aD-a)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a-D)\d",A1:A2,3)	#VALUE!	error	issue 1345: (?a-D)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a)(?-D)\d",A1:A2,3)	#VALUE!	error	issue 1345: (?a)(?-D)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?aSW)\d",A1:A2,3)	#VALUE!	error	issue 1345: (?aSW)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?aX)\d",A1:A2,3)	#VALUE!	error	issue 1345: (?aX)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?aaD)\d",A1:A2,3)	#N/A	error	issue 1345: (?aaD)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?Da)\d",A1:A2,3)	#VALUE!	error	issue 1345: (?Da)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?D)\d",A1:A2,3)	#VALUE!	error	issue 1345: (?D)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a^)\d",A1:A2,3)	#VALUE!	error	issue 1345: (?a^)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?^a)\d",A1:A2,3)	#N/A	error	issue 1345: (?^a)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a)(?^)\d",A1:A2,3)	#N/A	error	issue 1345: (?a)(?^)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?ia)\d",A1:A2,3)	#N/A	error	issue 1345: (?ia)\d
+XMATCH	lookup		=XMATCH("(?ai)\x{212A}",{"x","k"},3)	2	number	issue 1345: (?ai)\x{212A}
+XMATCH	lookup		=XMATCH("(?ir)\x{212A}",{"x","k"},3)	#N/A	error	issue 1345: (?ir)\x{212A}
+XMATCH	lookup	A1="x";A2==UNICHAR(8490)	=XMATCH("(?ir)\x{212A}",A1:A2,3)	2	number	issue 1345: (?ir)\x{212A}
+XMATCH	lookup		=XMATCH("(?ir)\x{17F}",{"x","S"},3)	#N/A	error	issue 1345: (?ir)\x{17F}
+XMATCH	lookup	A1="x";A2==UNICHAR(962)	=XMATCH("(?ir)\x{3A3}",A1:A2,3)	2	number	issue 1345: (?ir)\x{3A3}
+XMATCH	lookup	A1="x";A2==UNICHAR(223)	=XMATCH("(?ir)\x{1E9E}",A1:A2,3)	2	number	issue 1345: (?ir)\x{1E9E}
+XMATCH	lookup	A1="x";A2==UNICHAR(7838)	=XMATCH("(?ir)\x{DF}",A1:A2,3)	2	number	issue 1345: (?ir)\x{DF}
+XMATCH	lookup	A1="x";A2==UNICHAR(8490)	=XMATCH("(?r)k",A1:A2,3)	#N/A	error	issue 1345: (?r)k
+XMATCH	lookup		=XMATCH("(?r)(?-i)k",{"x","K"},3)	#N/A	error	issue 1345: (?r)(?-i)k
+XMATCH	lookup	A1="x";A2==UNICHAR(8490)	=XMATCH("(?ir)(?-r)k",A1:A2,3)	2	number	issue 1345: (?ir)(?-r)k
+XMATCH	lookup	A1="x";A2==UNICHAR(8490)	=XMATCH("(?i)(?r:k)",A1:A2,3)	#N/A	error	issue 1345: (?i)(?r:k)
+XMATCH	lookup		=XMATCH("(?<=(a|bc)\1)d",{"x","bcbcd"},3)	2	number	issue 1345: (?<=(a|bc)\1)d
+XMATCH	lookup		=XMATCH("(?<=(a?)\1)b",{"x","aab"},3)	2	number	issue 1345: (?<=(a?)\1)b
+XMATCH	lookup		=XMATCH("(?<=\1(a))b",{"x","aab"},3)	#N/A	error	issue 1345: (?<=\1(a))b
+XMATCH	lookup		=XMATCH("(?<=(?<n>a)\k<n>)b",{"x","aab"},3)	2	number	issue 1345: (?<=(?<n>a)\k<n>)b
+XMATCH	lookup		=XMATCH("(?<=a{255}|b)c",{"x","bc"},3)	2	number	issue 1345: (?<=a{255}|b)c
+XMATCH	lookup		=XMATCH("(?<=a{200}b{55}c?)d",{"x","x"},3)	#VALUE!	error	issue 1345: (?<=a{200}b{55}c?)d
+XMATCH	lookup		=XMATCH("(?<=a{200}b{56}c?)d",{"x","x"},3)	#VALUE!	error	issue 1345: (?<=a{200}b{56}c?)d
+XMATCH	lookup		=XMATCH("(?<=a{1,255})b",{"x","ab"},3)	2	number	issue 1345: (?<=a{1,255})b
+XMATCH	lookup		=XMATCH("(?<=a{0,128}b{0,128})c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=a{0,128}b{0,128})c
+XMATCH	lookup		=XMATCH("(?<=a{0,127}b{0,128})c",{"x","c"},3)	2	number	issue 1345: (?<=a{0,127}b{0,128})c
+XMATCH	lookup		=XMATCH("(?<=(?:a{0,200}|b))c",{"x","c"},3)	2	number	issue 1345: (?<=(?:a{0,200}|b))c
+XMATCH	lookup		=XMATCH("(?<=a{0,255}|b{0,255})c",{"x","c"},3)	2	number	issue 1345: (?<=a{0,255}|b{0,255})c
+XMATCH	lookup		=XMATCH("(?<=a{0,255}|b{0,256})c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=a{0,255}|b{0,256})c
+XMATCH	lookup		=XMATCH("(?<=a|b{0,256})c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=a|b{0,256})c
+XMATCH	lookup		=XMATCH("(?<=a{300}|b?)c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=a{300}|b?)c
+XMATCH	lookup		=XMATCH("(?<=a{65535})c",{"x","c"},3)	#N/A	error	issue 1345: (?<=a{65535})c
+XMATCH	lookup		=XMATCH("(?<=a{65536})c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=a{65536})c
+XMATCH	lookup		=XMATCH("(?<=a{0,100}){2,3}c",{"x","c"},3)	2	number	issue 1345: (?<=a{0,100}){2,3}c
+XMATCH	lookup		=XMATCH("(?<=(?:a{0,100}){3})c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=(?:a{0,100}){3})c
+XMATCH	lookup		=XMATCH("(?<=(?:a{0,100}){2})c",{"x","c"},3)	2	number	issue 1345: (?<=(?:a{0,100}){2})c
+XMATCH	lookup		=XMATCH("(?<=\x{1F600}{0,255})c",{"x","c"},3)	2	number	issue 1345: (?<=\x{1F600}{0,255})c
+XMATCH	lookup		=XMATCH("(?<=.{0,255})c",{"x","c"},3)	2	number	issue 1345: (?<=.{0,255})c
+XMATCH	lookup		=XMATCH("(?<=\R{0,200})c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=\R{0,200})c
+XMATCH	lookup		=XMATCH("(?<=\R{0,128})c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=\R{0,128})c
+XMATCH	lookup		=XMATCH("(?<=\R{0,127})c",{"x","c"},3)	2	number	issue 1345: (?<=\R{0,127})c
+XMATCH	lookup		=XMATCH("(?<=\Qab\E?)c",{"x","c"},3)	#N/A	error	issue 1345: (?<=\Qab\E?)c
+XMATCH	lookup		=XMATCH("(?<=a(?:b|cd))e",{"x","acde"},3)	2	number	issue 1345: (?<=a(?:b|cd))e
+XMATCH	lookup		=XMATCH("(?<=(?=a+)b)c",{"x","bc"},3)	#N/A	error	issue 1345: (?<=(?=a+)b)c
+XMATCH	lookup		=XMATCH("(?<=(?<=a)b?)c",{"x","abc"},3)	2	number	issue 1345: (?<=(?<=a)b?)c
+XMATCH	lookup		=XMATCH("(?<=a(?#x)?)c",{"x","c"},3)	2	number	issue 1345: (?<=a(?#x)?)c
+XMATCH	lookup		=XMATCH("(?<=\b?)c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=\b?)c
+XMATCH	lookup		=XMATCH("(?<=a\b?)c",{"x","c"},3)	#VALUE!	error	issue 1345: (?<=a\b?)c
+XMATCH	lookup		=XMATCH("(?<=(?>a{0,3}))c",{"x","c"},3)	2	number	issue 1345: (?<=(?>a{0,3}))c
+XMATCH	lookup		=XMATCH("(?<=a{0,3}+)c",{"x","c"},3)	2	number	issue 1345: (?<=a{0,3}+)c
+XMATCH	lookup		=XMATCH("(?<=a{0,3}?)c",{"x","c"},3)	2	number	issue 1345: (?<=a{0,3}?)c
+XMATCH	lookup		=XMATCH("(?<=(a))(?<=\1)c",{"x","ac"},3)	2	number	issue 1345: (?<=(a))(?<=\1)c
+XMATCH	lookup		=XMATCH("(?<=(a|bc))(?<=\1)d",{"x","ad"},3)	2	number	issue 1345: (?<=(a|bc))(?<=\1)d
+XMATCH	lookup		=XMATCH("(?<=(a)|(bc))\2d",{"x","bcbcd"},3)	2	number	issue 1345: (?<=(a)|(bc))\2d
+XMATCH	lookup		=XMATCH("(?<=(?|(a)|(bc)))d",{"x","bcd"},3)	2	number	issue 1345: (?<=(?|(a)|(bc)))d
+XMATCH	lookup		=XMATCH("(?<=\p{L}{0,255})c",{"x","c"},3)	2	number	issue 1345: (?<=\p{L}{0,255})c
+XMATCH	lookup	A1="x";A2==UNICHAR(128512)&"aac"	=XMATCH("(?<=[\x{1F600}a]{3})c",A1:A2,3)	2	number	issue 1345: (?<=[\x{1F600}a]{3})c
+XMATCH	lookup		=XMATCH("(?<=\X{2})c",{"x","abc"},3)	#VALUE!	error	issue 1345: (?<=\X{2})c
+XMATCH	lookup		=XMATCH("(?<=\C)c",{"x","ac"},3)	#VALUE!	error	issue 1345: (?<=\C)c
+XMATCH	lookup		=XMATCH("(?<=\N)c",{"x","ac"},3)	2	number	issue 1345: (?<=\N)c
+XMATCH	lookup		=XMATCH("(?<=\Ga)c",{"x","ac"},3)	2	number	issue 1345: (?<=\Ga)c
+XMATCH	lookup		=XMATCH("\11",{"x"},3)	#VALUE!	error	issue 1345: \11
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(9)	=XMATCH("\11",A1:A2,3)	#VALUE!	error	issue 1345: \11
+XMATCH	lookup	A1="x";A2==UNICHAR(9)	=XMATCH("[\11]",A1:A2,3)	2	number	issue 1345: [\11]
+XMATCH	lookup	A1="x";A2==UNICHAR(9)	=XMATCH("\011",A1:A2,3)	2	number	issue 1345: \011
+XMATCH	lookup	A1="x";A2==UNICHAR(10)	=XMATCH("\12",A1:A2,3)	#VALUE!	error	issue 1345: \12
+XMATCH	lookup		=XMATCH("\77",{"x","?"},3)	#VALUE!	error	issue 1345: \77
+XMATCH	lookup		=XMATCH("\101",{"x","A"},3)	2	number	issue 1345: \101
+XMATCH	lookup		=XMATCH("\1234",{"x","S4"},3)	2	number	issue 1345: \1234
+XMATCH	lookup		=XMATCH("\60",{"x","0"},3)	#VALUE!	error	issue 1345: \60
+XMATCH	lookup		=XMATCH("\08",{"x"},3)	#VALUE!	error	issue 1345: \08
+XMATCH	lookup		=XMATCH("\0",{"x"},3)	#VALUE!	error	issue 1345: \0
+XMATCH	lookup		=XMATCH("\00",{"x"},3)	#N/A	error	issue 1345: \00
+XMATCH	lookup	A1="x";A2==UNICHAR(255)	=XMATCH("\377",A1:A2,3)	2	number	issue 1345: \377
+XMATCH	lookup		=XMATCH("\400",{"x"},3)	#VALUE!	error	issue 1345: \400
+XMATCH	lookup		=XMATCH("\777",{"x"},3)	#VALUE!	error	issue 1345: \777
+XMATCH	lookup	A1="x";A2==UNICHAR(256)	=XMATCH("[\400]",A1:A2,3)	#VALUE!	error	issue 1345: [\400]
+XMATCH	lookup		=XMATCH("\18",{"x"},3)	#VALUE!	error	issue 1345: \18
+XMATCH	lookup		=XMATCH("\19",{"x"},3)	#VALUE!	error	issue 1345: \19
+XMATCH	lookup		=XMATCH("\81",{"x"},3)	#VALUE!	error	issue 1345: \81
+XMATCH	lookup		=XMATCH("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\11",{"abcdefghijka","abcdefghijkk"},3)	2	number	issue 1345: (a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)\11
+XMATCH	lookup		=XMATCH("(a)\11",{"x"},3)	#VALUE!	error	issue 1345: (a)\11
+XMATCH	lookup		=XMATCH("\11(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)",{"x"},3)	#N/A	error	issue 1345: \11(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)(k)
+XMATCH	lookup		=XMATCH("(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\11",{"x"},3)	#VALUE!	error	issue 1345: (a)(b)(c)(d)(e)(f)(g)(h)(i)(j)\11
+XMATCH	lookup		=XMATCH("\10(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)",{"x"},3)	#N/A	error	issue 1345: \10(a)(b)(c)(d)(e)(f)(g)(h)(i)(j)
+XMATCH	lookup		=XMATCH("(a)\1\1",{"aa","aaa"},3)	2	number	issue 1345: (a)\1\1
+XMATCH	lookup	A1="x";A2=="a"&UNICHAR(1)	=XMATCH("(a)\01",A1:A2,3)	2	number	issue 1345: (a)\01
+XMATCH	lookup		=XMATCH("(a)(?:\1)0",{"x","aa0"},3)	2	number	issue 1345: (a)(?:\1)0
+XMATCH	lookup		=XMATCH("(a)\g{1}0",{"x","aa0"},3)	2	number	issue 1345: (a)\g{1}0
+XMATCH	lookup		=XMATCH("\g{-1}(a)",{"x"},3)	#VALUE!	error	issue 1345: \g{-1}(a)
+XMATCH	lookup		=XMATCH("(a)\g{-0}",{"x"},3)	#VALUE!	error	issue 1345: (a)\g{-0}
+XMATCH	lookup		=XMATCH("(a)\g{01}",{"a","aa"},3)	2	number	issue 1345: (a)\g{01}
+XMATCH	lookup		=XMATCH("(a)\g001",{"a","aa"},3)	2	number	issue 1345: (a)\g001
+XMATCH	lookup		=XMATCH("(a)\g+1",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g+1
+XMATCH	lookup		=XMATCH("(a)\g{+1}",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g{+1}
+XMATCH	lookup		=XMATCH("(a)\g<+1>",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\g<+1>
+XMATCH	lookup		=XMATCH("(a)(\g{-2}b)",{"a","aab"},3)	2	number	issue 1345: (a)(\g{-2}b)
+XMATCH	lookup		=XMATCH("(?:(a)|b)\1",{"b","aa"},3)	2	number	issue 1345: (?:(a)|b)\1
+XMATCH	lookup		=XMATCH("^(a\1?)+$",{"x","aaa"},3)	2	number	issue 1345: ^(a\1?)+$
+XMATCH	lookup		=XMATCH("(a)\k",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\k
+XMATCH	lookup		=XMATCH("(a)\k<",{"x","a"},3)	#VALUE!	error	issue 1345: (a)\k<
+XMATCH	lookup		=XMATCH("(?<n>a)\k<n",{"x","a"},3)	#VALUE!	error	issue 1345: (?<n>a)\k<n
+XMATCH	lookup		=XMATCH("(?<n>a)\k{n",{"x","a"},3)	#VALUE!	error	issue 1345: (?<n>a)\k{n
+XMATCH	lookup		=XMATCH("(?<n>a)\k'n",{"x","a"},3)	#VALUE!	error	issue 1345: (?<n>a)\k'n
+XMATCH	lookup		=XMATCH("(?<n>a)(?P=n",{"x","a"},3)	#VALUE!	error	issue 1345: (?<n>a)(?P=n
+XMATCH	lookup		=XMATCH("(?<n>a)\g{n",{"x","a"},3)	#VALUE!	error	issue 1345: (?<n>a)\g{n
+XMATCH	lookup		=XMATCH("(?<n>a)\g{ n }",{"a","aa"},3)	2	number	issue 1345: (?<n>a)\g{ n }
+XMATCH	lookup		=XMATCH("(?<n>a)\k< n >",{"a","aa"},3)	#VALUE!	error	issue 1345: (?<n>a)\k< n >
+XMATCH	lookup		=XMATCH("(?<n>a)\k<n >",{"a","aa"},3)	#VALUE!	error	issue 1345: (?<n>a)\k<n >
+XMATCH	lookup		=XMATCH("(?<n>a)(?P= n)",{"a","aa"},3)	#VALUE!	error	issue 1345: (?<n>a)(?P= n)
+XMATCH	lookup		=XMATCH("(?<n>a)(?(< n >)b|c)",{"x","ab"},3)	#VALUE!	error	issue 1345: (?<n>a)(?(< n >)b|c)
+XMATCH	lookup		=XMATCH("(?< n >a)",{"x","a"},3)	#VALUE!	error	issue 1345: (?< n >a)
+XMATCH	lookup		=XMATCH("(?<n>a)\g<n",{"x","a"},3)	#VALUE!	error	issue 1345: (?<n>a)\g<n
+XMATCH	lookup		=XMATCH("\b?c",{"x","c"},3)	#VALUE!	error	issue 1345: \b?c
+XMATCH	lookup		=XMATCH("^*a",{"x","a"},3)	#VALUE!	error	issue 1345: ^*a
+XMATCH	lookup		=XMATCH("(?=a)?a",{"x","a"},3)	2	number	issue 1345: (?=a)?a
+XMATCH	lookup		=XMATCH("(?=a){2}a",{"x","a"},3)	2	number	issue 1345: (?=a){2}a
+XMATCH	lookup		=XMATCH("a{65535}",{"x"},3)	#N/A	error	issue 1345: a{65535}
+XMATCH	lookup		=XMATCH("a{65536}",{"x"},3)	#VALUE!	error	issue 1345: a{65536}
+XMATCH	lookup		=XMATCH("a{1,65536}",{"x"},3)	#VALUE!	error	issue 1345: a{1,65536}
+XMATCH	lookup		=XMATCH("[\8]",{"x","8"},3)	2	number	issue 1345: [\8]
+XMATCH	lookup		=XMATCH("[\9]",{"x","9"},3)	2	number	issue 1345: [\9]
+XMATCH	lookup		=XMATCH("[\0]",{"x"},3)	#VALUE!	error	issue 1345: [\0]
+XMATCH	lookup		=XMATCH("[\00]",{"x"},3)	#N/A	error	issue 1345: [\00]
+XMATCH	lookup	A1="x";A2==UNICHAR(255)	=XMATCH("[\377]",A1:A2,3)	2	number	issue 1345: [\377]
+XMATCH	lookup	A1="x";A2==UNICHAR(1)	=XMATCH("[\18]",A1:A2,3)	2	number	issue 1345: [\18]
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?-aD)\d",A1:A2,3)	2	number	issue 1345: (?-aD)\d
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?a)(?-aD)\d",A1:A2,3)	2	number	issue 1345: (?a)(?-aD)\d
+XMATCH	lookup	A1="!";A2==UNICHAR(233)	=XMATCH("(?a)(?-aD)\w",A1:A2,3)	#N/A	error	issue 1345: (?a)(?-aD)\w
+XMATCH	lookup	A1="x";A2==UNICHAR(1635)	=XMATCH("(?aD)(?-a)\d",A1:A2,3)	2	number	issue 1345: (?aD)(?-a)\d
+XMATCH	lookup		=XMATCH("(*MARK)a",{"x","a"},3)	#VALUE!	error	issue 1345: (*MARK)a
+XMATCH	lookup		=XMATCH("(*:)a",{"x","a"},3)	#VALUE!	error	issue 1345: (*:)a
+XMATCH	lookup		=XMATCH("(*MARK:)a",{"x","a"},3)	#VALUE!	error	issue 1345: (*MARK:)a
+XMATCH	lookup		=XMATCH("(*ucp)a",{"x","a"},3)	#VALUE!	error	issue 1345: (*ucp)a
+XMATCH	lookup		=XMATCH("(*LIMIT_MATCH=)a",{"x","a"},3)	#VALUE!	error	issue 1345: (*LIMIT_MATCH=)a
+XMATCH	lookup		=XMATCH("(*F)?a",{"x","a"},3)	#VALUE!	error	issue 1345: (*F)?a
+XMATCH	lookup		=XMATCH("(?|(?<n>a)|(b))\k<n>",{"ab","bb"},3)	2	number	issue 1345: (?|(?<n>a)|(b))\k<n>
+XMATCH	lookup		=XMATCH("(?U)a{2,}?$",{"x","aaa"},3)	2	number	issue 1345: (?U)a{2,}?$
+XMATCH	lookup		=XMATCH("^(?U)(a+)\1$",{"x","aaaa"},3)	2	number	issue 1345: ^(?U)(a+)\1$
+XMATCH	lookup		=XMATCH("(?U)(?=(a+))a\1$",{"x","aaa"},3)	2	number	issue 1345: (?U)(?=(a+))a\1$
+XMATCH	lookup		=XMATCH("^(?U)(?=(a+))\1$",{"x","aaa"},3)	#N/A	error	issue 1345: ^(?U)(?=(a+))\1$
+XMATCH	lookup		=XMATCH("^(?*(a+))\1$",{"x","aaa"},3)	2	number	issue 1345: ^(?*(a+))\1$
+XMATCH	lookup		=XMATCH("^(?*(a+)b)a\1b$",{"x","aab"},3)	#N/A	error	issue 1345: ^(?*(a+)b)a\1b$
+XMATCH	lookup		=XMATCH("(*napla:a)a",{"x","a"},3)	2	number	issue 1345: (*napla:a)a
+XMATCH	lookup		=XMATCH("(*non_atomic_positive_lookahead:a)a",{"x","a"},3)	2	number	issue 1345: (*non_atomic_positive_lookahead:a)a
+XMATCH	lookup		=XMATCH("(?<*a)b",{"x","ab"},3)	2	number	issue 1345: (?<*a)b
+XMATCH	lookup		=XMATCH("(*naplb:a)b",{"x","ab"},3)	2	number	issue 1345: (*naplb:a)b
+XMATCH	lookup		=XMATCH("(*non_atomic_positive_lookbehind:a)b",{"x","ab"},3)	2	number	issue 1345: (*non_atomic_positive_lookbehind:a)b
+XMATCH	lookup		=XMATCH("(*atomic_script_run:\w+)",{"x"},3)	1	number	issue 1345: (*atomic_script_run:\w+)
+XMATCH	lookup		=XMATCH("(*script_run:\w+)",{"x"},3)	1	number	issue 1345: (*script_run:\w+)
+XMATCH	lookup		=XMATCH("(*asr:\w+)",{"x"},3)	1	number	issue 1345: (*asr:\w+)
+XMATCH	lookup		=XMATCH("(*PLA:a)a",{"x","a"},3)	#VALUE!	error	issue 1345: (*PLA:a)a
+XMATCH	lookup		=XMATCH("(*pla:)a",{"x","a"},3)	2	number	issue 1345: (*pla:)a
+XMATCH	lookup		=XMATCH("(*pla:a)+a",{"x","a"},3)	2	number	issue 1345: (*pla:a)+a
+XMATCH	lookup		=XMATCH("(*nla:a)?b",{"a","b"},3)	2	number	issue 1345: (*nla:a)?b
+XMATCH	lookup		=XMATCH("(?(*pla:a)ab|c)",{"x","c"},3)	2	number	issue 1345: (?(*pla:a)ab|c)
+XMATCH	lookup		=XMATCH("(?(*pla:a)ab|c)",{"x","ab"},3)	2	number	issue 1345: (?(*pla:a)ab|c)
+XMATCH	lookup		=XMATCH("(?(?(1)a)a|b)",{"x","b"},3)	#VALUE!	error	issue 1345: (?(?(1)a)a|b)
+XMATCH	lookup		=XMATCH("^(a)(?(1)b)$",{"a","ab"},3)	2	number	issue 1345: ^(a)(?(1)b)$
+XMATCH	lookup		=XMATCH("(?#)a",{"x","a"},3)	2	number	issue 1345: (?#)a
+XMATCH	lookup		=XMATCH("(?<=a(*F)b+|c)d",{"x","cd"},3)	2	number	issue 1345: (?<=a(*F)b+|c)d
+XMATCH	lookup		=XMATCH("(?<=(?(DEFINE)a+)b)c",{"x","bc"},3)	2	number	issue 1345: (?<=(?(DEFINE)a+)b)c
+XMATCH	lookup		=XMATCH("(?<=(a)|b)\1c",{"x","aac"},3)	2	number	issue 1345: (?<=(a)|b)\1c
+XMATCH	lookup		=XMATCH("(?|(a)|(b))(?<=\1)c",{"x","ac"},3)	#VALUE!	error	issue 1345: (?|(a)|(b))(?<=\1)c
+XMATCH	lookup		=XMATCH("(?J)(?<n>a)|(?<n>b)(?<=\k<n>)c",{"x","bc"},3)	#VALUE!	error	issue 1345: (?J)(?<n>a)|(?<n>b)(?<=\k<n>)c
+XMATCH	lookup		=XMATCH("(?<=(?=(a)\1))",{"x"},3)	#N/A	error	issue 1345: (?<=(?=(a)\1))
+XMATCH	lookup		=XMATCH("(?<!(a)\1)b",{"aab","ab"},3)	2	number	issue 1345: (?<!(a)\1)b
+XMATCH	lookup		=XMATCH("(?(1)a|b)(c)",{"x","bc"},3)	2	number	issue 1345: (?(1)a|b)(c)
+XMATCH	lookup		=XMATCH("(?(1)a|b)",{"x","b"},3)	#VALUE!	error	issue 1345: (?(1)a|b)
+XMATCH	lookup	A1="x";A2==UNICHAR(128512)&UNICHAR(128512)	=XMATCH("^[\x{1F600}]{2}$",A1:A2,3)	2	number	issue 1345: ^[\x{1F600}]{2}$
+XMATCH	lookup	A1="x";A2==UNICHAR(128512)&UNICHAR(128512)	=XMATCH("^[\x{1F600}]+$",A1:A2,3)	2	number	issue 1345: ^[\x{1F600}]+$
+XMATCH	lookup	A1="x";A2==UNICHAR(128512)&UNICHAR(128513)	=XMATCH("^[\x{1F600}-\x{1F64F}]{2}$",A1:A2,3)	2	number	issue 1345: ^[\x{1F600}-\x{1F64F}]{2}$
+XMATCH	lookup	A1="x";A2==UNICHAR(128512)&"a"	=XMATCH("^(?:[\x{1F600}]|a){2}$",A1:A2,3)	2	number	issue 1345: ^(?:[\x{1F600}]|a){2}$
 OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1,1)	20	number	issue 1363: down and right
 OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(B2,-1,-1)	1	number	issue 1363: up and left
 OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(C3,-2,-2)	1	number	issue 1363: up and left by two

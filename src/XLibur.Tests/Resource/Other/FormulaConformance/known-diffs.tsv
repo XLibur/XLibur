@@ -126,6 +126,42 @@ XLOOKUP	XLOOKUP#158	rejected:	number:60	XLibur refuses a range operator between 
 INDIRECT	INDIRECT#54	number:2	number:0	Excel's COUNT finds no number in an array of references. XLibur counts the top-left value of each reference.	#1357
 INDIRECT	INDIRECT#55	number:21	number:0	Excel's SUMPRODUCT finds no number in an array of references. XLibur adds the top-left value of each reference.	#1357
 INDIRECT	INDIRECT#56	number:2	error:#N/A	Excel's MATCH finds nothing in an array of references. XLibur searches the top-left value of each reference.	#1357
+XMATCH	XMATCH#517	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#532	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#533	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#534	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#535	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#536	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#537	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#538	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#539	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#540	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#541	error:#VALUE!	error:#N/A	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#542	error:#VALUE!	error:#N/A	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#544	error:#VALUE!	number:1	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
+XMATCH	XMATCH#548	error:#VALUE!	number:1	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#549	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#550	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#551	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#552	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#555	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#567	error:#VALUE!	number:2	.NET regex has no way to refuse an empty match at the start option level, so XLibur answers #VALUE! for (*NOTEMPTY) and (*NOTEMPTY_ATSTART).	#1345
+XMATCH	XMATCH#568	error:#VALUE!	number:1	.NET regex has no way to refuse an empty match at the start option level, so XLibur answers #VALUE! for (*NOTEMPTY) and (*NOTEMPTY_ATSTART).	#1345
+XMATCH	XMATCH#569	error:#VALUE!	error:#N/A	PCRE2 newline options are not supported: the translator uses CR, LF and CRLF as newlines, Excel's default. It answers #VALUE! rather than a match under a different newline.	#1381
+XMATCH	XMATCH#570	error:#VALUE!	error:#N/A	PCRE2 newline options are not supported: the translator uses CR, LF and CRLF as newlines, Excel's default. It answers #VALUE! rather than a match under a different newline.	#1381
+XMATCH	XMATCH#571	error:#VALUE!	error:#N/A	PCRE2 newline options are not supported: the translator uses CR, LF and CRLF as newlines, Excel's default. It answers #VALUE! rather than a match under a different newline.	#1381
+XMATCH	XMATCH#573	error:#VALUE!	number:2	PCRE2 newline options are not supported: the translator uses CR, LF and CRLF as newlines, Excel's default. It answers #VALUE! rather than a match under a different newline.	#1381
+XMATCH	XMATCH#574	error:#VALUE!	error:#N/A	PCRE2 newline options are not supported: the translator uses CR, LF and CRLF as newlines, Excel's default. It answers #VALUE! rather than a match under a different newline.	#1381
+XMATCH	XMATCH#590	error:#VALUE!	number:1	.NET regex has no script runs, so XLibur answers #VALUE! for (*script_run:...) and its short forms.	#1345
+XMATCH	XMATCH#688	error:#VALUE!	error:#N/A	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#689	error:#VALUE!	error:#N/A	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#690	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#691	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#692	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#693	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
+XMATCH	XMATCH#916	error:#VALUE!	number:1	.NET regex has no script runs, so XLibur answers #VALUE! for (*script_run:...) and its short forms.	#1345
+XMATCH	XMATCH#917	error:#VALUE!	number:1	.NET regex has no script runs, so XLibur answers #VALUE! for (*script_run:...) and its short forms.	#1345
+XMATCH	XMATCH#918	error:#VALUE!	number:1	.NET regex has no script runs, so XLibur answers #VALUE! for (*script_run:...) and its short forms.	#1345
 OFFSET	OFFSET#96	number:6	number:1	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. XLibur lifts OFFSET over the array, and SUM adds A1, A2 and A3.	#1222
 OFFSET	OFFSET#97	number:6	number:1	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. XLibur lifts OFFSET over the rows ROW gives, and SUM adds A1, A2 and A3.	#1222
 OFFSET	OFFSET#98	number:3	number:11	In a one-cell array formula Excel reduces an array in a one-value parameter of a function that returns a reference to its first element, so OFFSET gives one reference. Excel sums A1:B1. XLibur lifts OFFSET, and SUM adds the top-left cell of A1:B1 and A2:B2.	#1222

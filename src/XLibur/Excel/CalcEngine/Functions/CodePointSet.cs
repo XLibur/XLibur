@@ -94,6 +94,19 @@ internal sealed class CodePointSet
         return Union(FromRanges(added));
     }
 
+    /// <summary>
+    /// The set with every code point that equals a member under caseless matching, or under
+    /// PCRE2's <c>(?r)</c>, only those on the same side of U+0080 as the member.
+    /// </summary>
+    public CodePointSet CaseClosed(bool restrict)
+    {
+        if (!restrict)
+            return CaseClosed();
+
+        var ascii = FromRanges([(0, 0x7F)]);
+        return Intersect(ascii).CaseClosed().Intersect(ascii).Union(Except(ascii).CaseClosed().Except(ascii));
+    }
+
     private CodePointSet Combine(CodePointSet other, Func<bool, bool, bool> keep)
     {
         var a = _bounds;
@@ -122,7 +135,8 @@ internal sealed class CodePointSet
 
     /// <summary>
     /// A .NET pattern that matches one member: a class of the members up to U+FFFF, and each
-    /// member above it as a high surrogate followed by a low one. No surrogate is a member.
+    /// member above it as a high surrogate followed by a low one. No surrogate is a member. The
+    /// pattern is one item, so that a quantifier after it repeats a whole member.
     /// </summary>
     public string Pattern => _pattern ??= BuildPattern();
 
@@ -141,7 +155,7 @@ internal sealed class CodePointSet
         return parts.Count switch
         {
             0 => "(?!)",
-            1 => parts[0],
+            1 when !bmp.IsEmpty => parts[0],
             _ => $"(?:{string.Join('|', parts)})",
         };
     }
