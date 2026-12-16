@@ -1305,11 +1305,7 @@ internal static class Financial
         if (!HasPositiveAndNegativeAmounts(schedule))
             return XLError.NumberInvalid;
 
-        if (TryXIrrByNewton(schedule, guess, out var rate))
-            return rate;
-
-        // Newton wandered off; fall back to bisecting a bracket found by scanning outwards.
-        return XIrrByBisection(schedule);
+        return new XIrrSearch(schedule).TryFindRate(guess, out var rate) ? rate : XLError.NumberInvalid;
     }
 
     private static bool TryReadXIrrGuess(CalcContext ctx, in AnyValue arg, out double guess, out XLError error)
@@ -1325,7 +1321,8 @@ internal static class Financial
 
     /// <summary>
     /// Read the flows and dates of XIRR into amounts and day offsets from the first date. Excel
-    /// reads every date before any flow, and lets a flow of 0 fall before the first date.
+    /// reads every date before any flow. A date before the first is no error: its flow takes part
+    /// in the search.
     /// </summary>
     private static bool TryReadXIrrSchedule(CalcContext ctx, ScalarValue[] flowCells, ScalarValue[] dateCells, out List<(double Amount, double Days)> schedule, out XLError error)
     {
@@ -1348,12 +1345,6 @@ internal static class Financial
             if (!TryCoerceToNumber(ctx, flowCells[i], out var amount, out error))
                 return false;
             schedule.Add((amount, dates[i] - dates[0]));
-        }
-
-        if (schedule.Exists(flow => flow.Amount != 0 && flow.Days < 0))
-        {
-            error = XLError.NumberInvalid;
-            return false;
         }
 
         error = default;
@@ -1382,101 +1373,147 @@ internal static class Financial
     }
 
     /// <summary>
-    /// Newton's method on XNPV from the <paramref name="guess"/>. Fails when the iteration hits a
-    /// non-finite value or a flat derivative, or doesn't converge within the iteration limit.
+    /// Excel's search for the rate of XIRR, recorded against Excel 16 (#1401). It works on XNPV
+    /// divided by the first flow, a value that tends to 1 as the rate grows, and gives #NUM! on
+    /// its 101st value or on a value it cannot get. From a start of the guess's magnitude, or 1E-5
+    /// for a guess of 0, it bisects [0, start] when the value changes sign there, doubles the rate
+    /// when the value at the start is negative, and otherwise halves the distance to -1 from
+    /// -start. Only the last of these finds a rate from a negative guess.
     /// </summary>
-    private static bool TryXIrrByNewton(List<(double Amount, double Days)> schedule, double guess, out double result)
+    private sealed class XIrrSearch(List<(double Amount, double Days)> schedule)
     {
-        const int maxIterations = 100;
-        const double tolerance = 1e-9;
-        var rate = guess;
-        for (var iteration = 0; iteration < maxIterations; iteration++)
+        private const int MaxValues = 100;
+        private int _values;
+
+        public bool TryFindRate(double guess, out double rate)
         {
-            var value = XNpvOf(rate, schedule);
-            var derivative = XNpvDerivativeOf(rate, schedule);
-            if (!double.IsFinite(value) || !double.IsFinite(derivative) || derivative == 0.0)
-                break;
+            rate = default;
+            var start = guess == 0 ? 1e-5 : Math.Abs(guess);
+            if (!TryValueAt(start, out var atStart) || !TryValueAt(0, out var atZero))
+                return false;
 
-            var nextRate = rate - value / derivative;
-            if (nextRate <= -1)
+            if (atZero > 0 && atStart < 0)
             {
-                // XNPV is undefined at a rate of -100% or less, so pull back halfway towards -1. A
-                // run of these steps closes in on -1, which is no root.
-                rate = (rate - 1) / 2;
-                continue;
+                // Excel finds no rate where the value falls through 0 below the start, unless the
+                // value at 0 is 2 or more. Then it searches above the start.
+                if (atZero < 2)
+                    return false;
+            }
+            else if (atZero >= 2 && atStart > 0 && guess >= 0)
+            {
+                // Excel then bisects towards 0, whatever the values.
+                return TryBisect(0, start, double.NaN, false, out rate);
+            }
+            else if (!(atZero * atStart > 0))
+            {
+                // A first flow of 0 makes every value NaN, which also lands here.
+                return guess >= 0 && TryBisect(0, start, atZero, false, out rate);
             }
 
-            // Relative, because above 1E7 the spacing of doubles is wider than the tolerance.
-            if (Math.Abs(nextRate - rate) < tolerance * Math.Max(1, Math.Abs(nextRate)))
-            {
-                result = nextRate;
-                return true;
-            }
+            if (atStart < 0)
+                return guess >= 0 && TrySearchUp(start, atStart, out rate);
 
-            rate = nextRate;
+            return TrySearchDown(start, atZero, out rate);
         }
 
-        result = default;
-        return false;
-    }
-
-    private static AnyValue XIrrByBisection(List<(double Amount, double Days)> schedule)
-    {
-        var low = -1 + 1e-9;
-        var lowValue = XNpvOf(low, schedule);
-
-        var high = 1e-9;
-        double highValue;
-        do
+        private bool TrySearchUp(double start, double atStart, out double rate)
         {
-            high *= 10;
-            highValue = XNpvOf(high, schedule);
-        }
-        while (Math.Sign(highValue) == Math.Sign(lowValue) && high < 1e9);
-
-        if (Math.Sign(highValue) == Math.Sign(lowValue))
-            return XLError.NumberInvalid;
-
-        for (var i = 0; i < 200; i++)
-        {
-            var middle = (low + high) / 2;
-            var value = XNpvOf(middle, schedule);
-            if (value == 0.0)
-                return middle;
-
-            if (Math.Sign(value) == Math.Sign(lowValue))
+            var low = start;
+            var atLow = atStart;
+            var high = 2 * start;
+            while (true)
             {
-                low = middle;
-                lowValue = value;
-            }
-            else
-            {
-                high = middle;
+                if (!TryValueAt(high, out var atHigh))
+                {
+                    rate = default;
+                    return false;
+                }
+
+                if (!(atHigh * atStart > 0))
+                    return TryBisect(low, high, atLow, false, out rate);
+
+                low = high;
+                atLow = atHigh;
+                high *= 2;
             }
         }
 
-        return (low + high) / 2;
-    }
-
-    private static double XNpvOf(double rate, List<(double Amount, double Days)> schedule)
-    {
-        var total = 0d;
-        foreach (var (amount, days) in schedule)
-            total += amount / Math.Pow(1 + rate, days / 365.0);
-
-        return total;
-    }
-
-    private static double XNpvDerivativeOf(double rate, List<(double Amount, double Days)> schedule)
-    {
-        var total = 0d;
-        foreach (var (amount, days) in schedule)
+        private bool TrySearchDown(double start, double atZero, out double rate)
         {
-            var years = days / 365.0;
-            total -= years * amount / Math.Pow(1 + rate, years + 1);
+            var low = -start;
+            var high = 0d;
+            while (true)
+            {
+                if (!TryValueAt(low, out var atLow))
+                {
+                    rate = default;
+                    return false;
+                }
+
+                if (atLow * atZero < 0)
+                    return TryBisect(low, high, atLow, true, out rate);
+
+                high = low;
+                low = (low - 1) / 2;
+            }
         }
 
-        return total;
+        /// <summary>
+        /// Bisect until the interval is narrower than 1E-8 relative to the rate. Below 0 the value
+        /// at the midpoint must also be under 2E-8.
+        /// </summary>
+        private bool TryBisect(double low, double high, double atLow, bool needsSmallValue, out double rate)
+        {
+            while (true)
+            {
+                rate = high + (low - high) / 2;
+                if (!TryValueAt(rate, out var atRate))
+                    return false;
+
+                if (Math.Abs(high - low) < 1e-8 * (1 + Math.Abs(low + high)) && !(needsSmallValue && Math.Abs(atRate) >= 2e-8))
+                    return true;
+
+                if (atRate * atLow > 0)
+                {
+                    low = rate;
+                    atLow = atRate;
+                }
+                else
+                {
+                    high = rate;
+                }
+            }
+        }
+
+        private bool TryValueAt(double rate, out double value)
+        {
+            value = default;
+            if (++_values > MaxValues)
+                return false;
+
+            var first = schedule[0].Amount;
+            var atFirst = 0d;
+            var atLater = 0d;
+            for (var i = 0; i < schedule.Count; i++)
+            {
+                var (amount, days) = schedule[i];
+
+                // NaN for a rate below -1 and a part of a year; 0 or infinity out of range.
+                var discount = Math.Pow(1 + rate, days / 365.0);
+                if (!double.IsFinite(discount) || discount == 0)
+                    return false;
+
+                var term = amount / first / discount;
+                if (i == 0)
+                    atFirst = term;
+                else
+                    atLater += term;
+            }
+
+            // Excel adds the first flow last, which settles the last bit of some rates.
+            value = atLater + atFirst;
+            return true;
+        }
     }
 
     /// <summary>
