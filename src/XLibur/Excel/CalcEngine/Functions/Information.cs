@@ -93,14 +93,7 @@ internal static class Information
         if (height == 1 && width == 1 && !isArrayFormula)
             return formulas.Get(new Point(firstRow, firstColumn)) is not null;
 
-        var array = new ScalarValue[height, width];
-        for (var y = 0; y < height; ++y)
-        {
-            for (var x = 0; x < width; ++x)
-                array[y, x] = formulas.Get(new Point(firstRow + y, firstColumn + x)) is not null;
-        }
-
-        return new ConstArray(array);
+        return new FormulaArray(formulas, firstRow, firstColumn, height, width);
     }
 
     private static AnyValue IsLogical(CalcContext ctx, ScalarValue value)

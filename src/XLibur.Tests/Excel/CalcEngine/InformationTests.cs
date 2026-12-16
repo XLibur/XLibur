@@ -831,5 +831,45 @@ public class InformationTests
         await Assert.That(ws.Cell("K3").Value).IsEqualTo(XLError.IncompatibleValue);
     }
 
+    /// <summary>
+    /// A whole column is read on access, as a sum in an array formula reads it: it is 1,048,576 elements.
+    /// </summary>
+    [Test]
+    public async Task IsFormula_of_a_whole_column_does_not_allocate_the_column()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = 1;
+        ws.Cell("A2").FormulaA1 = "1+1";
+        ws.Cell("A3").Value = 5;
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        ws.Range("C1:C1").FormulaArrayA1 = "SUM(--ISFORMULA(A:A))";
+        var value = ws.Cell("C1").Value;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        await Assert.That(value).IsEqualTo((XLCellValue)1.0);
+        await Assert.That(allocated).IsLessThan(8_000_000);
+    }
+
+    /// <summary>
+    /// A whole sheet in an array formula of one cell is the first cell: the array of it would be 1.7E10 elements.
+    /// </summary>
+    [Test]
+    public async Task IsFormula_of_a_whole_sheet_does_not_allocate_the_sheet()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").FormulaA1 = "1+1";
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        ws.Range("C1:C1").FormulaArrayA1 = "ISFORMULA(A1:XFD1048576)";
+        var value = ws.Cell("C1").Value;
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        await Assert.That(value).IsEqualTo(ExpectedCellValue.From(true));
+        await Assert.That(allocated).IsLessThan(8_000_000);
+    }
+
     #endregion IsFormula Test
 }

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using XLibur.Excel.Coordinates;
 
 namespace XLibur.Excel.CalcEngine;
 
@@ -205,6 +206,27 @@ internal sealed class IdentityArray(int dimension) : Array
     public override int Width => dimension;
 
     public override int Height => dimension;
+}
+
+/// <summary>
+/// Whether each cell of an area holds a formula, read on access rather than stored: the area can be a whole sheet.
+/// </summary>
+internal sealed class FormulaArray(FormulaSlice formulas, int firstRow, int firstColumn, int height, int width) : Array
+{
+    public override ScalarValue this[int y, int x]
+    {
+        get
+        {
+            if (y < 0 || y >= height || x < 0 || x >= width)
+                throw new ArgumentOutOfRangeException(nameof(y), "Index was out of range.");
+
+            return formulas.Get(new Point(firstRow + y, firstColumn + x)) is not null;
+        }
+    }
+
+    public override int Width => width;
+
+    public override int Height => height;
 }
 
 /// <summary>
