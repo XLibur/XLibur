@@ -593,10 +593,10 @@ public class DynamicArrayFunctionTests
     }
 
     [Test]
-    public async Task Sequence_RowCount_ColumnRangeNeedsImplicitIntersection()
+    public async Task Sequence_RowCount_ColumnRangeLiftsOverEachCell()
     {
-        // A column-vector reference intersects at the formula's own row. Placing the array formula's
-        // top-left cell at row 2 (via a dynamic, single-anchor-cell spill) makes it intersect Z2.
+        // Excel 16.0.20527 calls SEQUENCE once for each cell and keeps the top-left value of each
+        // result, so the column spills three 1s (#1270).
         var ws = NewSheet(out var wb);
         using (wb)
         {
@@ -606,16 +606,14 @@ public class DynamicArrayFunctionTests
             ws.Cell("B2").SetDynamicFormulaA1("SEQUENCE(Z1:Z3)");
 
             await Assert.That(ws.Cell("B2").Value).IsEqualTo(1);
-            await Assert.That(ws.Cell("B4").Value).IsEqualTo(3);
+            await Assert.That(ws.Cell("B4").Value).IsEqualTo(1);
+            await Assert.That(ws.Cell("B5").Value.IsBlank).IsTrue();
         }
     }
 
     [Test]
-    public async Task Sequence_RowCount_RowRangeNeedsImplicitIntersection()
+    public async Task Sequence_RowCount_RowRangeLiftsOverEachCell()
     {
-        // A row-vector reference intersects at the formula's own column. The formula sits in column
-        // AA, well clear of row 10 where the row-vector lives, so there is no overlap between the
-        // reference and the spill it produces.
         var ws = NewSheet(out var wb);
         using (wb)
         {
@@ -626,7 +624,8 @@ public class DynamicArrayFunctionTests
             ws.Cell("AA5").SetDynamicFormulaA1("SEQUENCE(Y10:AB10)");
 
             await Assert.That(ws.Cell("AA5").Value).IsEqualTo(1);
-            await Assert.That(ws.Cell("AA7").Value).IsEqualTo(3);
+            await Assert.That(ws.Cell("AD5").Value).IsEqualTo(1);
+            await Assert.That(ws.Cell("AA6").Value.IsBlank).IsTrue();
         }
     }
 
