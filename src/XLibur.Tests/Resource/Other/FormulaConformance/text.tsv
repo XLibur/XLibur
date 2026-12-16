@@ -1253,3 +1253,19 @@ XLOOKUP	lookup		=EDATE(XLOOKUP(1,{1},{1}),1)	32	number	issue 1329: one value fro
 LAMBDA	logical		=EDATE(LAMBDA(x,x)({1}),1)	#VALUE!	error	issue 1329: a parameter that rejects a range takes the whole array of a call that can return a reference, which is #VALUE!
 MAP	logical		=EDATE(MAP(1,LAMBDA(x,x)),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
 SEQUENCE	math		=EDATE(SEQUENCE(1),1)	32	number	issue 1329: one value from a call that can return a reference, or an @ before any other call
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(C1,1)=0	TRUE	bool	issue 1349: a subnormal product is 0
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(1,C1)=0	TRUE	bool	issue 1349
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MMULT(C1,2)=0	FALSE	bool	issue 1349: a normal product is kept
+MMULT	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293	=INDEX(MMULT(A1:B1,{1;-1}),1)=0	FALSE	bool	issue 1349: a subnormal sum of products is kept
+MMULT	math	A1=4E-308;B1=0	=INDEX(MMULT(A1:B1,{0.5;1}),1)=0	TRUE	bool	issue 1349
+TRIMMEAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=TRIMMEAN(C1,0)=0	TRUE	bool	issue 1349: a subnormal mean is 0
+TRIMMEAN	statistical	A1=4E-308;B1=0	=TRIMMEAN(A1:B1,0)=0	TRUE	bool	issue 1349
+TRIMMEAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=TRIMMEAN((C1,C1),0)=0	TRUE	bool	issue 1349
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,1)	0	number	issue 1349: a subnormal remainder whose result rounds to the divisor is 0
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-C1,-1)	0	number	issue 1349
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,1E-307)	8.331194606119598E-308	number	issue 1349: a subnormal remainder with a normal result is kept
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1)	#NUM!	error	issue 1349: a subnormal result is #NUM!
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-C1,1)	#NUM!	error	issue 1349
+MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1E-307)	#NUM!	error	issue 1349
+MEDIAN	statistical	A1=4E-308;B1=0	=MEDIAN(A1:B1)=0	TRUE	bool	issue 1349: a subnormal mean of the two middle values is 0
+MEDIAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MEDIAN(C1)=0	FALSE	bool	issue 1349: a single middle value is kept

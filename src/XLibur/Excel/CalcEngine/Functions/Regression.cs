@@ -416,7 +416,7 @@ internal static class Regression
         for (var i = from; i < from + kept; i++)
             total += numbers[i];
 
-        return total / kept;
+        return XLMath.ZeroIfSubnormal(total / kept);
     }
 
     /// <summary>

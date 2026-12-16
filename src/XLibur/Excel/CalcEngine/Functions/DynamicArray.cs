@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Concurrent;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
@@ -39,6 +40,15 @@ internal static class DynamicArray
     /// thread paused mid-match does not reach it (#817).
     /// </summary>
     internal static TimeSpan RegexBudget { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>
+    /// The regular expressions built for match mode 3, by PCRE2 pattern. A translated pattern can
+    /// be tens of kilobytes, since <c>\b</c> spells out every word character, so a workbook that
+    /// repeats a lookup builds it once.
+    /// </summary>
+    private static readonly ConcurrentDictionary<(string Pattern, TimeSpan Budget), Regex> Regexes = new();
+
+    private const int RegexCacheSize = 64;
 
     public static void Register(FunctionRegistry ce)
     {
@@ -506,7 +516,7 @@ internal static class DynamicArray
     {
         if (height < array.Height || width < array.Width)
             return XLError.IncompatibleValue;
-        if (height > XLHelper.MaxRowNumber || width > XLHelper.MaxColumnNumber)
+        if (height > XLHelper.MaxRowNumber || width > XLHelper.MaxColumnNumber || Array.IsTooLarge(height, width))
             return XLError.NumberInvalid;
 
         return null;
@@ -595,6 +605,8 @@ internal static class DynamicArray
             return XLError.IncompatibleValue;
         if (rows < 1 || columns < 1)
             return EmptyResult;
+        if (Array.IsTooLarge((int)rows, (int)columns))
+            return XLError.NumberInvalid;
 
         return null;
     }
@@ -1153,7 +1165,10 @@ internal static class DynamicArray
     {
         try
         {
-            var regex = new Regex(Pcre2Pattern.ToDotNet(pattern), RegexOptions.CultureInvariant, RegexBudget);
+            if (Regexes.Count >= RegexCacheSize)
+                Regexes.Clear();
+
+            var regex = Regexes.GetOrAdd((pattern, RegexBudget), static key => new Regex(Pcre2Pattern.ToDotNet(key.Pattern), RegexOptions.CultureInvariant, key.Budget));
             var start = Stopwatch.GetTimestamp();
             foreach (var i in SearchOrder(length, searchMode))
             {

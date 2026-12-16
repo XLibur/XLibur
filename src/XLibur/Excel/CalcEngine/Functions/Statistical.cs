@@ -558,8 +558,9 @@ internal static class Statistical
             var upper = allNumbers[halfIndex];
             var sum = lower + upper;
 
-            // Halve first only when the sum overflows, so ordinary results keep their exact bits.
-            return double.IsFinite(sum) ? sum / 2 : lower / 2 + upper / 2;
+            // Halve first only when the sum overflows, so ordinary results keep their exact bits. A
+            // subnormal mean is 0 (#1349).
+            return double.IsFinite(sum) ? XLMath.ZeroIfSubnormal(sum / 2) : lower / 2 + upper / 2;
         }
 
         return allNumbers[halfIndex];

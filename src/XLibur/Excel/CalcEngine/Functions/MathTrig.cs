@@ -657,6 +657,9 @@ internal static class MathTrig
 
         var rows = array!.Height;
         var cols = array.Width;
+        if (Array.IsTooLarge(rows, cols))
+            return XLError.NumberInvalid;
+
         var arr = new double[rows, cols];
 
         for (var row = 0; row < rows; row++)
@@ -793,6 +796,9 @@ internal static class MathTrig
         if (matrixA.GetLength(1) != matrixB.GetLength(0))
             return XLError.IncompatibleValue;
 
+        if (Array.IsTooLarge(matrixA.GetLength(0), matrixB.GetLength(1)))
+            return XLError.NumberInvalid;
+
         var matrixC = new double[matrixA.GetLength(0), matrixB.GetLength(1)];
         for (var i = 0; i < matrixA.GetLength(0); i++)
         {
@@ -800,7 +806,7 @@ internal static class MathTrig
             {
                 for (var k = 0; k < matrixA.GetLength(1); k++)
                 {
-                    matrixC[i, j] += matrixA[i, k] * matrixB[k, j];
+                    matrixC[i, j] += XLMath.ZeroIfSubnormal(matrixA[i, k] * matrixB[k, j]);
                 }
             }
         }
@@ -823,8 +829,10 @@ internal static class MathTrig
 
         var result = (remainder < 0) != (divisor < 0) ? remainder + divisor : remainder;
 
-        // Excel has no subnormal numbers, and gives #NUM! when either step produces one.
-        if (double.IsSubnormal(remainder) || double.IsSubnormal(result))
+        // Excel has no subnormal numbers, and gives #NUM! when either step produces one. A number
+        // smaller than the divisor is its own remainder, not a step: MOD(-1.67E-308, 1E-307) is
+        // 8.33E-308 (#1349).
+        if (double.IsSubnormal(result) || (double.IsSubnormal(remainder) && remainder != number))
             return XLError.NumberInvalid;
 
         // Excel gives 0, not the divisor, when moving the sign rounds to the divisor.
