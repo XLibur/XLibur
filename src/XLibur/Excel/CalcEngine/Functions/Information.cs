@@ -1,4 +1,5 @@
 using System;
+using XLibur.Excel.Coordinates;
 using static XLibur.Excel.CalcEngine.Functions.SignatureAdapter;
 
 #pragma warning disable S1244 // Intentional exact float comparison for Excel formula compatibility
@@ -16,6 +17,7 @@ internal static class Information
         ce.RegisterFunction("ISERR", 1, 1, WithFunctionValue(Adapt(IsErr), false), FunctionFlags.TakesFunctionValue);
         ce.RegisterFunction("ISERROR", 1, 1, WithFunctionValue(Adapt(IsError), false), FunctionFlags.TakesFunctionValue);
         ce.RegisterFunction("ISEVEN", 1, 1, Adapt(IsEven), FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("ISFORMULA", 1, 1, IsFormula, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.TakesReferences | FunctionFlags.Future, AllowRange.Only, 0);
         ce.RegisterFunction("ISLOGICAL", 1, 1, Adapt(IsLogical), FunctionFlags.Scalar);
         ce.RegisterFunction("ISNA", 1, 1, Adapt(IsNa), FunctionFlags.Scalar);
         ce.RegisterFunction("ISNONTEXT", 1, 1, Adapt(IsNonText), FunctionFlags.Scalar);
@@ -69,6 +71,36 @@ internal static class Information
 
             return Math.Truncate(number) % 2 == 0;
         });
+    }
+
+    /// <summary>
+    /// Whether the cells of the first area of a reference hold a formula: an array of them, and a
+    /// bool for one cell unless the formula is an array formula, as <c>=SUM(ISFORMULA(A1))</c> is 1
+    /// and <c>{=SUM(ISFORMULA(A1))}</c> is 0. A cell a dynamic array spills into holds none.
+    /// </summary>
+    private static AnyValue IsFormula(CalcContext ctx, Span<AnyValue> p)
+    {
+        if (!p[0].TryPickReference(out var reference, out var error))
+            return error;
+
+        var area = reference![0];
+        var formulas = (area.Sheet ?? ctx.Worksheet).Internals.CellsCollection.FormulaSlice;
+        var firstRow = area.FirstAddress.RowNumber;
+        var firstColumn = area.FirstAddress.ColumnNumber;
+        var height = area.LastAddress.RowNumber - firstRow + 1;
+        var width = area.LastAddress.ColumnNumber - firstColumn + 1;
+        var isArrayFormula = ctx.IsArrayCalculation && !ctx.IsDynamicArrayCalculation;
+        if (height == 1 && width == 1 && !isArrayFormula)
+            return formulas.Get(new Point(firstRow, firstColumn)) is not null;
+
+        var array = new ScalarValue[height, width];
+        for (var y = 0; y < height; ++y)
+        {
+            for (var x = 0; x < width; ++x)
+                array[y, x] = formulas.Get(new Point(firstRow + y, firstColumn + x)) is not null;
+        }
+
+        return new ConstArray(array);
     }
 
     private static AnyValue IsLogical(CalcContext ctx, ScalarValue value)

@@ -358,3 +358,23 @@ ISFORMULA	information	A1==1;A2=2;A3==3	=SUM(--ISFORMULA(A1:A3+0))		rejected	arg 
 ISFORMULA	information	A1==1	=ISFORMULA(A1:A3+0)		rejected	arg 1 range under an operator, at the top
 ISFORMULA	information	A1==1	{=ISFORMULA({1,2})}		rejected	arg 1 array constant, array formula
 ISFORMULA	information	A1==1	{=ISFORMULA(1)}		rejected	arg 1 number, array formula
+ISFORMULA	information	A1==1	=SUM(ISFORMULA(A1))	1	number	a cell under SUM: a bool of the call, or an array of one
+ISFORMULA	information	A1==1	=SUM(ISFORMULA(A1),ISFORMULA(A1))	2	number	two cells under SUM
+ISFORMULA	information	A1==1	=COUNT(ISFORMULA(A1))	1	number	a cell under COUNT
+ISFORMULA	information	A1==1	=SUM(ISFORMULA(INDIRECT("A1")))	1	number	INDIRECT of a cell under SUM
+ISFORMULA	information	A1==1	=SUM(ISFORMULA(OFFSET(A1,0,0)))	1	number	OFFSET of a cell under SUM
+ISFORMULA	information	A1==1	{=SUM(ISFORMULA(A1))}	0	number	array formula, a cell under SUM
+ISFORMULA	information	A1==1;A2==2	=SUM(ISFORMULA(A1:A2))	1	number	a range under SUM
+ISFORMULA	information	A1==1;A2==2	{=SUM(ISFORMULA(A1:A2))}	0	number	array formula, a range under SUM
+ISFORMULA	information	A1==1;A2==2	=SUMPRODUCT(ISFORMULA(A1:A2)+0)	2	number	a range under an operator
+ISFORMULA	information	A1==1	=SUMPRODUCT(ISFORMULA(A1)+0)	1	number	a cell under an operator
+ISFORMULA	information	A1==1	=SUM(N(ISFORMULA(A1)))	1	number	a cell under N
+ISFORMULA	information	A1==1;A2==2	=ROWS(ISFORMULA(A1))	1	number	ROWS of a cell
+ISFORMULA	information	A1==1;A2==2	=ROWS(ISFORMULA(A1:A2))	2	number	ROWS of a range
+ISFORMULA	information	A1==1;A2==2	=COLUMNS(ISFORMULA(A1:B1))	2	number	COLUMNS of a range
+ISFORMULA	information	A1=1;B2==2	=SUM(--ISFORMULA(INDIRECT({"A1";"B2"})))	0	number	the array of INDIRECT under SUM, the first cell a constant
+ISFORMULA	information	A1=1;B2==2	=SUMPRODUCT(--ISFORMULA(INDIRECT({"A1";"B2"})))	1	number	the array of INDIRECT under SUMPRODUCT
+ISFORMULA	information	A1=1;B2==2	=SUM(--ISFORMULA(INDIRECT({"B2";"A1"})))	1	number	the array of INDIRECT under SUM, the first cell a formula
+ISFORMULA	information	A1=1;B2==2	=SUMPRODUCT(--ISFORMULA(INDIRECT({"B2";"A1"})))	1	number	the array of INDIRECT under SUMPRODUCT, the first cell a formula
+ISFORMULA	information	A1=1;B2==2	=ISFORMULA(INDIRECT({"A1";"B2"}))	FALSE	bool	the array of INDIRECT at the top, the first cell a constant
+ISFORMULA	information	A1=1;B2==2	=SUM(--ISFORMULA(OFFSET(A1,{0;1},{0;1})))	0	number	OFFSET lifted over arrays under SUM

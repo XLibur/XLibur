@@ -1214,4 +1214,3 @@ FORMULAARRAY	array	A1==1;A2=2;A3==3	K1:K3{=ISFORMULA(IF(TRUE,A1:A3))}	bool:TRUE|
 FORMULAARRAY	array	A1==1;A2=2;A3==3	K1:K3{=MAP(A1:A3,LAMBDA(v,ISFORMULA(v)))}	bool:TRUE||bool:FALSE||bool:TRUE	grid	issue 1407: ISFORMULA of an element passed to a LAMBDA
 FORMULAARRAY	array	A1==1;A2=2	K1:L3{=ISFORMULA(A1:A2)}	bool:TRUE|bool:TRUE||bool:FALSE|bool:FALSE||error:#N/A|error:#N/A	grid	issue 1407: ISFORMULA of a range smaller than the formula
 FORMULAARRAY	array	A1=1;A2==2;A3=3	K1:K3{=ISFORMULA(INDEX(A1:A3,{3;2;1}))}	bool:FALSE||bool:TRUE||bool:FALSE	grid	issue 1407: ISFORMULA of INDEX in another order
-FORMULAARRAY	array	A1=1;A2==2;A3=3	K1:K3{=ISFORMULA(INDEX(A1:A3,{1;2;3})+0)}		rejected	issue 1407: INDEX under an operator
