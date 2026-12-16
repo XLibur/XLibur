@@ -24,6 +24,7 @@ internal readonly struct ScalarValue
     private const int NumberValue = 2;
     private const int TextValue = 3;
     private const int ErrorValue = 4;
+    private const int MissingValue = 5;
 
     private readonly byte _index;
     private readonly bool _logical;
@@ -54,7 +55,17 @@ internal readonly struct ScalarValue
     /// <example><c>A1+5</c> is a number 5, blank behaves as 0, <c>A1 &amp; "text"</c> is a "text", blank behaves as empty string.</example>
     public static readonly ScalarValue Blank = new(BlankValue, default, default, default, default);
 
-    public bool IsBlank => _index == BlankValue;
+    /// <summary>
+    /// A missing element, which only the <c>LAMBDA</c> helpers put in the array they return, for a
+    /// call that gave <see cref="AnyValue.Missing"/>. It is blank to everything that reads it as a
+    /// value, and it is <see cref="AnyValue.Missing"/> again when it is taken out of the array, so
+    /// <c>EDATE(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1),1)</c> is <c>#N/A</c> in Excel (#1295).
+    /// </summary>
+    public static readonly ScalarValue Missing = new(MissingValue, default, default, default, default);
+
+    public bool IsBlank => _index is BlankValue or MissingValue;
+
+    public bool IsMissing => _index == MissingValue;
 
     public bool IsLogical => _index == LogicalValue;
 
@@ -122,7 +133,7 @@ internal readonly struct ScalarValue
     {
         return _index switch
         {
-            BlankValue => 0, // The result value of a formula calculation can be blank, but result of formula in a cell value is never blank, but 0.
+            BlankValue or MissingValue => 0, // The result value of a formula calculation can be blank, but result of formula in a cell value is never blank, but 0.
             LogicalValue => _logical,
             NumberValue => _number,
             TextValue => Text,
@@ -135,7 +146,7 @@ internal readonly struct ScalarValue
     {
         return _index switch
         {
-            BlankValue => transformBlank(),
+            BlankValue or MissingValue => transformBlank(),
             LogicalValue => transformLogical(_logical),
             NumberValue => transformNumber(_number),
             TextValue => transformText(Text),
@@ -148,7 +159,7 @@ internal readonly struct ScalarValue
     {
         return _index switch
         {
-            BlankValue => transformBlank(param),
+            BlankValue or MissingValue => transformBlank(param),
             LogicalValue => transformLogical(_logical, param),
             NumberValue => transformNumber(_number, param),
             TextValue => transformText(Text, param),
@@ -161,7 +172,7 @@ internal readonly struct ScalarValue
     {
         return _index switch
         {
-            BlankValue => transformBlank(param1, param2),
+            BlankValue or MissingValue => transformBlank(param1, param2),
             LogicalValue => transformLogical(_logical, param1, param2),
             NumberValue => transformNumber(_number, param1, param2),
             TextValue => transformText(Text, param1, param2),
@@ -175,6 +186,7 @@ internal readonly struct ScalarValue
         return _index switch
         {
             BlankValue => AnyValue.Blank,
+            MissingValue => AnyValue.Missing,
             LogicalValue => _logical,
             NumberValue => _number,
             TextValue => Text,
@@ -190,7 +202,7 @@ internal readonly struct ScalarValue
     {
         return _index switch
         {
-            BlankValue => string.Empty,
+            BlankValue or MissingValue => string.Empty,
             LogicalValue => _logical ? "TRUE" : "FALSE",
             NumberValue => NumberToText.Format(_number, culture),
             TextValue => Text,
@@ -208,7 +220,7 @@ internal readonly struct ScalarValue
     {
         return _index switch
         {
-            BlankValue => 0,
+            BlankValue or MissingValue => 0,
             LogicalValue => _logical ? 1.0 : 0.0,
             NumberValue => _number,
             TextValue => TextToNumber(Text, culture, dateSystem),
@@ -709,7 +721,7 @@ internal readonly struct ScalarValue
 
         // This is mostly useful for unified approach area + array. Literal array
         // can't contain blanks, but area can. In most cases, blank is interpreted as 0.
-        if (_index == BlankValue)
+        if (IsBlank)
         {
             number = 0;
             error = default;
@@ -750,7 +762,7 @@ internal readonly struct ScalarValue
     /// <summary>
     /// Does this value have same type as the other one?
     /// </summary>
-    public bool HaveSameType(ScalarValue other) => _index == other._index;
+    public bool HaveSameType(ScalarValue other) => _index == other._index || (IsBlank && other.IsBlank);
 
     /// <summary>
     /// Get the logical value, if it is either blank (false), logical or number (0 = false, otherwise true)a text <c>TRUE</c> or <c>FALSE</c> (case insensitive).
@@ -761,6 +773,7 @@ internal readonly struct ScalarValue
         switch (_index)
         {
             case BlankValue:
+            case MissingValue:
             case TextValue when (StringComparer.OrdinalIgnoreCase.Equals(Text, "FALSE")):
                 value = false;
                 error = default;
@@ -793,6 +806,7 @@ internal readonly struct ScalarValue
         return _index switch
         {
             BlankValue => "Blank",
+            MissingValue => "Missing",
             LogicalValue => _logical.ToString().ToUpper(),
             NumberValue => _number.ToString(CultureInfo.InvariantCulture),
             TextValue => Text,

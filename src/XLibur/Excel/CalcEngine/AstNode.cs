@@ -126,6 +126,8 @@ internal sealed class BinaryNode : ValueNode
 
     public ValueNode RightExpression { get; }
 
+    public bool IsParenthesized { get; init; }
+
     public override TResult Accept<TContext, TResult>(TContext context, IFormulaVisitor<TContext, TResult> visitor) => visitor.Visit(context, this);
 }
 
