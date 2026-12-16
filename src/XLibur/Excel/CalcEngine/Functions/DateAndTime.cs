@@ -15,7 +15,7 @@ internal static class DateAndTime
     /// <summary>
     /// Serial date of 9999-12-31. Date is generally considered invalid, if above that or below 0.
     /// </summary>
-    private const int Year10K = 2958465;
+    internal const int Year10K = 2958465;
 
     internal const int SecondsPerDay = 86400;
 
