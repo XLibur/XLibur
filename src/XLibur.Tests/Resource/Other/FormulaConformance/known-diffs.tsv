@@ -90,14 +90,6 @@ SEQUENCE	SEQUENCE#4	number:20	number:11	In an array formula Excel gives each cel
 TEXTSPLIT	TEXTSPLIT#2	text:3	error:#REF!	In an array formula Excel gives each cell the result for one element of the array, through every function around the call. XLibur calls the function for each element and passes on an array of the top-left value of each result. Excel shows INDEX of the split of the first text, which has no second row, XLibur the first piece of the second text.	#1222
 XLOOKUP	XLOOKUP#2	number:50	number:20	In an array formula Excel gives each cell the result for one element of the array, through every function around the call. XLibur calls the function for each element and passes on an array of the top-left value of each result. Excel shows SUM of the value found for 2, XLibur the sum of the values found for 2 and 3.	#1222
 WORKDAY	WORKDAY@1904#23	number:2957003	error:#NUM!	In a 1904 workbook Excel answers #NUM! in this function for a serial of 2955542 or more, 1462 days before the end of the date range. XLibur takes serials to 2957003.	#1228
-XMATCH	XMATCH#138	error:#N/A	number:2	Excel's PCRE2 reads [[:digit:]] as a POSIX class. .NET reads it as the class [[:digt] followed by ], which "1" does not match.	#1321
-XMATCH	XMATCH#139	error:#VALUE!	number:2	Excel's PCRE2 reads a++ as a possessive quantifier. .NET rejects the pattern.	#1321
-XMATCH	XMATCH#140	error:#VALUE!	number:2	Excel's PCRE2 reads \Q..\E as quoted text. .NET rejects the pattern.	#1321
-XMATCH	XMATCH#141	error:#VALUE!	number:2	Excel's PCRE2 reads \h as horizontal space. .NET rejects the pattern.	#1321
-XMATCH	XMATCH#142	error:#VALUE!	number:2	Excel's PCRE2 reads \x{41} as a braced hex escape. .NET rejects the pattern.	#1321
-XMATCH	XMATCH#143	error:#VALUE!	number:2	Excel's PCRE2 reads \K as a match start reset. .NET rejects the pattern.	#1321
-XMATCH	XMATCH#144	error:#VALUE!	number:1	Excel's PCRE2 reads \N as any character but a line feed. .NET rejects the pattern.	#1321
-XMATCH	XMATCH#145	error:#VALUE!	number:1	Excel's PCRE2 reads \R as any newline sequence. .NET rejects the pattern.	#1321
 MAP	MAP#8	number:64	number:1	Excel's INDEX with one index into a one-row array gives the element. XLibur gives a one-element array.	#1328
 MAP	MAP#11	bool:FALSE	bool:TRUE	Excel's INDEX with one index into a one-row array gives the element, which is missing. XLibur gives a one-element array, which is not missing.	#1328
 MAP	MAP#20	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329

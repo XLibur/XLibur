@@ -487,3 +487,55 @@ XLOOKUP	lookup		=XLOOKUP("a.",{"c","ab"},{1,2},,3,-1)	2	number	issue 1312: regex
 XLOOKUP	lookup		=XLOOKUP("a.",{"c","ab"},{1,2},,3,2)	#VALUE!	error	issue 1312: regex match with binary search
 XMATCH	lookup		{=XMATCH("a.",{"c","ab"},3)}	2	number	issue 1312: array formula, regex match
 XLOOKUP	lookup		{=XLOOKUP("a.",{"c","ab"},{1,2},,3)}	2	number	issue 1312: array formula, regex match
+XMATCH	lookup		=XMATCH("[[:alpha:]]",{"1","é"},3)	2	number	issue 1321: POSIX class, Unicode letter
+XMATCH	lookup		=XMATCH("[[:^alpha:]]",{"é","1"},3)	2	number	issue 1321: negated POSIX class
+XMATCH	lookup		=XMATCH("[[:alnum:]]",{"-","²"},3)	2	number	issue 1321: POSIX alnum, any number
+XMATCH	lookup		=XMATCH("[[:upper:]]",{"a","É"},3)	2	number	issue 1321: POSIX upper
+XMATCH	lookup		=XMATCH("[[:lower:]]",{"A","α"},3)	2	number	issue 1321: POSIX lower
+XMATCH	lookup	A1="a";A2==UNICHAR(8232)	=XMATCH("[[:space:]]",A1:A2,3)	2	number	issue 1321: POSIX space, line separator
+XMATCH	lookup	A1==CHAR(10);A2==UNICHAR(12288)	=XMATCH("[[:blank:]]",A1:A2,3)	2	number	issue 1321: POSIX blank
+XMATCH	lookup		=XMATCH("[[:punct:]]",{"€","$"},3)	2	number	issue 1321: POSIX punct, ASCII symbol
+XMATCH	lookup		=XMATCH("[[:xdigit:]]",{"G","Ａ"},3)	2	number	issue 1321: POSIX xdigit, fullwidth hex digit
+XMATCH	lookup		=XMATCH("[[:word:]]",{"-","_"},3)	2	number	issue 1321: POSIX word
+XMATCH	lookup	A1="a";A2==CHAR(127)	=XMATCH("[[:cntrl:]]",A1:A2,3)	2	number	issue 1321: POSIX cntrl
+XMATCH	lookup	A1==UNICHAR(6158);A2==UNICHAR(173)	=XMATCH("[[:graph:]]",A1:A2,3)	2	number	issue 1321: POSIX graph, format characters
+XMATCH	lookup	A1==CHAR(9);A2==UNICHAR(6158)	=XMATCH("[[:print:]]",A1:A2,3)	2	number	issue 1321: POSIX print
+XMATCH	lookup		=XMATCH("[[:ascii:]]",{"é","~"},3)	2	number	issue 1321: POSIX ascii
+XMATCH	lookup		=XMATCH("[^[:digit:]]",{"5","x"},3)	2	number	issue 1321: POSIX class in a negated class
+XMATCH	lookup		=XMATCH("[a[:digit:]b]",{"x","5"},3)	2	number	issue 1321: POSIX class among other items
+XMATCH	lookup		=XMATCH("(?i)[[:upper:]]",{"1","a"},3)	#N/A	error	issue 1321: POSIX class ignores case-insensitive mode
+XMATCH	lookup		=XMATCH("(?i)[[:digit:]X]",{"-","x"},3)	2	number	issue 1321: case-insensitive mode still applies to a literal beside a POSIX class
+XMATCH	lookup		=XMATCH("[:digit:]",{"x","d"},3)	#VALUE!	error	issue 1321: POSIX class outside a class
+XMATCH	lookup		=XMATCH("[[:foo:]]",{"a"},3)	#VALUE!	error	issue 1321: unknown POSIX class
+XMATCH	lookup		=XMATCH("[[:digit:]-z]",{"-"},3)	#VALUE!	error	issue 1321: POSIX class as a range start
+XMATCH	lookup		=XMATCH("[[.a.]]",{"a"},3)	#VALUE!	error	issue 1321: POSIX collating element
+XMATCH	lookup		=XMATCH("a*+b",{"x","aab"},3)	2	number	issue 1321: possessive star
+XMATCH	lookup		=XMATCH("a{1,2}+b",{"x","aab"},3)	2	number	issue 1321: possessive range
+XMATCH	lookup		=XMATCH("a++a",{"aaa"},3)	#N/A	error	issue 1321: possessive quantifier does not give back
+XMATCH	lookup		=XMATCH("(?:a|ab)++c",{"x","abc"},3)	#N/A	error	issue 1321: possessive group does not backtrack
+XMATCH	lookup		=XMATCH("a+++",{"a"},3)	#VALUE!	error	issue 1321: quantifier after a possessive quantifier
+XMATCH	lookup		=XMATCH("a+?+",{"a"},3)	#VALUE!	error	issue 1321: quantifier after a lazy quantifier
+XMATCH	lookup		=XMATCH("^a{,3}$",{"a{,3}","aa"},3)	2	number	issue 1321: quantifier with no minimum
+XMATCH	lookup		=XMATCH("\Qa.b",{"axb","a.b"},3)	2	number	issue 1321: quoted sequence without end
+XMATCH	lookup		=XMATCH("^\Qab\E+$",{"abab","abb"},3)	2	number	issue 1321: quantifier after a quoted sequence
+XMATCH	lookup		=XMATCH("[\Qa-c\E]",{"b","-"},3)	2	number	issue 1321: quoted hyphen in a class
+XMATCH	lookup		=XMATCH("[\Q\E]",{"a"},3)	#VALUE!	error	issue 1321: empty quoted class
+XMATCH	lookup		=XMATCH("[\H]",{" ","a"},3)	2	number	issue 1321: non-horizontal-space in a class
+XMATCH	lookup	A1="a";A2==UNICHAR(8233)	=XMATCH("\v",A1:A2,3)	2	number	issue 1321: vertical space escape
+XMATCH	lookup		=XMATCH("[a-\h]",{"b"},3)	#VALUE!	error	issue 1321: horizontal space as a range end
+XMATCH	lookup	A1="x";A2==UNICHAR(128512)	=XMATCH("\x{1F600}",A1:A2,3)	2	number	issue 1321: braced hex escape above U+FFFF
+XMATCH	lookup		=XMATCH("\x{110000}",{"a"},3)	#VALUE!	error	issue 1321: braced hex escape above U+10FFFF
+XMATCH	lookup	A1==UNICHAR(4)	=XMATCH("\x4",A1,3)	1	number	issue 1321: hex escape with one digit
+XMATCH	lookup		=XMATCH("\o{101}",{"x","A"},3)	2	number	issue 1321: braced octal escape
+XMATCH	lookup		=XMATCH("\c1",{"x","q"},3)	2	number	issue 1321: control escape of a digit
+XMATCH	lookup		=XMATCH("\u0041",{"x","A"},3)	#VALUE!	error	issue 1321: \u escape
+XMATCH	lookup	A1=="a"&CHAR(13)&"b"	=XMATCH("a\Nb",A1,3)	#N/A	error	issue 1321: non-newline escape, CR
+XMATCH	lookup		=XMATCH("\N{U+41}",{"x","A"},3)	2	number	issue 1321: Unicode code point escape
+XMATCH	lookup		=XMATCH("[\N]",{"a"},3)	#VALUE!	error	issue 1321: non-newline escape in a class
+XMATCH	lookup	A1=="a"&CHAR(13)&CHAR(10)&"b"	=XMATCH("^a\R\nb$",A1,3)	#N/A	error	issue 1321: newline sequence escape takes CR LF whole
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("a\Rb",A1,3)	1	number	issue 1321: newline sequence escape, next line
+XMATCH	lookup		=XMATCH("(?=a\K)",{"a"},3)	#VALUE!	error	issue 1321: match start reset in a lookahead
+XMATCH	lookup		=XMATCH("a\K+",{"a"},3)	#VALUE!	error	issue 1321: quantifier after a match start reset
+XMATCH	lookup		=XMATCH("(?x)a#[x"&CHAR(10)&"b",{"x","ab"},3)	2	number	issue 1321: extended mode comment
+XMATCH	lookup		=XMATCH("(?x)a+ +b",{"x","aab"},3)	2	number	issue 1321: extended mode possessive quantifier
+XLOOKUP	lookup		=XLOOKUP("[[:digit:]]++",{"a","12"},{1,2},,3)	2	number	issue 1321: regex match, PCRE2 syntax
