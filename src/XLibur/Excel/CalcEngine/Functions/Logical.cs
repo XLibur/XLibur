@@ -10,9 +10,9 @@ internal static class Logical
     {
         ce.RegisterFunction("AND", 1, int.MaxValue, And, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("FALSE", 0, 0, Adapt(False), FunctionFlags.Scalar);
-        ce.RegisterFunction("IF", 2, 3, If, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All);
-        ce.RegisterFunction("IFERROR", 2, 2, IfError, FunctionFlags.TakesFunctionValue);
-        ce.RegisterFunction("IFNA", 2, 2, IfNa, FunctionFlags.TakesFunctionValue); // Returns the value you specify if the expression resolves to #N/A
+        ce.RegisterFunction("IF", 2, 3, If, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.ReturnsMissing, AllowRange.All);
+        ce.RegisterFunction("IFERROR", 2, 2, IfError, FunctionFlags.TakesFunctionValue | FunctionFlags.ReturnsMissing);
+        ce.RegisterFunction("IFNA", 2, 2, IfNa, FunctionFlags.TakesFunctionValue | FunctionFlags.ReturnsMissing); // Returns the value you specify if the expression resolves to #N/A
         ce.RegisterFunction("IFS", 2, 254, Ifs, FunctionFlags.Scalar); // Returns the value for the first TRUE condition
         ce.RegisterFunction("NOT", 1, 1, AdaptCoerced(Not), FunctionFlags.Scalar);
         ce.RegisterFunction("OR", 1, int.MaxValue, Or, FunctionFlags.Range, AllowRange.All);
@@ -107,12 +107,12 @@ internal static class Logical
     /// <c>IFERROR(value, value_if_error)</c>, and <c>IFNA</c>, for the errors <paramref name="isCaught"/>
     /// is true for. Each argument is read as one value, except a function value, a <c>LAMBDA</c>, which is
     /// no error and is the result as it is, so <c>LET(f,IFERROR(LAMBDA(x,x*2),1),f(4))</c> is 8 in Excel
-    /// (#868).
+    /// (#868), and a missing value, which stays missing: <c>EDATE(IFERROR(1/0,),1)</c> is <c>#N/A</c>.
     /// </summary>
     private static AnyValue IfErrorMatching(CalcContext ctx, Span<AnyValue> args, Func<XLError, bool> isCaught)
     {
         var value = args[0];
-        if (value.IsLambda)
+        if (value.IsLambda || value.IsMissing)
             return value;
 
         var scalar = value.ReduceToScalar(ctx);
@@ -120,7 +120,7 @@ internal static class Logical
             return scalar.ToAnyValue();
 
         var alternative = args[1];
-        return alternative.IsLambda ? alternative : alternative.ReduceToScalar(ctx).ToAnyValue();
+        return alternative.IsLambda || alternative.IsMissing ? alternative : alternative.ReduceToScalar(ctx).ToAnyValue();
     }
 
     private static AnyValue Ifs(CalcContext ctx, Span<AnyValue> args)

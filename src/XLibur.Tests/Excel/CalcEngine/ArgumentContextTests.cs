@@ -116,8 +116,8 @@ public class ArgumentContextTests
                 continue;
 
             compared++;
-            if (function!.Result != recorded)
-                differences.Add($"{f[0]}: Excel {recorded}, XLibur {function.Result}");
+            if (function!.ResultContext != recorded)
+                differences.Add($"{f[0]}: Excel {recorded}, XLibur {function.ResultContext}");
         }
 
         await Assert.That(differences).IsEmpty();

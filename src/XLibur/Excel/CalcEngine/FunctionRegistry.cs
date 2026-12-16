@@ -194,7 +194,7 @@ internal sealed class FunctionRegistry
     private void Add(string functionName, FunctionDefinition definition)
     {
         definition.ParameterContexts = ArgumentContexts.Of(functionName);
-        definition.Result = ArgumentContexts.ResultOf(functionName);
+        definition.ResultContext = ArgumentContexts.ResultOf(functionName);
         _func.Add(functionName, definition);
     }
 

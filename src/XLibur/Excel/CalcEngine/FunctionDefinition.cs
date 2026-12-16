@@ -30,7 +30,7 @@ internal sealed class FunctionDefinition
     private readonly IReadOnlyCollection<int> _rejectRangeParams;
 
     /// <summary>
-    /// How the function reads an argument written empty. Null when it reads it as a blank value.
+    /// How the function reads a missing argument. Null when it reads it as a blank value.
     /// </summary>
     private readonly MissingArguments? _missingArguments;
 
@@ -66,7 +66,7 @@ internal sealed class FunctionDefinition
     /// Which context decides whether the array a call returns is reduced to its top-left element.
     /// See <see cref="ArgumentContexts"/>.
     /// </summary>
-    internal CallResult Result { get; set; }
+    internal CallResult ResultContext { get; set; }
 
     internal ParameterContext ArgumentContextOf(int paramIndex)
     {
@@ -76,28 +76,25 @@ internal sealed class FunctionDefinition
             : contexts[Math.Min(paramIndex, contexts.Length - 1)];
     }
 
-    /// <param name="ctx">The context of the call.</param>
-    /// <param name="args">The value of each argument.</param>
-    /// <param name="writtenEmpty">
-    /// The arguments the formula writes empty, as in <c>EDATE(,1)</c>, a bit by index. A blank value
-    /// is not one.
-    /// </param>
-    public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args, uint writtenEmpty = 0)
+    public AnyValue CallFunction(CalcContext ctx, Span<AnyValue> args)
     {
-        args = PassMissing(args, writtenEmpty);
+        args = PassMissing(args);
         RejectRanges(args);
         if (CalcContext.UseImplicitIntersection)
             IntersectArguments(ctx, args);
 
-        return _function(ctx, args);
+        return Result(_function(ctx, args));
     }
 
     /// <summary>
     /// Evaluate the function with array formula semantic.
     /// </summary>
-    public AnyValue CallAsArray(CalcContext ctx, Span<AnyValue> args, uint writtenEmpty = 0)
+    public AnyValue CallAsArray(CalcContext ctx, Span<AnyValue> args)
+        => Result(LiftOverArrays(ctx, args));
+
+    private AnyValue LiftOverArrays(CalcContext ctx, Span<AnyValue> args)
     {
-        args = PassMissing(args, writtenEmpty);
+        args = PassMissing(args);
         RejectRanges(args);
         if (_flags.HasFlag(FunctionFlags.ReturnsArray) && _allowRanges == AllowRange.All)
             return _function(ctx, args);
@@ -120,8 +117,15 @@ internal sealed class FunctionDefinition
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
     }
 
-    private Span<AnyValue> PassMissing(Span<AnyValue> args, uint writtenEmpty)
-        => _missingArguments is null || writtenEmpty == 0 ? args : _missingArguments.Pass(args, writtenEmpty);
+    private Span<AnyValue> PassMissing(Span<AnyValue> args)
+        => _missingArguments is null ? args : _missingArguments.Pass(args);
+
+    /// <summary>
+    /// The result of the function, in which only a function with
+    /// <see cref="FunctionFlags.ReturnsMissing"/> keeps a missing value.
+    /// </summary>
+    private AnyValue Result(AnyValue result)
+        => result.IsMissing && !_flags.HasFlag(FunctionFlags.ReturnsMissing) ? AnyValue.Blank : result;
 
     /// <summary>
     /// Replace each rejected range with <c>#VALUE!</c> in its own place, so the function meets it
@@ -164,8 +168,9 @@ internal sealed class FunctionDefinition
             // an array of references, for CallElement to pick its elements. It keeps a single value
             // too, as in a legacy formula, instead of making it the 1x1 array of 18.17.2.4:
             // {=MATCH(5,5,0)} is #N/A while {=MATCH(5,{5},0)} is 1, and {=INDEX(NA(),2)} is #N/A
-            // while {=INDEX({#N/A},2)} is #REF!.
-            if (!IsParameterSingleValue(i))
+            // while {=INDEX({#N/A},2)} is #REF!. A missing argument stays missing, which no element of
+            // an array is.
+            if (!IsParameterSingleValue(i) || args[i].IsMissing)
                 continue;
 
             ref var arg = ref args[i];
@@ -226,7 +231,7 @@ internal sealed class FunctionDefinition
         for (var i = 0; i < itemArgs.Length; ++i)
         {
             ref var arg = ref args[i];
-            if (IsParameterSingleValue(i))
+            if (IsParameterSingleValue(i) && !arg.IsMissing)
                 itemArgs[i] = arg.GetArray()[row, column].ToAnyValue();
             else if (TakenReferences(arg) is { } references)
                 itemArgs[i] = references.GetBroadcastElement(row, column);

@@ -392,26 +392,6 @@ internal static class SignatureAdapter
         };
     }
 
-    public static CalcEngineFunction Adapt(Func<CalcContext, string, bool, List<AnyValue>, ScalarValue> f)
-    {
-        return (ctx, args) =>
-        {
-            var arg0Converted = ToText(args[0], ctx);
-            if (!arg0Converted.TryPickT0(out var arg0, out var err0))
-                return err0;
-
-            var arg1Converted = CoerceToLogical(args[1], ctx);
-            if (!arg1Converted.TryPickT0(out var arg1, out var err1))
-                return err1;
-
-            var remainingArgs = new List<AnyValue>();
-            foreach (var arg in args[2..])
-                remainingArgs.Add(arg);
-
-            return f(ctx, arg0, arg1, remainingArgs).ToAnyValue();
-        };
-    }
-
     public static CalcEngineFunction Adapt(Func<CalcContext, double, AnyValue[], AnyValue> f)
     {
         return (ctx, args) =>
