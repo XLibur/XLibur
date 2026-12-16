@@ -427,13 +427,10 @@ public class DynamicArrayFunctionTests
     }
 
     [Test]
-    public async Task SortBy_TwoSingleCellByArraysStayByArraysWhenTheSortedRangeIsOneRow()
+    public async Task SortBy_ThirdArgumentIsTheSortOrderEvenWhenTheSortedRangeIsOneRow()
     {
-        // A one-row sort makes every by_array a 1x1 shape, the same shape a reference-typed order
-        // argument has — the ambiguity SortBy_ReadsOrderFromACellReference's fix has to resolve the
-        // other way for here: B1 is by_array1, and C1 must be read as by_array2, not as an order.
-        // C1's value (2) is deliberately not 1 or -1, so if it were misread as an order the "order
-        // != 1 && order != -1" guard would report #VALUE! instead of silently sorting the one row.
+        // Excel 16.0.20527 reads SORTBY's arguments by position, so C1 is sort_order1 and 2 is
+        // not a valid order.
         var ws = NewSheet(out var wb);
         using (wb)
         {
@@ -442,7 +439,7 @@ public class DynamicArrayFunctionTests
             ws.Cell("C1").Value = 2;
 
             ws.Cell("D1").FormulaA1 = "SORTBY(A1, B1, C1)";
-            await Assert.That(ws.Cell("D1").Value).IsEqualTo("only-row");
+            await Assert.That(ws.Cell("D1").Value).IsEqualTo(XLError.IncompatibleValue);
         }
     }
 

@@ -33,7 +33,7 @@ public class ArgumentReductionTests
     }
 
     [Test]
-    public async Task TextSplit_TreatsBlankDelimitersAndPaddingAsOmitted()
+    public async Task TextSplit_TreatsBlankDelimitersAsOmittedAndPadsWithABlankPadding()
     {
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet();
@@ -41,7 +41,7 @@ public class ArgumentReductionTests
         await Assert.That(ws.Evaluate("TEXTSPLIT(\"a,b\", , )")).IsEqualTo(XLError.IncompatibleValue);
         await Assert.That(ws.Evaluate("COLUMNS(TEXTSPLIT(\"a,b\", \",\", ))")).IsEqualTo(2);
         await Assert.That(ws.Evaluate("INDEX(TEXTSPLIT(\"a,b;c\", \",\", \";\", , , \"-\"), 2, 2)")).IsEqualTo("-");
-        await Assert.That(ws.Evaluate("INDEX(TEXTSPLIT(\"a,b;c\", \",\", \";\", , , ), 2, 2)")).IsEqualTo(XLError.NoValueAvailable);
+        await Assert.That(ws.Evaluate("ISBLANK(INDEX(TEXTSPLIT(\"a,b;c\", \",\", \";\", , , ), 2, 2))").GetBoolean()).IsTrue();
     }
 
     [Test]
