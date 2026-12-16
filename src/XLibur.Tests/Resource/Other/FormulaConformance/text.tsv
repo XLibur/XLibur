@@ -714,3 +714,27 @@ SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40;D1=1;D2=-1	=TEXTJOIN(","
 SORT	lookup	A1=3;B1=1;C1=2;A2=6;B2=4;C2=5	=TEXTJOIN(",",,SORT(A1:C2,{2,1},{-1,1},TRUE))	3,2,1,6,5,4	text	issue 1307: sorted by column on two keys
 SORT	lookup	A1=3;B1=1;C1=2;A2=6;B2=4;C2=5	=TEXTJOIN(",",,SORT(A1:C2,{1,2,1},1,TRUE))	#VALUE!	error	issue 1307: more sort keys than rows
 TAKE	lookup	A1=1;B1=2	=TAKE((A1,B1),1)	#VALUE!	error	issue 1307: a reference of two areas as the array
+VLOOKUP	lookup		=VLOOKUP(1,MAP({1,2},LAMBDA(v,IF(v=1,1,IF(TRUE,,1)))),2)&"x"	x	text	issue 1319: VLOOKUP keeps a missing element missing
+VLOOKUP	lookup		=EDATE(VLOOKUP(1,MAP({1,2},LAMBDA(v,IF(v=1,1,IF(TRUE,,1)))),2),1)	#N/A	error	issue 1319: VLOOKUP keeps a missing element missing
+HLOOKUP	lookup		=HLOOKUP(1,MAP({1;2},LAMBDA(v,IF(v=1,1,IF(TRUE,,1)))),2)&"x"	x	text	issue 1319: HLOOKUP keeps a missing element missing
+HLOOKUP	lookup		=EDATE(HLOOKUP(1,MAP({1;2},LAMBDA(v,IF(v=1,1,IF(TRUE,,1)))),2),1)	#N/A	error	issue 1319: HLOOKUP keeps a missing element missing
+LOOKUP	lookup		=LOOKUP(1,{1,2},MAP({1,2},LAMBDA(v,IF(TRUE,,1))))&"x"	x	text	issue 1319: LOOKUP keeps a missing element of the result vector missing
+LOOKUP	lookup		=EDATE(LOOKUP(1,{1,2},MAP({1,2},LAMBDA(v,IF(TRUE,,1)))),1)	#N/A	error	issue 1319: LOOKUP keeps a missing element of the result vector missing
+LOOKUP	lookup		=LOOKUP(1,MAP({1,2;3,4},LAMBDA(v,IF(v=2,IF(TRUE,,1),v))))&"x"	x	text	issue 1319: LOOKUP keeps a missing element of the array missing
+LOOKUP	lookup		=EDATE(LOOKUP(1,MAP({1,2;3,4},LAMBDA(v,IF(v=2,IF(TRUE,,1),v)))),1)	#N/A	error	issue 1319: LOOKUP keeps a missing element of the array missing
+TEXTBEFORE	text		=TEXTBEFORE("a","x",,,,IF(TRUE,,1))	#N/A	error	issue 1319: a missing if_not_found is #N/A, as if left out
+TEXTBEFORE	text		=TEXTBEFORE("a","x",,,,)	#N/A	error	issue 1319: an if_not_found written empty is #N/A
+TEXTAFTER	text		=TEXTAFTER("a","x",,,,IF(TRUE,,1))	#N/A	error	issue 1319: a missing if_not_found is #N/A, as if left out
+SWITCH	logical		=SWITCH(1,2,3,IF(TRUE,,1))&"x"	0x	text	issue 1319: SWITCH passes a missing default on as 0
+IFS	logical		=IFS(FALSE,1,TRUE,LET(a,,a))&"x"	0x	text	issue 1319: IFS passes a missing value on as 0
+TRANSPOSE	lookup		=TRANSPOSE(IF(TRUE,,1))&"x"	0x	text	issue 1340: TRANSPOSE gives a single missing value as 0
+TRANSPOSE	lookup		=TRANSPOSE(J1)&"x"	0x	text	issue 1340: TRANSPOSE gives a single blank value as 0
+TRANSPOSE	lookup		=TRANSPOSE(MAP(1,LAMBDA(v,IF(TRUE,,1))))&"x"	x	text	issue 1340: an element of an array stays blank
+HYPERLINK	lookup		=HYPERLINK("a",IF(TRUE,,1))&"x"	0x	text	issue 1340: HYPERLINK gives a missing friendly name as 0
+HYPERLINK	lookup		=HYPERLINK("a",J1)&"x"	0x	text	issue 1340: HYPERLINK gives a blank friendly name as 0
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{4294967297}))	#VALUE!	error	issue 1307: a sort key past the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,4294967297))	#VALUE!	error	issue 1307: a single sort key past the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,-4294967295}))	#VALUE!	error	issue 1307: a sort key below the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,4294967295}))	#VALUE!	error	issue 1307: a sort order past the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,-4294967297}))	#VALUE!	error	issue 1307: a sort order below the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,1,4294967295))	#VALUE!	error	issue 1307: a single sort order past the int range
