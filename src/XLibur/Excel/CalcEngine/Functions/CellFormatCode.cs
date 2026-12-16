@@ -4,18 +4,9 @@ using System.Collections.Generic;
 namespace XLibur.Excel.CalcEngine.Functions;
 
 /// <summary>
-/// The code <c>CELL("format")</c> gives a number format, as Excel 16 does (#1372). The rules
-/// below are read off the formats in <c>CellFormatCodes.tsv</c>, which Excel recorded.
+/// The code <c>CELL("format")</c> gives a number format. The rules are read off the formats in
+/// <c>CellFormatCodes.tsv</c>, which Excel recorded.
 /// </summary>
-/// <remarks>
-/// Only the first section decides the code. A format with a date or time token takes the code of
-/// the longest pattern in <see cref="DateCodes"/> that its date and time tokens start with, else
-/// <c>G</c>. A number format is <c>C</c> with a <c>$</c>, <c>S</c> with an exponent, <c>P</c> with
-/// a <c>%</c>, <c>,</c> with a thousands separator, else <c>F</c>, in that order, followed by the
-/// count of digits after the decimal point, at most 15. A fraction, or a section with no digit, is
-/// <c>G</c>. Then <c>-</c> follows when the first or second of two or more sections has a color,
-/// and <c>()</c> when the first section has a parenthesis.
-/// </remarks>
 internal static class CellFormatCode
 {
     private enum DatePart : byte
@@ -106,7 +97,6 @@ internal static class CellFormatCode
         return code;
     }
 
-    /// <summary>What one section of a number format has that decides its code.</summary>
     private sealed class Section
     {
         private readonly List<DatePart> _dateParts = [];
@@ -125,10 +115,6 @@ internal static class CellFormatCode
 
         public bool HasParenthesis { get; private set; }
 
-        /// <summary>
-        /// Reads the section that starts at <paramref name="start"/>, and sets <paramref name="next"/>
-        /// to where the next one starts, past the end when there is none.
-        /// </summary>
         public static Section Read(string format, int start, out int next)
         {
             var section = new Section();
@@ -187,7 +173,6 @@ internal static class CellFormatCode
             return true;
         }
 
-        /// <summary>Reads the token at <paramref name="i"/>, and returns where the next one starts.</summary>
         private int ReadToken(string format, int i)
         {
             var c = format[i];
@@ -262,8 +247,7 @@ internal static class CellFormatCode
         }
 
         /// <summary>
-        /// A color, a condition, an elapsed time such as <c>[h]</c>, or a locale or currency tag
-        /// such as <c>[$-409]</c>. Excel reads a locale tag in a date format as a day:
+        /// Excel reads a locale tag in a date format as a day:
         /// <c>[$-409]mmm-yy</c> is <c>D1</c>, and <c>[$-409]d-mmm-yy</c> is <c>G</c>.
         /// </summary>
         private void ReadBracket(ReadOnlySpan<char> content)
@@ -296,10 +280,6 @@ internal static class CellFormatCode
             _hasDateToken = true;
         }
 
-        /// <summary>
-        /// An <c>m</c> after an hour or before a second is a minute, as in <c>h:mm</c> and
-        /// <c>mm:ss</c>.
-        /// </summary>
         private void ResolveMinutes()
         {
             for (var i = 0; i < _dateParts.Count; ++i)
@@ -314,7 +294,6 @@ internal static class CellFormatCode
             }
         }
 
-        /// <summary>A run of one letter, such as <c>yyyy</c>, is one token.</summary>
         private static int SkipRun(string format, int i)
         {
             var letter = char.ToLowerInvariant(format[i]);

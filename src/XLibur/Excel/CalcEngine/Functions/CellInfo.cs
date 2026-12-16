@@ -9,9 +9,6 @@ using static XLibur.Excel.CalcEngine.Functions.SignatureAdapter;
 
 namespace XLibur.Excel.CalcEngine.Functions;
 
-/// <summary>
-/// <c>CELL(info_type, [reference])</c>, as Excel 16 answers it (#1372).
-/// </summary>
 internal static class CellInfo
 {
     /// <summary>
@@ -21,10 +18,10 @@ internal static class CellInfo
     private const string UnsavedBookName = "Book1";
 
     /// <summary>
-    /// What each info type reads. Excel matches the name in any case, and names it in the language
-    /// of its user interface; these are the names of English (United States).
+    /// Excel names info types in the language of its user interface; these are the names of
+    /// English (United States).
     /// </summary>
-    private static readonly Dictionary<string, Func<CalcContext, Target, AnyValue>> InfoTypes = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly Dictionary<string, Func<CalcContext, FirstCell, AnyValue>> InfoTypes = new(StringComparer.OrdinalIgnoreCase)
     {
         ["address"] = static (ctx, t) => Address(ctx, t.Reference),
         ["col"] = static (_, t) => t.Point.Column,
@@ -56,21 +53,17 @@ internal static class CellInfo
         if (!InfoTypes.TryGetValue(infoType, out var read))
             return XLError.IncompatibleValue;
 
-        return read(ctx, Target.Of(ctx, reference ?? ActiveCell(ctx.Workbook)));
+        return read(ctx, FirstCell.Of(ctx, reference ?? ActiveCell(ctx.Workbook)));
     }
 
-    /// <summary>
-    /// The top-left cell of the first area of the reference, which every info type but
-    /// <c>address</c> reads.
-    /// </summary>
-    private readonly record struct Target(Reference Reference, XLWorksheet Sheet, Point Point)
+    private readonly record struct FirstCell(Reference Reference, XLWorksheet Sheet, Point Point)
     {
         public XLStyleValue Style => Sheet.GetStyleValue(Point);
 
-        public static Target Of(CalcContext ctx, Reference reference)
+        public static FirstCell Of(CalcContext ctx, Reference reference)
         {
             var area = reference[0];
-            return new Target(reference, area.Sheet ?? ctx.Worksheet, new Point(area.FirstAddress.RowNumber, area.FirstAddress.ColumnNumber));
+            return new FirstCell(reference, area.Sheet ?? ctx.Worksheet, new Point(area.FirstAddress.RowNumber, area.FirstAddress.ColumnNumber));
         }
     }
 
@@ -89,8 +82,9 @@ internal static class CellInfo
     }
 
     /// <summary>
-    /// The top-left cell of each area, such as <c>$A$1,$B$1</c>. A cell on another sheet than the
-    /// formula's is named with its workbook and sheet: <c>'[Book1]My Sheet'!$B$2</c>.
+    /// The top-left cell of each area, such as <c>$A$1,$B$1</c>. When the first area is on another
+    /// sheet than the formula's, Excel names its workbook and sheet before it, and only before it:
+    /// <c>'[Book1]My Sheet'!$B$2,$C$3</c>.
     /// </summary>
     private static AnyValue Address(CalcContext ctx, Reference reference)
     {
@@ -123,7 +117,6 @@ internal static class CellInfo
     private static string BookName(XLWorkbook workbook)
         => workbook.FilePath is { } path ? Path.GetFileName(path) : UnsavedBookName;
 
-    /// <summary>The folder, the workbook and the sheet, empty for a workbook that has no file.</summary>
     private static AnyValue FileName(XLWorkbook workbook, XLWorksheet sheet)
     {
         if (workbook.FilePath is not { } path)
@@ -132,14 +125,13 @@ internal static class CellInfo
         return $"{Path.GetDirectoryName(path)}{Path.DirectorySeparatorChar}[{Path.GetFileName(path)}]{sheet.Name}";
     }
 
-    private static AnyValue Contents(CalcContext ctx, Target target)
+    private static AnyValue Contents(CalcContext ctx, FirstCell target)
     {
         var value = ctx.GetCellValue(target.Sheet, target.Point.Row, target.Point.Column);
         return value.IsBlank ? 0 : value.ToAnyValue();
     }
 
-    /// <summary><c>b</c> for an empty cell, <c>l</c> (label) for text, <c>v</c> for any other value.</summary>
-    private static AnyValue Type(CalcContext ctx, Target target)
+    private static AnyValue Type(CalcContext ctx, FirstCell target)
     {
         var value = ctx.GetCellValue(target.Sheet, target.Point.Row, target.Point.Column);
         if (value.IsBlank)
@@ -148,11 +140,7 @@ internal static class CellInfo
         return value.IsText ? "l" : "v";
     }
 
-    /// <summary>
-    /// The alignment of text typed into the cell. A formula, even one that gives text, and any other
-    /// value have none.
-    /// </summary>
-    private static AnyValue Prefix(CalcContext ctx, Target target)
+    private static AnyValue Prefix(CalcContext ctx, FirstCell target)
     {
         var hasFormula = target.Sheet.Internals.CellsCollection.FormulaSlice.Get(target.Point) is not null;
         if (hasFormula || !ctx.GetCellValue(target.Sheet, target.Point.Row, target.Point.Column).IsText)
@@ -167,11 +155,7 @@ internal static class CellInfo
         };
     }
 
-    /// <summary>
-    /// The width of the column in characters, rounded, 0 for a hidden column, and whether it is
-    /// the sheet's width.
-    /// </summary>
-    private static AnyValue Width(Target target)
+    private static AnyValue Width(FirstCell target)
     {
         var sheet = target.Sheet;
         var width = sheet.ColumnWidth;

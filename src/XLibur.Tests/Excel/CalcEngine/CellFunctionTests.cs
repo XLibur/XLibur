@@ -10,19 +10,9 @@ using XLibur.Excel.CalcEngine.Exceptions;
 
 namespace XLibur.Tests.Excel.CalcEngine;
 
-/// <summary>
-/// What CELL reads from a cell besides its value, which the conformance corpus cannot set up:
-/// number formats, alignment, protection, column widths, other sheets, saved workbooks and the
-/// active cell (#1372). The expected values are from Excel 16.0.20625.
-/// </summary>
+/// <summary>The expected values are from Excel 16.0.20625.</summary>
 public class CellFunctionTests
 {
-    /// <summary>
-    /// A number format of <c>CellFormatCodes.tsv</c>, which <c>tools/excel-conformance/Record-CellFormatCodes.ps1</c>
-    /// records, and what Excel gives for it. Each is checked as Excel was given it and as it stores
-    /// it, where the two differ: a file Excel writes holds <c>$0.00</c> for <c>"$"0.00</c>, and
-    /// another program may write either.
-    /// </summary>
     public sealed record FormatRow(string Format, string Code, double Color, double Parentheses)
     {
         public override string ToString() => Format;
@@ -147,10 +137,6 @@ public class CellFunctionTests
         await Assert.That(ws.Evaluate("CELL(\"protect\",A2)")).IsEqualTo(1);
     }
 
-    /// <summary>
-    /// Excel rounds the width to a whole number of characters, gives 0 for a hidden column, and
-    /// tells in a second element whether the column has the sheet's width.
-    /// </summary>
     [Test]
     [Arguments(20d, 20d, false)]
     [Arguments(10.4, 10d, false)]
@@ -190,7 +176,6 @@ public class CellFunctionTests
     }
 
     /// <summary>
-    /// A cell on another sheet is named with its workbook and sheet, quoted when either needs it.
     /// Excel names an unsaved workbook BookN, and XLibur names it Book1.
     /// </summary>
     [Test]
@@ -261,10 +246,6 @@ public class CellFunctionTests
         }
     }
 
-    /// <summary>
-    /// With no reference Excel reads the active cell of the active sheet when it calculates, not
-    /// the cell changed last: CELL("address") stays $C$3 after an edit of A2.
-    /// </summary>
     [Test]
     public async Task NoReference_ReadsTheActiveCell()
     {
@@ -377,6 +358,10 @@ public class CellFunctionTests
         return wb;
     }
 
+    /// <summary>
+    /// Each format is checked as Excel was given it and as it stores it, where the two differ: a file
+    /// Excel writes holds <c>$0.00</c> for <c>"$"0.00</c>, and another program may write either.
+    /// </summary>
     public static IEnumerable<Func<FormatRow>> FormatCodes()
     {
         var assembly = typeof(CellFunctionTests).Assembly;

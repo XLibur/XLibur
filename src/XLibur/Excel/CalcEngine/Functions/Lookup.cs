@@ -34,8 +34,8 @@ internal static class Lookup
     }
 
     /// <summary>
-    /// The number of areas in a reference. Excel refuses a formula that gives AREAS no reference, so
-    /// only a function can, and that is <c>#VALUE!</c>, as is a union of areas on two sheets.
+    /// Excel refuses a formula that gives AREAS no reference, so only a function can, and that is
+    /// <c>#VALUE!</c>, as is a union of areas on two sheets.
     /// </summary>
     private static AnyValue Areas(CalcContext ctx, Span<AnyValue> p)
     {

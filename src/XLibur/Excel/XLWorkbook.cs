@@ -1070,10 +1070,6 @@ public partial class XLWorkbook : IXLWorkbook
     private string? _originalFile;
     private Stream? _originalStream;
 
-    /// <summary>
-    /// The file the workbook was loaded from or last saved to, or <c>null</c> for one that has no
-    /// file, as one loaded from a stream.
-    /// </summary>
     internal string? FilePath => _loadSource == XLLoadSource.File ? Path.GetFullPath(_originalFile!) : null;
 
     /// <summary>
