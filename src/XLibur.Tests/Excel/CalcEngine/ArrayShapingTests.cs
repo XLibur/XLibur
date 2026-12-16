@@ -489,14 +489,14 @@ public class ArrayShapingTests
     }
 
     [Test]
-    public async Task Expand_RefusesASizeBeyondTheSheet()
+    public async Task Expand_RefusesASizeBeyond1048576OnEitherAxis()
     {
         var ws = NewSheet(out var wb);
         using (wb)
         {
             SeedGrid(ws);
             ws.Cell("E1").FormulaA1 = "EXPAND(A1:C2, 2000000)";
-            ws.Cell("E2").FormulaA1 = "EXPAND(A1:C2, 3, 20000)";
+            ws.Cell("E2").FormulaA1 = "EXPAND(A1:C2, 3, 1048577)";
 
             await Assert.That(ws.Cell("E1").Value).IsEqualTo(XLError.NumberInvalid);
             await Assert.That(ws.Cell("E2").Value).IsEqualTo(XLError.NumberInvalid);

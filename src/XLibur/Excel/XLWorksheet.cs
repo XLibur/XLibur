@@ -2121,7 +2121,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
             }
         }
 
-        Internals.CellsCollection.ValueSlice.SetCellValue(point, value);
+        Internals.CellsCollection.ValueSlice.SetCellValue(point, value.ZeroIfSubnormal());
 
         // Written to the slice directly, so the calc engine is told here, as XLCell.Value tells it:
         // every formula that reads the cell is marked dirty (#504).

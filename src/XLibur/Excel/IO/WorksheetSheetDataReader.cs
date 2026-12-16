@@ -1640,7 +1640,7 @@ internal static class WorksheetSheetDataReader
             XLDataType.TimeSpan => XLCellValue.FromSerialTimeSpan(number),
             _ => number
         };
-        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, cellNumber, inline);
+        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, cellNumber.ZeroIfSubnormal(), inline);
     }
 
 #pragma warning disable S107 // One parameter per cell attribute needed to set the value

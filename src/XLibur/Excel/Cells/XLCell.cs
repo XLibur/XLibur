@@ -299,7 +299,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             }
         }
 
-        _cellsCollection.ValueSlice.SetCellValue(point, value);
+        _cellsCollection.ValueSlice.SetCellValue(point, value.ZeroIfSubnormal());
         Worksheet.Workbook.CalcEngine.MarkDirty(Worksheet, point);
     }
 
