@@ -145,8 +145,9 @@ internal static class Information
     }
 
     /// <summary>
-    /// <c>TYPE(value)</c>. A multi-cell range is an array (64) in an array formula. A legacy formula
-    /// takes its implicitly intersected cell, as Excel does: <c>TYPE(A1:A3)</c> in K1 is the type of A1.
+    /// <c>TYPE(value)</c>. A multi-cell range is an array (64). A legacy formula intersects it before
+    /// the call (<see cref="ParameterContext.TakesValue"/>), as Excel does: <c>TYPE(A1:A3)</c> in K1 is
+    /// the type of A1, and <c>SUMPRODUCT(TYPE(A1:A3))</c> is 64.
     /// </summary>
     private static AnyValue Type(CalcContext ctx, AnyValue value)
     {
@@ -158,7 +159,7 @@ internal static class Information
             if (reference!.AreaCount > 1)
                 return 16;
             if (!reference.TryGetSingleCellValue(out scalar, ctx))
-                return ctx.IsArrayCalculation || !ctx.HasFormulaCell ? 64 : Type(ctx, value.ImplicitIntersection(ctx));
+                return 64;
         }
 
         return ScalarTypeCode(scalar);
