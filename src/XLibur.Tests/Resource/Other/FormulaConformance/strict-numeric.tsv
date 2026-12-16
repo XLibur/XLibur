@@ -1464,3 +1464,13 @@ WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,0,1,(A
 WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,99,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: invalid weekend with two-area holidays
 WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,NA(),(A1:A2,C1:C2))	#VALUE!	error	issue 1242: error weekend with two-area holidays
 WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(NA(),5,99,(A1:A2,C1:C2))	#N/A	error	issue 1242: error start and invalid weekend with two-area holidays
+SUM	math		{=SUM(5)}	5	number	array formula, number
+SUM	math		{=SUM("a")}	#VALUE!	error	array formula, text
+SUM	math		{=SUM(TRUE)}	1	number	array formula, bool
+SUM	math		{=SUM(#N/A)}	#N/A	error	array formula, error
+SUM	math		{=SUM({5})}	5	number	array formula, 1x1 array
+CHOOSE	lookup		{=CHOOSE(1,5)}	5	number	array formula, number
+CHOOSE	lookup		{=CHOOSE(1,"a")}	a	text	array formula, text
+CHOOSE	lookup		{=CHOOSE(1,TRUE)}	TRUE	bool	array formula, bool
+CHOOSE	lookup		{=CHOOSE(1,#N/A)}	#N/A	error	array formula, error
+CHOOSE	lookup		{=CHOOSE(1,{5})}	5	number	array formula, 1x1 array
