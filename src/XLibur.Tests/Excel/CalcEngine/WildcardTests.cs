@@ -113,6 +113,30 @@ public class WildcardTests
         await Assert.That(new Wildcard(pattern).Matches(text.AsSpan())).IsEqualTo(matches);
     }
 
+    [Test]
+    [Arguments("a~b", "a~b", true)]
+    [Arguments("a~b", "A~B", true)]
+    [Arguments("a~b", "ab", false)]
+    [Arguments("a~~b", "a~~b", true)]
+    [Arguments("a~~b", "a~b", false)]
+    [Arguments("a~", "a~", true)]
+    [Arguments("a~", "a", false)]
+    [Arguments("a~*b", "a*b", true)]
+    [Arguments("a~*b", "a~*b", false)]
+    [Arguments("*~b", "ab", true)]
+    [Arguments("a~~?b", "a~cb", true)]
+    public async Task Criteria_without_wildcards_keep_tildes_literal(string pattern, string text, bool matches)
+    {
+        await Assert.That(new Wildcard(pattern).MatchesCriteria(text.AsSpan())).IsEqualTo(matches);
+    }
+
+    [Test]
+    public async Task Criteria_size_is_limited_to_255_chars()
+    {
+        await Assert.That(new Wildcard(new string('a', 255)).MatchesCriteria(new string('a', 255).AsSpan())).IsTrue();
+        await Assert.That(new Wildcard(new string('a', 256)).MatchesCriteria(new string('a', 256).AsSpan())).IsFalse();
+    }
+
     private static int SearchWildcard(string text, string pattern)
     {
         return new Wildcard(pattern).Search(text.AsSpan());

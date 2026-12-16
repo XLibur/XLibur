@@ -230,7 +230,7 @@ internal static class Lookup
     /// <summary>MATCH with match type 0: the first element that satisfies the target as a criteria.</summary>
     private static int MatchUnsorted(ScalarValue target, Array data, CalcContext ctx)
     {
-        var criteria = Criteria.Create(target, ctx);
+        var criteria = Criteria.CreateLookup(target, ctx);
         for (var i = 0; i < data.Height; ++i)
         {
             var value = data[i, 0];
