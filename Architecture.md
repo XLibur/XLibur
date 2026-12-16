@@ -22,7 +22,7 @@ directly.
 | Parser             | XLibur.ClosedXML.Parser 5.2.0                               |
 | Font handling       | SixLabors.Fonts 1.0.1                                       |
 | Spatial indexing   | XLibur.RBush 5.0.0                                          |
-| Number formatting  | XLibur.ExcelNumberFormat 1.2.3                              |
+| Number formatting  | XLibur.ExcelNumberFormat 1.2.4                              |
 
 ---
 
