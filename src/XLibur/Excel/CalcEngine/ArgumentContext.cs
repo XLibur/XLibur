@@ -202,6 +202,9 @@ internal static class ArgumentContexts
         ["SUM"] = "IA",
         ["SUMPRODUCT"] = "AA",
         ["SUMSQ"] = "IA",
+        ["SUMX2MY2"] = "AA",
+        ["SUMX2PY2"] = "AA",
+        ["SUMXMY2"] = "AA",
         ["SWITCH"] = "VA",
         ["T.TEST"] = "AAAAII",
         ["TAKE"] = "AAVV",
@@ -233,6 +236,7 @@ internal static class ArgumentContexts
         ["XLOOKUP"] = "VVAAAAVAVV",
         ["XMATCH"] = "IIAAII",
         ["XNPV"] = "IIIA",
+        ["XOR"] = "IA",
         ["Z.TEST"] = "IAII",
         ["ZTEST"] = "IAII",
     };

@@ -51,3 +51,42 @@ TRUE	logical		=TRUE()	TRUE	bool	typical
 TRUE	logical		=TRUE(1)		rejected	too many arguments
 FALSE	logical		=FALSE()	FALSE	bool	typical
 FALSE	logical		=FALSE(1)		rejected	too many arguments
+XOR	logical		=XOR(TRUE,FALSE)	TRUE	bool	typical (#1311)
+XOR	logical		=XOR(TRUE,TRUE)	FALSE	bool	two TRUE
+XOR	logical		=XOR(TRUE,TRUE,TRUE)	TRUE	bool	three TRUE
+XOR	logical		=XOR(FALSE)	FALSE	bool	one FALSE
+XOR	logical		=XOR(1,0)	TRUE	bool	numbers
+XOR	logical		=XOR(0.5)	TRUE	bool	fraction
+XOR	logical		=XOR("TRUE")	TRUE	bool	text TRUE argument
+XOR	logical		=XOR("FALSE",TRUE)	TRUE	bool	text FALSE argument
+XOR	logical		=XOR("a")	#VALUE!	error	text argument
+XOR	logical		=XOR("a",TRUE)	TRUE	bool	text argument beside a logical
+XOR	logical		=XOR("")	#VALUE!	error	empty string
+XOR	logical		=XOR("1")	#VALUE!	error	numeric text argument
+XOR	logical		=XOR(A1)	#VALUE!	error	empty cell
+XOR	logical		=XOR(A1,TRUE)	TRUE	bool	empty cell beside a logical
+XOR	logical		=XOR({TRUE,TRUE,TRUE})	TRUE	bool	array of three TRUE
+XOR	logical		=XOR({TRUE,FALSE})	TRUE	bool	array
+XOR	logical		=XOR({1,"a",TRUE})	FALSE	bool	array with text
+XOR	logical		=XOR({"a"})	#VALUE!	error	array of text only
+XOR	logical		=XOR({"TRUE"})	#VALUE!	error	array of text TRUE
+XOR	logical		=XOR({TRUE,#N/A})	#N/A	error	array with an error
+XOR	logical	A1=TRUE;A2="x";A3=	=XOR(A1:A3)	TRUE	bool	range with text and blank
+XOR	logical	A1="TRUE";A2=TRUE	=XOR(A1:A2)	TRUE	bool	range with text TRUE
+XOR	logical	A1="x";A2=	=XOR(A1:A2)	#VALUE!	error	range of text and blank
+XOR	logical	A1=1;A2=2	=XOR(A1:A2)	FALSE	bool	range of numbers
+XOR	logical	A1="1";A2=TRUE	=XOR(A1:A2)	TRUE	bool	range with numeric text
+XOR	logical		=XOR(TRUE,NA())	#N/A	error	error argument
+XOR	logical	A1=TRUE;A2=#DIV/0!	=XOR(A1:A2)	#DIV/0!	error	range with an error
+XOR	logical		=XOR(NA(),#DIV/0!)	#N/A	error	two errors
+XOR	logical		=XOR()		rejected	no arguments
+XOR	logical	A1=TRUE;A2=TRUE	{=XOR(A1:A2)}	FALSE	bool	array formula, range
+XOR	logical		{=XOR(5)}	TRUE	bool	array formula, number
+XOR	logical		{=XOR({TRUE,FALSE,TRUE}=TRUE)}	FALSE	bool	array formula, comparison
+XOR	logical	A1=TRUE;A2=TRUE	=XOR((A1,A2))	FALSE	bool	reference of several areas
+XOR	logical	A1=TRUE;A2=FALSE	=XOR((A1,A2),TRUE)	FALSE	bool	reference of several areas and a logical
+XOR	logical	A1=TRUE;A2=TRUE	=XOR(A1:A2=TRUE)	TRUE	bool	comparison over a range
+XOR	logical	A1=TRUE;A2=TRUE	{=XOR(A1:A2=TRUE)}	FALSE	bool	array formula, comparison over a range
+XOR	logical		=XOR(TRUE,"a",FALSE)	TRUE	bool	text between logicals
+XOR	logical		=XOR(TRUE,{TRUE,TRUE})	TRUE	bool	logical and array
+XOR	logical	A1=TRUE	=XOR(A1:A2,A1)	FALSE	bool	range and cell
