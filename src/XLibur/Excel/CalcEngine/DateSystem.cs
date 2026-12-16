@@ -47,8 +47,9 @@ internal readonly struct DateSystem
     internal int FromSerial1900(int serial1900) => serial1900 - _shift;
 
     /// <summary>
-    /// The serial a formula reads in a cell that holds a date. The model keeps the date as a 1900
-    /// serial in every workbook, and the formula reads the number the file holds.
+    /// The serial a formula reads for a date that an <see cref="XLCellValue"/> holds, which counts
+    /// in the 1900 date system in every workbook. A formula reads a cell through
+    /// <see cref="ValueSlice.GetFormulaValue"/>, which keeps the serial of a loaded 1904 file.
     /// </summary>
     internal double FromModelSerial(double modelSerial)
         => CellXmlWriter.ToFileSerialDateTime(modelSerial, Is1904);

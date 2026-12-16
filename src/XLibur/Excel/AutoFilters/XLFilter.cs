@@ -164,7 +164,7 @@ internal sealed class XLFilter
         => GetFormattedString(cell).AsSpan().Trim(' ').Equals(filterValue, StringComparison.OrdinalIgnoreCase);
 
     // IXLCell.GetFormattedString() could trigger formula evaluation.
-    private static string GetFormattedString(IXLCell cell) => ((XLCell)cell).GetFormattedString(cell.CachedValue);
+    private static string GetFormattedString(IXLCell cell) => ((XLCell)cell).GetCachedFormattedString();
 
     private static bool CustomFilterSatisfied(XLCellValue cellValue, XLFilterOperator op, XLCellValue filterValue, StringComparer textComparer)
     {

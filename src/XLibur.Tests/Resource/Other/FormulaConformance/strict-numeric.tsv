@@ -1416,3 +1416,51 @@ WEEKNUM	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=
 DEC2BIN	engineering	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=DEC2BIN(9,IFNA(B2,0))	#NUM!	error	issue 1214: IFNA of an empty cell is a blank places, not a missing argument
 ERF	engineering	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=ERF(1,IFERROR(B2,0))	-0.8427007929497149	number	issue 1214: IFERROR of an empty cell is a blank upper_limit, not a missing argument
 YEARFRAC	date	A1=1;A2=2;A3=3;B1=43831;B3=43900;D1=1;E1=2;F1=3;D2=43831;F2=43900	=YEARFRAC(IFERROR(B2,0),43900)	120.19444444444444	number	issue 1214: IFERROR of an empty cell is a blank start_date, not a missing argument
+NETWORKDAYS	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS(43831,43861,A1:A2)	21	number	issue 1242: holidays single-area range
+NETWORKDAYS	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS(43831,43861,{43832,43833})	21	number	issue 1242: holidays array constant
+NETWORKDAYS	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS(43831,43861,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: holidays reference of two areas
+NETWORKDAYS	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS(43831,43861,(A1,C1))	#VALUE!	error	issue 1242: holidays reference of two single cells
+NETWORKDAYS	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS(43831,43861,(A1:A2,A1:A2))	#VALUE!	error	issue 1242: holidays reference of one area twice
+NETWORKDAYS	date	A1=43832;A2=43833;C1=43843;C2=43844	{=NETWORKDAYS(43831,43861,(A1:A2,C1:C2))}	#VALUE!	error	issue 1242: array formula, holidays reference of two areas
+NETWORKDAYS	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS(NA(),43861,(A1:A2,C1:C2))	#N/A	error	issue 1242: error in argument 1 before two-area holidays
+NETWORKDAYS	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS(43831,"x",(A1:A2,C1:C2))	#VALUE!	error	issue 1242: text in argument 2 before two-area holidays
+NETWORKDAYS	date	A1=43832;A2=43833;C1=#N/A;C2=43844	=NETWORKDAYS(43831,43861,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: two-area holidays holding an error
+NETWORKDAYS	date	A1="x";A2=43833;C1=43843;C2=43844	=NETWORKDAYS(43831,43861,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: two-area holidays holding text
+WORKDAY	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY(43831,5,A1:A2)	43840	number	issue 1242: holidays single-area range
+WORKDAY	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY(43831,5,{43832,43833})	43840	number	issue 1242: holidays array constant
+WORKDAY	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY(43831,5,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: holidays reference of two areas
+WORKDAY	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY(43831,5,(A1,C1))	#VALUE!	error	issue 1242: holidays reference of two single cells
+WORKDAY	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY(43831,5,(A1:A2,A1:A2))	#VALUE!	error	issue 1242: holidays reference of one area twice
+WORKDAY	date	A1=43832;A2=43833;C1=43843;C2=43844	{=WORKDAY(43831,5,(A1:A2,C1:C2))}	#VALUE!	error	issue 1242: array formula, holidays reference of two areas
+WORKDAY	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY(NA(),5,(A1:A2,C1:C2))	#N/A	error	issue 1242: error in argument 1 before two-area holidays
+WORKDAY	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY(43831,"x",(A1:A2,C1:C2))	#VALUE!	error	issue 1242: text in argument 2 before two-area holidays
+WORKDAY	date	A1=43832;A2=43833;C1=#N/A;C2=43844	=WORKDAY(43831,5,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: two-area holidays holding an error
+WORKDAY	date	A1="x";A2=43833;C1=43843;C2=43844	=WORKDAY(43831,5,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: two-area holidays holding text
+WORKDAY	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY(43831,0,(A1:A2,C1:C2))	43831	number	issue 1242: zero offset with two-area holidays
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(43831,43861,1,A1:A2)	21	number	issue 1242: holidays single-area range
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(43831,43861,1,{43832,43833})	21	number	issue 1242: holidays array constant
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(43831,43861,1,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: holidays reference of two areas
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(43831,43861,1,(A1,C1))	#VALUE!	error	issue 1242: holidays reference of two single cells
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(43831,43861,1,(A1:A2,A1:A2))	#VALUE!	error	issue 1242: holidays reference of one area twice
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	{=NETWORKDAYS.INTL(43831,43861,1,(A1:A2,C1:C2))}	#VALUE!	error	issue 1242: array formula, holidays reference of two areas
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(NA(),43861,1,(A1:A2,C1:C2))	#N/A	error	issue 1242: error in argument 1 before two-area holidays
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(43831,"x",1,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: text in argument 2 before two-area holidays
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=#N/A;C2=43844	=NETWORKDAYS.INTL(43831,43861,1,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: two-area holidays holding an error
+NETWORKDAYS.INTL	date	A1="x";A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(43831,43861,1,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: two-area holidays holding text
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(43831,43861,99,(A1:A2,C1:C2))	#NUM!	error	issue 1242: invalid weekend with two-area holidays
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(43831,43861,NA(),(A1:A2,C1:C2))	#VALUE!	error	issue 1242: error weekend with two-area holidays
+NETWORKDAYS.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=NETWORKDAYS.INTL(NA(),43861,99,(A1:A2,C1:C2))	#NUM!	error	issue 1242: error start and invalid weekend with two-area holidays
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,1,A1:A2)	43840	number	issue 1242: holidays single-area range
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,1,{43832,43833})	43840	number	issue 1242: holidays array constant
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,1,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: holidays reference of two areas
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,1,(A1,C1))	#VALUE!	error	issue 1242: holidays reference of two single cells
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,1,(A1:A2,A1:A2))	#VALUE!	error	issue 1242: holidays reference of one area twice
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	{=WORKDAY.INTL(43831,5,1,(A1:A2,C1:C2))}	#VALUE!	error	issue 1242: array formula, holidays reference of two areas
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(NA(),5,1,(A1:A2,C1:C2))	#N/A	error	issue 1242: error in argument 1 before two-area holidays
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,"x",1,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: text in argument 2 before two-area holidays
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=#N/A;C2=43844	=WORKDAY.INTL(43831,5,1,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: two-area holidays holding an error
+WORKDAY.INTL	date	A1="x";A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,1,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: two-area holidays holding text
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,0,1,(A1:A2,C1:C2))	43831	number	issue 1242: zero offset with two-area holidays
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,99,(A1:A2,C1:C2))	#VALUE!	error	issue 1242: invalid weekend with two-area holidays
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(43831,5,NA(),(A1:A2,C1:C2))	#VALUE!	error	issue 1242: error weekend with two-area holidays
+WORKDAY.INTL	date	A1=43832;A2=43833;C1=43843;C2=43844	=WORKDAY.INTL(NA(),5,99,(A1:A2,C1:C2))	#N/A	error	issue 1242: error start and invalid weekend with two-area holidays
