@@ -328,3 +328,9 @@ XLOOKUP	lookup		{=XLOOKUP(5,5,{7,8;9,10})}	#VALUE!	error	issue 1284: array formu
 XLOOKUP	lookup		{=XLOOKUP(5,{5},{7;8})}	7	number	issue 1284: array formula, 1x1 array lookup array, taller return array
 XLOOKUP	lookup		{=INDEX(XLOOKUP(5,{5},{7;8}),2)}	8	number	issue 1284: array formula, 1x1 array lookup array, taller return array, second element
 XLOOKUP	lookup		{=INDEX(XLOOKUP(5,{5},{7,8}),2)}	8	number	issue 1284: array formula, 1x1 array lookup array, wider return array, second element
+XMATCH	lookup	A1=5;B1=6	=XMATCH(5,(A1,B1))	#N/A	error	issue 1284: two-area reference lookup array
+XLOOKUP	lookup	A1=5;B1=6	=XLOOKUP(5,(A1,B1),7)	#N/A	error	issue 1284: two-area reference lookup array
+XLOOKUP	lookup	A1=5;B1=6	=XLOOKUP(5,5,(A1,B1))	#N/A	error	issue 1284: two-area reference return array
+XMATCH	lookup	A1=5;B1=6	{=XMATCH(5,(A1,B1))}	#N/A	error	issue 1284: array formula, two-area reference lookup array
+XLOOKUP	lookup	A1=5;B1=6	{=XLOOKUP(5,(A1,B1),7)}	#N/A	error	issue 1284: array formula, two-area reference lookup array
+XLOOKUP	lookup	A1=5;B1=6	{=XLOOKUP(5,5,(A1,B1))}	#N/A	error	issue 1284: array formula, two-area reference return array
