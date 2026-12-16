@@ -253,8 +253,16 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
         var outer = context.IntersectReferenceConstants;
         context.IntersectReferenceConstants = false;
-        var value = node.Accept(context, this);
-        context.IntersectReferenceConstants = outer;
+        AnyValue value;
+        try
+        {
+            value = node.Accept(context, this);
+        }
+        finally
+        {
+            context.IntersectReferenceConstants = outer;
+        }
+
         return Intersected(context, node, value);
     }
 

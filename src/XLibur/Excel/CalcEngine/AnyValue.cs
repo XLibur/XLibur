@@ -473,10 +473,10 @@ internal readonly struct AnyValue
     }
 
     /// <summary>
-    /// A reference of many cells as the one cell the formula reads where it reduces a range: the
-    /// cell <see cref="ImplicitIntersection"/> gives in a normal formula, and the top-left cell in
-    /// an array formula in one cell (<see cref="ArrayReduction.TopLeft"/>), where a reference of
-    /// many areas is <c>#VALUE!</c> as well. Anything else is itself.
+    /// A reference of many cells as the one cell the formula reads where it reduces a range. In an
+    /// array formula in one cell (<see cref="ArrayReduction.TopLeft"/>) that is the top-left cell, and
+    /// a reference of many areas is <c>#VALUE!</c>. With any other <see cref="CalcContext.Reduction"/>,
+    /// and for any value that is not a reference, it is what <see cref="ImplicitIntersection"/> gives.
     /// </summary>
     internal AnyValue ReduceReference(CalcContext context)
     {
