@@ -399,10 +399,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 : Intersects(context, parameter.Constants, outerConstants);
             args[i] = parameters[i].Accept(context, this);
 
-            if (intersectsRanges && function.IsParameterSingleValue(i))
-                args[i] = IntersectAsReference(parameters[i], args[i]);
-            else if (intersectsRanges && parameter.TakesValue)
-                args[i] = IntersectAsReference(parameters[i], args[i]).ImplicitIntersection(context);
+            if (intersectsRanges)
+                args[i] = IntersectArgument(context, function, i, parameters[i], args[i]);
 
             if (!isIf)
                 continue;
@@ -414,6 +412,22 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// An argument where its parameter intersects a range. A parameter for one value reduces the array
+    /// of a call that can return a reference, and its range is intersected when the function is called.
+    /// A parameter XLibur registers as taking a range that Excel reads as one value
+    /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here.
+    /// </summary>
+    private AnyValue IntersectArgument(CalcContext context, FunctionDefinition function, int index, ValueNode node, AnyValue value)
+    {
+        if (function.IsParameterSingleValue(index))
+            return IntersectAsReference(node, value);
+
+        return function.ArgumentContextOf(index).TakesValue
+            ? IntersectAsReference(node, value).ImplicitIntersection(context)
+            : value;
     }
 
     /// <summary>
