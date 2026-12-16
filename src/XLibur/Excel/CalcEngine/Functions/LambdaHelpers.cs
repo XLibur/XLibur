@@ -277,17 +277,14 @@ internal static class LambdaHelpers
     }
 
     /// <summary>
-    /// The one value a call gave for an element, which stays missing in the array. <c>false</c> when it
-    /// gave many, such as an array, or a function, which make the whole result <c>#CALC!</c>.
+    /// The one value a call gave for an element. <c>false</c> when it gave many, such as an array, or a
+    /// function, which make the whole result <c>#CALC!</c>. A blank value, missing or read from an
+    /// empty cell, is a missing element: Excel gives <c>#N/A</c> for
+    /// <c>SUM(MAP({1,3},LAMBDA(x,IF(x=1,A1,x))))</c> with A1 empty. The blank element of a one-element
+    /// array stays blank, as <c>SUM(MAP({1,3},LAMBDA(x,IF(x=1,CHOOSECOLS(A1:B1,1),x))))</c> is 3.
     /// </summary>
     private static bool TryGetSingle(in AnyValue result, CalcContext ctx, out ScalarValue value)
     {
-        if (result.IsMissing)
-        {
-            value = ScalarValue.Missing;
-            return true;
-        }
-
         if (result.IsLambda)
         {
             value = default;
@@ -295,7 +292,12 @@ internal static class LambdaHelpers
         }
 
         if (result.TryPickSingleOrMultiValue(out value, out var array, ctx))
+        {
+            if (value.IsBlank)
+                value = ScalarValue.Missing;
+
             return true;
+        }
 
         if (array!.Width == 1 && array.Height == 1)
         {

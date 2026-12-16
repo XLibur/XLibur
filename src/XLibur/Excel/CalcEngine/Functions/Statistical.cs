@@ -286,7 +286,7 @@ internal static class Statistical
 
     private static AnyValue Count(CalcContext ctx, Span<AnyValue> args)
     {
-        return Count(ctx, args, TallyNumbers.IgnoreErrors);
+        return Count(ctx, args, TallyNumbers.Count);
     }
 
     internal static AnyValue Count(CalcContext ctx, Span<AnyValue> args, ITally tally)
@@ -303,7 +303,7 @@ internal static class Statistical
 
     private static AnyValue CountA(CalcContext ctx, Span<AnyValue> args)
     {
-        return Count(ctx, args, TallyAll.IncludeErrors);
+        return Count(ctx, args, TallyAll.CountA);
     }
 
     private static AnyValue CountBlank(CalcContext ctx, AnyValue arg)
