@@ -166,6 +166,188 @@ public class SpillingFunctionLiftTests
     }
 
     [Test]
+    [Arguments("TAKE(A1:A3,{3})")]
+    [Arguments("TAKE(A1,{1})")]
+    [Arguments("TAKE(A1:B3,1,{1})")]
+    [Arguments("TAKE(IF(1,A1:A3),{1})")]
+    [Arguments("DROP(A1:A3,{2})")]
+    [Arguments("DROP(A1:B3,{2},{1})")]
+    public async Task DynamicFormula_TakeAndDropLiftedOverAReference_AreValueError(string formula)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("K2").Value.IsBlank).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments("TAKE(A1:B3,{1;2})", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    [Arguments("TAKE(A1:A3,E1:E2)", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    [Arguments("DROP(A1:A3,{1;2})", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    [Arguments("TAKE(A1:A3,{#N/A;1})", XLError.NoValueAvailable, XLError.IncompatibleValue)]
+    [Arguments("DROP(A1:A3,{2;1})", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    [Arguments("TAKE(A1:B3,,{1;2})", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    [Arguments("TAKE(A1:B3,1,{1;2})", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    [Arguments("DROP(A1:B3,{1;2},1)", XLError.IncompatibleValue, XLError.IncompatibleValue)]
+    public async Task DynamicFormula_TakeAndDropLiftedOverAReference_GiveTheErrorOfEachElement(string formula, XLError first, XLError second)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(first);
+            await Assert.That(ws.Cell("K2").Value).IsEqualTo(second);
+            await Assert.That(ws.Cell("K3").Value.IsBlank).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments("TAKE(A1:A3+0,{1})", 1d)]
+    [Arguments("TAKE(A1:A3,E1)", 1d)]
+    [Arguments("ROWS(TAKE(A1:A3,{1;2}))", 2d)]
+    public async Task DynamicFormula_TakeOverAnArrayOrNotLifted_KeepsItsValue(string formula, double expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    [Arguments("TAKE(A1:B3,{1;2})", 1d)]
+    [Arguments("DROP(A1:A3,{1;2})", 2d)]
+    [Arguments("TAKE(A1:A3,{1})", 1d)]
+    public async Task ArrayFormula_TakeAndDropOverAReference_KeepTheirValue(string formula, double expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Range("K1").FormulaArrayA1 = formula;
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    public async Task DynamicFormula_SortByOverAnArrayOfOneOrder_KeepsTheTopLeftValue()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1("SORTBY(A1:A3,B1:B3,{-1})");
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(3);
+            await Assert.That(ws.Cell("K2").Value.IsBlank).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments("ROWS(SORTBY(A1:A3,B1:B3,{-1;1}))", 2d)]
+    [Arguments("COLUMNS(SORTBY(A1:A3,B1:B3,{-1,1}))", 2d)]
+    [Arguments("ROWS(SORTBY(A1:A3,B1:B3,{-1;1;-1;1}))", 4d)]
+    [Arguments("SORTBY(A1:A3,B1:B3,{-1;1})", 3d)]
+    [Arguments("SORTBY(A1:A3,B1:B3,-1,A1:A3,{1;-1})", 3d)]
+    public async Task DynamicFormula_SortByLiftsOverSortOrder(string formula, double expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    public async Task DynamicFormula_SortByOverARangeOfInvalidOrders_IsValueErrorForEach()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1("SORTBY(A1:A3,B1:B3,E1:E2)");
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("K2").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("K3").Value.IsBlank).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments("TEXTSPLIT(\"a\",Z1)")]
+    [Arguments("TEXTSPLIT(\"a,b\",Z1,\",\")")]
+    [Arguments("TEXTSPLIT(\"1,2;3\",\",\",\";\",,,{\"p\"})")]
+    [Arguments("EXPAND(1,{2},2,{\"p\"})")]
+    [Arguments("EXPAND(1,2,2,{\"p\"})")]
+    [Arguments("TEXTSPLIT(\"a,b\",E1:E3)")]
+    [Arguments("TAKE(,1)")]
+    public async Task DynamicFormula_TextSplitAndExpandRejectAnArgumentExcelRejects(string formula)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("K2").Value.IsBlank).IsTrue();
+            await Assert.That(ws.Cell("L1").Value.IsBlank).IsTrue();
+        }
+    }
+
+    [Test]
+    [Arguments("TAKE(5,1)", 5d)]
+    [Arguments("ROWS(EXPAND(1,2,2))", 2d)]
+    [Arguments("XLOOKUP(1,1,2)", 2d)]
+    public async Task DynamicFormula_ReadsASingleValueAsAnArrayOfOne(string formula, double expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    public async Task DynamicFormula_ExpandLiftedWithAnArrayPadding_IsValueErrorForEach()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1("EXPAND(1,{2;3},2,{\"p\"})");
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("K2").Value).IsEqualTo(XLError.IncompatibleValue);
+        }
+    }
+
+    [Test]
+    public async Task DynamicFormula_TextSplitPadsWithACellAndNotWithARange()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("H1").Value = "p";
+            ws.Cell("H2").Value = "q";
+            ws.Cell("K1").SetDynamicFormulaA1("TEXTSPLIT(\"1,2;3\",\",\",\";\",,,H1)");
+            ws.Cell("K5").SetDynamicFormulaA1("TEXTSPLIT(\"1,2;3\",\",\",\";\",,,H1:H2)");
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo("1");
+            await Assert.That(ws.Cell("L2").Value).IsEqualTo("p");
+            await Assert.That(ws.Cell("K5").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("L5").Value.IsBlank).IsTrue();
+        }
+    }
+
+    [Test]
     public async Task ArrayFormula_OverARange_LiftsOverALargerArray()
     {
         var ws = NewSheet(out var wb);

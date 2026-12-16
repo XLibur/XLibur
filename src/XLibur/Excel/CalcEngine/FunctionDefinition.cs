@@ -231,9 +231,24 @@ internal sealed class FunctionDefinition
         // of each. An array formula in Excel does more, which XLibur does not: unless the array
         // is written N(IF(1,...)), each cell of the formula gets the result for one element,
         // through every function around the call (#1222).
-        return itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx)
-            ? scalarResult
-            : arrayResult![0, 0];
+        if (itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx))
+            return scalarResult;
+
+        if (_flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.IsDynamicArrayCalculation && TakesReferenceWhole(args))
+            return XLError.IncompatibleValue;
+
+        return arrayResult![0, 0];
+    }
+
+    private bool TakesReferenceWhole(Span<AnyValue> args)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (!IsParameterSingleValue(i) && args[i].IsReference)
+                return true;
+        }
+
+        return false;
     }
 
     private void IntersectArguments(CalcContext ctx, Span<AnyValue> args)
