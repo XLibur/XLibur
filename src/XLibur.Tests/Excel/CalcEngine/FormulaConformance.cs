@@ -244,7 +244,7 @@ public static class FormulaConformance
         }
     }
 
-    private static Answer Encode(XLCellValue value) => value.Type switch
+    internal static Answer Encode(XLCellValue value) => value.Type switch
     {
         XLDataType.Blank => new Answer("empty", string.Empty),
         XLDataType.Boolean => new Answer("bool", value.GetBoolean() ? "TRUE" : "FALSE"),
