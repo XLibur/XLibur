@@ -25,6 +25,8 @@ public class WorksheetSheetDataReaderTests
     [Arguments("mm:ss", XLDataType.TimeSpan)]
     [Arguments("MM:SS", XLDataType.TimeSpan)]
     [Arguments("[Red]0.00", XLDataType.Number)]
+    [Arguments("[hs]0.00", XLDataType.Number)]
+    [Arguments("[]0.00", XLDataType.Number)]
     [Arguments("\"Date: \"yyyy-MM-dd", XLDataType.DateTime)]
     [Arguments("[$-409]MMMM D, YYYY", XLDataType.DateTime)]
     public async Task GetDataTypeFromFormat_handles_mixed_case(string format, XLDataType expected)

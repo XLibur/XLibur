@@ -153,7 +153,8 @@ public class CellNumberRoundTripTests
     [Arguments("42536.5128889537", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, false)]
     [Arguments("42536.5128889537", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, true)]
     [Arguments("30.75", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, true)]
-    [Arguments("1.5208333333333333", "[h]:mm", XLDataType.DateTime, true)]
+    [Arguments("1.5208333333333333", "d/m/yyyy h:mm", XLDataType.DateTime, true)]
+    [Arguments("1.5208333333333333", "[h]:mm", XLDataType.TimeSpan, true)]
     [Arguments("0.1", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, true)]
     [Arguments("-1361.3", "yyyy-mm-dd hh:mm:ss", XLDataType.DateTime, true)]
     [Arguments("0.8333333333333335", "[h]:mm:ss", XLDataType.TimeSpan, false)]
@@ -200,7 +201,7 @@ public class CellNumberRoundTripTests
             ws.Cell("A1").Value = 1.5208333333333333;
             ws.Cell("A1").ShowPhonetic = true;
             ws.Cell("B1").FormulaA1 = "=A1+0";
-            ws.Range("A1:B1").Style.NumberFormat.Format = "[h]:mm";
+            ws.Range("A1:B1").Style.NumberFormat.Format = "d/m/yyyy h:mm";
             wb.RecalculateAllFormulas();
             wb.SaveAs(source);
         }
