@@ -42,6 +42,70 @@ public class ArrayOfReferencesTests
     }
 
     [Test]
+    [Arguments("SUM(INDIRECT({\"A1\";\"B2\"}))", 21d)]
+    [Arguments("AVERAGE(INDIRECT({\"A1\";\"B2\"}))", 10.5d)]
+    [Arguments("NPV(0,INDIRECT({\"A1\";\"B2\"}))", 21d)]
+    [Arguments("SUM(FREQUENCY(INDIRECT({\"A1\";\"B2\"}),5))", 2d)]
+    [Arguments("SUM(N(INDIRECT({\"A1\";\"B2\"})))", 21d)]
+    [Arguments("COUNT(INDIRECT({\"A1\";\"B2\"}))", 0d)]
+    [Arguments("SUMPRODUCT(INDIRECT({\"A1\";\"B2\"}))", 0d)]
+    [Arguments("SUM(ISERROR(INDIRECT({\"A1\";\"B2\"}))+0)", 2d)]
+    public async Task DynamicFormula_OnlySomeFunctionsReadTheCellOfEachReference(string formula, double expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    [Arguments("MATCH(1,INDIRECT({\"A1\";\"B2\"}),0)", XLError.NoValueAvailable)]
+    [Arguments("MEDIAN(INDIRECT({\"A1\";\"B2\"}))", XLError.IncompatibleValue)]
+    [Arguments("HARMEAN(INDIRECT({\"A1\";\"B2\"}))", XLError.IncompatibleValue)]
+    [Arguments("CONCAT(INDIRECT({\"A1\";\"B2\"}))", XLError.IncompatibleValue)]
+    [Arguments("SUM(INDIRECT({\"A1\";\"B2\"})+0)", XLError.IncompatibleValue)]
+    public async Task DynamicFormula_AnyOtherFunctionReadsAReferenceAsNoValue(string formula, XLError expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    public async Task DynamicFormula_SpillsNoValueForEachReference()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1("INDIRECT({\"A1\";\"B2\"})");
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLError.IncompatibleValue);
+            await Assert.That(ws.Cell("K2").Value).IsEqualTo(XLError.IncompatibleValue);
+        }
+    }
+
+    [Test]
+    public async Task DynamicFormula_RankRunsForEachReference()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1("RANK(1,INDIRECT({\"A1\";\"B2\";\"A3\"}))");
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(1);
+            await Assert.That(ws.Cell("K2").Value).IsEqualTo(XLError.NoValueAvailable);
+            await Assert.That(ws.Cell("K3").Value).IsEqualTo(XLError.NoValueAvailable);
+        }
+    }
+
+    [Test]
     public async Task DynamicFormula_SpillsAResultForEachReference()
     {
         var ws = NewSheet(out var wb);

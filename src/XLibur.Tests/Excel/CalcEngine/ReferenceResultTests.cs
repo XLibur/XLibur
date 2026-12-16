@@ -44,6 +44,54 @@ public class ReferenceResultTests
     }
 
     [Test]
+    [Arguments("ISREF(IFS(TRUE,A1:A3))", true)]
+    [Arguments("ISREF(IFS(FALSE,1,TRUE,A1))", true)]
+    [Arguments("ISREF(SWITCH(1,1,A1:A3))", true)]
+    [Arguments("ISREF(SWITCH(2,1,5,A1))", true)]
+    [Arguments("ISREF(IFS({TRUE;FALSE},A1:A2,TRUE,B1:B2))", false)]
+    [Arguments("ISREF(TAKE(A1:A3,J9))", false)]
+    [Arguments("ISREF(DROP(A1:A3,J9))", true)]
+    public async Task DynamicFormula_IsAReference(string formula, bool expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    [Arguments("IFS({TRUE;FALSE},A1:A2,TRUE,B1:B2)", 1d, 20d)]
+    [Arguments("SWITCH({1;2},1,A1:A2,2,B1:B2)", 1d, 20d)]
+    [Arguments("SWITCH(A1:A3,2,B1:B3,0)", 0d, 20d)]
+    public async Task DynamicFormula_IfsAndSwitchPickForEachElement(string formula, double first, double second)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(first);
+            await Assert.That(ws.Cell("K2").Value).IsEqualTo(second);
+        }
+    }
+
+    [Test]
+    public async Task DynamicFormula_AnEmptyCellIsACountOfZero()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1("TAKE(A1:A3,J8:J9)");
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLError.Calc);
+            await Assert.That(ws.Cell("K2").Value).IsEqualTo(XLError.Calc);
+        }
+    }
+
+    [Test]
     [Arguments("ROW(TAKE(A1:A3,-1))", 3d)]
     [Arguments("ROW(DROP(A1:A3,2))", 3d)]
     [Arguments("COLUMN(TAKE(A1:B3,-2,-1))", 2d)]
