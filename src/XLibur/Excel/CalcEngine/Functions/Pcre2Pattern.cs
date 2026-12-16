@@ -144,7 +144,48 @@ internal static class Pcre2Pattern
     /// <param name="OutStart">Where the group starts in the output, so a quantifier after it can wrap it.</param>
     /// <param name="Lookaround">Whether the group is a lookahead or lookbehind, where PCRE2 rejects <c>\K</c>.</param>
     /// <param name="Outer">The flags to restore when the group closes.</param>
-    private readonly record struct Group(int OutStart, bool Lookaround, Flags Outer);
+    /// <param name="Lines">Whether the group's alternatives are startline.</param>
+    /// <param name="FirstOfParent">Whether the group is the first item of an alternative of the group around it.</param>
+    private readonly record struct Group(int OutStart, bool Lookaround, Flags Outer, Startline Lines, bool FirstOfParent);
+
+    /// <summary>
+    /// Whether every alternative of a group, or of the pattern, starts with a multiline <c>^</c> or
+    /// with <c>.*</c> outside dotall mode, directly or through a group of such alternatives. PCRE2
+    /// calls such a pattern startline, and does not start a match between a CR and the LF after it,
+    /// even when the pattern names CR or LF (#1364).
+    /// </summary>
+    private sealed class Startline
+    {
+        private bool _allSoFar = true;
+
+        public bool Started { get; private set; }
+
+        public bool Current { get; set; }
+
+        /// <summary>Where the first item of the current alternative starts in the output.</summary>
+        public int FirstAtom { get; private set; } = -1;
+
+        public bool FirstIsDot { get; set; }
+
+        public bool Result => _allSoFar && Started && Current;
+
+        public void Item(int atom, bool startline)
+        {
+            if (Started)
+                return;
+
+            Started = true;
+            Current = startline;
+            FirstAtom = atom;
+            FirstIsDot = false;
+        }
+
+        public void Alternate()
+        {
+            _allSoFar &= Started && Current;
+            Started = false;
+        }
+    }
 
     private enum ClassItemKind
     {
@@ -188,6 +229,10 @@ internal static class Pcre2Pattern
         /// </summary>
         private bool _namesNewline;
 
+        private readonly Startline _top = new();
+
+        private Startline Lines => _groups.TryPeek(out var group) ? group.Lines : _top;
+
         private char? Peek(int offset = 0) => _i + offset < pattern.Length ? pattern[_i + offset] : null;
 
         public string Run()
@@ -219,10 +264,11 @@ internal static class Pcre2Pattern
                         _out.Append(c);
                         _i++;
                         _atom = -1;
+                        Lines.Alternate();
                         break;
                     case '^':
                         _i++;
-                        EmitAssertion(_flags.Multiline ? @"(?:\A|(?<=[\r\n]))" : @"\A");
+                        EmitAssertion(_flags.Multiline ? @"(?:\A|(?<=[\r\n]))" : @"\A", startline: _flags.Multiline);
                         break;
                     case '$':
                         _i++;
@@ -231,6 +277,9 @@ internal static class Pcre2Pattern
                     case '.':
                         _i++;
                         EmitSet(_flags.DotAll ? CodePointSet.All : NotNewline);
+                        if (!_flags.DotAll && Lines.FirstAtom == _atom)
+                            Lines.FirstIsDot = true;
+
                         break;
                     case '*' or '+' or '?':
                         _i++;
@@ -241,8 +290,7 @@ internal static class Pcre2Pattern
                         Quantify(braces);
                         break;
                     case '{':
-                        _atom = _out.Length;
-                        _out.Append("\\{");
+                        EmitAtom("\\{");
                         _i++;
                         break;
                     default:
@@ -254,8 +302,7 @@ internal static class Pcre2Pattern
                         else
                         {
                             _namesNewline |= IsNewline(c);
-                            _atom = _out.Length;
-                            _out.Append(c);
+                            EmitAtom(c.ToString());
                             _i++;
                         }
 
@@ -263,7 +310,7 @@ internal static class Pcre2Pattern
                 }
             }
 
-            return _namesNewline ? _out.ToString() : $@"(?!(?<=\r)\n)(?:{_out})";
+            return _namesNewline && !_top.Result ? _out.ToString() : $@"(?!(?<=\r)\n)(?:{_out})";
         }
 
         /// <summary>Skips extended-mode whitespace and <c>#</c> comments, which end at CR or LF, and writes one space .NET also skips.</summary>
@@ -292,6 +339,12 @@ internal static class Pcre2Pattern
 
             var atom = _atom;
             _atom = -1;
+            var lines = Lines;
+            if (atom == lines.FirstAtom && lines.FirstIsDot && quantifier is "*" or "{0,}")
+                lines.Current = true;
+            else if (atom == lines.FirstAtom && (quantifier is "*" or "?" or "{0}" || quantifier.StartsWith("{0,", StringComparison.Ordinal)))
+                lines.Current = false;
+
             SkipExtendedSpace();
             switch (Peek())
             {
@@ -406,9 +459,8 @@ internal static class Pcre2Pattern
                     EmitAssertion(EndOrFinalNewline);
                     break;
                 case 'A' or 'z' or 'G':
-                    _out.Append('\\').Append(e);
                     _i += 2;
-                    _atom = -1;
+                    EmitAssertion($"\\{e}");
                     break;
                 default:
                     _namesNewline |= e is 'n' or 'r';
@@ -600,6 +652,7 @@ internal static class Pcre2Pattern
         private void EmitAtom(string text)
         {
             _atom = _out.Length;
+            Lines.Item(_atom, startline: false);
             _out.Append(text);
         }
 
@@ -607,8 +660,9 @@ internal static class Pcre2Pattern
         private void EmitSet(CodePointSet set) => EmitAtom(_flags.IgnoreCase ? $"(?-i:{set.Pattern})" : set.Pattern);
 
         /// <summary>An assertion, which a quantifier cannot repeat.</summary>
-        private void EmitAssertion(string text)
+        private void EmitAssertion(string text, bool startline = false)
         {
+            Lines.Item(_out.Length, startline);
             _out.Append(_flags.IgnoreCase ? $"(?-i:{text})" : text);
             _atom = -1;
         }
@@ -617,21 +671,17 @@ internal static class Pcre2Pattern
         private void EmitCodePoint(int cp)
         {
             _namesNewline |= IsNewline(cp);
-            _atom = _out.Length;
             if (cp <= char.MaxValue)
             {
-                AppendUnit(cp);
+                EmitAtom(Unit(cp));
                 return;
             }
 
             var pair = char.ConvertFromUtf32(cp);
-            _out.Append("(?:");
-            AppendUnit(pair[0]);
-            AppendUnit(pair[1]);
-            _out.Append(')');
+            EmitAtom($"(?:{Unit(pair[0])}{Unit(pair[1])})");
         }
 
-        private void AppendUnit(int unit) => _out.Append("\\u").Append(unit.ToString("X4", CultureInfo.InvariantCulture));
+        private static string Unit(int unit) => "\\u" + unit.ToString("X4", CultureInfo.InvariantCulture);
 
         /// <summary><c>\b</c> or <c>\B</c> over PCRE2's word characters, which count every number.</summary>
         private static string WordBoundary(bool boundary)
@@ -684,7 +734,10 @@ internal static class Pcre2Pattern
 
         private void Push(int start, bool lookaround, Flags outer)
         {
-            _groups.Push(new Group(start, lookaround, outer));
+            var lines = Lines;
+            var first = !lines.Started;
+            lines.Item(start, startline: false);
+            _groups.Push(new Group(start, lookaround, outer, new Startline(), first));
             _atom = -1;
         }
 
@@ -701,6 +754,8 @@ internal static class Pcre2Pattern
             _out.Append(')');
             _flags = group.Outer;
             _atom = group.OutStart;
+            if (group.FirstOfParent && !group.Lookaround)
+                Lines.Current = group.Lines.Result;
         }
 
         /// <summary>
