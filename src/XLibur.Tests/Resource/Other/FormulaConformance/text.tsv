@@ -738,3 +738,198 @@ SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,4294967295}))	#VALUE!	error	issue 1307: a sort order past the int range
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,-4294967297}))	#VALUE!	error	issue 1307: a sort order below the int range
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,1,4294967295))	#VALUE!	error	issue 1307: a single sort order past the int range
+SEQUENCE	math		=SEQUENCE(0)	#CALC!	error	issue 1325: a size of 0 is #CALC!
+SEQUENCE	math		=SEQUENCE(2,0)	#CALC!	error	issue 1325: 0 columns is #CALC!
+SEQUENCE	math		=SEQUENCE(0,0)	#CALC!	error	issue 1325
+SEQUENCE	math		=SEQUENCE(0.5)	#CALC!	error	issue 1325: a size is truncated, so 0.5 is 0
+SEQUENCE	math		=SEQUENCE(1,0.9)	#CALC!	error	issue 1325: a size is truncated, so 0.9 is 0
+SEQUENCE	math		=SEQUENCE(FALSE)	#CALC!	error	issue 1325: FALSE is 0
+SEQUENCE	math		=SEQUENCE(TRUE)	1	number	issue 1325: TRUE is 1
+SEQUENCE	math		=SEQUENCE(-1)	#VALUE!	error	issue 1325: a negative size is #VALUE!
+SEQUENCE	math		=SEQUENCE(2,-1)	#VALUE!	error	issue 1325: a negative size is #VALUE!
+SEQUENCE	math		=SEQUENCE(1,-1)	#VALUE!	error	issue 1325: a negative size is #VALUE!
+SEQUENCE	math		=SEQUENCE(-0.5)	#VALUE!	error	issue 1325: a negative size is #VALUE! before it is truncated
+SEQUENCE	math		=SEQUENCE(-1.5)	#VALUE!	error	issue 1325
+SEQUENCE	math		=SEQUENCE(0,-1)	#VALUE!	error	issue 1325: a negative size wins over a size of 0
+SEQUENCE	math		=SEQUENCE(-1,0)	#VALUE!	error	issue 1325: a negative size wins over a size of 0
+SEQUENCE	math		=SEQUENCE(1048577)	#VALUE!	error	issue 1325: more rows than the sheet is #VALUE!
+SEQUENCE	math		=SEQUENCE(1048577,0)	#VALUE!	error	issue 1325: an oversized count wins over a size of 0
+SEQUENCE	math		=SEQUENCE(1048576.5)	1	number	issue 1325: the row count is truncated before the limit check
+SEQUENCE	math		=SEQUENCE(1048576)	1	number	issue 1325: the most rows
+SEQUENCE	math		=SEQUENCE(1,16385)	1	number	issue 1325: the column count has the row limit, not the sheet's column limit
+SEQUENCE	math		=SEQUENCE(1,1048576)	1	number	issue 1325: the most columns
+SEQUENCE	math		=SEQUENCE(1,1048577)	#VALUE!	error	issue 1325: more columns than 1048576 is #VALUE!
+SEQUENCE	math		=SEQUENCE(1,2147483648)	#VALUE!	error	issue 1325: past the int range
+SEQUENCE	math		=SEQUENCE(0,16385)	#CALC!	error	issue 1325
+SEQUENCE	math		=SEQUENCE(-1,16385)	#VALUE!	error	issue 1325
+SEQUENCE	math	A1=	=SEQUENCE(A1)	#CALC!	error	issue 1325: an empty cell is 0
+SEQUENCE	math		=SEQUENCE(0,1,NA())	#N/A	error	issue 1325: an error in start wins over a size of 0
+SEQUENCE	math		=SEQUENCE(-1,1,NA())	#N/A	error	issue 1325: an error in start wins over a negative size
+SEQUENCE	math		=SEQUENCE(-1,"a")	#VALUE!	error	issue 1325
+SEQUENCE	math		{=SEQUENCE({0,1})}	#CALC!	error	issue 1325: array formula, a size of 0 lifted from an array
+SEQUENCE	math		{=SEQUENCE({-1,1})}	#VALUE!	error	issue 1325: array formula, a negative size lifted from an array
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,1,-1.5))	#VALUE!	error	issue 1334: a sort order is rounded down, so -1.5 is -2
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,{1},{-1.5}))	#VALUE!	error	issue 1334: a sort order in an array is rounded down
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,1,-1.2))	#VALUE!	error	issue 1334: -1.2 rounds down to -2
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,1,-0.5))	3,2,1	text	issue 1334: -0.5 rounds down to -1
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,1,{-0.5}))	3,2,1	text	issue 1334: -0.5 in an array rounds down to -1
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,1,-0.0001))	3,2,1	text	issue 1334: -0.0001 rounds down to -1
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,1,0.5))	#VALUE!	error	issue 1334: 0.5 rounds down to 0
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,1,1.5))	1,2,3	text	issue 1334: 1.5 rounds down to 1
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,1,1.9))	1,2,3	text	issue 1334
+SORT	lookup	A1=1;A2=2;A3=3;B1=-1.5	=TEXTJOIN(",",,SORT(A1:A3,1,B1))	#VALUE!	error	issue 1334: a sort order in a cell
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,0.5))	#VALUE!	error	issue 1334: a sort index of 0.5 is 0
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,-0.5))	#VALUE!	error	issue 1334: a sort index of -0.5
+SORT	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORT(A1:A3,1.9))	1,2,3	text	issue 1334: a sort index of 1.9 is 1
+SORTBY	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORTBY(A1:A3,A1:A3,-1.5))	#VALUE!	error	issue 1334: a SORTBY order is rounded down too
+SORTBY	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORTBY(A1:A3,A1:A3,-1.2))	#VALUE!	error	issue 1334
+SORTBY	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORTBY(A1:A3,A1:A3,-0.5))	3,2,1	text	issue 1334: -0.5 rounds down to -1
+SORTBY	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORTBY(A1:A3,A1:A3,0.5))	#VALUE!	error	issue 1334: 0.5 rounds down to 0
+SORTBY	lookup	A1=1;A2=2;A3=3	=TEXTJOIN(",",,SORTBY(A1:A3,A1:A3,1.5))	1,2,3	text	issue 1334
+VSTACK	lookup	A1=1;B1=2	=VSTACK((A1,B1))	1	number	issue 1335: a reference of two areas
+VSTACK	lookup	A1=1;B1=2	=TEXTJOIN(",",FALSE,VSTACK((A1,B1)))&"|"&ROWS(VSTACK((A1,B1)))&"x"&COLUMNS(VSTACK((A1,B1)))	1,2|2x1	text	issue 1335: each area is stacked as if it were its own argument
+VSTACK	lookup	A1=1;B1=2	=TEXTJOIN(",",FALSE,VSTACK((B1,A1)))	2,1	text	issue 1335: the areas in the order written
+VSTACK	lookup	A1=1;B1=2	=TEXTJOIN(",",FALSE,VSTACK((A1,A1)))	1,1	text	issue 1335: an area given twice
+VSTACK	lookup	A1=1;B1=2;C1=3	=TEXTJOIN(",",FALSE,VSTACK((A1,B1,C1)))	1,2,3	text	issue 1335: three areas
+VSTACK	lookup	A1=1;B1=2;C1=3	=TEXTJOIN(",",FALSE,VSTACK((A1,B1),C1))&"|"&ROWS(VSTACK((A1,B1),C1))	1,2,3|3	text	issue 1335: areas and another argument
+VSTACK	lookup	A1=1;B1=2	=ROWS(VSTACK((A1:A2,B1:B2)))	4	number	issue 1335
+VSTACK	lookup	A1=1;B1=2;C1=3;C2=4	{=TEXTJOIN(",",FALSE,IFERROR(VSTACK((A1:B1,C1:C2)),"e"))}	1,2,3,e,4,e	text	issue 1335: array formula, a narrower area is padded with #N/A
+VSTACK	lookup	A1=1;B1=2;C1=3;C2=4	{=TEXTJOIN(",",FALSE,IFERROR(VSTACK((A1:B1,C1:C2),5),"e"))}	1,2,3,e,4,e,5,e	text	issue 1335: array formula
+VSTACK	lookup	A1=1;B1=2;C1=3;C2=4	{=INDEX(VSTACK((A1:B1,C1:C2)),2,2)}	#N/A	error	issue 1335: array formula, the padding is #N/A
+VSTACK	lookup	A1=1;B1=#N/A	{=TEXTJOIN(",",FALSE,IFERROR(VSTACK((A1,B1)),"e"))}	1,e	text	issue 1335: array formula, an error in an area is an element
+HSTACK	lookup	A1=1;B1=2	=HSTACK((A1,B1))	1	number	issue 1335
+HSTACK	lookup	A1=1;B1=2	=TEXTJOIN(",",FALSE,HSTACK((A1,B1)))&"|"&ROWS(HSTACK((A1,B1)))&"x"&COLUMNS(HSTACK((A1,B1)))	1,2|1x2	text	issue 1335: each area is put side by side as if it were its own argument
+HSTACK	lookup	A1=1;B1=2;C1=3;C2=4	{=TEXTJOIN(",",FALSE,IFERROR(HSTACK((A1:B1,C1:C2)),"e"))}	1,2,3,e,e,4	text	issue 1335: array formula, a shorter area is padded with #N/A
+TOCOL	lookup	A1=1;B1=2	=TOCOL((A1,B1))	1	number	issue 1335
+TOCOL	lookup	A1=1;B1=2	=TEXTJOIN(",",FALSE,TOCOL((A1,B1)))&"|"&ROWS(TOCOL((A1,B1)))	1,2|2	text	issue 1335: the areas one after another
+TOCOL	lookup	A1=1;B1=2;C1=3;C2=4	{=TEXTJOIN(",",FALSE,IFERROR(TOCOL((A1:B1,C1:C2)),"e"))&"|"&ROWS(TOCOL((A1:B1,C1:C2)))}	1,2,3,4|4	text	issue 1335: array formula, areas of different shapes are not padded
+TOCOL	lookup	A1=1;B1=2;A2=3;B2=4;C1=5;C2=6	=TEXTJOIN(",",FALSE,TOCOL((A1:B2,C1:C2)))	1,2,3,4,5,6	text	issue 1335: each area by rows, then the next
+TOCOL	lookup	A1=1;B1=2;A2=3;B2=4;C1=5;C2=6	=TEXTJOIN(",",FALSE,TOCOL((A1:B2,C1:C2),,TRUE))	1,3,2,4,5,6	text	issue 1335: each area by columns, then the next
+TOCOL	lookup	A1=1;B1=2;A2=3;B2=4;C1=5;C2=6	=TEXTJOIN(",",FALSE,TOCOL((C1:C2,A1:B2)))	5,6,1,2,3,4	text	issue 1335: the areas in the order written
+TOCOL	lookup	A1=1;B1=2;C1=3	=TEXTJOIN(",",FALSE,TOCOL((A1,J1,B1),1))	1,2	text	issue 1335: ignore blanks across areas
+TOCOL	lookup	A1=1;B1=#N/A	=TEXTJOIN(",",FALSE,TOCOL((A1,B1),2))	1	text	issue 1335: ignore errors across areas
+TOCOL	lookup	A1=1;B1=2	=TOCOL((A1,B1),4)	#VALUE!	error	issue 1335: an invalid ignore
+TOROW	lookup	A1=1;B1=2	=TOROW((A1,B1))	1	number	issue 1335
+TOROW	lookup	A1=1;B1=2	=TEXTJOIN(",",FALSE,TOROW((A1,B1)))&"|"&COLUMNS(TOROW((A1,B1)))	1,2|2	text	issue 1335
+TOROW	lookup	A1=1;B1=2;A2=3;B2=4;C1=5;C2=6	=TEXTJOIN(",",FALSE,TOROW((A1:B2,C1:C2)))	1,2,3,4,5,6	text	issue 1335
+TOROW	lookup	A1=1;B1=2;A2=3;B2=4;C1=5;C2=6	=TEXTJOIN(",",FALSE,TOROW((A1:B2,C1:C2),,TRUE))	1,3,2,4,5,6	text	issue 1335
+CHOOSECOLS	lookup	A1=1;B1=2	=CHOOSECOLS((A1,B1),1)	#REF!	error	issue 1335: a reference of two areas is #REF!
+CHOOSEROWS	lookup	A1=1;B1=2	=CHOOSEROWS((A1,B1),1)	#REF!	error	issue 1335: a reference of two areas is #REF!
+CHOOSEROWS	lookup	A1=1;B1=2	=CHOOSEROWS((A1,B1),2)	#REF!	error	issue 1335
+CHOOSECOLS	lookup	A1=1;B1=2	=CHOOSECOLS(A1,(A1,B1))	#VALUE!	error	issue 1335: a reference of two areas as an index
+FILTER	lookup	A1=1;B1=2	=FILTER((A1,B1),TRUE)	#REF!	error	issue 1335: a reference of two areas is #REF!
+FILTER	lookup	A1=1;B1=2	=FILTER(A1,(A1,B1))	#REF!	error	issue 1335: a reference of two areas as the include is #REF!
+TAKE	lookup	A1=1;B1=2	=TAKE((A1,B1),1,1)	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+DROP	lookup	A1=1;B1=2	=DROP((A1,B1),1)	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+EXPAND	lookup	A1=1;B1=2	=EXPAND((A1,B1),2)	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+WRAPROWS	lookup	A1=1;B1=2	=WRAPROWS((A1,B1),1)	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+WRAPCOLS	lookup	A1=1;B1=2	=WRAPCOLS((A1,B1),1)	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+SORT	lookup	A1=1;B1=2	=SORT((A1,B1))	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+SORTBY	lookup	A1=1;B1=2	=SORTBY((A1,B1),(A1,B1))	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+UNIQUE	lookup	A1=1;B1=2	=UNIQUE((A1,B1))	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+MAP	logical	A1=1;B1=2	=MAP((A1,B1),LAMBDA(v,v))	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+MAP	logical	A1=1;B1=2	=MAP(1,(A1,B1),LAMBDA(a,b,1))	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+BYROW	logical	A1=1;B1=2	=BYROW((A1,B1),LAMBDA(r,SUM(r)))	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+REDUCE	logical	A1=1;B1=2	=REDUCE(0,(A1,B1),LAMBDA(a,v,a+v))	#VALUE!	error	issue 1335: a reference of two areas is #VALUE!
+XLOOKUP	lookup	A1=1;B1=2	=XLOOKUP(1,(A1,B1),(A1,B1))	#N/A	error	issue 1335: a reference of two areas is #N/A
+WRAPROWS	lookup		=WRAPROWS(J1,1)	#VALUE!	error	issue 1336: a single empty cell is #VALUE!
+WRAPCOLS	lookup		=WRAPCOLS(J1,1)	#VALUE!	error	issue 1336: a single empty cell is #VALUE!
+WRAPROWS	lookup		=ROWS(WRAPROWS(J1,1))	#VALUE!	error	issue 1336
+WRAPROWS	lookup		=WRAPROWS(J1,1,0)	#VALUE!	error	issue 1336
+WRAPCOLS	lookup		=WRAPCOLS(J1,1,0)	#VALUE!	error	issue 1336
+WRAPROWS	lookup		=WRAPROWS(J1:J1,1)	#VALUE!	error	issue 1336: a range of one empty cell
+WRAPROWS	lookup		=WRAPROWS(INDEX(J1:J2,1),1)	#VALUE!	error	issue 1336: a reference INDEX gives
+WRAPROWS	lookup		=WRAPROWS(IFS(TRUE,J1),1)	#VALUE!	error	issue 1336: a reference IFS gives
+WRAPROWS	lookup		=WRAPROWS(LET(a,J1,a),1)	#VALUE!	error	issue 1336: a reference through LET
+WRAPROWS	lookup		=WRAPROWS(J1,0)	#VALUE!	error	issue 1336: the empty cell wins over a wrap count of 0
+WRAPROWS	lookup		=WRAPROWS(J1,NA())	#VALUE!	error	issue 1336: the empty cell wins over an error in the wrap count
+WRAPROWS	lookup		=WRAPROWS(J1:J2,1)&"x"	x	text	issue 1336: two empty cells wrap
+WRAPROWS	lookup		=WRAPROWS("",1)&"x"	x	text	issue 1336: the empty string wraps
+WRAPROWS	lookup	J1=""	=WRAPROWS(J1,1)&"x"	x	text	issue 1336: a cell holding the empty string wraps
+WRAPROWS	lookup	J1=0	=WRAPROWS(J1,1)	0	number	issue 1336
+WRAPROWS	lookup		=WRAPROWS(MAP(1,LAMBDA(v,IF(TRUE,,1))),1)&"x"	x	text	issue 1336: an array of one missing value wraps
+WRAPROWS	lookup		=WRAPROWS(TRANSPOSE(J1),1)&"x"	0x	text	issue 1336: TRANSPOSE gives the empty cell as 0
+WRAPROWS	lookup		=WRAPROWS(IF(TRUE,,1),1)	#VALUE!	error	issue 1336: a missing value
+WRAPROWS	lookup		=WRAPROWS(,1)	#VALUE!	error	issue 1336: an array written empty
+TAKE	lookup		=TAKE(J1,1)&"x"	x	text	issue 1336: TAKE reads a single empty cell as a blank
+DROP	lookup		=DROP(J1,0)&"x"	x	text	issue 1336
+CHOOSECOLS	lookup		=CHOOSECOLS(J1,1)&"x"	x	text	issue 1336
+EXPAND	lookup		=EXPAND(J1,1)&"x"	x	text	issue 1336
+TOROW	lookup		=TOROW(J1)&"x"	x	text	issue 1336
+VSTACK	lookup		=VSTACK(J1)&"x"	x	text	issue 1336
+HSTACK	lookup		=HSTACK(J1)&"x"	x	text	issue 1336
+FILTER	lookup		=FILTER(J1,TRUE)&"x"	x	text	issue 1336
+MAP	logical		=MAP(IF(TRUE,,1),LAMBDA(v,v))&"x"	#VALUE!	error	issue 1337: a missing array is #VALUE!
+MAP	logical		=MAP(,LAMBDA(v,1))&"x"	#VALUE!	error	issue 1337: an array written empty is #VALUE!
+MAP	logical		=MAP(LET(a,,a),LAMBDA(v,1))	#VALUE!	error	issue 1337: a missing array through LET
+MAP	logical		=MAP(,,LAMBDA(a,b,1))	#VALUE!	error	issue 1337
+MAP	logical		=MAP(1,IF(TRUE,,1),LAMBDA(a,b,a))&"x"	#VALUE!	error	issue 1337: a missing second array is #VALUE!
+MAP	logical		=MAP(J1,LAMBDA(v,v))&"x"	x	text	issue 1337: an empty cell is a reference, not missing
+MAP	logical		=MAP(J1,LAMBDA(v,ISBLANK(v)))	TRUE	bool	issue 1337
+MAP	logical		=MAP(NA(),LAMBDA(v,1))	#N/A	error	issue 1337: a single error as the first array is the result
+MAP	logical		=MAP(NA(),LAMBDA(v,ISNA(v)))	#N/A	error	issue 1337: the function is not called
+MAP	logical		=MAP(1/0,NA(),LAMBDA(a,b,1))	#DIV/0!	error	issue 1337: the first array's error wins
+MAP	logical		=MAP(NA(),IF(TRUE,,1),LAMBDA(a,b,1))	#N/A	error	issue 1337
+MAP	logical		=MAP(IF(TRUE,,1),NA(),LAMBDA(a,b,1))	#VALUE!	error	issue 1337
+MAP	logical		=MAP(NA(),LAMBDA(a,b,1))	#N/A	error	issue 1337: the array is read before the function is checked
+MAP	logical		=MAP(NA(),1)	#N/A	error	issue 1337: the array is read before the function is checked
+MAP	logical		=MAP(IF(TRUE,,1),1)	#VALUE!	error	issue 1337
+MAP	logical	A1=#N/A	=MAP(A1,LAMBDA(a,1))	1	number	issue 1337: an error in a cell is an element
+MAP	logical	A1=#N/A	=MAP(1,A1,LAMBDA(a,b,1))	1	number	issue 1337: a cell as a later array
+MAP	logical		=MAP({1},LAMBDA(v,1))	1	number	issue 1337
+MAP	logical		=MAP(1,{#N/A},LAMBDA(a,b,1))	1	number	issue 1337: an array of one error as a later array
+MAP	logical		=MAP(1,NA(),LAMBDA(a,b,1))	#VALUE!	error	issue 1337: a single value as a later array is #VALUE!
+MAP	logical		=MAP(1,1/0,LAMBDA(a,b,1))	#VALUE!	error	issue 1337: a single value as a later array is #VALUE!
+MAP	logical		=MAP(1,"x",LAMBDA(a,b,b))	#VALUE!	error	issue 1337: a single value as a later array is #VALUE!
+MAP	logical		=MAP(1,2,LAMBDA(a,b,a+b))	#VALUE!	error	issue 1337: a single value as a later array is #VALUE!
+MAP	logical	A1=#N/A	=MAP(A1,1,LAMBDA(a,b,1))	#VALUE!	error	issue 1337: a single value as a later array is #VALUE!
+MAP	logical		=MAP({1,2},NA(),LAMBDA(a,b,1))	#VALUE!	error	issue 1337
+MAP	logical		=MAP(1,NA(),NA(),LAMBDA(a,b,c,1))	#VALUE!	error	issue 1337
+MAP	logical		=MAP(1,NA())	#VALUE!	error	issue 1337
+MAP	logical		=MAP(1,2,NA())	#VALUE!	error	issue 1337
+BYROW	logical		=BYROW(IF(TRUE,,1),LAMBDA(r,1))	#VALUE!	error	issue 1337: a missing array is #VALUE!
+BYROW	logical		=BYROW(,LAMBDA(r,1))	#VALUE!	error	issue 1337
+BYROW	logical		=BYROW(NA(),LAMBDA(r,1))	#N/A	error	issue 1337: a single error is the result
+BYROW	logical		=BYROW(NA(),1)	#N/A	error	issue 1337: the array is read before the function is checked
+BYROW	logical		=BYROW(IF(TRUE,,1),1)	#VALUE!	error	issue 1337
+BYROW	logical	A1=#N/A	=BYROW(A1,LAMBDA(r,1))	1	number	issue 1337: an error in a cell is an element
+BYROW	logical		=BYROW(5,LAMBDA(r,r+1))	6	number	issue 1337: a single value is an array of one
+BYCOL	logical		=BYCOL(IF(TRUE,,1),LAMBDA(c,1))	#VALUE!	error	issue 1337: a missing array is #VALUE!
+BYCOL	logical		=BYCOL(NA(),LAMBDA(c,1))	#N/A	error	issue 1337: a single error is the result
+SCAN	logical		=SCAN(0,IF(TRUE,,1),LAMBDA(a,v,1))	#VALUE!	error	issue 1337: a missing array is #VALUE!
+SCAN	logical		=SCAN(,IF(TRUE,,1),LAMBDA(a,v,1))	#VALUE!	error	issue 1337
+SCAN	logical		=SCAN(0,,LAMBDA(a,v,1))	#VALUE!	error	issue 1337: an array written empty is #VALUE!
+SCAN	logical		=SCAN(0,NA(),LAMBDA(a,v,1))	#N/A	error	issue 1337: a single error is the result
+SCAN	logical		=SCAN(0,1/0,LAMBDA(a,v,1))	#DIV/0!	error	issue 1337: a single error is the result
+SCAN	logical		=SCAN(0,NA(),1)	#N/A	error	issue 1337: the array is read before the function is checked
+SCAN	logical		=SCAN(0,IF(TRUE,,1),1)	#VALUE!	error	issue 1337
+SCAN	logical	A1=#N/A	=SCAN(0,A1,LAMBDA(a,v,1))	1	number	issue 1337: an error in a cell is an element
+SCAN	logical		=SCAN(NA(),1,LAMBDA(a,v,1))	1	number	issue 1337: an error as the initial value is passed to the function
+REDUCE	logical		=REDUCE(0,IF(TRUE,,1),LAMBDA(a,v,1))	#VALUE!	error	issue 1337: a missing array is #VALUE!
+REDUCE	logical		=REDUCE(0,,LAMBDA(a,v,1))	#VALUE!	error	issue 1337
+REDUCE	logical		=REDUCE(,IF(TRUE,,1),LAMBDA(a,v,1))	#VALUE!	error	issue 1337
+REDUCE	logical		=REDUCE(0,NA(),LAMBDA(a,v,1))	#N/A	error	issue 1337: a single error is the result
+REDUCE	logical	A1=#N/A	=REDUCE(0,A1,LAMBDA(a,v,1))	1	number	issue 1337: an error in a cell is an element
+REDUCE	logical		=REDUCE(NA(),1,LAMBDA(a,v,1))	1	number	issue 1337: an error as the initial value is passed to the function
+REDUCE	logical		=REDUCE(IF(TRUE,,1),1,LAMBDA(a,v,ISBLANK(a)))	1	number	issue 1337: a missing initial value starts at the first element
+MAKEARRAY	logical		=MAKEARRAY(IF(TRUE,,1),1,LAMBDA(r,c,1))	1	number	issue 1337: a missing size is 1
+MAKEARRAY	logical		=MAKEARRAY(1,IF(TRUE,,1),LAMBDA(r,c,1))	1	number	issue 1337: a missing size is 1
+MAKEARRAY	logical		=MAKEARRAY(,1,LAMBDA(r,c,1))	1	number	issue 1337: a size written empty is 1
+MAKEARRAY	logical		=ROWS(MAKEARRAY(,1,LAMBDA(r,c,1)))	1	number	issue 1337
+MAKEARRAY	logical		=COLUMNS(MAKEARRAY(1,,LAMBDA(r,c,1)))	1	number	issue 1337
+MAKEARRAY	logical		=ROWS(MAKEARRAY(IF(TRUE,,1),2,LAMBDA(r,c,1)))	1	number	issue 1337
+MAKEARRAY	logical		=MAKEARRAY(,,LAMBDA(r,c,r+c))	2	number	issue 1337
+MAKEARRAY	logical	A1=	=MAKEARRAY(A1,1,LAMBDA(r,c,1))	#VALUE!	error	issue 1337: an empty cell is 0, which is #VALUE!
+MAKEARRAY	logical		=MAKEARRAY(0,1,LAMBDA(r,c,1))	#VALUE!	error	issue 1337
+MAKEARRAY	logical		=MAKEARRAY(NA(),1,LAMBDA(r,c,1))	#N/A	error	issue 1337
+TRANSPOSE	lookup		=ISBLANK(TRANSPOSE(IF(TRUE,,1)))	FALSE	bool	issue 1340: TRANSPOSE gives a single missing value as 0
+TRANSPOSE	lookup		=ISNUMBER(TRANSPOSE(J1))	TRUE	bool	issue 1340: TRANSPOSE gives a single blank value as the number 0
+TRANSPOSE	lookup		=TRANSPOSE(J1:J1)&"x"	0x	text	issue 1340: a range of one empty cell
+TRANSPOSE	lookup		{=TRANSPOSE(J1)&"x"}	0x	text	issue 1340: array formula
+TRANSPOSE	lookup		{=TRANSPOSE(J1:J2)&"x"}	x	text	issue 1340: array formula, an element of a range stays blank
+TRANSPOSE	lookup		=TRANSPOSE("")&"x"	x	text	issue 1340: the empty string stays text
+HYPERLINK	lookup		=HYPERLINK("a",)&"x"	0x	text	issue 1340: a friendly name written empty is 0
+HYPERLINK	lookup		=ISBLANK(HYPERLINK("a",J1))	FALSE	bool	issue 1340
+HYPERLINK	lookup		=HYPERLINK("a")	a	text	issue 1340: no friendly name shows the link
+HYPERLINK	lookup		=HYPERLINK("a","")&"x"	x	text	issue 1340: the empty string stays text
+HYPERLINK	lookup		=HYPERLINK(J1)&"x"	x	text	issue 1340: an empty link location is the empty text
