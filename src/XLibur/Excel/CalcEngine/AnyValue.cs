@@ -624,18 +624,20 @@ internal readonly struct AnyValue
     }
 
     /// <summary>
-    /// <c>lhs - rhs</c>, or 0 when the two differ by less than 2^-48 of the larger magnitude.
-    /// Excel 97 and later set the result of an addition or subtraction that is the last operation
-    /// of a formula to 0 when it is at or very close to zero (KB 78113), so <c>=0.1+0.2-0.3</c> is 0
-    /// while <c>=1*(0.5-0.4-0.1)</c> keeps its residue. The 2^-48 relative threshold is the one
-    /// LibreOffice uses for this Excel compatibility in <c>rtl::math::approxSub</c>. Operands of
-    /// opposite sign never qualify, as their difference is at least the larger magnitude.
+    /// <c>lhs - rhs</c>, or 0 when the binary exponent field of the difference is 50 or more below
+    /// that of <paramref name="lhs"/>. Excel 97 and later set the result of an addition or subtraction
+    /// that is the last operation of a formula to 0 when it is at or very close to zero (KB 78113),
+    /// so <c>=0.1+0.2-0.3</c> is 0 while <c>=1*(0.5-0.4-0.1)</c> keeps its residue. Measured in
+    /// Excel 16 (#1303): within one power of two of the left operand, a residue of 7 steps of a double
+    /// is 0 and one of 8 steps is kept; a subnormal residue has exponent field 0, so it is kept
+    /// up to a left operand of 2^-974 and set to 0 from 2^-973.
     /// </summary>
     private static double SubtractToZero(double lhs, double rhs)
     {
-        const double threshold = 1.0 / (1L << 48);
         var difference = lhs - rhs;
-        return Math.Abs(difference) < Math.Max(Math.Abs(lhs), Math.Abs(rhs)) * threshold ? 0 : difference;
+        return ExponentField(lhs) - ExponentField(difference) >= 50 ? 0 : difference;
+
+        static int ExponentField(double x) => (int)(BitConverter.DoubleToInt64Bits(x) >> 52) & 0x7FF;
     }
 
     public static AnyValue BinaryMult(in AnyValue left, in AnyValue right, CalcContext context)

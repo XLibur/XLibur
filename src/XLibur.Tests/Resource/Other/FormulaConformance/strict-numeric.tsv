@@ -5934,6 +5934,118 @@ XMATCH	lookup		=XMATCH(5,IF(TRUE,,1))	#VALUE!	error	issue 1246: a missing lookup
 XLOOKUP	lookup		=XLOOKUP(5,IF(TRUE,,1),7)	#VALUE!	error	issue 1246: a missing lookup array
 XLOOKUP	lookup		=XLOOKUP(5,5,IF(TRUE,,1))	#VALUE!	error	issue 1246: a missing return array
 XLOOKUP	lookup		=LAMBDA([a],XLOOKUP(5,a,7))()	#VALUE!	error	issue 1246: an omitted parameter as the lookup array
+REDUCE	logical		=REDUCE(,{5,2},LAMBDA(a,x,a))	5	number	issue 1296: an empty initial value starts from the first element
+REDUCE	logical		=REDUCE(,{5,2},LAMBDA(a,x,a+1))	6	number	issue 1296: the function is called from the second element
+REDUCE	logical		=REDUCE(,5,LAMBDA(a,x,a+1))	5	number	issue 1296: one element, so the function is not called
+REDUCE	logical		=REDUCE(IF(TRUE,,1),{5,2},LAMBDA(a,x,a+1))	6	number	issue 1296: a missing initial value from IF
+REDUCE	logical		=LAMBDA([i],REDUCE(i,{5,2},LAMBDA(a,x,a+1)))()	6	number	issue 1296: an omitted parameter as the initial value
+REDUCE	logical	A2=	=REDUCE(A2,{5,2},LAMBDA(a,x,a+1))	2	number	issue 1296: an empty cell is blank, not missing
+REDUCE	logical		=EDATE(REDUCE(,1,LAMBDA(a,x,a)),1)	32	number	issue 1296: the first element is the result
+REDUCE	logical		=REDUCE(,{"a","b"},LAMBDA(a,x,a&"-"&x))	a-b	text	issue 1296: text elements
+REDUCE	logical		=REDUCE(,{"a"},LAMBDA(a,x,1))	a	text	issue 1296: one text element
+REDUCE	logical		=REDUCE(,{#N/A,2},LAMBDA(a,x,IFERROR(a,7)+x))	9	number	issue 1296: an error first element is the accumulator
+REDUCE	logical		=REDUCE(,{#N/A},LAMBDA(a,x,1))	#N/A	error	issue 1296: one error element
+REDUCE	logical		=REDUCE(,{2,#N/A},LAMBDA(a,x,a))	2	number	issue 1296: an error second element
+REDUCE	logical		=REDUCE(,#N/A,LAMBDA(a,x,1))	#N/A	error	issue 1296: a single error as the array
+REDUCE	logical		=REDUCE(,{5,2;3,4},LAMBDA(a,x,a+1))	8	number	issue 1296: a two-dimensional array, by rows
+REDUCE	logical		=REDUCE(,{TRUE,FALSE},LAMBDA(a,x,a))	TRUE	bool	issue 1296: a logical first element
+REDUCE	logical	A1=5;A2=2	=REDUCE(,A1:A2,LAMBDA(a,x,a+1))	6	number	issue 1296: a range
+REDUCE	logical	A2=2	=REDUCE(,A1:A2,LAMBDA(a,x,ISBLANK(a)))	TRUE	bool	issue 1296: an empty first cell
+REDUCE	logical	A2=2	=REDUCE(,A1:A2,LAMBDA(a,x,ISOMITTED(a)))	FALSE	bool	issue 1296: an empty first cell is not missing
+REDUCE	logical	A1=5	=REDUCE(,A1,LAMBDA(a,x,a+1))	5	number	issue 1296: a single cell
+REDUCE	logical		=REDUCE(,{5,2},LAMBDA(a,x,ISOMITTED(a)))	FALSE	bool	issue 1296: the accumulator is not missing
+REDUCE	logical		=REDUCE({5,2},LAMBDA(a,x,a+1))		rejected	issue 1296: two arguments
+REDUCE	logical		=REDUCE(,{5,2},SUM)	7	number	issue 1296: a function by name
+REDUCE	logical		=REDUCE(,"",LAMBDA(a,x,a+1))		text	issue 1296: an empty text element
+REDUCE	logical		=REDUCE(,{1,2,3},LAMBDA(a,x,a+x))	6	number	issue 1296: a sum hides the gap
+SCAN	logical		=INDEX(SCAN(,{5,2},LAMBDA(a,x,a+1)),1)	5	number	issue 1296: the first element is the first result
+SCAN	logical		=INDEX(SCAN(,{5,2},LAMBDA(a,x,a+1)),2)	6	number	issue 1296: the function is called from the second element
+SCAN	logical		=INDEX(SCAN(,{5,2;3,4},LAMBDA(a,x,a+1)),2,2)	8	number	issue 1296: a two-dimensional array, by rows
+SCAN	logical		=INDEX(SCAN(,{"a","b"},LAMBDA(a,x,a&"-"&x)),2)	a-b	text	issue 1296: text elements
+SCAN	logical		=INDEX(SCAN(,{#N/A,2},LAMBDA(a,x,x)),1)	#N/A	error	issue 1296: an error first element
+SCAN	logical		=INDEX(SCAN(,{#N/A,2},LAMBDA(a,x,x)),2)	2	number	issue 1296: after an error first element
+SCAN	logical		=SCAN(,5,LAMBDA(a,x,a+1))	5	number	issue 1296: one element
+SCAN	logical		=EDATE(SCAN(,1,LAMBDA(a,x,a)),1)	32	number	issue 1296: one element, read by EDATE
+SCAN	logical		=INDEX(SCAN(IF(TRUE,,1),{5,2},LAMBDA(a,x,a+1)),2)	6	number	issue 1296: a missing initial value from IF
+SCAN	logical	A2=2	=INDEX(SCAN(,A1:A2,LAMBDA(a,x,a+1)),1)	0	number	issue 1296: an empty first cell
+MAP	logical		=MAP(1,LAMBDA(x,IF(TRUE,,1)))	0	number	issue 1295: a missing element in a cell
+MAP	logical		=TYPE(MAP(1,LAMBDA(x,IF(TRUE,,1))))	64	number	issue 1295: TYPE of an array with a missing element
+MAP	logical		=TYPE(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1))	1	number	issue 1295: TYPE of a missing element
+MAP	logical		=TYPE(IF(TRUE,,1))	1	number	issue 1295: TYPE of a missing value
+MAP	logical		=ISBLANK(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1))	TRUE	bool	issue 1295: ISBLANK of a missing element
+MAP	logical		=ISOMITTED(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1))	TRUE	bool	issue 1295: ISOMITTED of a missing element INDEX gives
+MAP	logical		=EDATE(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1)+0,1)	31	number	issue 1295: an operator gives a blank value
+MAP	logical		=EDATE(MAP(MAP(1,LAMBDA(x,IF(TRUE,,1))),LAMBDA(y,y)),1)	#N/A	error	issue 1295: a missing element passed to a LAMBDA
+MAP	logical		=MAP(MAP(1,LAMBDA(x,IF(TRUE,,1))),LAMBDA(y,ISOMITTED(y)))	TRUE	bool	issue 1295: a missing element as a LAMBDA argument
+MAP	logical		=MAP(MAP(1,LAMBDA(x,IF(TRUE,,1))),LAMBDA(y,ISBLANK(y)))	TRUE	bool	issue 1295: ISBLANK of a missing element as a LAMBDA argument
+MAP	logical		=SUM(MAP({1,2},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1295: SUM skips a missing element
+MAP	logical		=COUNTA(MAP({1,2},LAMBDA(x,IF(x=1,,x))))	2	number	issue 1295: COUNTA of a missing element
+MAP	logical		=COUNTBLANK(MAP({1,2},LAMBDA(x,IF(x=1,,x))))		rejected	issue 1295: COUNTBLANK of a missing element
+MAP	logical		{=EDATE(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1)}	#N/A	error	issue 1295: EDATE lifted over a missing element
+MAP	logical		=EDATE(TAKE(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1,1),1)	#VALUE!	error	issue 1295: TAKE of a missing element
+MAP	logical		=EDATE(CHOOSECOLS(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1),1)	#N/A	error	issue 1295: CHOOSECOLS of a missing element
+MAP	logical		=EDATE(TRANSPOSE(MAP(1,LAMBDA(x,IF(TRUE,,1)))),1)	#N/A	error	issue 1295: TRANSPOSE of a missing element
+MAP	logical		=EDATE(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1,1),1)	#N/A	error	issue 1295: INDEX by row and column
+MAP	logical		=EDATE(@MAP(1,LAMBDA(x,IF(TRUE,,1))),1)	#N/A	error	issue 1295: implicit intersection of a missing element
+MAP	logical		=MAP(1,LAMBDA(x,IF(TRUE,,1)))&"x"	x	text	issue 1295: a missing element in text
+MAP	logical		=XLOOKUP(9,{1},{1},MAP(1,LAMBDA(x,IF(TRUE,,1))))	0	number	issue 1295: a missing element as if_not_found
+MAP	logical	A1=1	=EDATE(MAP(A1,LAMBDA(x,IF(TRUE,,1))),1)	#N/A	error	issue 1295: over a cell
+MAP	logical		=EDATE(LET(m,MAP(1,LAMBDA(x,IF(TRUE,,1))),m),1)	#VALUE!	error	issue 1295: a missing element through LET
+MAP	logical		=EDATE(IF(TRUE,MAP(1,LAMBDA(x,IF(TRUE,,1)))),1)	#VALUE!	error	issue 1295: a missing element through IF
+MAP	logical		=EDATE(MAP(1,LAMBDA(x,x+IF(TRUE,,1))),1)	32	number	issue 1295: an operator inside the function
+MAP	logical		=EDATE(MAP(1,LAMBDA(x,LAMBDA(y,y)())),1)	#VALUE!	error	issue 1295: an omitted parameter returned
+BYCOL	logical		=EDATE(BYCOL(1,LAMBDA(x,IF(TRUE,,1))),1)	#N/A	error	issue 1295: a missing result is a missing element
+BYCOL	logical		=EDATE(INDEX(BYCOL({1,2},LAMBDA(c,IF(SUM(c)=1,,c))),1),1)	#N/A	error	issue 1295: a missing element INDEX gives
+MAKEARRAY	logical		=EDATE(MAKEARRAY(1,1,LAMBDA(r,c,IF(TRUE,,1))),1)	#N/A	error	issue 1295: a missing result is a missing element
+MAKEARRAY	logical		=EDATE(INDEX(MAKEARRAY(1,2,LAMBDA(r,c,IF(c=1,,c))),1,1),1)	#N/A	error	issue 1295: a missing element INDEX gives
+MAKEARRAY	logical		=MAKEARRAY(1,1,LAMBDA(r,c,IF(TRUE,,1)))	0	number	issue 1295: a missing element in a cell
+REDUCE	logical		=ISOMITTED(REDUCE(1,1,LAMBDA(a,x,IF(TRUE,,1))))	TRUE	bool	issue 1295: a missing result is missing
+REDUCE	logical		=EDATE(REDUCE(1,1,LAMBDA(a,x,IF(TRUE,,1))),1)	#N/A	error	issue 1295: a missing result is missing
+REDUCE	logical		=REDUCE(1,1,LAMBDA(a,x,IF(TRUE,,1)))	0	number	issue 1295: a missing result in a cell
+REDUCE	logical		=REDUCE(1,{1,2},LAMBDA(a,x,IF(x=1,,ISOMITTED(a))))	TRUE	bool	issue 1295: a missing accumulator passed to the next call
+REDUCE	logical		=ISOMITTED(REDUCE(1,{1,2},LAMBDA(a,x,IF(x=1,,a))))	TRUE	bool	issue 1295: a missing accumulator returned
+REDUCE	logical		=ISOMITTED(REDUCE(IF(TRUE,,1),1,LAMBDA(a,x,a)))	FALSE	bool	issue 1295: a missing initial value and one element
+REDUCE	logical		=ISOMITTED(REDUCE(1,1,LAMBDA(a,x,LAMBDA(y,y)())))	FALSE	bool	issue 1295: an omitted parameter returned
+SCAN	logical		=EDATE(SCAN(1,1,LAMBDA(a,x,IF(TRUE,,1))),1)	#N/A	error	issue 1295: a missing result is a missing element
+SCAN	logical		=INDEX(SCAN(1,{1,2},LAMBDA(a,x,IF(x=1,,ISOMITTED(a)))),2)	TRUE	bool	issue 1295: a missing accumulator passed to the next call
+SCAN	logical		=EDATE(INDEX(SCAN(1,{1,2},LAMBDA(a,x,IF(x=1,,x))),1),1)	#N/A	error	issue 1295: a missing element INDEX gives
+SCAN	logical		=SCAN(1,1,LAMBDA(a,x,IF(TRUE,,1)))	0	number	issue 1295: a missing element in a cell
+REDUCE	logical	A1=5;A2=2	=REDUCE(,A1:A2,LAMBDA(a,x,ISREF(a)))	TRUE	bool	issue 1296: the first cell of a range is the accumulator, as a reference
+REDUCE	logical	A1=5;A2=2	=REDUCE(,A1:A2,LAMBDA(a,x,TYPE(a)))	1	number	issue 1296: the first cell of a range as the accumulator
+REDUCE	logical	A1=5;A2=2	=ISREF(REDUCE(,A1:A2,LAMBDA(a,x,a)))	TRUE	bool	issue 1296: the accumulator returned is the reference
+REDUCE	logical	A1=5;A2=2	=REDUCE(,A1:A2,LAMBDA(a,x,ISREF(x)))	TRUE	bool	issue 1296: a later cell is passed as a reference
+REDUCE	logical	A1=;A2=2	=REDUCE(,A1:A2,LAMBDA(a,x,TYPE(a)))	1	number	issue 1296: an empty first cell as the accumulator
+REDUCE	logical	A1=;A2=2	=REDUCE(,A1:A2,LAMBDA(a,x,a&"x"))	x	text	issue 1296: an empty first cell as the accumulator
+REDUCE	logical	A1=;A2=2	=REDUCE(,A1:A2,LAMBDA(a,x,ISNUMBER(a)))	FALSE	bool	issue 1296: an empty first cell as the accumulator
+REDUCE	logical	A1=;A2=2	=REDUCE(,A1,LAMBDA(a,x,1))	0	number	issue 1296: one empty cell is the result
+REDUCE	logical	A1=;A2=2	=ISBLANK(REDUCE(,A1,LAMBDA(a,x,1)))	TRUE	bool	issue 1296: one empty cell is the result
+REDUCE	logical	A1=;A2=2	=ISREF(REDUCE(,A1,LAMBDA(a,x,1)))	TRUE	bool	issue 1296: one cell is the result, as a reference
+REDUCE	logical	A1=;A2=2	=EDATE(REDUCE(,A1,LAMBDA(a,x,1)),1)	31	number	issue 1296: an empty cell is blank, not missing
+MAP	logical		=SUM(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1),1)	1	number	issue 1295: SUM of a missing element INDEX gives
+MAP	logical		=SUM(MAP(1,LAMBDA(x,IF(TRUE,,1))))	#N/A	error	issue 1295: SUM of an array with a missing element
+COUNTA	logical		=COUNTA(IF({TRUE,FALSE},,1))	2	number	issue 1295: COUNTA counts a blank element of an array
+SUM	logical		=SUM(IF({TRUE,FALSE},,1))	1	number	issue 1295: SUM of an array with a blank element
+MAP	logical		=AVERAGE(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1295: AVERAGE of an array with a missing element
+MAP	logical		=MAX(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1295: MAX of an array with a missing element
+MAP	logical		=COUNT(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	1	number	issue 1295: COUNT of an array with a missing element
+MAP	logical		=PRODUCT(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	#N/A	error	issue 1295: PRODUCT of an array with a missing element
+MAP	logical		=SUMPRODUCT(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	3	number	issue 1295: SUMPRODUCT of an array with a missing element
+MAP	logical		=CONCAT(MAP({1,3},LAMBDA(x,IF(x=1,,x))))	3	text	issue 1295: CONCAT of an array with a missing element
+MAP	logical		=TEXTJOIN(",",FALSE,MAP({1,3},LAMBDA(x,IF(x=1,,x))))	,3	text	issue 1295: TEXTJOIN of an array with a missing element
+MAP	logical		=INDEX(MAP({1,3},LAMBDA(x,IF(x=1,,x)))+1,1)	1	number	issue 1295: an operator reads a missing element as blank
+MAP	logical		=INDEX(MAP({1,3},LAMBDA(x,IF(x=1,,x)))=0,1)	TRUE	bool	issue 1295: a comparison reads a missing element as blank
+MAP	logical		=INDEX(ISBLANK(MAP({1,3},LAMBDA(x,IF(x=1,,x)))),1)	TRUE	bool	issue 1295: ISBLANK lifted over a missing element
+MAP	logical		=MATCH(0,MAP({1,3},LAMBDA(x,IF(x=1,,x))),0)	#N/A	error	issue 1295: MATCH does not find 0 in a missing element
+MAP	logical		=INDEX(SORT(MAP({1,3},LAMBDA(x,IF(x=1,,x)))),1)	0	number	issue 1295: SORT of a missing element
+MAP	logical		=EDATE(INDEX(SORT(MAP({1,3},LAMBDA(x,IF(x=1,,x)))),1),1)	#N/A	error	issue 1295: SORT keeps a missing element
+MAP	logical		=EDATE(INDEX(VSTACK(MAP({1,3},LAMBDA(x,IF(x=1,,x)))),1),1)	#N/A	error	issue 1295: VSTACK keeps a missing element
+MAP	logical		=EDATE(INDEX(FILTER(MAP({1,3},LAMBDA(x,IF(x=1,,x))),{TRUE,TRUE}),1),1)	#N/A	error	issue 1295: FILTER keeps a missing element
+MAP	logical		=EDATE(INDEX(TOCOL(MAP({1,3},LAMBDA(x,IF(x=1,,x)))),1),1)	#VALUE!	error	issue 1295: TOCOL of a missing element
+MAP	logical		=EDATE(XLOOKUP(1,{1,3},MAP({1,3},LAMBDA(x,IF(x=1,,x)))),1)	#N/A	error	issue 1295: XLOOKUP keeps a missing element
+MAP	logical		=YEARFRAC(INDEX(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1),1)	#N/A	error	issue 1295: YEARFRAC reads a missing element as #N/A
+MAP	logical		=ISOMITTED(INDEX(MAP({1,3},LAMBDA(x,IF(x=1,,x))),1)+0)	FALSE	bool	issue 1295: an operator gives a blank value
+SCAN	logical		=SCAN({5,2},LAMBDA(a,x,a+1))		rejected	issue 1296: two arguments
+SCAN	logical		=INDEX(SCAN(,{5,2},SUM),2)	7	number	issue 1296: a function by name
 SEQUENCE	lookup		=ROWS(SEQUENCE(2,,5))	2	number	issue 1291: columns written empty is 1
 SEQUENCE	lookup		=COLUMNS(SEQUENCE(2,,5))	1	number	issue 1291: columns written empty is 1
 SEQUENCE	lookup		=INDEX(SEQUENCE(2,,5),2)	6	number	issue 1291: columns written empty is 1
