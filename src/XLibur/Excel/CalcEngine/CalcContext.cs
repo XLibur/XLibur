@@ -308,7 +308,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
         // Used when only one sheet should be recalculated, leaving other sheets with their data.
         if (formula.IsClean() || IsOutsideRecalculatedSheet(sheet))
-            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
+            return valueSlice.GetFormulaValue(point, _dateSystem);
 
         // A special branch for functions out of cells (e.g. worksheet.Evaluate("A1+A1*B1")).
         // These are not part of the calculation chain, so reordering a chain for them doesn't
@@ -325,7 +325,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
             if (CalcEngine.SpillCount != spills)
                 _recursiveEvaluations++;
 
-            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
+            return valueSlice.GetFormulaValue(point, _dateSystem);
         }
 
         throw new GettingDataException(new SheetPoint(sheet.SheetId, new Point(rowNumber, columnNumber)));
@@ -346,16 +346,16 @@ internal sealed class CalcContext : IStructuredReferenceScope
         CalcEngine.EnsureSpillOwners();
         if (!CalcEngine.HasSpillOwners ||
             !CalcEngine.TryGetDirtySpillOwner(sheet.SheetId, point, out var spillAnchor))
-            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
+            return valueSlice.GetFormulaValue(point, _dateSystem);
 
         if (IsOutsideRecalculatedSheet(sheet))
-            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
+            return valueSlice.GetFormulaValue(point, _dateSystem);
 
         if (_recursive || DemandDriven)
         {
             // Evaluate the anchor on the spot so it spills current values into this cell.
             _ = GetCellValue(sheet, spillAnchor.Row, spillAnchor.Column);
-            return ScalarValue.FromCell(valueSlice.GetCellValue(point), _dateSystem);
+            return valueSlice.GetFormulaValue(point, _dateSystem);
         }
 
         throw new GettingDataException(new SheetPoint(sheet.SheetId, spillAnchor));

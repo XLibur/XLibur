@@ -325,29 +325,40 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
 
     public string GetFormattedString(CultureInfo? culture = null)
     {
-        XLCellValue value;
         try
         {
-            // Need to get actual value because formula might be out of date or value wasn't set at all
-            value = Value;
+            // The formula might be out of date, or its value was never set at all.
+            Worksheet.EvaluateIfDirty(SheetPoint);
         }
         catch (Exception ex) when (EvaluationPolicy.For(EvaluationEntryPoint.TolerantRead, ex) == EvaluationOutcome.NoValue)
         {
             // A formula that cannot be evaluated shows what was last calculated for it.
-            value = CachedValue;
         }
 
-        return GetFormattedString(value, culture);
+        return GetCachedFormattedString(culture);
     }
 
-    internal string GetFormattedString(XLCellValue value, CultureInfo? culture = null)
+    /// <summary>
+    /// The text the cell shows for the value it holds, without calculating a formula first.
+    /// </summary>
+    internal string GetCachedFormattedString(CultureInfo? culture = null)
     {
         culture ??= CultureInfo.CurrentCulture;
         var format = GetFormat();
-        // A date keeps its 1900 serial in every workbook. Any other number is a serial of the
+        var value = CachedValue;
+        var use1904DateSystem = Worksheet.Workbook.Use1904DateSystem;
+
+        // A date in a 1904 workbook shows its 1904 serial: an elapsed time such as [h]:mm counts
+        // from the first day of the date system. A day before 1904 has a negative serial, which
+        // Excel shows as a minus sign and another day; here it is shown as the day it is.
+        if (value.IsDateTime && use1904DateSystem
+            && _cellsCollection.ValueSlice.GetEntry(SheetPoint).DateSerial(use1904DateSystem: true) is >= 0 and var serial)
+            return serial.ToExcelFormat(format, culture, isDate1904: true);
+
+        // A date is otherwise shown from its 1900 serial. Any other number is a serial of the
         // workbook's date system when its format shows a date, as a formula's result is.
         if (value.IsUnifiedNumber)
-            return value.GetUnifiedNumber().ToExcelFormat(format, culture, !value.IsDateTime && Worksheet.Workbook.Use1904DateSystem);
+            return value.GetUnifiedNumber().ToExcelFormat(format, culture, !value.IsDateTime && use1904DateSystem);
 
         if (value.IsText)
             return value.GetText().ToExcelFormat(format, culture);

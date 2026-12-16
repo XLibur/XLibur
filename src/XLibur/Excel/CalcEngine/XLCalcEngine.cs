@@ -288,6 +288,15 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     }
 
     /// <summary>
+    /// A formula reads and makes date serials in the date system of its workbook, so every
+    /// calculated value is out of date once the date system changes (#1245).
+    /// </summary>
+    internal void OnDateSystemChanged(XLWorkbook workbook)
+    {
+        Purge(workbook.WorksheetsInternal);
+    }
+
+    /// <summary>
     /// Every cell of <paramref name="sheet"/> was emptied at once, not through the setters an edit
     /// uses, as deleting all of a sheet's rows or columns does. The sheet's formulas are gone and
     /// every formula that read the sheet is out of date, so the engine starts again, as it does after
