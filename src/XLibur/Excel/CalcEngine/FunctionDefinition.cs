@@ -221,7 +221,7 @@ internal sealed class FunctionDefinition
             // {=MATCH(5,5,0)} is #N/A while {=MATCH(5,{5},0)} is 1, and {=INDEX(NA(),2)} is #N/A
             // while {=INDEX({#N/A},2)} is #REF!. A missing argument stays missing, which no element of
             // an array is.
-            if (!IsParameterSingleValue(i) || args[i].IsMissing || LiftedArray(args[i], i) is not null)
+            if (!LiftsOverValues(i, args[i]) || args[i].IsMissing || LiftedArray(args[i], i) is not null)
                 continue;
 
             ref var arg = ref args[i];
@@ -300,7 +300,7 @@ internal sealed class FunctionDefinition
             ref var arg = ref args[i];
             if (LiftedArray(arg, i) is { } lifted)
                 itemArgs[i] = LiftedElement(i, ArrayOfReferences.GetBroadcastElement(lifted, row, column));
-            else if (IsParameterSingleValue(i) && !arg.IsMissing)
+            else if (LiftsOverValues(i, arg) && !arg.IsMissing)
                 itemArgs[i] = arg.GetArray()[row, column].ToAnyValue();
             else
                 itemArgs[i] = arg;
@@ -351,7 +351,7 @@ internal sealed class FunctionDefinition
                 AllowRange.All => false,
                 _ => throw new InvalidOperationException($"Unexpected value {_allowRanges}")
             };
-            if (intersectArgument)
+            if (intersectArgument && !_referenceParams.Contains(i))
                 args[i] = args[i].ImplicitIntersection(ctx);
         }
     }
@@ -363,7 +363,7 @@ internal sealed class FunctionDefinition
         for (var i = 0; i < args.Length; ++i)
         {
             ref var arg = ref args[i];
-            if (IsParameterSingleValue(i) || LiftedArray(arg, i) is not null)
+            if (LiftsOverValues(i, arg) || LiftedArray(arg, i) is not null)
             {
                 var (argRows, argColumns) = arg.GetArraySize();
                 maxRows = Math.Max(maxRows, argRows);
@@ -483,6 +483,14 @@ internal sealed class FunctionDefinition
             ? XLError.IncompatibleValue
             : element;
     }
+
+    /// <summary>
+    /// Whether the call is lifted over the values of an argument for one value. A parameter that
+    /// reads a cell of a reference itself takes the reference whole: <c>{=MATCH(2,A1:A3,C3)}</c> is
+    /// <c>#REF!</c> for text in C3, where the text given as a value is <c>#VALUE!</c> (#1399).
+    /// </summary>
+    private bool LiftsOverValues(int paramIndex, in AnyValue arg)
+        => IsParameterSingleValue(paramIndex) && !(arg.IsReference && _referenceParams.Contains(paramIndex));
 
     internal bool IsParameterSingleValue(int paramIndex) => IsSingleValue(_allowRanges, _markedParams, paramIndex);
 

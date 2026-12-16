@@ -220,8 +220,7 @@ internal static class Lookup
             && !scalar.ToNumber(ctx).TryPickT0(out _, out var lookupArrayError))
             return lookupArrayError;
 
-        // match_type takes a reference, which a call lifted over an array of references gets whole.
-        var matchTypeConverted = args.Length > 2 ? ToNumber(args[2].ImplicitIntersection(ctx), ctx) : 1;
+        var matchTypeConverted = args.Length > 2 ? MatchType(args[2], ctx) : 1;
         if (!matchTypeConverted.TryPickT0(out var matchTypeNumber, out var matchTypeError))
             return matchTypeError;
 
@@ -249,6 +248,23 @@ internal static class Lookup
             return XLError.NoValueAvailable;
 
         return index + 1;
+    }
+
+    /// <summary>
+    /// The match_type of MATCH, which takes a reference whole, and a call lifted over an array of
+    /// references gets a reference of it at a time. Excel reads the cell where the formula reduces
+    /// the reference, and a reference it cannot reduce, or a cell whose value is no number, is
+    /// <c>#REF!</c>. A value given directly keeps its own error: with text in C3,
+    /// <c>MATCH(2,A1:A3,C3)</c> is <c>#REF!</c>, and <c>MATCH(2,A1:A3,"x")</c> is <c>#VALUE!</c> (#1399).
+    /// </summary>
+    private static OneOf<double, XLError> MatchType(in AnyValue matchType, CalcContext ctx)
+    {
+        if (!matchType.IsReference)
+            return ToNumber(matchType, ctx);
+
+        return ToNumber(matchType.ReduceReference(ctx), ctx).TryPickT0(out var number, out _)
+            ? number
+            : XLError.CellReference;
     }
 
     /// <summary>

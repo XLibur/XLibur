@@ -505,7 +505,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             args[i] = parameters[i].Accept(context, this);
 
             if (intersectsRanges)
-                args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], keepsArray);
+                args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], reducesConstants);
 
             if (!isIf)
                 continue;
@@ -523,30 +523,22 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// An argument where its parameter intersects a range. A parameter for one value reduces the array
     /// of a call that can return a reference, and its range is intersected when the function is called.
     /// A parameter XLibur registers as taking a range that Excel reads as one value
-    /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here. An array a parameter
-    /// <paramref name="keepsArray"/> for is <c>#VALUE!</c>, unless it is an array of references, which
-    /// the function takes a reference of at a time: <c>=SUM(EDATE(INDIRECT({"A1";"B2"}),0))</c> adds
-    /// the dates of A1 and B2 (#1376). Excel reduces the constant of <c>INDIRECT</c> inside a
-    /// <c>LET</c> or a call of a <c>LAMBDA</c> there, so that gives its first reference:
-    /// <c>=SUM(EDATE(LET(x,INDIRECT({"A1";"B2"}),x),0))</c> is 1.
+    /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here. An array a parameter that
+    /// takes a reference is given whole is <see cref="KeptArray"/>.
     /// </summary>
     private AnyValue IntersectArgument(CalcContext context, FunctionDefinition function, int index,
-        ParameterContext parameter, ValueNode node, AnyValue value, bool keepsArray)
+        ParameterContext parameter, ValueNode node, AnyValue value, bool reducesConstants)
     {
-        if (keepsArray && value.TryPickArray(out var array))
-        {
-            if (array is not ArrayOfReferences)
-                return XLError.IncompatibleValue;
-
-            return node is FunctionNode call && ArgumentContexts.CanReturnReference(call.Name) ? value : TopLeft(value);
-        }
+        if (KeepsArray(context, function, index, node, intersectsRanges: true) && value.TryPickArray(out var array))
+            return KeptArray(node, value, array!, reducesConstants);
 
         if (function.IsParameterSingleValue(index))
         {
             // A normal formula intersects the range when the function is called. An array formula
-            // lifts every call, so the range is reduced here.
+            // lifts every call, so the range is reduced here, unless the parameter takes a reference,
+            // which the function rejects or reads itself: {=MATCH(2,A1:A3,(B1,B2))} is #REF!.
             var reduced = IntersectAsReference(node, value);
-            return context.Reduction == ArrayReduction.TopLeft && !function.RejectsRange(index)
+            return context.Reduction == ArrayReduction.TopLeft && !function.TakesReference(index)
                 ? reduced.ReduceReference(context)
                 : reduced;
         }
@@ -554,6 +546,24 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         return parameter.TakesValue
             ? IntersectAsReference(node, value).ReduceReference(context)
             : value;
+    }
+
+    /// <summary>
+    /// An array given whole to a parameter that takes a reference (<see cref="KeepsArray"/>). An array
+    /// of values is <c>#VALUE!</c> where the parameter <paramref name="reducesConstants"/>,
+    /// <c>=EDATE(IF(TRUE,{1,2}),1)</c>, and the function is lifted over it where a constant keeps its
+    /// array: <c>=SUM(EDATE(IF(TRUE,{1,2}),1))</c> is 65 (#1398). An array of references is not
+    /// reduced, as the function takes a reference of it at a time:
+    /// <c>=SUM(EDATE(INDIRECT({"A1";"B2"}),0))</c> adds the dates of A1 and B2 (#1376). Excel reduces
+    /// the constant of <c>INDIRECT</c> inside a <c>LET</c> or a call of a <c>LAMBDA</c> there, so that
+    /// gives its first reference: <c>=SUM(EDATE(LET(x,INDIRECT({"A1";"B2"}),x),0))</c> is 1.
+    /// </summary>
+    private static AnyValue KeptArray(ValueNode node, AnyValue value, Array array, bool reducesConstants)
+    {
+        if (array is not ArrayOfReferences)
+            return reducesConstants ? XLError.IncompatibleValue : value;
+
+        return node is FunctionNode call && ArgumentContexts.CanReturnReference(call.Name) ? value : TopLeft(value);
     }
 
     /// <summary>
@@ -605,7 +615,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            if (function.IsParameterSingleValue(i) && !function.RejectsRange(i) &&
+            if (function.IsParameterSingleValue(i) && !function.TakesReference(i) &&
                 Intersects(context, function.ArgumentContextOf(i).Ranges, outerRanges))
                 args[i] = args[i].ImplicitIntersection(context);
         }
