@@ -845,30 +845,24 @@ internal static class DynamicArray
     {
         matchMode = 0;
         searchMode = 1;
-        var match = 0d;
-        var search = 1d;
-        if (args.Length > matchModeIndex && !TryGetMode(ctx, args[matchModeIndex], 0, out match, out error))
+        if (args.Length > matchModeIndex && !TryGetMode(ctx, args[matchModeIndex], 0, out matchMode, out error))
             return false;
 
         var searchModeIndex = matchModeIndex + 1;
-        if (args.Length > searchModeIndex && !TryGetMode(ctx, args[searchModeIndex], 1, out search, out error))
+        if (args.Length > searchModeIndex && !TryGetMode(ctx, args[searchModeIndex], 1, out searchMode, out error))
             return false;
 
         error = XLError.IncompatibleValue;
-        if (match is < -1 or > 3 || search is not (-2 or -1 or 1 or 2) || (match >= 2 && Math.Abs(search) == 2))
-            return false;
-
-        matchMode = (int)match;
-        searchMode = (int)search;
-        return true;
+        return matchMode is >= -1 and <= 3 && searchMode is (-2 or -1 or 1 or 2) && (matchMode < 2 || Math.Abs(searchMode) == 1);
     }
 
     /// <summary>
     /// Read a mode rounded down, as Excel does: search mode -0.5 is -1. A mode written empty is
     /// <paramref name="missingValue"/>, the default, but a blank one, such as an empty cell, is 0:
-    /// <c>XMATCH(5,{5,6},0,)</c> is 1 and <c>XMATCH(5,{5,6},0,J10)</c> is <c>#VALUE!</c>.
+    /// <c>XMATCH(5,{5,6},0,)</c> is 1 and <c>XMATCH(5,{5,6},0,J10)</c> is <c>#VALUE!</c>. A mode
+    /// beyond ±4 is read as ±4, which is as invalid as any value that far out.
     /// </summary>
-    private static bool TryGetMode(CalcContext ctx, in AnyValue arg, double missingValue, out double mode, out XLError error)
+    private static bool TryGetMode(CalcContext ctx, in AnyValue arg, int missingValue, out int mode, out XLError error)
     {
         mode = missingValue;
         error = default;
@@ -879,7 +873,7 @@ internal static class DynamicArray
         if (!scalar.ToNumber(ctx).TryPickT0(out var number, out error))
             return false;
 
-        mode = Math.Floor(number);
+        mode = (int)Math.Clamp(Math.Floor(number), -4, 4);
         return true;
     }
 
