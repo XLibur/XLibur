@@ -30,13 +30,21 @@ internal sealed class FunctionDefinition
     private readonly IReadOnlyCollection<int> _rejectRangeParams;
 
     /// <summary>
+    /// Parameters for one value that take a reference and read one cell of it themselves, as the
+    /// match_type of <c>MATCH</c> does. Excel writes no <c>@</c> before a range given there, and
+    /// lifts the function over each reference of an array of references.
+    /// </summary>
+    private readonly IReadOnlyCollection<int> _referenceParams;
+
+    /// <summary>
     /// How the function reads a missing argument. Null when it reads it as a blank value.
     /// </summary>
     private readonly MissingArguments? _missingArguments;
 
 #pragma warning disable S107 // The registration data of a function, which the registry passes whole
     public FunctionDefinition(int minParams, int maxParams, CalcEngineFunction function, FunctionFlags flags, AllowRange allowRanges, IReadOnlyCollection<int> markedParams,
-        IReadOnlyCollection<int>? rejectRangeParams = null, MissingArguments? missingArguments = null)
+        IReadOnlyCollection<int>? rejectRangeParams = null, MissingArguments? missingArguments = null,
+        IReadOnlyCollection<int>? referenceParams = null)
 #pragma warning restore S107
     {
         if (allowRanges == AllowRange.None && markedParams.Count > 0)
@@ -47,6 +55,7 @@ internal sealed class FunctionDefinition
         _allowRanges = allowRanges;
         _markedParams = markedParams;
         _rejectRangeParams = rejectRangeParams ?? [];
+        _referenceParams = referenceParams ?? [];
         _missingArguments = missingArguments;
         _function = function;
         _flags = flags;
@@ -389,7 +398,7 @@ internal sealed class FunctionDefinition
             if (args[i].IsArray)
                 return true;
 
-            if (rangesToo && args[i].TryPickReference(out var reference, out _)
+            if (rangesToo && !_referenceParams.Contains(i) && args[i].TryPickReference(out var reference, out _)
                           && (reference!.AreaCount > 1 || reference[0].NumberOfCells > 1))
                 return true;
         }
@@ -425,11 +434,17 @@ internal sealed class FunctionDefinition
     }
 
     /// <summary>
+    /// Whether a parameter for one value takes a reference: one that rejects a range, which takes a
+    /// reference of one cell, or one that reads a cell of the reference itself.
+    /// </summary>
+    internal bool TakesReference(int paramIndex) => RejectsRange(paramIndex) || _referenceParams.Contains(paramIndex);
+
+    /// <summary>
     /// The argument as an array the function runs once for each element of, where a single-value
     /// parameter would not make it one, or null. A function with <see cref="FunctionFlags.TakesReferences"/>
-    /// takes an array of references, and so does a parameter that rejects a range, which takes a
-    /// reference of one cell: <c>SUM(EDATE(INDIRECT({"A1";"B2"}),0))</c> adds the dates of A1 and
-    /// B2 (#1376). A parameter that takes only references takes any array (#1390).
+    /// takes an array of references, and so does a parameter that takes a reference:
+    /// <c>SUM(EDATE(INDIRECT({"A1";"B2"}),0))</c> adds the dates of A1 and B2 (#1376). A parameter
+    /// that takes only references takes any array (#1390).
     /// </summary>
     private Array? LiftedArray(in AnyValue arg, int paramIndex)
     {
@@ -439,7 +454,7 @@ internal sealed class FunctionDefinition
         if (TakesOnlyReferences(paramIndex))
             return array;
 
-        return (_flags.HasFlag(FunctionFlags.TakesReferences) || RejectsRange(paramIndex)) && array is ArrayOfReferences
+        return (_flags.HasFlag(FunctionFlags.TakesReferences) || TakesReference(paramIndex)) && array is ArrayOfReferences
             ? array
             : null;
     }
@@ -469,15 +484,17 @@ internal sealed class FunctionDefinition
             : element;
     }
 
-    internal bool IsParameterSingleValue(int paramIndex)
+    internal bool IsParameterSingleValue(int paramIndex) => IsSingleValue(_allowRanges, _markedParams, paramIndex);
+
+    internal static bool IsSingleValue(AllowRange allowRanges, IReadOnlyCollection<int> markedParams, int paramIndex)
     {
-        var paramAllowsMultiValues = _allowRanges switch
+        var paramAllowsMultiValues = allowRanges switch
         {
             AllowRange.None => false,
-            AllowRange.Except => !_markedParams.Contains(paramIndex),
-            AllowRange.Only => _markedParams.Contains(paramIndex),
+            AllowRange.Except => !markedParams.Contains(paramIndex),
+            AllowRange.Only => markedParams.Contains(paramIndex),
             AllowRange.All => true,
-            _ => throw new NotSupportedException($"Unexpected value {_allowRanges}")
+            _ => throw new NotSupportedException($"Unexpected value {allowRanges}")
         };
         return !paramAllowsMultiValues;
     }

@@ -13,8 +13,8 @@ internal static class Logical
         ce.RegisterFunction("AND", 1, int.MaxValue, And, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("FALSE", 0, 0, Adapt(False), FunctionFlags.Scalar);
         ce.RegisterFunction("IF", 2, 3, If, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.ReturnsMissing, AllowRange.All);
-        ce.RegisterFunction("IFERROR", 2, 2, IfError, FunctionFlags.TakesFunctionValue | FunctionFlags.ReturnsMissing);
-        ce.RegisterFunction("IFNA", 2, 2, IfNa, FunctionFlags.TakesFunctionValue | FunctionFlags.ReturnsMissing); // Returns the value you specify if the expression resolves to #N/A
+        ce.RegisterFunction("IFERROR", 2, 2, IfError, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.TakesFunctionValue | FunctionFlags.ReturnsMissing, AllowRange.All);
+        ce.RegisterFunction("IFNA", 2, 2, IfNa, FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.TakesFunctionValue | FunctionFlags.ReturnsMissing, AllowRange.All); // Returns the value you specify if the expression resolves to #N/A
         ce.RegisterFunction("IFS", 2, 254, Ifs, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Returns the value for the first TRUE condition
         ce.RegisterFunction("NOT", 1, 1, AdaptCoerced(Not), FunctionFlags.Scalar);
         ce.RegisterFunction("OR", 1, int.MaxValue, Or, FunctionFlags.Range, AllowRange.All);
@@ -208,9 +208,11 @@ internal static class Logical
 
     /// <summary>
     /// <c>IFERROR(value, value_if_error)</c>, and <c>IFNA</c>, for the errors <paramref name="isCaught"/>
-    /// is true for. Each argument is read as one value, except a function value, a <c>LAMBDA</c>, which is
-    /// no error and is the result as it is, so <c>LET(f,IFERROR(LAMBDA(x,x*2),1),f(4))</c> is 8 in Excel
-    /// (#868), and a missing value, which stays missing: <c>EDATE(IFERROR(1/0,),1)</c> is <c>#N/A</c>.
+    /// is true for. A function value, a <c>LAMBDA</c>, is no error and is the result as it is, so
+    /// <c>LET(f,IFERROR(LAMBDA(x,x*2),1),f(4))</c> is 8 in Excel (#868), and a missing value stays
+    /// missing: <c>EDATE(IFERROR(1/0,),1)</c> is <c>#N/A</c>. A value with many values picks for each
+    /// of them, as <c>IF</c> does: <c>IFERROR({1,#N/A},{5,6})</c> is <c>{1,6}</c>. Excel takes
+    /// value_if_error whole (#1387): <c>ROWS(IFERROR(1/0,A1:A3))</c> is 3.
     /// </summary>
     private static AnyValue IfErrorMatching(CalcContext ctx, Span<AnyValue> args, Func<XLError, bool> isCaught)
     {
@@ -218,12 +220,32 @@ internal static class Logical
         if (value.IsLambda || value.IsMissing)
             return value;
 
-        var scalar = value.ReduceToScalar(ctx);
-        if (!scalar.TryPickError(out var error) || !isCaught(error))
-            return scalar.ToAnyValue();
+        ScalarValue scalar;
+        if (!ctx.IsArrayCalculation && !value.IsArray)
+            scalar = value.ReduceToScalar(ctx);
+        else if (!value.TryPickSingleOrMultiValue(out scalar, out var values, ctx))
+            return ChosenArray.Of(ctx, values!, [value, args[1]], x => IsCaught(x, isCaught) ? 1 : 0);
 
-        var alternative = args[1];
-        return alternative.IsLambda || alternative.IsMissing ? alternative : alternative.ReduceToScalar(ctx).ToAnyValue();
+        return IsCaught(scalar, isCaught) ? Alternative(ctx, args[1]) : scalar.ToAnyValue();
+    }
+
+    private static bool IsCaught(ScalarValue value, Func<XLError, bool> isCaught)
+        => value.TryPickError(out var error) && isCaught(error);
+
+    /// <summary>
+    /// value_if_error as the result. A range of more than one cell stays a reference, which a normal
+    /// formula then intersects, as Excel's <c>=IFERROR(1/0,A1:A3)</c> is 2 in K2, but a cell is its
+    /// value: <c>ISREF(IFERROR(1/0,A1))</c> is FALSE.
+    /// </summary>
+    private static AnyValue Alternative(CalcContext ctx, in AnyValue alternative)
+    {
+        if (!alternative.TryPickReference(out var reference, out _))
+            return alternative;
+
+        if (reference!.AreaCount > 1)
+            return XLError.IncompatibleValue;
+
+        return reference.TryGetSingleCellValue(out var cell, ctx) ? cell.ToAnyValue() : alternative;
     }
 
     /// <summary>

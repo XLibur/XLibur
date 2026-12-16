@@ -335,6 +335,8 @@ internal static class ArgumentContexts
         ["EXPAND"] = "---@",
         ["FILTER"] = "--@",
         ["IF"] = "@-",
+        ["IFERROR"] = "@-",
+        ["IFNA"] = "@-",
         ["IFS"] = string.Concat(Enumerable.Repeat("@-", 127)),
         ["REDUCE"] = "--@",
         ["SCAN"] = "--@",

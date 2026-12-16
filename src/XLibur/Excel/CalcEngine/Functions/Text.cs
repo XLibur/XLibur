@@ -98,7 +98,7 @@ internal static class Text
         ce.RegisterFunction("TEXTBEFORE", 2, 6, TextBefore, FunctionFlags.Range | FunctionFlags.Future,
             AllowRange.Only, 1); // Returns the text before a delimiter
         ce.RegisterFunction("TEXTJOIN", 3, 255, TextJoin, FunctionFlags.Range | FunctionFlags.Future,
-            AllowRange.Except, 0, 1); // Joins text via delimiter
+            AllowRange.Except, 1); // Joins text via delimiter
         ce.RegisterFunction("TEXTSPLIT", 2, 6, TextSplit,
             FunctionFlags.Range | FunctionFlags.Future | FunctionFlags.ReturnsArray,
             AllowRange.Except, 0, 3, 4); // Splits text into a grid on column and row delimiters
@@ -1243,30 +1243,60 @@ internal static class Text
     /// <summary>
     /// <c>TEXTJOIN(delimiter, ignore_empty, text1, …)</c>. A missing <c>ignore_empty</c> is TRUE, where
     /// a blank one, such as an empty cell, is FALSE: <c>TEXTJOIN(",",,A1:A3)</c> skips an empty A2.
+    /// A range or an array of delimiters is used in turn, by rows: <c>TEXTJOIN(A1:A2,TRUE,"x","y","z")</c>
+    /// is <c>x1y2z</c> for A1 = 1 and A2 = 2. An error among many delimiters is the result only when
+    /// the texts have none, as in Excel, where an error as the one delimiter comes first.
     /// </summary>
     private static AnyValue TextJoin(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!ToText(args[0], ctx).TryPickT0(out var delimiter, out var error))
+        if (!ReadDelimiters(ctx, args[0], out var delimiterError).TryPickT0(out var delimiters, out var error))
             return error;
 
         var ignoreEmpty = true;
         if (!args[1].IsMissing && !CoerceToLogical(args[1], ctx).TryPickT0(out ignoreEmpty, out error))
             return error;
 
-        var first = true;
+        var joined = 0;
         var sb = new StringBuilder();
         foreach (var textValue in args[2..])
         {
-            var result = TextJoinAppend(ctx, delimiter, ignoreEmpty, textValue, sb, ref first);
+            var result = TextJoinAppend(ctx, delimiters, ignoreEmpty, textValue, sb, ref joined);
             if (result.TryPickError(out error))
                 return error;
         }
 
-        return sb.ToString();
+        return delimiterError is { } delimiterErrorValue ? delimiterErrorValue : sb.ToString();
     }
 
-    private static ScalarValue TextJoinAppend(CalcContext ctx, string delimiter, bool ignoreEmpty, AnyValue textValue,
-        StringBuilder sb, ref bool first)
+    /// <summary>
+    /// The delimiters of TEXTJOIN, and the first error among them when there are many. An error as
+    /// the one delimiter is the result instead.
+    /// </summary>
+    private static OneOf<List<string>, XLError> ReadDelimiters(CalcContext ctx, in AnyValue delimiter, out XLError? firstError)
+    {
+        firstError = null;
+        if (delimiter.TryPickSingleOrMultiValue(out var single, out var array, ctx))
+        {
+            if (!single.ToText(ctx.Culture).TryPickT0(out var text, out var error))
+                return error;
+
+            return new List<string> { text };
+        }
+
+        var delimiters = new List<string>();
+        foreach (var element in array!)
+        {
+            if (!element.ToText(ctx.Culture).TryPickT0(out var text, out var error))
+                firstError ??= error;
+
+            delimiters.Add(text ?? string.Empty);
+        }
+
+        return delimiters;
+    }
+
+    private static ScalarValue TextJoinAppend(CalcContext ctx, List<string> delimiters, bool ignoreEmpty, AnyValue textValue,
+        StringBuilder sb, ref int joined)
     {
         var textElements = ignoreEmpty
             ? ctx.GetNonBlankValues(textValue)
@@ -1280,22 +1310,16 @@ internal static class Text
             if (ignoreEmpty && text.Length == 0)
                 continue;
 
-            AppendJoined(sb, delimiter, text, ref first);
+            if (joined > 0)
+                sb.Append(delimiters[(joined - 1) % delimiters.Count]);
+
+            sb.Append(text);
+            joined++;
             if (sb.Length > XLHelper.CellTextLimit)
                 return XLError.IncompatibleValue;
         }
 
         return ScalarValue.Blank;
-    }
-
-    /// <summary>Append the text, preceded by the delimiter unless it is the first one joined.</summary>
-    private static void AppendJoined(StringBuilder sb, string delimiter, string text, ref bool first)
-    {
-        if (!first)
-            sb.Append(delimiter);
-
-        sb.Append(text);
-        first = false;
     }
 
     private static ScalarValue Trim(CalcContext ctx, string text)
