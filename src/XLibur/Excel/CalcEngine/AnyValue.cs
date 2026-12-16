@@ -816,7 +816,7 @@ internal readonly struct AnyValue
     ///     <item>Logical is always greater than any text (thus transitively greater than any number)</item>
     ///     <item>Text is always greater than any number, even if empty string</item>
     ///     <item>Logical are compared by value</item>
-    ///     <item>Numbers are compared by value</item>
+    ///     <item>Numbers are compared rounded to 15 significant digits (see <see cref="NumberComparison"/>)</item>
     ///     <item>Text is compared by through case insensitive comparison for workbook culture.</item>
     ///     <item>
     ///         If any argument is error, return error (general rule for all operators).
@@ -851,7 +851,7 @@ internal readonly struct AnyValue
             (leftNumber, _) => right.Match<OneOf<int, XLError>, double>(leftNumber,
                 leftNumber => leftNumber.CompareTo(0.0),
                 (rightLogical, _) => -1,
-                (rightNumber, leftNumber) => leftNumber.CompareTo(rightNumber),
+                (rightNumber, leftNumber) => NumberComparison.Compare(leftNumber, rightNumber),
                 (rightText, _) => -1,
                 (rightError, _) => rightError),
             (leftText, culture) => right.Match<OneOf<int, XLError>, string, CultureInfo>(leftText, culture,
