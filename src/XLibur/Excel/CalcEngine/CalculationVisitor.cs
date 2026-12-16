@@ -418,12 +418,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             var parameter = function.ArgumentContextOf(i);
             var intersectsRanges = Intersects(context, parameter.Ranges, outerRanges);
             context.IntersectOperands = intersectsRanges;
-            context.IntersectConstants = parameter.Constants == ArgumentContext.AsRange
-                ? constantsAsRange
-                : Intersects(context, parameter.Constants, outerConstants);
-            context.IntersectReferenceConstants = parameter.References == ArgumentContext.AsRange
-                ? constantsAsRange
-                : Intersects(context, parameter.References, intersectsResult);
+            context.IntersectConstants = IntersectsConstants(context, parameter.Constants, constantsAsRange, outerConstants);
+            context.IntersectReferenceConstants = IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
             args[i] = parameters[i].Accept(context, this);
 
             if (intersectsRanges)
@@ -477,6 +473,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         ArgumentContext.Value => context.IntersectsAtRoot,
         _ => outer,
     };
+
+    /// <summary>
+    /// <see cref="Intersects"/> for the constants of a parameter, where
+    /// <see cref="ArgumentContext.AsRange"/> follows <paramref name="asRange"/>.
+    /// </summary>
+    private static bool IntersectsConstants(CalcContext context, ArgumentContext parameter, bool asRange, bool outer) =>
+        parameter == ArgumentContext.AsRange ? asRange : Intersects(context, parameter, outer);
 
     /// <summary>
     /// The branches of an <c>IF</c> its condition leaves unused, as bits by argument index: the false

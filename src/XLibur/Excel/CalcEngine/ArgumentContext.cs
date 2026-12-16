@@ -319,6 +319,7 @@ internal static class ArgumentContexts
         ["LOOKUP"] = "I",
         ["MAP"] = "V",
         ["MIRR"] = "I",
+        ["OFFSET"] = "R",
         ["REDUCE"] = "V",
         ["ROW"] = "V",
         ["ROWS"] = "I",
