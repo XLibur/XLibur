@@ -210,10 +210,10 @@ internal static class DateAndTime
 
     private static ScalarValue Days360(CalcContext ctx, double startDateTime, double endDateTime, bool isEuropean)
     {
-        if (!TryGetDate(ctx, startDateTime, out var startDate))
+        if (!TryGetDayOf(ctx, startDateTime, out var startDate))
             return XLError.NumberInvalid;
 
-        if (!TryGetDate(ctx, endDateTime, out var endDate))
+        if (!TryGetDayOf(ctx, endDateTime, out var endDate))
             return XLError.NumberInvalid;
 
         return Days360(ctx, startDate, endDate, isEuropean);
@@ -1039,9 +1039,9 @@ internal static class DateAndTime
     }
 
     /// <summary>
-    /// The day DAY, MONTH and YEAR read: Excel rounds the serial to the second first, so
-    /// 23:59:59.5 is the next day. WEEKNUM, ISOWEEKNUM and date arithmetic (EDATE, DATEDIF) drop
-    /// the time without rounding it.
+    /// The day DAY, MONTH, YEAR and DAYS360 read: Excel rounds the serial to the second first, so
+    /// 23:59:59.5 is the next day. WEEKNUM, ISOWEEKNUM and date arithmetic (EDATE, DATEDIF, DAYS,
+    /// NETWORKDAYS) drop the time without rounding it.
     /// </summary>
     private static bool TryGetDayOf(CalcContext ctx, double serialDateTime, out int serialDate)
         => TryGetDate(ctx, RoundToSecond(serialDateTime), out serialDate);
