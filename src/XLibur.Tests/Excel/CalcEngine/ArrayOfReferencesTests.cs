@@ -57,6 +57,20 @@ public class ArrayOfReferencesTests
     }
 
     [Test]
+    public async Task DynamicFormula_APositionPastTheLastReferenceIsNotAvailable()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").SetDynamicFormulaA1("COUNTIF(INDIRECT({\"A1:A3\";\"B1:B3\"}),{\">1\";\">2\";\">3\"})");
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(2);
+            await Assert.That(ws.Cell("K2").Value).IsEqualTo(3);
+            await Assert.That(ws.Cell("K3").Value).IsEqualTo(XLError.NoValueAvailable);
+        }
+    }
+
+    [Test]
     public async Task DynamicFormula_AnInvalidReferenceIsItsOwnElement()
     {
         var ws = NewSheet(out var wb);

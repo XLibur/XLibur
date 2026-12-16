@@ -56,5 +56,19 @@ internal enum FunctionFlags
     /// is no element of an array, so in an array formula a call that is passed one is made once, with
     /// the arguments as they are.
     /// </summary>
-    TakesFunctionValue = 32
+    TakesFunctionValue = 32,
+
+    /// <summary>
+    /// The function returns a reference, and lifted over an array it gives an array of the references
+    /// (<see cref="ArrayOfReferences"/>), not of their values. <c>INDIRECT</c> does; <c>INDEX</c>
+    /// lifted in a dynamic array formula gives values.
+    /// </summary>
+    ReturnsReference = 64,
+
+    /// <summary>
+    /// Each range parameter of the function takes only a reference, so an
+    /// <see cref="ArrayOfReferences"/> there lifts the function, which runs once for each reference:
+    /// <c>SUMIF</c>, <c>SUBTOTAL</c>. <c>SUM</c> reads the values of the array instead.
+    /// </summary>
+    TakesReferences = 128
 }
