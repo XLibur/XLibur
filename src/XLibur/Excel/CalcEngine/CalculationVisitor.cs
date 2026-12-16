@@ -146,14 +146,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 ? fn!.CallAsArray(context, args)
                 : fn!.CallFunction(context, args);
 
-            if (fn.ResultContext is not (CallResult.Constant or CallResult.Operand) || !IntersectsResult(fn, outerRanges, outerConstants))
-                return result;
-
-            // The reference IFERROR gives is intersected, where a call with CallResult.Constant, such as
-            // TAKE, keeps it: =IFERROR(1/0,A1:A3) in K2 is 2, and =ROW(TAKE(A1:B3,-2,-1)) is 2.
-            return fn.ResultContext == CallResult.Operand && result.IsReference
-                ? result.ReduceReference(context)
-                : TopLeft(result);
+            return ReduceResult(context, fn, result, outerRanges, outerConstants);
         }
         finally
         {
@@ -326,6 +319,22 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// </summary>
     private static bool IntersectsResult(FunctionDefinition function, bool outerRanges, bool outerConstants)
         => function.ResultContext == CallResult.Operand ? outerRanges : outerConstants;
+
+    /// <summary>
+    /// The result of a call, reduced where Excel reduces it (<see cref="IntersectsResult"/>). The
+    /// reference a call with <see cref="CallResult.Operand"/> gives is intersected, where one with
+    /// <see cref="CallResult.Constant"/>, such as TAKE, keeps it: <c>=IFERROR(1/0,A1:A3)</c> in K2 is
+    /// 2, and <c>=ROW(TAKE(A1:B3,-2,-1))</c> is 2.
+    /// </summary>
+    private static AnyValue ReduceResult(CalcContext context, FunctionDefinition function, AnyValue result, bool outerRanges, bool outerConstants)
+    {
+        if (function.ResultContext is not (CallResult.Constant or CallResult.Operand) || !IntersectsResult(function, outerRanges, outerConstants))
+            return result;
+
+        return function.ResultContext == CallResult.Operand && result.IsReference
+            ? result.ReduceReference(context)
+            : TopLeft(result);
+    }
 
     /// <summary>
     /// Whether a call is lifted over its arrays. A normal formula does it, as an array formula

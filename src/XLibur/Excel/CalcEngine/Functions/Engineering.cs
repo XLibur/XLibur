@@ -429,8 +429,8 @@ internal static class Engineering
     /// The value of an argument, or each element of it by rows. A range of more than one area is
     /// <c>#VALUE!</c>.
     /// </summary>
-    private static IEnumerable<ScalarValue> ElementsOf(in AnyValue arg, CalcContext ctx)
-        => arg.TryPickSingleOrMultiValue(out var single, out var array, ctx) ? [single] : array!;
+    private static Array ElementsOf(in AnyValue arg, CalcContext ctx)
+        => arg.TryPickSingleOrMultiValue(out var single, out var array, ctx) ? new ScalarArray(single, 1, 1) : array!;
 
     /// <summary>
     /// An element as a complex number. An empty cell is 0, a logical value is <c>#VALUE!</c>, and a
