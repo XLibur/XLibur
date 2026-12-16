@@ -949,3 +949,10 @@ MAP	logical		=MAP(1,LAMBDA(a,b,1))	#VALUE!	error	issue 1337: a function of the w
 MAP	logical		=MAP(1,2)	#VALUE!	error	issue 1337
 MAP	logical		=MAP(1,{2})	#VALUE!	error	issue 1337: an array as the function is #VALUE!
 MAP	logical		=MAP(1,{2},LAMBDA(a,b,a+b))	3	number	issue 1337: an array of one as a later array
+MAP	logical		=MAP({1},Missing)	#VALUE!	error	issue 1337: an undefined name as the function is #VALUE!, not #NAME?
+MAP	logical		=MAP({1},#NAME?)	#VALUE!	error	issue 1337: an error as the function is #VALUE!
+MAP	logical		=MAP({1},#REF!)	#VALUE!	error	issue 1337: an error as the function is #VALUE!
+MAP	logical	A1=#NAME?	=MAP({1},A1)	#VALUE!	error	issue 1337: a cell as the function is #VALUE!
+BYROW	logical		=BYROW(1,Missing)	#VALUE!	error	issue 1337: an undefined name as the function is #VALUE!
+SCAN	logical		=SCAN(0,1,Missing)	#VALUE!	error	issue 1337: an undefined name as the function is #VALUE!
+MAP	logical		=MAP(NA(),Missing)	#N/A	error	issue 1337: the array is read before the function is checked
