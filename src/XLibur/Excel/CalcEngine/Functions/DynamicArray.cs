@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using XLibur.Excel.CalcEngine.Functions;
 
@@ -18,12 +19,10 @@ namespace XLibur.Excel.CalcEngine;
 internal static class DynamicArray
 {
     /// <summary>
-    /// What Excel reports as <c>#CALC!</c> when a dynamic-array function would produce nothing at
-    /// all — every row dropped, every value ignored. XLibur still reports <c>#VALUE!</c> in these
-    /// cases rather than <see cref="XLError.Calc"/>; the argument was of the right shape, it just
-    /// left no result behind.
+    /// The error of a dynamic-array function that would produce nothing at all: every row
+    /// dropped, every value ignored or filtered out.
     /// </summary>
-    private const XLError EmptyResult = XLError.IncompatibleValue;
+    private const XLError EmptyResult = XLError.Calc;
 
     private const FunctionFlags Spilling = FunctionFlags.Range | FunctionFlags.ReturnsArray;
 
@@ -56,17 +55,31 @@ internal static class DynamicArray
 
     /// <summary>
     /// Read an argument the function takes as an array. Excel reads a single value there as an
-    /// array of one, so TAKE(5,1) is 5 and TOCOL(NA()) is #N/A, but TAKE(,1) is #VALUE!.
+    /// array of one, so TAKE(5,1) is 5, but a single error is the result: VSTACK(1,NA()) is #N/A
+    /// where VSTACK(1,{#N/A}) stacks it. A missing value is #VALUE!, as in TAKE(,1), unless
+    /// <paramref name="missingIsBlank"/>: SORT, SORTBY, UNIQUE and EXPAND read it as a blank (#1319).
     /// </summary>
-    private static bool TryPickArrayArg(this in AnyValue value, out Array? array, CalcContext ctx)
+    private static bool TryPickArrayArg(this in AnyValue value, CalcContext ctx, [NotNullWhen(true)] out Array? array, out XLError error, bool missingIsBlank = false)
     {
+        array = null;
+        error = XLError.IncompatibleValue;
+        if (value.IsMissing && !missingIsBlank)
+            return false;
+
         if (value.TryPickScalar(out var scalar, out _))
         {
-            array = scalar.IsBlank ? null : new ScalarArray(scalar, 1, 1);
-            return array is not null;
+            if (scalar.TryPickError(out error))
+                return false;
+
+            array = new ScalarArray(scalar, 1, 1);
+            return true;
         }
 
-        return value.TryPickCollectionArray(out array, ctx);
+        if (!value.TryPickCollectionArray(out var collection, ctx))
+            return false;
+
+        array = collection!;
+        return true;
     }
 
     #region Stacking
@@ -86,10 +99,10 @@ internal static class DynamicArray
         var parts = new List<Array>(args.Length);
         foreach (var arg in args)
         {
-            if (!arg.TryPickArrayArg(out var array, ctx))
-                return XLError.IncompatibleValue;
+            if (!arg.TryPickArrayArg(ctx, out var array, out var error))
+                return error;
 
-            parts.Add(vertically ? array! : new TransposedArray(array!));
+            parts.Add(vertically ? array : new TransposedArray(array));
         }
 
         var width = 0;
@@ -141,8 +154,8 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Flatten(CalcContext ctx, Span<AnyValue> args, bool intoRow)
     {
-        if (!args[0].TryPickArrayArg(out var array, ctx))
-            return XLError.IncompatibleValue;
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError))
+            return arrayError;
 
         if (!TryGetFlattenOptions(ctx, args, out var ignore, out var byColumn, out var optionError))
             return optionError;
@@ -151,7 +164,7 @@ internal static class DynamicArray
         var skipErrors = (ignore & 2) != 0;
 
         // Scanning by column is the same walk over the transpose.
-        var source = byColumn ? new TransposedArray(array!) : array!;
+        var source = byColumn ? new TransposedArray(array) : array;
         var kept = KeepValues(source, skipBlanks, skipErrors);
         if (kept.Count == 0)
             return EmptyResult;
@@ -214,11 +227,11 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Wrap(CalcContext ctx, Span<AnyValue> args, bool intoRows)
     {
-        if (!args[0].TryPickArrayArg(out var array, ctx))
-            return XLError.IncompatibleValue;
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError))
+            return arrayError;
 
         // The input has to be a vector; a rectangle has no unambiguous reading order to wrap.
-        if (array!.Width != 1 && array.Height != 1)
+        if (array.Width != 1 && array.Height != 1)
             return XLError.IncompatibleValue;
 
         if (!args[1].TryReduceToInt(ctx, 0, out var wrapCount, out var wrapCountError))
@@ -274,10 +287,10 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Choose(CalcContext ctx, Span<AnyValue> args, bool byRow)
     {
-        if (!args[0].TryPickArrayArg(out var array, ctx))
-            return XLError.IncompatibleValue;
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError))
+            return arrayError;
 
-        var source = byRow ? array! : new TransposedArray(array!);
+        var source = byRow ? array : new TransposedArray(array);
         var count = source.Height;
 
         var selected = new List<int>();
@@ -364,15 +377,15 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Slice(CalcContext ctx, Span<AnyValue> args, bool dropping)
     {
-        if (!args[0].TryPickArrayArg(out var array, ctx))
-            return XLError.IncompatibleValue;
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError))
+            return arrayError;
 
         if (!TryOptionalIntArg(ctx, args, 1, out var rows, out var rowsError))
             return rowsError;
         if (!TryOptionalIntArg(ctx, args, 2, out var columns, out var columnsError))
             return columnsError;
 
-        if (!TrySliceAxis(array!.Height, rows, dropping, out var rowOffset, out var rowCount) ||
+        if (!TrySliceAxis(array.Height, rows, dropping, out var rowOffset, out var rowCount) ||
             !TrySliceAxis(array.Width, columns, dropping, out var columnOffset, out var columnCount))
         {
             return EmptyResult;
@@ -413,17 +426,17 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Expand(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(out var array, ctx))
-            return XLError.IncompatibleValue;
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
+            return arrayError;
 
         if (!TryOptionalIntArg(ctx, args, 1, out var rows, out var rowsError))
             return rowsError;
         if (!TryOptionalIntArg(ctx, args, 2, out var columns, out var columnsError))
             return columnsError;
 
-        var height = rows ?? array!.Height;
-        var width = columns ?? array!.Width;
-        var sizeError = CheckExpandSize(array!, height, width);
+        var height = rows ?? array.Height;
+        var width = columns ?? array.Width;
+        var sizeError = CheckExpandSize(array, height, width);
         if (sizeError is not null)
             return sizeError.Value;
 
@@ -431,7 +444,7 @@ internal static class DynamicArray
         if (args.Length > 3 && !args[3].TryReducePadding(ctx, out padding))
             return XLError.IncompatibleValue;
 
-        return new ConstArray(PadToSize(array!, height, width, padding));
+        return new ConstArray(PadToSize(array, height, width, padding));
     }
 
     /// <summary>
@@ -529,8 +542,8 @@ internal static class DynamicArray
 
     private static AnyValue Unique(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(out var array, ctx))
-            return XLError.IncompatibleValue;
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
+            return arrayError;
 
         var byColumn = false;
         if (args.Length > 1 && !args[1].TryReduceToLogical(ctx, out byColumn, out var byColumnError))
@@ -541,11 +554,11 @@ internal static class DynamicArray
             return exactlyOnceError;
 
         // Work row-wise; when comparing columns, operate on the transpose and transpose back.
-        var source = byColumn ? new TransposedArray(array!) : array!;
+        var source = byColumn ? new TransposedArray(array) : array;
 
         var kept = FindUniqueRows(source, exactlyOnce);
         if (kept.Count == 0)
-            return XLError.NoValueAvailable;
+            return EmptyResult;
 
         return Orient(BuildRows(source, kept), byColumn);
     }
@@ -597,13 +610,13 @@ internal static class DynamicArray
 
     private static AnyValue Sort(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(out var array, ctx))
-            return XLError.IncompatibleValue;
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
+            return arrayError;
 
         if (!TryGetSortOptions(ctx, args, out var sortIndex, out var sortOrder, out var byColumn, out var optionError))
             return optionError;
 
-        var source = byColumn ? new TransposedArray(array!) : array!;
+        var source = byColumn ? new TransposedArray(array) : array;
         var width = source.Width;
         if (sortIndex < 1 || sortIndex > width)
             return XLError.IncompatibleValue;
@@ -660,10 +673,10 @@ internal static class DynamicArray
 
     private static AnyValue SortBy(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(out var array, ctx))
-            return XLError.IncompatibleValue;
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
+            return arrayError;
 
-        var height = array!.Height;
+        var height = array.Height;
         if (!TryParseSortKeys(ctx, args, height, out var keys, out var keysError))
             return keysError;
 
@@ -687,7 +700,10 @@ internal static class DynamicArray
         error = default;
         for (var i = 1; i < args.Length; i += 2)
         {
-            if (!args[i].TryPickArrayArg(out var by, ctx) || by!.Width != 1 || by.Height != height)
+            if (!args[i].TryPickArrayArg(ctx, out var by, out error, missingIsBlank: true))
+                return false;
+
+            if (by.Width != 1 || by.Height != height)
             {
                 error = XLError.IncompatibleValue;
                 return false;
@@ -733,22 +749,22 @@ internal static class DynamicArray
 
     private static AnyValue Filter(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(out var array, ctx))
-            return XLError.IncompatibleValue;
-        if (!args[1].TryPickArrayArg(out var include, ctx))
-            return XLError.IncompatibleValue;
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError))
+            return arrayError;
+        if (!args[1].TryPickArrayArg(ctx, out var include, out var includeError))
+            return includeError;
 
-        if (!TryGetFilterDirection(include!, array!.Height, array.Width, out var filterRows))
+        if (!TryGetFilterDirection(include, array.Height, array.Width, out var filterRows))
             return XLError.IncompatibleValue;
 
         // Keeping columns is keeping the rows of the transpose, so only the row case is written out.
         var source = filterRows ? array : new TransposedArray(array);
 
-        if (!TryGetIncludedRows(include!, filterRows, source.Height, out var kept, out var maskError))
+        if (!TryGetIncludedRows(include, filterRows, source.Height, out var kept, out var maskError))
             return maskError;
 
         if (kept.Count == 0)
-            return args.Length > 2 ? args[2] : XLError.CellReference;
+            return args.Length > 2 && !args[2].IsMissing ? args[2] : EmptyResult;
 
         return Orient(BuildRows(source, kept), !filterRows);
     }

@@ -922,10 +922,13 @@ internal static class Lookup
     /// <summary>
     /// Unlike the table of VLOOKUP, a single value is a vector of one, in a legacy formula too:
     /// LOOKUP(5,5,7) is 7 and LOOKUP(5,"a") is #N/A. An error is returned before any search:
-    /// LOOKUP(5,6,1/0) is #DIV/0!.
+    /// LOOKUP(5,6,1/0) is #DIV/0!. A missing value is #VALUE!, as in LOOKUP(1,1,IF(TRUE,,1)).
     /// </summary>
     private static OneOf<Array, XLError> ResolveLookupVector(AnyValue value, CalcContext ctx)
     {
+        if (value.IsMissing)
+            return XLError.IncompatibleValue;
+
         if (!value.TryPickScalar(out var scalar, out _))
             return ResolveRangeToArray(value, ctx);
 

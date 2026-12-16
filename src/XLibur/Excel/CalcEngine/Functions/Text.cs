@@ -366,9 +366,12 @@ internal static class Text
         if (args.Length > 5 && !args[5].TryReducePadding(ctx, out padding))
             return XLError.IncompatibleValue;
 
+        if (text.Length == 0)
+            return XLError.IncompatibleValue;
+
         var rows = SplitToRows(text, rowDelimiters, columnDelimiters, ignoreCase, ignoreEmpty);
         if (rows.Count == 0)
-            return XLError.IncompatibleValue;
+            return XLError.Calc;
 
         return PadToGrid(rows, padding);
     }

@@ -700,3 +700,4 @@ SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40;D1=1;D2=2	=TEXTJOIN(",",
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40;D1=1;D2=-1	=TEXTJOIN(",",,SORT(A1:B4,{1,2},D1:D2))	1,30,1,10,2,40,2,20	text	issue 1307: sort orders in a range
 SORT	lookup	A1=3;B1=1;C1=2;A2=6;B2=4;C2=5	=TEXTJOIN(",",,SORT(A1:C2,{2,1},{-1,1},TRUE))	3,2,1,6,5,4	text	issue 1307: sorted by column on two keys
 SORT	lookup	A1=3;B1=1;C1=2;A2=6;B2=4;C2=5	=TEXTJOIN(",",,SORT(A1:C2,{1,2,1},1,TRUE))	#VALUE!	error	issue 1307: more sort keys than rows
+TAKE	lookup	A1=1;B1=2	=TAKE((A1,B1),1)	#VALUE!	error	issue 1307: a reference of two areas as the array

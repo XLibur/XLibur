@@ -99,16 +99,6 @@ XMATCH	XMATCH#45	number:1	error:#VALUE!	Excel accepts only search modes 1, -1, 2
 XLOOKUP	XLOOKUP#71	number:7	error:#VALUE!	Excel accepts only search modes 1, -1, 2 and -2, and answers #VALUE! for 3. XLibur does not check the search mode and searches the lookup array of one.	#1312
 MAP	MAP#4	number:31	error:#N/A	Excel keeps a missing result of the function as a missing element of the array MAP returns, and EDATE reads it as #N/A. XLibur has a missing value only outside an array, so the element is blank and EDATE reads 0.	#1295
 MAP	MAP#5	number:31	error:#N/A	Excel keeps a missing result of the function as a missing element of the array MAP returns, and EDATE reads it as #N/A. XLibur has a missing value only outside an array, so the element is blank and EDATE reads 0.	#1295
-INDEX	INDEX#98	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
-INDEX	INDEX#99	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
-CHOOSECOLS	CHOOSECOLS#3	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
-EDATE	EDATE#150	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for XLOOKUP's return array into #VALUE!.	#1319
-SORT	SORT#1	error:#VALUE!	number:31	Excel reads a missing or blank value as an array of one blank in SORT. XLibur turns it into #VALUE!.	#1319
-SORT	SORT#2	error:#VALUE!	number:0	Excel reads a missing or blank value as an array of one blank in SORT. XLibur turns it into #VALUE!.	#1319
-SORT	SORT#3	error:#VALUE!	number:31	Excel reads a missing or blank value as an array of one blank in SORT. XLibur turns it into #VALUE!.	#1319
-UNIQUE	UNIQUE#1	error:#VALUE!	number:31	Excel reads a missing value as an array of one blank in UNIQUE. XLibur turns it into #VALUE!.	#1319
-LOOKUP	LOOKUP#55	number:31	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
-LOOKUP	LOOKUP#57	number:0	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
 TEXTSPLIT	TEXTSPLIT#10	error:#N/A	error:#VALUE!	Excel reads an array of delimiters in order and answers #VALUE! at the first empty one, before the error after it. XLibur reads both delimiter arguments first and then looks for an empty delimiter, so the error wins. That order is what makes TEXTSPLIT("1,2","",NA()) #N/A, as in Excel.	#1292
 SORTBY	SORTBY#4	number:2	number:3	In an array formula Excel gives each cell the result for one element of the array, through every function around the call. XLibur calls SORTBY for each sort order and passes on an array of the top-left value of each result. Excel shows ROWS of SORTBY for the first order, XLibur the two rows of its array.	#1222
 TEXTSPLIT	TEXTSPLIT#20	error:#VALUE!	number:1	In a legacy formula Excel intersects the range in A1:A3+0, so pad_with is 1. XLibur evaluates the argument as the array {1;2;3}, and an array pad_with is #VALUE!.	#1304
