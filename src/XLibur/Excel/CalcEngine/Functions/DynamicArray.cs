@@ -45,7 +45,7 @@ internal static class DynamicArray
         ce.RegisterFunction("VSTACK", 1, 255, VStack, Spilling, AllowRange.All); // Appends arrays one below another
         ce.RegisterFunction("WRAPCOLS", 2, 3, WrapCols, Spilling, AllowRange.Except, 1, 2); // Wraps a vector into columns of a given length
         ce.RegisterFunction("WRAPROWS", 2, 3, WrapRows, Spilling, AllowRange.Except, 1, 2); // Wraps a vector into rows of a given length
-        ce.RegisterFunction("XLOOKUP", 3, 6, XLookup, Spilling, AllowRange.Except, 0, 4, 5); // Searches a range or array and returns the matching item(s)
+        ce.RegisterFunction("XLOOKUP", 3, 6, XLookup, Spilling | FunctionFlags.ReturnsMissing, AllowRange.Except, 0, 4, 5); // Searches a range or array and returns the matching item(s)
         ce.RegisterFunction("XMATCH", 2, 4, XMatch, FunctionFlags.Range, AllowRange.Except, 0, 2, 3); // Returns the relative position of an item in a range or array
     }
 

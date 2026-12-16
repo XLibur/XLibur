@@ -97,8 +97,6 @@ XMATCH	XMATCH#22	number:1	error:#VALUE!	Excel accepts only search modes 1, -1, 2
 XLOOKUP	XLOOKUP#32	number:7	error:#VALUE!	Excel accepts only search modes 1, -1, 2 and -2, and answers #VALUE! for 3. XLibur does not check the search mode and searches the lookup array of one.	#1312
 XMATCH	XMATCH#45	number:1	error:#VALUE!	Excel accepts only search modes 1, -1, 2 and -2, and answers #VALUE! for 3. XLibur does not check the search mode and searches the lookup array of one.	#1312
 XLOOKUP	XLOOKUP#71	number:7	error:#VALUE!	Excel accepts only search modes 1, -1, 2 and -2, and answers #VALUE! for 3. XLibur does not check the search mode and searches the lookup array of one.	#1312
-MAP	MAP#4	number:31	error:#N/A	Excel keeps a missing result of the function as a missing element of the array MAP returns, and EDATE reads it as #N/A. XLibur has a missing value only outside an array, so the element is blank and EDATE reads 0.	#1295
-MAP	MAP#5	number:31	error:#N/A	Excel keeps a missing result of the function as a missing element of the array MAP returns, and EDATE reads it as #N/A. XLibur has a missing value only outside an array, so the element is blank and EDATE reads 0.	#1295
 INDEX	INDEX#98	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
 INDEX	INDEX#99	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
 CHOOSECOLS	CHOOSECOLS#3	error:#VALUE!	number:31	Excel reads a blank value as an array of one blank. XLibur turns a blank value passed for an array argument into #VALUE!.	#1319
@@ -109,3 +107,18 @@ SORT	SORT#3	error:#VALUE!	number:31	Excel reads a missing or blank value as an a
 UNIQUE	UNIQUE#1	error:#VALUE!	number:31	Excel reads a missing value as an array of one blank in UNIQUE. XLibur turns it into #VALUE!.	#1319
 LOOKUP	LOOKUP#55	number:31	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
 LOOKUP	LOOKUP#57	number:0	error:#VALUE!	Excel answers #VALUE! when LOOKUP finds a missing value in its result vector. XLibur reads the missing value as blank.	#1319
+MAP	MAP#8	number:64	number:1	Excel's INDEX with one index into a one-row array gives the element. XLibur gives a one-element array.	#1328
+MAP	MAP#11	bool:FALSE	bool:TRUE	Excel's INDEX with one index into a one-row array gives the element, which is missing. XLibur gives a one-element array, which is not missing.	#1328
+MAP	MAP#16	number:2	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
+MAP	MAP#17	number:1	number:2	Excel's COUNTA counts a blank or missing element of an array. XLibur skips it.	#1327
+MAP	MAP#20	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329
+MAP	MAP#24	rejected:	error:#N/A	XLibur refuses the operator @ before a dynamic array function at parse.	#1330
+MAP	MAP#28	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329
+MAP	MAP#29	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329
+MAP	MAP#33	number:0	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
+MAP	MAP#34	number:3	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
+MAP	MAP#35	number:3	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
+MAP	MAP#37	number:3	error:#N/A	Excel reads a missing element of an array as #N/A in a numeric aggregate. XLibur reads it as blank and skips it.	#1326
+MAP	MAP#49	error:#N/A	error:#VALUE!	Excel gives #VALUE! for EDATE of a one-element array from LET, IF, TAKE or TOCOL, missing element or not. XLibur reads the element, which is missing, so #N/A.	#1329
+COUNTA	COUNTA#39	number:1	number:2	In a normal formula XLibur reads IF with an array condition for its first element only, so COUNTA sees one value. Excel lifts IF over the array.	#1301
+SUM	SUM#28	number:0	number:1	In a normal formula XLibur reads IF with an array condition for its first element only, which is missing. Excel lifts IF over the array.	#1301
