@@ -16,6 +16,24 @@ internal static class ArgumentsExtensions
         => args.Length <= index || (args[index].TryPickScalar(out var scalar, out _) && scalar.IsBlank);
 
     /// <summary>
+    /// Read the pad_with argument of TEXTSPLIT or EXPAND. It takes one value and is not lifted, so
+    /// it is false for an array, and in an array formula for a range of more than one cell, which
+    /// Excel answers with <c>#VALUE!</c>. A legacy formula intersects the range. A blank pads with
+    /// a blank and an error with that error.
+    /// </summary>
+    internal static bool TryReducePadding(this in AnyValue value, CalcContext ctx, out ScalarValue padding)
+    {
+        if (value.IsArray || (ctx.IsArrayCalculation && value.TryPickArea(out var area, out _) && area.Size > 1))
+        {
+            padding = default;
+            return false;
+        }
+
+        padding = value.ReduceToScalar(ctx);
+        return true;
+    }
+
+    /// <summary>
     /// Aggregate all values in the arguments of a function into a single value. If any value is an error, return the error.
     /// </summary>
     /// <remarks>
