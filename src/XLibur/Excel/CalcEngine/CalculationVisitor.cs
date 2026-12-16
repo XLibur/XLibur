@@ -201,12 +201,12 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     /// <summary>
     /// Evaluate the root of a cell formula. A root <c>+</c> or <c>-</c> sets a result at or very
-    /// near zero to exactly 0, as Excel does for the last operation of a formula; a nested one
-    /// does not (<see cref="AnyValue.RootBinaryMinus"/>).
+    /// near zero to exactly 0, as Excel does for the last operation of a formula; a nested one,
+    /// or one in parentheses at the root, does not (<see cref="AnyValue.RootBinaryMinus"/>).
     /// </summary>
     public AnyValue VisitRoot(CalcContext context, ValueNode root)
     {
-        if (root is not BinaryNode { Operation: BinaryOp.Add or BinaryOp.Sub } node)
+        if (root is not BinaryNode { Operation: BinaryOp.Add or BinaryOp.Sub, IsParenthesized: false } node)
             return root.Accept(context, this);
 
         var leftArg = Operand(context, node.LeftExpression);

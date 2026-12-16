@@ -249,6 +249,26 @@ public class ArithmeticOperatorsTests
         await Assert.That(cell.Value.GetNumber()).IsEqualTo(expected);
     }
 
+    [Test]
+    [Arguments(-975, false)]
+    [Arguments(-974, false)]
+    [Arguments(-973, true)]
+    [Arguments(-972, true)]
+    public async Task Subtraction_SubnormalResidueIsZeroOnlyFromLeftOperand2PowMinus973(int exponent, bool isZero)
+    {
+        // Measured in Excel 16: a residue of one step is subnormal at these magnitudes. Excel keeps it
+        // up to 2^-974 and sets it to 0 from 2^-973, as it compares binary exponent fields.
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var left = Math.Pow(2, exponent);
+        var right = Math.BitIncrement(left);
+        ws.Cell("A1").Value = left;
+        ws.Cell("B1").Value = right;
+        ws.Cell("C1").FormulaA1 = "A1-B1";
+
+        await Assert.That(ws.Cell("C1").Value.GetNumber()).IsEqualTo(isZero ? 0 : left - right);
+    }
+
     #endregion
 
     #region Array Operations
