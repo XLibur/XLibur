@@ -12,13 +12,15 @@
     formula reads, as ref=formula pairs separated by ';'.
 
     argument-contexts.tsv holds a row a function: function, min and max argument counts, then the
-    recorded patterns. Each but the last has a character an argument, for one kind of argument and
+    recorded patterns. Each but the tenth has a character an argument, for one kind of argument and
     one place the function is called: '@' is an argument Excel writes an @ before, '-' one it keeps
     as an array, 'R' one Excel refuses (an operator where it needs a reference), '?' one Excel
     dropped. The kinds are a range under an operator, an array constant, a call that returns an
     array, and a range. The places are the top of the formula and inside SUMPRODUCT, and for a
-    constant also inside SUM. The last pattern is for a call of the function itself, see
-    Get-CallPattern. To add a function, add a row with its name and argument counts.
+    constant also inside SUM. The tenth pattern is for a call of the function itself, see
+    Get-CallPattern. The last three are for the array constant of an INDIRECT given as the
+    argument, at the top, inside SUM and inside SUMPRODUCT, with 'C' where Excel writes the @
+    before the INDIRECT instead. To add a function, add a row with its name and argument counts.
 
     -GridOnly records grid.tsv alone, which takes seconds where argument-contexts.tsv takes minutes.
 
@@ -74,12 +76,20 @@ $constant = { param($n) "{$n,91}" }
 $call = { param($n) "ROW(A$($n):A9$n)" }
 $reference = { param($n) "A$($n):A9$n" }
 
+# An array constant given to INDIRECT, whose result is an array of references. The @ is looked for
+# before the constant, which is where Excel writes it.
+$indirectConstant = { param($n) "{""A$n"";""B$n""}" }
+$indirect = { param($n) "INDIRECT($(& $indirectConstant $n))" }
+
 # The recorded columns, in order: a kind of argument, and what the function is called inside.
 $columns = @(
     @($operator, ''), @($operator, 'SUMPRODUCT'),
     @($constant, ''), @($constant, 'SUM'), @($constant, 'SUMPRODUCT'),
     @($call, ''), @($call, 'SUMPRODUCT'),
     @($reference, ''), @($reference, 'SUMPRODUCT'))
+
+# Recorded after the column for a call of the function itself.
+$indirectColumns = @(@($indirect, ''), @($indirect, 'SUM'), @($indirect, 'SUMPRODUCT'))
 
 # The pattern of a formula with $count arguments of one kind, or 'R' when Excel refuses it.
 function Read-Pattern($range, [string] $formula, [int] $count, [scriptblock] $operand) {
@@ -90,9 +100,14 @@ function Read-Pattern($range, [string] $formula, [int] $count, [scriptblock] $op
     catch { return 'R' }
     finally { $range.ClearContents() | Out-Null }
 
+    $marker = if ($operand -eq $indirect) { $indirectConstant } else { $operand }
     $chars = foreach ($i in 1..$count) {
-        $written = [regex]::Escape((& $operand $i))
-        if ($stored -match "@$written(?!\d)") { '@' } elseif ($stored -match "$written(?!\d)") { '-' } else { '?' }
+        $written = [regex]::Escape((& $marker $i))
+        $call = [regex]::Escape((& $operand $i))
+        if ($stored -match "@$written(?!\d)") { '@' }
+        elseif ($marker -ne $operand -and $stored -match "@$call") { 'C' }
+        elseif ($stored -match "$written(?!\d)") { '-' }
+        else { '?' }
     }
     return -join $chars
 }
@@ -141,6 +156,12 @@ function Get-CallPattern($range, [string] $call, [int[]] $counts) {
     return 'R'
 }
 
+function Get-ColumnPattern($range, [string] $function, [int[]] $counts, $column) {
+    $operand, $outer = $column
+    if ($outer) { return Get-WidestPattern $range $function $counts "$outer(" ')' $operand }
+    return Get-WidestPattern $range $function $counts '' '' $operand
+}
+
 function Write-ArgumentContexts($ws, [string] $file, [string] $stamp) {
     $range = $ws.Range('E2')
     $out = New-Object System.Collections.Generic.List[string]
@@ -151,13 +172,10 @@ function Write-ArgumentContexts($ws, [string] $file, [string] $stamp) {
         $function, $min, $max = $line.Split("`t")[0..2]
         $least = [Math]::Max([int]$min, 1)
         $counts = if ([int]$max -le 9) { [int]$max..$least } else { ($least + 4)..$least }
-        $patterns = foreach ($column in $columns) {
-            $operand, $outer = $column
-            if ($outer) { Get-WidestPattern $range $function $counts "$outer(" ')' $operand }
-            else { Get-WidestPattern $range $function $counts '' '' $operand }
-        }
+        $patterns = foreach ($column in $columns) { Get-ColumnPattern $range $function $counts $column }
         $asArgument = Get-CallPattern $range $function $counts
-        $out.Add((@($function, $min, $max) + $patterns + $asArgument) -join "`t")
+        $indirectPatterns = foreach ($column in $indirectColumns) { Get-ColumnPattern $range $function $counts $column }
+        $out.Add((@($function, $min, $max) + $patterns + $asArgument + $indirectPatterns) -join "`t")
     }
     [System.IO.File]::WriteAllLines($file, $out, $utf8)
 }
