@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using XLibur.Excel;
 using System.Threading.Tasks;
 
@@ -164,6 +165,84 @@ public class CustomFilterTests
             .Add(1, nf => nf.SetFormat("1.0"), false)
             .Add(1, nf => nf.SetNumberFormatId((int)XLPredefinedFormat.Number.Precision2), false)
             .AssertVisibility();
+    }
+
+    // Recorded with Excel 16 over COM (#1274): an equal pattern matches the whole text with its
+    // leading and trailing spaces removed, ignoring case.
+    [Test]
+    public async Task Equal_text_matches_the_whole_trimmed_text()
+    {
+        await new AutoFilterTester(f => f.EqualTo("a"))
+            .AddTrue("a", "A", " A ")
+            .AddFalse("a b", " a  b ", "ab", " ab", "ba", "aab", "b", 1)
+            .AssertVisibility();
+    }
+
+    [Test]
+    public async Task Equal_text_with_wildcards_matches_the_whole_trimmed_text()
+    {
+        await new AutoFilterTester(f => f.EqualTo("a?b"))
+            .AddTrue("a b", "aab", "A*B", " axb ")
+            .AddFalse("a  b", " a  b ", "ab", "aabb", "xaab")
+            .AssertVisibility();
+    }
+
+    [Test]
+    public async Task Equal_text_with_escaped_wildcard_matches_it_literally()
+    {
+        await new AutoFilterTester(f => f.EqualTo("a~*b"))
+            .AddTrue("a*b")
+            .AddFalse("ab", "aab", "a*bb")
+            .AssertVisibility();
+    }
+
+    [Test]
+    public async Task NotEqual_text_hides_only_the_whole_trimmed_text()
+    {
+        await new AutoFilterTester(f => f.NotEqualTo("a"))
+            .AddTrue("a b", "ab", " ab", "ba", "b", 1)
+            .AddFalse("a", "A", " A ")
+            .AssertVisibility();
+    }
+
+    [Test]
+    public async Task BeginsWith_and_EndsWith_match_the_trimmed_text()
+    {
+        await new AutoFilterTester(f => f.BeginsWith("a"))
+            .AddTrue("a", " A ", "ab", " ab", "a b")
+            .AddFalse("ba", "b", 1)
+            .AssertVisibility();
+        await new AutoFilterTester(f => f.EndsWith("b"))
+            .AddTrue("b", "ab", "ab ", " a  b ")
+            .AddFalse("ba", "a", 1)
+            .AssertVisibility();
+        await new AutoFilterTester(f => f.NotBeginsWith("a"))
+            .AddTrue("ba", "b", 1)
+            .AddFalse("a", " ab", "ab ")
+            .AssertVisibility();
+    }
+
+    [Test]
+    public async Task Equal_text_loaded_from_a_file_matches_the_whole_text()
+    {
+        using var stream = new System.IO.MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Data");
+            ws.Cell("A1").Value = "Data";
+            ws.Cell("A2").Value = "a";
+            ws.Cell("A3").Value = "ab";
+            ws.Cell("A4").Value = " A ";
+            ws.Range("A1:A4").SetAutoFilter().Column(1).EqualTo("a");
+            wb.SaveAs(stream);
+        }
+
+        using var loaded = new XLWorkbook(stream);
+        var autoFilter = loaded.Worksheet("Data").AutoFilter;
+        autoFilter.Reapply();
+
+        await Assert.That(autoFilter.VisibleRows.Select(r => r.Cell(1).GetText()).ToList())
+            .IsEquivalentTo(new[] { "Data", "a", " A " });
     }
 
     [Test]

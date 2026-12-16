@@ -86,11 +86,15 @@ internal sealed class FunctionDefinition
             return CallFunction(ctx, args);
 
         var (totalRows, totalColumns) = GetScalarArgsMaxSize(args);
+        var liftsOverArrayOfOne = ctx.IsDynamicArrayCalculation && HasArrayForSingleValue(args);
         NormalizeArguments(ctx, args, totalRows, totalColumns);
 
         // With nothing to lift the function is called once, and Excel keeps its whole result:
-        // the range INDEX, INDIRECT or OFFSET returns, the array FILTERXML returns.
-        if (totalRows == 1 && totalColumns == 1)
+        // the range INDEX, INDIRECT or OFFSET returns, the array FILTERXML returns. An array of
+        // one element is nothing to lift in an array formula. A dynamic array formula lifts over
+        // it, so INDEX(A1:B3,0,{1}) is the value of A1 there, and the column A1:A3 in an array
+        // formula.
+        if (totalRows == 1 && totalColumns == 1 && !liftsOverArrayOfOne)
             return CallElement(ctx, args, new AnyValue[args.Length], 0, 0);
 
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
@@ -202,9 +206,11 @@ internal sealed class FunctionDefinition
     {
         var itemResult = CallElement(ctx, args, itemArgs, row, column);
 
-        // Excel keeps only the top-left value of each element's array result: FILTERXML lifted
-        // over two documents gives the first node of each. Excel keeps a reference result whole,
-        // which XLibur cannot hold in an array (#1222).
+        // Excel keeps only the top-left value of each element's result: FILTERXML lifted over two
+        // documents gives the first node of each, and INDEX lifted over two rows the first cell
+        // of each. An array formula in Excel does more, which XLibur does not: unless the array
+        // is written N(IF(1,...)), each cell of the formula gets the result for one element,
+        // through every function around the call (#1222).
         return itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx)
             ? scalarResult
             : arrayResult![0, 0];
@@ -243,6 +249,17 @@ internal sealed class FunctionDefinition
         }
 
         return (maxRows, maxColumns);
+    }
+
+    private bool HasArrayForSingleValue(Span<AnyValue> args)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (args[i].IsArray && IsParameterSingleValue(i))
+                return true;
+        }
+
+        return false;
     }
 
     private bool IsParameterSingleValue(int paramIndex)

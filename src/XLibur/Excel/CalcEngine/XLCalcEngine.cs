@@ -916,7 +916,8 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             var range = formula.Range;
             var leftTopCorner = range.FirstPoint;
             var masterCell = sheet.Cell(leftTopCorner.Row, leftTopCorner.Column);
-            var array = EvaluateArrayFormula(formula.GetAst(this, leftTopCorner), masterCell, recalculateSheetId, demandDriven);
+            var array = EvaluateArrayFormula(formula.GetAst(this, leftTopCorner), masterCell, recalculateSheetId, demandDriven,
+                isDynamic: false);
 
             // The array from formula can be smaller or larger than the
             // range of cells it should fit into. Broadcast it to the size.
@@ -1065,11 +1066,13 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         return ToCellContentValue(result, ctx);
     }
 
-    private Array EvaluateArrayFormula(Formula formula, XLCell masterCell, uint? recalculateSheetId, bool demandDriven = false)
+    private Array EvaluateArrayFormula(Formula formula, XLCell masterCell, uint? recalculateSheetId, bool demandDriven,
+        bool isDynamic)
     {
         var ctx = new CalcContext(this, _culture, masterCell)
         {
             IsArrayCalculation = true,
+            IsDynamicArrayCalculation = isDynamic,
             RecalculateSheetId = recalculateSheetId,
             DemandDriven = demandDriven,
         };
@@ -1100,7 +1103,8 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         var formulaSlice = cells.FormulaSlice;
 
         var masterCell = sheet.Cell(anchor.Row, anchor.Column);
-        var array = EvaluateArrayFormula(formula.GetAst(this, anchor), masterCell, recalculateSheetId, demandDriven);
+        var array = EvaluateArrayFormula(formula.GetAst(this, anchor), masterCell, recalculateSheetId, demandDriven,
+            isDynamic: true);
         if (demandDriven)
         {
             // A reference (or an array wrapping one) reads its cells lazily, and a read can calculate a dirty precedent that
