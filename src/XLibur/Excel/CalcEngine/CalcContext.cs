@@ -328,23 +328,6 @@ internal sealed class CalcContext : IStructuredReferenceScope
     }
 
     /// <summary>
-    /// The rows of the sheet <c>ROW()</c> gives, or with <paramref name="columns"/> the columns
-    /// <c>COLUMN()</c> gives: the one of the cell of the formula, and for an array formula over
-    /// several cells those of its range. Evaluated for one of its cells, such a formula gives the
-    /// ones up to that cell, as Excel does: over K1:K3, <c>{=SUM(INDEX(A1:A3,{1;2;3})+ROW())}</c> is
-    /// 2, 7 and 15.
-    /// </summary>
-    internal (int First, int Count) FormulaLines(bool columns)
-    {
-        if (ArrayFormulaRange is not { } range)
-            return (columns ? FormulaSheetPoint.Column : FormulaSheetPoint.Row, 1);
-
-        var position = columns ? ElementPosition.Column : ElementPosition.Row;
-        var count = columns ? range.Width : range.Height;
-        return (columns ? range.LeftColumn : range.TopRow, IsEvaluatedWhole ? count : position + 1);
-    }
-
-    /// <summary>
     /// The cell of an area at <see cref="ElementPosition"/>, as <see cref="ElementOf(Array)"/> gives
     /// the element of an array.
     /// </summary>
@@ -360,6 +343,23 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
         var cell = new Point(first.RowNumber + row, first.ColumnNumber + column);
         return new Reference(XLRangeAddress.FromSheetRange(area.Sheet, new Area(cell, cell)));
+    }
+
+    /// <summary>
+    /// The rows of the sheet <c>ROW()</c> gives, or with <paramref name="columns"/> the columns
+    /// <c>COLUMN()</c> gives: the one of the cell of the formula, and for an array formula over
+    /// several cells those of its range. Evaluated for one of its cells, such a formula gives the
+    /// ones up to that cell, as Excel does: over K1:K3,
+    /// <c>{=SUM(SUM(INDEX(A1:A3,{1;2;3}))+ROW())}</c> is 2, 7 and 15.
+    /// </summary>
+    internal (int First, int Count) FormulaLines(bool columns)
+    {
+        if (ArrayFormulaRange is not { } range)
+            return (columns ? FormulaSheetPoint.Column : FormulaSheetPoint.Row, 1);
+
+        var position = columns ? ElementPosition.Column : ElementPosition.Row;
+        var count = columns ? range.Width : range.Height;
+        return (columns ? range.LeftColumn : range.TopRow, IsEvaluatedWhole ? count : position + 1);
     }
 
     /// <summary>
