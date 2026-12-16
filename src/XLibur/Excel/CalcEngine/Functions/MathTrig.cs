@@ -116,6 +116,9 @@ internal static class MathTrig
         ce.RegisterFunction("SUMIFS", 3, 255, AdaptIfs(SumIfs), FunctionFlags.Range | FunctionFlags.TakesReferences, AllowRange.Only, SumIfsAllowedRangeParams);
         ce.RegisterFunction("SUMPRODUCT", 1, 30, Adapt(SumProduct), FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("SUMSQ", 1, 255, SumSq, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("SUMX2MY2", 2, 2, SumX2My2, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("SUMX2PY2", 2, 2, SumX2Py2, FunctionFlags.Range, AllowRange.All);
+        ce.RegisterFunction("SUMXMY2", 2, 2, SumXMy2, FunctionFlags.Range, AllowRange.All);
         ce.RegisterFunction("TAN", 1, 1, Adapt(Tan), FunctionFlags.Scalar);
         ce.RegisterFunction("TANH", 1, 1, Adapt(Tanh), FunctionFlags.Scalar);
         ce.RegisterFunction("TRUNC", 1, 2, AdaptLastOptional(Trunc, 0), FunctionFlags.Scalar);
@@ -1409,6 +1412,92 @@ internal static class MathTrig
 
         error = default;
         return true;
+    }
+
+    private static AnyValue SumX2My2(CalcContext ctx, Span<AnyValue> args)
+        => SumOfPairs(ctx, args, static (x, y) => x * x - y * y);
+
+    private static AnyValue SumX2Py2(CalcContext ctx, Span<AnyValue> args)
+        => SumOfPairs(ctx, args, static (x, y) => x * x + y * y);
+
+    private static AnyValue SumXMy2(CalcContext ctx, Span<AnyValue> args)
+        => SumOfPairs(ctx, args, static (x, y) => (x - y) * (x - y));
+
+    /// <summary>
+    /// The sum of <paramref name="term"/> over the pairs of values at the same place in two arrays,
+    /// read row by row, so the arrays need the same count of values but not the same shape. A pair
+    /// that is not two numbers is skipped, and with no pair left the result is <c>#DIV/0!</c>. An
+    /// error anywhere is the answer, the first in x before any in y, but only once the counts match:
+    /// SUMXMY2({1,#DIV/0!,3},{4,5}) is <c>#N/A</c>.
+    /// </summary>
+    private static AnyValue SumOfPairs(CalcContext ctx, Span<AnyValue> args, Func<double, double, double> term)
+    {
+        if (!TryPickPairArray(ctx, args[0], out var xs, out var error) ||
+            !TryPickPairArray(ctx, args[1], out var ys, out error))
+            return error;
+
+        long count = (long)xs.Width * xs.Height;
+        if ((long)ys.Width * ys.Height != count)
+            return XLError.NoValueAvailable;
+
+        if (TryFindError(xs, out error) || TryFindError(ys, out error))
+            return error;
+
+        var sum = 0.0;
+        var pairs = 0;
+        for (long i = 0; i < count; i++)
+        {
+            if (xs[(int)(i / xs.Width), (int)(i % xs.Width)].TryPickNumber(out var x) &&
+                ys[(int)(i / ys.Width), (int)(i % ys.Width)].TryPickNumber(out var y))
+            {
+                sum += term(x, y);
+                pairs++;
+            }
+        }
+
+        if (pairs == 0)
+            return XLError.DivisionByZero;
+
+        return double.IsFinite(sum) ? sum : XLError.NumberInvalid;
+    }
+
+    /// <summary>
+    /// An argument of SUMX2MY2 and its kin as an array. A single value, a single cell included, is
+    /// checked before the counts are compared: an error is the answer and a blank cell is
+    /// <c>#VALUE!</c>, as in SUMPRODUCT. A reference of several areas is <c>#VALUE!</c>.
+    /// </summary>
+    private static bool TryPickPairArray(CalcContext ctx, in AnyValue arg, out Array array, out XLError error)
+    {
+        error = default;
+        if (!arg.TryPickSingleOrMultiValue(out var scalar, out var collection, ctx))
+        {
+            array = collection!;
+            return true;
+        }
+
+        array = new ScalarArray(scalar, 1, 1);
+        if (scalar.TryPickError(out error))
+            return false;
+
+        if (scalar.IsBlank)
+        {
+            error = XLError.IncompatibleValue;
+            return false;
+        }
+
+        return true;
+    }
+
+    private static bool TryFindError(Array array, out XLError error)
+    {
+        foreach (var value in array)
+        {
+            if (value.TryPickError(out error))
+                return true;
+        }
+
+        error = default;
+        return false;
     }
 
     private static AnyValue SumSq(CalcContext ctx, Span<AnyValue> args)

@@ -121,10 +121,11 @@ internal sealed class FunctionDefinition
 
     /// <summary>
     /// The result of the function, in which only a function with
-    /// <see cref="FunctionFlags.ReturnsMissing"/> keeps a missing value.
+    /// <see cref="FunctionFlags.ReturnsMissing"/> keeps a missing value. Any other gives it as 0:
+    /// <c>IFS(TRUE,)</c> and <c>SWITCH(1,1,)</c> are the number 0 in Excel, not a blank.
     /// </summary>
     private AnyValue Result(AnyValue result)
-        => result.IsMissing && !_flags.HasFlag(FunctionFlags.ReturnsMissing) ? AnyValue.Blank : result;
+        => result.IsMissing && !_flags.HasFlag(FunctionFlags.ReturnsMissing) ? 0 : result;
 
     /// <summary>
     /// Replace each rejected range with <c>#VALUE!</c> in its own place, so the function meets it

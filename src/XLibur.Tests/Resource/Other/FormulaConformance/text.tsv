@@ -631,6 +631,113 @@ OPERATOR	math	A1=1;B1=-1.0000000000000016	=A1+B1	0	number	issue 1303: + follows 
 OPERATOR	math	A1=1;B1=1.0000000000000002	=(A1-B1)	-2.220446049250313E-16	number	issue 1303: parentheses at the root keep the residue
 OPERATOR	math	A1=1;B1=1.0000000000000002	=(A1)-(B1)	0	number	issue 1303: parentheses around the operands do not
 OPERATOR	math	A1=1;B1=1.0000000000000002	=IF(TRUE,A1-B1)	-2.220446049250313E-16	number	issue 1303: a function at the root keeps the residue
+IFS	logical		=IFS(TRUE,)&"x"	0x	text	issue 1319: IFS passes a missing value on as 0
+IFS	logical		=ISNUMBER(IFS(TRUE,))	TRUE	bool	issue 1319: IFS passes a missing value on as 0
+IFS	logical		{=IFS(TRUE,)&"x"}	0x	text	issue 1319: IFS passes a missing value on as 0
+IFS	logical		=IFS(TRUE,IF(TRUE,,1))&"x"	0x	text	issue 1319: IFS passes a missing value on as 0
+SWITCH	logical		=SWITCH(1,1,)&"x"	0x	text	issue 1319: SWITCH passes a missing value on as 0
+SWITCH	logical		=SWITCH(2,1,5,)&"x"	0x	text	issue 1319: SWITCH passes a missing default on as 0
+INDEX	lookup		=INDEX(IFS(TRUE,),1)&"x"	0x	text	issue 1319: the 0 of IFS as the array
+XMATCH	lookup		=XMATCH(0,IFS(TRUE,))	1	number	issue 1319: the 0 of IFS as the lookup array
+XLOOKUP	lookup		=XLOOKUP(0,IFS(TRUE,),5)	5	number	issue 1319: the 0 of IFS as the lookup array
+LOOKUP	lookup		=LOOKUP(0,IFS(TRUE,),5)	5	number	issue 1319: the 0 of IFS as the lookup vector
+LOOKUP	lookup		=EDATE(LOOKUP(1,IF(TRUE,,1)),1)	#VALUE!	error	issue 1319: a missing value as the array
+LOOKUP	lookup		=LOOKUP(0,IF(TRUE,,1),5)	#VALUE!	error	issue 1319: a missing value as the lookup vector
+CHOOSEROWS	lookup		=EDATE(CHOOSEROWS(IF(TRUE,,1),1),1)	#VALUE!	error	issue 1319: a missing value as the array
+TOCOL	lookup		=EDATE(TOCOL(IF(TRUE,,1)),1)	#VALUE!	error	issue 1319: a missing value as the array
+WRAPROWS	lookup		=EDATE(WRAPROWS(IF(TRUE,,1),1),1)	#VALUE!	error	issue 1319: a missing value as the vector
+FILTER	lookup		=FILTER(5,IF(TRUE,,1))	#VALUE!	error	issue 1319: a missing value as include
+FILTER	lookup		=FILTER(5,IFS(TRUE,))	#CALC!	error	issue 1319: the 0 of IFS as include
+EXPAND	lookup		=EDATE(EXPAND(IF(TRUE,,1),1),1)	31	number	issue 1319: EXPAND reads a missing value as a blank
+EXPAND	lookup		=EXPAND(IF(TRUE,,1),1)&"x"	x	text	issue 1319: EXPAND reads a missing value as a blank
+EXPAND	lookup		=INDEX(EXPAND(IF(TRUE,,1),2,2,"p"),2,2)	p	text	issue 1319: EXPAND reads a missing value as a blank
+SORT	lookup		=SORT(IF(TRUE,,1))&"x"	x	text	issue 1319: SORT reads a missing value as a blank
+SORT	lookup		{=EDATE(SORT(IF(TRUE,,1)),1)}	31	number	issue 1319: SORT reads a missing value as a blank
+SORT	lookup		=SORT(IF(TRUE,,1),2)	#VALUE!	error	issue 1319: SORT reads a missing value as one blank
+SORTBY	lookup		=EDATE(SORTBY(IF(TRUE,,1),1),1)	31	number	issue 1319: SORTBY reads a missing array as a blank
+SORTBY	lookup		=SORTBY(5,IF(TRUE,,1))	5	number	issue 1319: SORTBY reads a missing by_array as a blank
+UNIQUE	lookup		=UNIQUE(IF(TRUE,,1))&"x"	x	text	issue 1319: UNIQUE reads a missing value as a blank
+UNIQUE	lookup		{=EDATE(UNIQUE(IF(TRUE,,1)),1)}	31	number	issue 1319: UNIQUE reads a missing value as a blank
+TEXTSPLIT	text		=TEXTSPLIT(IFS(TRUE,),",")	0	text	issue 1319: the 0 of IFS as the text
+TEXTSPLIT	text		=TEXTSPLIT(IF(TRUE,,1),",")	#VALUE!	error	issue 1319: a missing value as the text
+TAKE	lookup		=TAKE(#N/A,{1})	#N/A	error	issue 1307: an error as the array
+TAKE	lookup		=TAKE(NA(),"x")	#N/A	error	issue 1307: an error as the array wins over a bad row count
+EXPAND	lookup		{=EXPAND(NA(),2,2,{"p"})}	#N/A	error	issue 1307: an error as the array
+EXPAND	lookup		=INDEX(EXPAND(NA(),2,2,"p"),2,2)	#N/A	error	issue 1307: an error as the array is the result, not padded
+EXPAND	lookup		=EXPAND(NA(),0)	#N/A	error	issue 1307: an error as the array wins over a bad size
+VSTACK	lookup		=INDEX(VSTACK(1,NA()),1)	#N/A	error	issue 1307: an error to stack is the result
+VSTACK	lookup		=INDEX(VSTACK(1,{#N/A}),1)	1	number	issue 1307: an array holding an error is stacked
+TOCOL	lookup		=TOCOL(NA(),2)	#N/A	error	issue 1307: an error as the array is the result, not ignored
+TOCOL	lookup		=TOCOL({#N/A},2)	#CALC!	error	issue 1307: every value ignored
+TOCOL	lookup		=TOCOL(J1:J2,1)	#CALC!	error	issue 1307: every value ignored
+FILTER	lookup		=FILTER({1;2},NA())	#N/A	error	issue 1307: an error as include
+FILTER	lookup	A1=1;A2=2;A3=3	=FILTER(A1:A3,A1:A3>5)	#CALC!	error	issue 1307: nothing kept
+FILTER	lookup		=FILTER({1;2},{FALSE;FALSE},)	#CALC!	error	issue 1307: nothing kept, if_empty written empty
+SORTBY	lookup		=SORTBY(5,NA())	#N/A	error	issue 1307: an error as by_array
+TAKE	lookup	A1=1;A2=2;A3=3	=TAKE(A1:A3,{0})	#CALC!	error	issue 1307: nothing taken
+TAKE	lookup	A1=1;A2=2;A3=3	=TAKE(A1:A3,0)	#CALC!	error	issue 1307: nothing taken
+TAKE	lookup	A1=1;A2=2;A3=3	{=TAKE(A1:A3,,0)}	#CALC!	error	issue 1307: nothing taken
+DROP	lookup	A1=1;A2=2;A3=3	=DROP(A1:A3,{5})	#CALC!	error	issue 1307: everything dropped
+DROP	lookup	A1=1;A2=2;A3=3	=DROP(A1:A3,,1)	#CALC!	error	issue 1307: everything dropped
+UNIQUE	lookup		=UNIQUE({1;1},,TRUE)	#CALC!	error	issue 1307: no value occurs once
+TEXTSPLIT	text		=TEXTSPLIT("",",")	#VALUE!	error	issue 1307: empty text
+TEXTSPLIT	text		{=TEXTSPLIT("",",")}	#VALUE!	error	issue 1307: empty text
+TEXTSPLIT	text		=TEXTSPLIT(J1,",")	#VALUE!	error	issue 1307: an empty cell as the text
+TEXTSPLIT	text		=TEXTSPLIT("",",",,TRUE)	#VALUE!	error	issue 1307: empty text, empty pieces ignored
+TEXTSPLIT	text		=TEXTSPLIT("",NA())	#N/A	error	issue 1307: an error delimiter wins over empty text
+TEXTSPLIT	text		=TEXTSPLIT(",",",",,TRUE)	#CALC!	error	issue 1307: every piece ignored
+TEXTSPLIT	text		=TEXTSPLIT(",",",")&"x"	x	text	issue 1307: empty pieces kept
+SORT	lookup	A1=1;A2=2;A3=3	=SORT(A1:A3,1,{-1;1})	#VALUE!	error	issue 1307: two sort orders for one sort index
+SORT	lookup	A1=1;A2=2;A3=3	=SORT(A1:A3,{1;1},-1)	#VALUE!	error	issue 1307: two sort indexes for one column
+SORT	lookup	A1=1;A2=2;A3=3	=SORT(A1:A3,{1},-1)	3	number	issue 1307: an array of one sort index
+SORT	lookup	A1=1;A2=2;A3=3	=SORT(A1:A3,1,{-1})	3	number	issue 1307: an array of one sort order
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,-1}))	1,30,1,10,2,40,2,20	text	issue 1307: sorted on two keys
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	{=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,-1}))}	1,30,1,10,2,40,2,20	text	issue 1307: sorted on two keys
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1;2},{1,-1}))	1,30,1,10,2,40,2,20	text	issue 1307: sort keys in a column, orders in a row
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},-1))	2,40,2,20,1,30,1,10	text	issue 1307: one sort order for two keys
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{2,1}))	1,10,2,20,1,30,2,40	text	issue 1307: the second column first
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,1}))	1,10,1,30,2,20,2,40	text	issue 1307: a sort key repeated
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,1,2}))	#VALUE!	error	issue 1307: more sort keys than columns
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,3}))	#VALUE!	error	issue 1307: a sort key past the last column
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{0,2}))	#VALUE!	error	issue 1307: a sort key of 0
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,#N/A}))	#VALUE!	error	issue 1307: an error among the sort keys
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,1,{#N/A}))	#VALUE!	error	issue 1307: an error in an array of one sort order
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,NA()))	#N/A	error	issue 1307: an error as the sort index
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,-1,1,1}))	#VALUE!	error	issue 1307: more sort orders than keys
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,"-1"}))	1,30,1,10,2,40,2,20	text	issue 1307: a sort order as text
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,FALSE}))	#VALUE!	error	issue 1307: a sort order of FALSE
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,2}))	#VALUE!	error	issue 1307: a sort order of 2
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2;1,2},{1,-1;1,-1}))	#VALUE!	error	issue 1307: sort keys in two rows
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1.5,2.9},{1,-1}))	1,30,1,10,2,40,2,20	text	issue 1307: fractional sort keys
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40;D1=1;D2=2	=TEXTJOIN(",",,SORT(A1:B4,D1:D2,-1))	2,40,2,20,1,30,1,10	text	issue 1307: sort keys in a range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40;D1=1;D2=-1	=TEXTJOIN(",",,SORT(A1:B4,{1,2},D1:D2))	1,30,1,10,2,40,2,20	text	issue 1307: sort orders in a range
+SORT	lookup	A1=3;B1=1;C1=2;A2=6;B2=4;C2=5	=TEXTJOIN(",",,SORT(A1:C2,{2,1},{-1,1},TRUE))	3,2,1,6,5,4	text	issue 1307: sorted by column on two keys
+SORT	lookup	A1=3;B1=1;C1=2;A2=6;B2=4;C2=5	=TEXTJOIN(",",,SORT(A1:C2,{1,2,1},1,TRUE))	#VALUE!	error	issue 1307: more sort keys than rows
+TAKE	lookup	A1=1;B1=2	=TAKE((A1,B1),1)	#VALUE!	error	issue 1307: a reference of two areas as the array
+VLOOKUP	lookup		=VLOOKUP(1,MAP({1,2},LAMBDA(v,IF(v=1,1,IF(TRUE,,1)))),2)&"x"	x	text	issue 1319: VLOOKUP keeps a missing element missing
+VLOOKUP	lookup		=EDATE(VLOOKUP(1,MAP({1,2},LAMBDA(v,IF(v=1,1,IF(TRUE,,1)))),2),1)	#N/A	error	issue 1319: VLOOKUP keeps a missing element missing
+HLOOKUP	lookup		=HLOOKUP(1,MAP({1;2},LAMBDA(v,IF(v=1,1,IF(TRUE,,1)))),2)&"x"	x	text	issue 1319: HLOOKUP keeps a missing element missing
+HLOOKUP	lookup		=EDATE(HLOOKUP(1,MAP({1;2},LAMBDA(v,IF(v=1,1,IF(TRUE,,1)))),2),1)	#N/A	error	issue 1319: HLOOKUP keeps a missing element missing
+LOOKUP	lookup		=LOOKUP(1,{1,2},MAP({1,2},LAMBDA(v,IF(TRUE,,1))))&"x"	x	text	issue 1319: LOOKUP keeps a missing element of the result vector missing
+LOOKUP	lookup		=EDATE(LOOKUP(1,{1,2},MAP({1,2},LAMBDA(v,IF(TRUE,,1)))),1)	#N/A	error	issue 1319: LOOKUP keeps a missing element of the result vector missing
+LOOKUP	lookup		=LOOKUP(1,MAP({1,2;3,4},LAMBDA(v,IF(v=2,IF(TRUE,,1),v))))&"x"	x	text	issue 1319: LOOKUP keeps a missing element of the array missing
+LOOKUP	lookup		=EDATE(LOOKUP(1,MAP({1,2;3,4},LAMBDA(v,IF(v=2,IF(TRUE,,1),v)))),1)	#N/A	error	issue 1319: LOOKUP keeps a missing element of the array missing
+TEXTBEFORE	text		=TEXTBEFORE("a","x",,,,IF(TRUE,,1))	#N/A	error	issue 1319: a missing if_not_found is #N/A, as if left out
+TEXTBEFORE	text		=TEXTBEFORE("a","x",,,,)	#N/A	error	issue 1319: an if_not_found written empty is #N/A
+TEXTAFTER	text		=TEXTAFTER("a","x",,,,IF(TRUE,,1))	#N/A	error	issue 1319: a missing if_not_found is #N/A, as if left out
+SWITCH	logical		=SWITCH(1,2,3,IF(TRUE,,1))&"x"	0x	text	issue 1319: SWITCH passes a missing default on as 0
+IFS	logical		=IFS(FALSE,1,TRUE,LET(a,,a))&"x"	0x	text	issue 1319: IFS passes a missing value on as 0
+TRANSPOSE	lookup		=TRANSPOSE(IF(TRUE,,1))&"x"	0x	text	issue 1340: TRANSPOSE gives a single missing value as 0
+TRANSPOSE	lookup		=TRANSPOSE(J1)&"x"	0x	text	issue 1340: TRANSPOSE gives a single blank value as 0
+TRANSPOSE	lookup		=TRANSPOSE(MAP(1,LAMBDA(v,IF(TRUE,,1))))&"x"	x	text	issue 1340: an element of an array stays blank
+HYPERLINK	lookup		=HYPERLINK("a",IF(TRUE,,1))&"x"	0x	text	issue 1340: HYPERLINK gives a missing friendly name as 0
+HYPERLINK	lookup		=HYPERLINK("a",J1)&"x"	0x	text	issue 1340: HYPERLINK gives a blank friendly name as 0
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{4294967297}))	#VALUE!	error	issue 1307: a sort key past the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,4294967297))	#VALUE!	error	issue 1307: a single sort key past the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,-4294967295}))	#VALUE!	error	issue 1307: a sort key below the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,4294967295}))	#VALUE!	error	issue 1307: a sort order past the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,-4294967297}))	#VALUE!	error	issue 1307: a sort order below the int range
+SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,1,4294967295))	#VALUE!	error	issue 1307: a single sort order past the int range
 SUM	math	A1=2;B1=-1.9999999999999984	=SUM(A1,B1)	0	number	issue 1323: 7 steps of a double below 2, set to 0
 SUM	math	A1=2;B1=-1.9999999999999982	=SUM(A1,B1)	0	number	issue 1323: 8 steps, the step of the first argument 2 is twice as large
 SUM	math	A1=2;B1=-1.9999999999999982	=SUM(B1,A1)	1.7763568394002505E-15	number	issue 1323: 8 steps of the first argument, keeps the residue

@@ -295,7 +295,7 @@ internal static class Text
             return before ? text[..cut] : text[cut..];
         }
 
-        var notFound = args.Length > 5 ? args[5] : AnyValue.From(XLError.NoValueAvailable);
+        var notFound = args.Length > 5 && !args[5].IsMissing ? args[5] : AnyValue.From(XLError.NoValueAvailable);
 
         var matches = FindDelimiters(text, delimiters, ignoreCase);
 
@@ -366,9 +366,12 @@ internal static class Text
         if (args.Length > 5 && !args[5].TryReducePadding(ctx, out padding))
             return XLError.IncompatibleValue;
 
+        if (text.Length == 0)
+            return XLError.IncompatibleValue;
+
         var rows = SplitToRows(text, rowDelimiters, columnDelimiters, ignoreCase, ignoreEmpty);
         if (rows.Count == 0)
-            return XLError.IncompatibleValue;
+            return XLError.Calc;
 
         return PadToGrid(rows, padding);
     }
