@@ -128,6 +128,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var outerConstants = context.IntersectConstants;
         var outerReferenceConstants = context.IntersectReferenceConstants;
         var outerTakesReference = context.TakesReference;
+        var outerTakesReferenceAsValue = context.TakesReferenceAsValue;
         var outerIsArgument = context.IsArgument;
         var outerReducedArray = context.ReducedArray;
         context.ReducedArray = false;
@@ -153,8 +154,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.IntersectOperands = false;
             context.IntersectConstants = false;
             context.TakesReference = outerTakesReference;
+            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
             context.IsArgument = outerIsArgument;
-            var givesCells = liftsOverArrays && fn!.GivesCellsWhenLifted(context, args);
+            var givesCells = liftsOverArrays && fn!.GivesReferencesWhenLifted(context, args);
             var result = liftsOverArrays
                 ? fn!.CallAsArray(context, args)
                 : fn!.CallFunction(context, args);
@@ -167,6 +169,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.IntersectConstants = outerConstants;
             context.IntersectReferenceConstants = outerReferenceConstants;
             context.TakesReference = outerTakesReference;
+            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
             context.IsArgument = outerIsArgument;
             context.ReducedArray |= outerReducedArray;
             _argsPool.Return(pool);
@@ -365,23 +368,41 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         if (function.ResultContext == CallResult.Operand)
             return result.IsReference ? result.ReduceReference(context) : Element(context, result);
 
+        return ReducedElement(context, result, givesCells);
+    }
+
+    /// <summary>
+    /// The element a call with <see cref="CallResult.Constant"/>, or a <c>LET</c>, reduces its array to,
+    /// which is <c>#VALUE!</c> where a reference is read as a value (<see cref="ReadsElementAsValue"/>):
+    /// <c>{=LET(x,SORT(INDIRECT({"B2";"A1"})),x)}</c> is <c>#VALUE!</c>, as <c>SORT</c> is there (#1412).
+    /// An array formula over several cells that reduces an array of references in a place that takes a
+    /// reference is evaluated for each cell.
+    /// </summary>
+    private static AnyValue ReducedElement(CalcContext context, AnyValue result, bool givesCells)
+    {
+        if (context.IsEvaluatedWhole && context.TakesReference && ArrayOfReferences.HoldsReference(result))
+            context.KeepsReferencePerCell = true;
+
         var element = Element(context, result);
-        return result.IsArray && element.IsReference && !context.TakesReference && ReadsElementAsValue(context, givesCells)
+        return result.IsArray && element.IsReference && ReadsElementAsValue(context, givesCells)
             ? XLError.IncompatibleValue
             : element;
     }
 
     /// <summary>
     /// Whether the reference a call with <see cref="CallResult.Constant"/> reduces an array of
-    /// references to is read as a value, which is <c>#VALUE!</c>, in a place that takes no reference.
-    /// The cell of a call that <see cref="FunctionDefinition.GivesCellsWhenLifted"/> is, everywhere:
-    /// <c>{=ABS(TAKE(A1:B3,N(IF(1,{1;2}))))}</c> is <c>#VALUE!</c>. Any other is only at the root or
-    /// an operator of an array formula, and a function reads its cell, as a normal formula does:
-    /// <c>{=SORT(INDIRECT({"B2";"A1"}))}</c> is <c>#VALUE!</c>, and
-    /// <c>{=ABS(SORT(INDIRECT({"B2";"A1"})))}</c> and <c>=SORT(INDIRECT({"B2";"A1"}))</c> are 1 (#1406).
+    /// references to is read as a value, which is <c>#VALUE!</c>, in an array formula. The range of a
+    /// call that <see cref="FunctionDefinition.GivesReferencesWhenLifted"/> is, unless a function takes it
+    /// as a reference: <c>{=ABS(TAKE(A1:B3,N(IF(1,{1;2}))))}</c> and
+    /// <c>{=ISERROR(TAKE(A1:B3,N(IF(1,{1;2}))))}</c> read <c>#VALUE!</c>, and
+    /// <c>{=N(TAKE(A1:B3,N(IF(1,{1;2}))))}</c> is 1. Any other is only at the root or an operator of
+    /// values, and a function reads its cell, as a normal formula does: <c>{=SORT(INDIRECT({"B2";"A1"}))}</c>
+    /// is <c>#VALUE!</c>, and <c>{=ABS(SORT(INDIRECT({"B2";"A1"})))}</c> is 1 (#1406).
     /// </summary>
     private static bool ReadsElementAsValue(CalcContext context, bool givesCells)
-        => givesCells || context.IsArrayCalculation && !context.IsArgument;
+        => context.IsArrayCalculation && (givesCells
+            ? !context.TakesReference || (context.IsArgument && context.TakesReferenceAsValue)
+            : !context.IsArgument && !context.TakesReference);
 
     /// <summary>
     /// Whether a call is lifted over its arrays. A normal formula does it, as an array formula
@@ -439,11 +460,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var outerRanges = context.IntersectOperands;
         var outerConstants = context.IntersectConstants;
         var outerTakesReference = context.TakesReference;
+        var outerTakesReferenceAsValue = context.TakesReferenceAsValue;
         context.IntersectOperands = context.Reduction == ArrayReduction.Intersection;
         context.IntersectConstants = false;
 
         // A name keeps the reference it is bound to.
         context.TakesReference = true;
+        context.TakesReferenceAsValue = false;
         try
         {
             for (var i = 0; i < parameters.Count - 1; i += 2)
@@ -458,8 +481,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             }
 
             context.TakesReference = outerTakesReference;
+            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
             var result = parameters[^1].Accept(context, this);
-            return outerConstants ? Element(context, result) : result;
+            return outerConstants ? ReducedElement(context, result, givesCells: false) : result;
         }
         finally
         {
@@ -467,6 +491,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.IntersectOperands = outerRanges;
             context.IntersectConstants = outerConstants;
             context.TakesReference = outerTakesReference;
+            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
         }
     }
 
@@ -554,6 +579,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.IntersectOperands = intersectsRanges;
             context.IntersectConstants = !keepsArray && reducesConstants;
             context.TakesReference = TakesReference(function, i, parameter);
+            context.TakesReferenceAsValue = function.ValueTakesReference;
             context.IsArgument = true;
             context.IntersectReferenceConstants = !LiftsOverReferences(context, function, i, parameter, reducesConstants) &&
                                                   IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
@@ -645,7 +671,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     private static bool ReducesReferencesFirst(CalcContext context, FunctionDefinition function, int index,
         ParameterContext parameter, bool reducesConstants, bool intersectsResult)
         => intersectsResult && function.ResultContext is CallResult.Operand or CallResult.Constant
-           && LiftsOverReferences(context, function, index, parameter, reducesConstants);
+           && context.Reduction != ArrayReduction.None && !reducesConstants && LiftsOverReferences(function, index, parameter);
 
     /// <summary>
     /// The element of the array of references a call that can return a reference gave, where the
@@ -653,7 +679,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// is itself.
     /// </summary>
     private static AnyValue ElementOfReferences(CalcContext context, ValueNode node, AnyValue value, bool reduces)
-        => reduces && CanReturnReference(node) && value.TryPickArray(out var array) && array is ArrayOfReferences
+        => reduces && value.TryPickArray(out var array) && array is ArrayOfReferences
             ? context.ElementOf(array)
             : value;
 
@@ -676,7 +702,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// </summary>
     private static bool TakesReference(FunctionDefinition function, int index, ParameterContext parameter)
         => !parameter.TakesValue && parameter.References != ArgumentContext.Array
-           && (!function.IsParameterSingleValue(index) || function.TakesReference(index) || parameter.Constants == ArgumentContext.AsRange);
+           && (!function.IsParameterSingleValue(index) || function.TakesReference(index) || parameter.Constants == ArgumentContext.AsRange
+               || function.ValueTakesReference);
 
     /// <summary>
     /// Whether an argument is given the whole array of a call that can return a reference, as a

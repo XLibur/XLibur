@@ -86,8 +86,8 @@ internal enum FunctionFlags
     /// evaluated whole, the function gives <c>#VALUE!</c> for an element when it was given a
     /// reference where it takes an array and its result is not an error, as <c>TAKE(A1:A3,{1})</c>
     /// is in Excel. Given an array instead, the element keeps the top-left value, as <c>INDEX</c>
-    /// and <c>XLOOKUP</c> lifted over a range do. An array formula evaluated for one of its cells
-    /// gives the cell of each element's range instead (<c>FunctionDefinition.GivesCellsWhenLifted</c>).
+    /// and <c>XLOOKUP</c> lifted over a range do. A normal or array formula gives the range of each
+    /// element instead, as <c>OFFSET</c> does (<c>FunctionDefinition.GivesReferencesWhenLifted</c>).
     /// </summary>
     NoReferenceWhenLifted = 512,
 

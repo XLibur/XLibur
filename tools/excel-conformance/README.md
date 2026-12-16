@@ -137,8 +137,10 @@ A call keeps a reference for each cell when all of these are true:
 - The call is in a place that takes a reference: an operand of `:`, a union or an intersection, the value
   of a `LET` name, or an argument for a parameter that takes a range. A parameter that takes a range is one
   whose range the normal formula does not intersect, or whose constant it reads as a range, and whose
-  array of references it does not keep. The operand of a value operator, the top of the formula and a
-  parameter such as the number of `ABS` are not.
+  array of references it does not keep. The argument of the nine IS functions (`ISBLANK`, `ISERR`,
+  `ISERROR`, `ISLOGICAL`, `ISNA`, `ISNONTEXT`, `ISNUMBER`, `ISREF`, `ISTEXT`) takes a reference too (#1412).
+  The operand of a value operator, the top of the formula and a parameter such as the number of `ABS`,
+  `N` or `ERROR.TYPE` are not.
 
 So `{=SUM(INDEX(A1:A3,{1;2;3}))}` over `K1:K3` gives 1, 2 and 3, and `{=SUM(ABS(INDEX(A1:A3,{1;2;3})))}`
 gives 6 in each cell. `{=SUM(VLOOKUP({2;3},A1:B3,2,0))}` gives 50 in each cell, because `VLOOKUP` returns no
@@ -159,10 +161,29 @@ Some rules hold in every array formula (#1405, #1406):
   the operator takes a reference: `{=SORT(INDIRECT({"B2";"A1"}))}` and `{=SORT(INDIRECT({"B2";"A1"}))+0}` are
   `#VALUE!`. A function reads the cell, as a normal formula does: `{=ABS(SORT(INDIRECT({"B2";"A1"})))}`,
   `{=N(SORT(INDIRECT({"B2";"A1"})))}` and `=SORT(INDIRECT({"B2";"A1"}))` are 1.
-- `TAKE` and `DROP` lifted over an array where they are given a reference give for each element its cell at
-  the position of the cell of the formula. Read as a value that is `#VALUE!`, and where a reference is taken
-  it is the cell: `{=TAKE(A1:B3,N(IF(1,{1;2})))}` is `#VALUE!`, and `{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}` adds
-  A1 twice. Over several cells, such a call in a place that takes a reference is evaluated for each cell.
+- A `LET` at the root of the formula reduces its array as a `Constant` call does:
+  `{=LET(x,SORT(INDIRECT({"B2";"A1"})),x)}` is `#VALUE!`, and the normal formula is 1 (#1412).
+- `TAKE` and `DROP` lifted over an array where they are given a reference give the range of each element,
+  as `OFFSET` and `INDIRECT` do: `INDEX(TAKE(A1:B3,N(IF(1,{1;2}))),2,1)` is A1:B2, whose `ROWS` is 2 and
+  whose `TYPE` is 64 in an array formula (#1409). Where the formula reduces that array, the range is
+  `#VALUE!` unless a function takes it as a reference: `{=TAKE(A1:B3,N(IF(1,{1;2})))}`,
+  `{=ABS(TAKE(...))}` and `{=ISERROR(TAKE(...))}` read `#VALUE!`, and `{=N(TAKE(...))}` is 1.
+
+Some rules hold in normal and array formulas alike (#1412):
+
+- A function that reads the cells of a reference (`SUM`, `MAX`, `COUNT`) reads a range in an array of
+  references as the formula reduces a range: a normal formula intersects it with the cell of the formula, and
+  an array formula takes its top-left cell, or over several cells the cell at the position of the cell of the
+  formula. `=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))` and `=SUM(OFFSET(A1,0,0,N(IF(1,{1;2})),2))` are `#VALUE!`, as
+  A1:B1 does not meet row 11; `{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}` is 2; over `K1:L3` it is 2 and 20, 3 and
+  30, and `#N/A`. A reference of one cell is read as it is.
+- A normal formula reduces the array of references a `Constant` call gives before an argument that reads
+  one value: `=IFERROR(SORT(INDIRECT({"B2";"A1"})),5)` and `=SUM(IFERROR(SORT(INDIRECT({"B2";"A1"})),5))`
+  are 1, as Excel writes `@` before `IFERROR`. Where the argument takes an array, the call is lifted and reads
+  each reference as a value: `=SUMPRODUCT(IFERROR(SORT(INDIRECT({"B2";"A1"})),5))` is 10.
+- An IS function evaluated for each cell reads the reference at the position of the cell:
+  `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` over `K1:K3` is FALSE, FALSE and TRUE. `ABS`, `LEN`, `N` and the
+  other functions over the same array are evaluated whole.
 
 `ROW()` and `COLUMN()` with no argument give the rows and columns of the range of the formula. In an
 evaluation for one cell they give the rows from the first row of the range to the row of the cell, and the

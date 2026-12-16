@@ -461,6 +461,19 @@ internal static class ArgumentContexts
         new("DROP IFS SWITCH TAKE XLOOKUP".Split(' '), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
+    /// The functions whose parameter for one value takes a reference too, as a place that takes a
+    /// reference does (#1222): an array formula over several cells that reduces an array of
+    /// references there is evaluated for each cell. <c>{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}</c> over
+    /// K1:K3 is FALSE, FALSE and TRUE, where <c>ABS</c>, <c>N</c> and <c>ISEVEN</c> there are evaluated
+    /// whole and give <c>#N/A</c> in K3 (#1412).
+    /// </summary>
+    private static readonly HashSet<string> ValuesTakingReferences =
+        new("ISBLANK ISERR ISERROR ISLOGICAL ISNA ISNONTEXT ISNUMBER ISREF ISTEXT".Split(' '), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether the parameter of <paramref name="functionName"/> for one value takes a reference too.</summary>
+    public static bool ValueTakesReference(string functionName) => ValuesTakingReferences.Contains(functionName);
+
+    /// <summary>
     /// The contexts of the parameters of <paramref name="functionName"/>, the last one standing for
     /// every later parameter. Empty for a function whose parameters all inherit.
     /// </summary>

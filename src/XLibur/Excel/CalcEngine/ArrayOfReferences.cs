@@ -5,7 +5,7 @@ namespace XLibur.Excel.CalcEngine;
 /// array, as <c>INDIRECT({"A1:A3";"B1:B3"})</c> does. Read as a value, an element that is a reference
 /// is <c>#VALUE!</c>, as Excel reads it: <c>=COUNT(INDIRECT({"A1";"B2"}))</c> is 0. A
 /// <see cref="FunctionFlags.ReadsReferencedCells"/> function reads the top-left cell of each element
-/// instead (<see cref="CellValues"/>), and a <see cref="FunctionFlags.TakesReferences"/> function reads
+/// instead (<see cref="CellValuesIn"/>), and a <see cref="FunctionFlags.TakesReferences"/> function reads
 /// the elements and runs once for each. A function that reshapes an array, such as <c>VSTACK</c> or
 /// <c>SORT</c>, passes each reference on (<see cref="ElementCopy"/>).
 /// </summary>
@@ -27,9 +27,40 @@ internal sealed class ArrayOfReferences : Array
     public override ScalarValue this[int y, int x] => _elements[y, x].IsReference ? XLError.IncompatibleValue : _cellValues[y, x];
 
     /// <summary>
-    /// The value of the top-left cell of each element, and an element that is an error as it is.
+    /// The value of the cell of each element, and an element that is an error as it is. A reference
+    /// of many cells is reduced to the cell the formula reads where it reduces a range
+    /// (<see cref="AnyValue.ReduceReference"/>): <c>=SUM(OFFSET(A1,0,0,N(IF(1,{1;2})),2))</c> is
+    /// <c>#VALUE!</c> in K1, which no row of A1:B1 meets, and <c>{=SUM(OFFSET(A1,0,0,N(IF(1,{1;2})),2))}</c>
+    /// adds A1 twice. An array formula over several cells that reads one is evaluated for each cell. A
+    /// formula that reduces no array reads the top-left cell.
     /// </summary>
-    public Array CellValues => new ConstArray(_cellValues);
+    public Array CellValuesIn(CalcContext ctx)
+    {
+        if (ctx.Reduction == ArrayReduction.None)
+            return new ConstArray(_cellValues);
+
+        var values = new ScalarValue[Height, Width];
+        for (var y = 0; y < Height; ++y)
+        {
+            for (var x = 0; x < Width; ++x)
+                values[y, x] = CellValueIn(ctx, y, x);
+        }
+
+        return new ConstArray(values);
+    }
+
+    private ScalarValue CellValueIn(CalcContext ctx, int y, int x)
+    {
+        if (!_elements[y, x].TryPickReference(out var reference, out _) || reference!.IsSingleCell())
+            return _cellValues[y, x];
+
+        if (ctx.IsEvaluatedWhole)
+            ctx.KeepsReferencePerCell = true;
+
+        return _elements[y, x].ReduceReference(ctx).TryPickSingleOrMultiValue(out var value, out var array, ctx)
+            ? value
+            : array![0, 0];
+    }
 
     /// <summary>
     /// The element at a position: a reference, or the value of an element that is none.
