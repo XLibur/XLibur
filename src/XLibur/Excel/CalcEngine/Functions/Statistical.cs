@@ -132,7 +132,21 @@ internal static class Statistical
         return Average(ctx, args, TallyNumbers.Default);
     }
 
+    /// <summary>
+    /// AVERAGE, AVERAGEA, and SUBTOTAL and AGGREGATE function 1 divide the sum SUM gives, whose last
+    /// addition is 0 when it cancels (#1323). AVERAGEIF and AVERAGEIFS keep the residue.
+    /// </summary>
     internal static AnyValue Average(CalcContext ctx, Span<AnyValue> args, ITally tally)
+    {
+        return Average(ctx, args, tally, static state => XLMath.ZeroIfCancelled(state.PreviousSum, state.Sum));
+    }
+
+    private static AnyValue AverageOfMatches(CalcContext ctx, AnyValue averageRange, ITally tally)
+    {
+        return Average(ctx, [averageRange], tally, static state => state.Sum);
+    }
+
+    private static AnyValue Average(CalcContext ctx, Span<AnyValue> args, ITally tally, Func<SumState, double> sum)
     {
         if (args.Length < 1)
             return XLError.IncompatibleValue;
@@ -143,7 +157,7 @@ internal static class Statistical
         if (state.SampleCount == 0)
             return XLError.DivisionByZero;
 
-        return state.Sum / state.SampleCount;
+        return XLMath.ZeroIfSubnormal(sum(state) / state.SampleCount);
     }
 
     private static AnyValue AverageA(CalcContext ctx, Span<AnyValue> args)
@@ -286,7 +300,7 @@ internal static class Statistical
 
     private static AnyValue Count(CalcContext ctx, Span<AnyValue> args)
     {
-        return Count(ctx, args, TallyNumbers.IgnoreErrors);
+        return Count(ctx, args, TallyNumbers.Count);
     }
 
     internal static AnyValue Count(CalcContext ctx, Span<AnyValue> args, ITally tally)
@@ -303,7 +317,7 @@ internal static class Statistical
 
     private static AnyValue CountA(CalcContext ctx, Span<AnyValue> args)
     {
-        return Count(ctx, args, TallyAll.IncludeErrors);
+        return Count(ctx, args, TallyAll.CountA);
     }
 
     private static AnyValue CountBlank(CalcContext ctx, AnyValue arg)
@@ -359,7 +373,7 @@ internal static class Statistical
             return error;
 
         // Average returns #DIV/0! when no cell satisfies the criterion, matching Excel.
-        return Average(ctx, new[] { averageRange }, tally);
+        return AverageOfMatches(ctx, averageRange, tally);
     }
 
     private static AnyValue AverageIfs(CalcContext ctx, AnyValue averageRange, List<(AnyValue Range, ScalarValue Criteria)> criteriaRanges)
@@ -368,7 +382,7 @@ internal static class Statistical
             return error;
 
         // #DIV/0! when nothing matches, matching Excel.
-        return Average(ctx, new[] { averageRange }, tally);
+        return AverageOfMatches(ctx, averageRange, tally);
     }
 
     private static AnyValue MaxIfs(CalcContext ctx, AnyValue maxRange, List<(AnyValue Range, ScalarValue Criteria)> criteriaRanges)
@@ -1142,9 +1156,9 @@ internal static class Statistical
         return squareDiff;
     }
 
-    private readonly record struct SumState(double Sum, int SampleCount) : ITallyState<SumState>
+    private readonly record struct SumState(double Sum, int SampleCount, double PreviousSum = 0) : ITallyState<SumState>
     {
-        public SumState Tally(double number) => new(Sum + number, SampleCount + 1);
+        public SumState Tally(double number) => new(Sum + number, SampleCount + 1, Sum);
     }
 
     private readonly record struct SquareDiff(double Sum, int SampleCount, double SampleMean) : ITallyState<SquareDiff>

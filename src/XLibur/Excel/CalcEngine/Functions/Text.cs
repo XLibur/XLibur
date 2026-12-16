@@ -1210,43 +1210,36 @@ internal static class Text
 
         try
         {
-            if (!nf.IsDateTimeFormat && !nf.IsTimeSpanFormat)
-                return nf.Format(number, ctx.Culture, ctx.DateSystem.Is1904);
-
-            // Excel shows a date or a time rounded to the second, unless the format shows fractions
-            // of a second, which round to their own digits.
-            var shape = DateFormatShape.Of(format);
-            var magnitude = Math.Abs(number);
-            if (!shape.HasSubSeconds)
-                magnitude = DateAndTime.RoundToSecond(magnitude);
-
-            // Values formated as date/time must be in the limit for dates. CanFormatAsDate lets a
-            // negative number through only in the 1904 date system, and takes its sign before
-            // rounding: TEXT(-1E-9,"hh:mm:ss") is #VALUE! in the 1900 date system.
-            if (!shape.IsElapsedOnly && !(ctx.DateSystem.CanFormatAsDate(number) && ctx.DateSystem.CanFormatAsDate(magnitude)))
+            if ((nf.IsDateTimeFormat || nf.IsTimeSpanFormat) && !IsInDateLimit(ctx, number, DateFormatShape.Of(format)))
                 return XLError.IncompatibleValue;
 
-            var text = nf.IsTimeSpanFormat && !shape.HasSubSeconds
-                ? nf.Format(ToWholeSeconds(magnitude), ctx.Culture)
-                : nf.Format(magnitude, ctx.Culture, ctx.DateSystem.Is1904);
-            return number < 0 ? "-" + text : text;
+            return nf.Format(number, ctx.Culture, ctx.DateSystem.Is1904);
         }
-        catch (Exception ex) when (ex is InvalidOperationException or ArgumentOutOfRangeException or OverflowException)
+        catch (InvalidOperationException)
         {
-            // ExcelNumberFormat catches its own cast and parse failures. What still escapes it is a
-            // section type it does not know and a date serial it cannot turn into a DateTime. An
-            // elapsed time past the range of a TimeSpan overflows in ToWholeSeconds.
+            // ExcelNumberFormat catches its own cast, parse and range failures. What still escapes it
+            // is a section type it does not know.
             return XLError.IncompatibleValue;
         }
     }
 
-    /// <summary>
-    /// A serial already rounded to the second, as a duration of exactly that many seconds. Past the
-    /// range of a TimeSpan it throws, where ExcelNumberFormat would show the serial as a plain
-    /// number: <c>TEXT(1E8,"[h]")</c> would be 100000000.
-    /// </summary>
-    private static TimeSpan ToWholeSeconds(double days)
-        => TimeSpan.FromTicks(checked((long)Math.Round(days * DateAndTime.SecondsPerDay) * TimeSpan.TicksPerSecond));
+    private static bool IsInDateLimit(CalcContext ctx, double number, DateFormatShape shape)
+    {
+        var magnitude = Math.Abs(number);
+
+        // An elapsed format alone has no date limit in Excel. ExcelNumberFormat reads it through a
+        // TimeSpan, and past its range would show the serial as a plain number: TEXT(1E8,"[h]")
+        // would be 100000000.
+        if (shape.IsElapsedOnly)
+            return magnitude < TimeSpan.MaxValue.TotalDays;
+
+        // Excel shows a date or a time rounded to the second, unless the format shows fractions of a
+        // second, so the limit applies to the rounded value. CanFormatAsDate lets a negative number
+        // through only in the 1904 date system, and takes its sign before rounding:
+        // TEXT(-1E-9,"hh:mm:ss") is #VALUE! in the 1900 date system.
+        var shown = shape.HasSubSeconds ? magnitude : DateAndTime.RoundToSecond(magnitude);
+        return ctx.DateSystem.CanFormatAsDate(number) && ctx.DateSystem.CanFormatAsDate(shown);
+    }
 
     /// <summary>
     /// <c>TEXTJOIN(delimiter, ignore_empty, text1, …)</c>. A missing <c>ignore_empty</c> is TRUE, where
