@@ -1817,6 +1817,51 @@ public class MathTrigTests
     }
 
     [Test]
+    [Arguments("MMULT(C1,1)", 0d)]
+    [Arguments("MMULT(1,C1)", 0d)]
+    [Arguments("MMULT(C1,0.5)", 0d)]
+    [Arguments("MMULT(C1,2)", -3.337610787760802E-308)]
+    [Arguments("INDEX(MMULT(A1:B1,{1;-1}),1)", -1.668805393880401E-308)]
+    [Arguments("INDEX(MMULT(A2:B2,{0.5;1}),1)", 0d)]
+    [Arguments("TRIMMEAN(C1,0)", 0d)]
+    [Arguments("TRIMMEAN(A2:B2,0)", 0d)]
+    [Arguments("TRIMMEAN((C1,C1),0)", 0d)]
+    [Arguments("MOD(C1,1)", 0d)]
+    [Arguments("MOD(-C1,-1)", 0d)]
+    [Arguments("MOD(C1,1E-307)", 8.331194606119598E-308)]
+    public async Task Subnormal_product_or_quotient_is_zero(string formula, double expected)
+    {
+        // Measured in Excel 16 (#1349). C1 holds a subnormal. MMULT gives 0 for a subnormal product and
+        // keeps a subnormal sum of products; TRIMMEAN gives 0 for a subnormal mean; MOD keeps a
+        // subnormal remainder whose result is normal.
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = Math.Pow(2, -972);
+        ws.Cell("B1").Value = 2.5052104500112176E-293;
+        ws.Cell("C1").FormulaA1 = "(A1-B1)";
+        ws.Cell("A2").Value = 4E-308;
+        ws.Cell("B2").Value = 0;
+
+        await Assert.That(ws.Evaluate(formula).GetNumber()).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("MOD(C1,-1)")]
+    [Arguments("MOD(-C1,1)")]
+    [Arguments("MOD(C1,-1E-307)")]
+    public async Task Mod_of_a_subnormal_with_a_subnormal_result_is_number_invalid(string formula)
+    {
+        // Measured in Excel 16 (#1349).
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = Math.Pow(2, -972);
+        ws.Cell("B1").Value = 2.5052104500112176E-293;
+        ws.Cell("C1").FormulaA1 = "(A1-B1)";
+
+        await Assert.That(ws.Evaluate(formula)).IsEqualTo(XLError.NumberInvalid);
+    }
+
+    [Test]
     [Arguments(10, 3, 9.0)]
     [Arguments(10.5, 3, 12.0)]
     [Arguments(10.4, 3, 9.0)]

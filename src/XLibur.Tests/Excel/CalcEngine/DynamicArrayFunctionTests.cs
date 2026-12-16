@@ -51,6 +51,30 @@ public class DynamicArrayFunctionTests
     }
 
     [Test]
+    [Arguments("SEQUENCE(1048576,16384)")]
+    [Arguments("SUM(SEQUENCE(1048576,16384))")]
+    [Arguments("SEQUENCE(1048576,1048576)")]
+    [Arguments("SEQUENCE(100000,100000)")]
+    [Arguments("SEQUENCE(1048576,86)")]
+    [Arguments("SEQUENCE(86,1048576)")]
+    [Arguments("EXPAND(1,1048576,16384)")]
+    [Arguments("MAKEARRAY(1048576,16384,LAMBDA(r,c,1))")]
+    [Arguments("SUM(MMULT(SEQUENCE(1048576),SEQUENCE(1,16384)))")]
+    [Arguments("SUM(MMULT(B:XFD,1))")]
+    [Arguments("SUM(ABS(SEQUENCE(1048576)*SEQUENCE(1,16384)))")]
+    public async Task An_array_too_large_to_calculate_is_number_invalid(string formula)
+    {
+        // Excel 16 stops calculating the workbook ("Excel ran out of resources") for an array of more
+        // than about 89 million elements, and gives no value (#1351).
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("A1").FormulaA1 = formula;
+            await Assert.That(ws.Cell("A1").Value).IsEqualTo(XLError.NumberInvalid);
+        }
+    }
+
+    [Test]
     public async Task Unique_ReturnsDistinctValuesInOrder()
     {
         var ws = NewSheet(out var wb);
