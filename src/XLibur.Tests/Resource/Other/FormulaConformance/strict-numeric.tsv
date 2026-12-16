@@ -1,4 +1,4 @@
-# excel_build: 16.0.20527 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
+# excel_build: 16.0.20625 (Microsoft Excel on Microsoft Windows NT 10.0.26300.0)
 # recorded: 2026-12-16
 # Issue 1176: a parameter registered with RegisterStrictNumeric rejects a logical in a cell. function, family, setup, formula, excel_value, excel_type, note.
 EDATE	date	A1=TRUE	=EDATE(A1,1)	#VALUE!	error	start_date cell holds a boolean
@@ -5934,3 +5934,154 @@ XMATCH	lookup		=XMATCH(5,IF(TRUE,,1))	#VALUE!	error	issue 1246: a missing lookup
 XLOOKUP	lookup		=XLOOKUP(5,IF(TRUE,,1),7)	#VALUE!	error	issue 1246: a missing lookup array
 XLOOKUP	lookup		=XLOOKUP(5,5,IF(TRUE,,1))	#VALUE!	error	issue 1246: a missing return array
 XLOOKUP	lookup		=LAMBDA([a],XLOOKUP(5,a,7))()	#VALUE!	error	issue 1246: an omitted parameter as the lookup array
+SEQUENCE	lookup		=ROWS(SEQUENCE(2,,5))	2	number	issue 1291: columns written empty is 1
+SEQUENCE	lookup		=COLUMNS(SEQUENCE(2,,5))	1	number	issue 1291: columns written empty is 1
+SEQUENCE	lookup		=INDEX(SEQUENCE(2,,5),2)	6	number	issue 1291: columns written empty is 1
+SEQUENCE	lookup		=INDEX(SEQUENCE(2,2,,3),2,2)	10	number	issue 1291: start written empty is 1
+SEQUENCE	lookup		=INDEX(SEQUENCE(2,2,5,),2,2)	8	number	issue 1291: step written empty is 1
+SEQUENCE	lookup		=SUM(SEQUENCE(2,2,,))	10	number	issue 1291: start and step written empty
+SEQUENCE	lookup		=COLUMNS(SEQUENCE(,3))	3	number	issue 1291: rows written empty is 1
+SEQUENCE	lookup		=ROWS(SEQUENCE(,3))	1	number	issue 1291: rows written empty is 1
+SEQUENCE	lookup		=SEQUENCE(,)	1	number	issue 1291: rows and columns written empty
+SEQUENCE	lookup		=SEQUENCE(IF(TRUE,,1))	1	number	issue 1291: rows missing through IF
+SEQUENCE	lookup		=SUM(SEQUENCE(IF(TRUE,,1),2))	3	number	issue 1291: rows missing through IF
+SEQUENCE	lookup		=SUM(SEQUENCE(2,IF(TRUE,,1)))	3	number	issue 1291: columns missing through IF
+SEQUENCE	lookup		=SUM(SEQUENCE(2,1,IF(TRUE,,1)))	3	number	issue 1291: start missing through IF
+SEQUENCE	lookup		=SUM(SEQUENCE(2,1,1,IF(TRUE,,1)))	3	number	issue 1291: step missing through IF
+SEQUENCE	lookup		=LET(a,,SUM(SEQUENCE(2,a,a,a)))	3	number	issue 1291: missing through LET
+SEQUENCE	lookup		=LAMBDA(n,[c],SUM(SEQUENCE(n,c)))(2)	3	number	issue 1291: an omitted LAMBDA parameter
+SEQUENCE	lookup	A1=	=SUM(SEQUENCE(2,A1))	#CALC!	error	issue 1291: an empty cell is 0 columns, not the default
+SEQUENCE	lookup	A1=	=SUM(SEQUENCE(2,1,A1))	1	number	issue 1291: an empty cell is a start of 0
+SEQUENCE	lookup	A1=	=SUM(SEQUENCE(2,1,1,A1))	2	number	issue 1291: an empty cell is a step of 0
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(SORT(A1:B3,,-1),1,2)	30	number	issue 1291: sort_index written empty is 1
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(SORT(A1:B3,2,,),1,2)	10	number	issue 1291: sort_order and by_col written empty
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(SORT(A1:B3,2,),1,2)	10	number	issue 1291: sort_order written empty is 1
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(SORT(A1:B3,,,{FALSE}),1,1)	1	number	issue 1291: sort_index and sort_order written empty
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(SORT(A1:B3,,,),3,2)	30	number	issue 1291: every optional argument written empty
+SORT	lookup	A1=3;A2=2;A3=1;B1=10;B2=20;B3=30	=INDEX(SORT(A1:B3,,,TRUE),1,1)	3	number	issue 1291: sort_index written empty with by_col
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(SORT(A1:B3,IF(TRUE,,1),-1),1,2)	30	number	issue 1291: sort_index missing through IF
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=LET(a,,INDEX(SORT(A1:B3,a,-1),1,2))	30	number	issue 1291: sort_index missing through LET
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(SORT(A1:B3,1,IF(TRUE,,1)),1,2)	10	number	issue 1291: sort_order missing through IF
+SORT	lookup	A1=3;A2=2;A3=1;B1=10;B2=20;B3=30	=INDEX(SORT(A1:B3,1,1,IF(TRUE,,1)),1,1)	1	number	issue 1291: by_col missing through IF
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=	=INDEX(SORT(A1:B3,C1,-1),1,2)	#VALUE!	error	issue 1291: an empty cell is a sort_index of 0
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=	=INDEX(SORT(A1:B3,1,C1),1,2)	#VALUE!	error	issue 1291: an empty cell is a sort_order of 0
+SORT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30;C1=	=INDEX(SORT(A1:B3,1,1,C1),1,2)	10	number	issue 1291: an empty cell is a by_col of FALSE
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=30;B2=20;B3=10	=INDEX(SORTBY(A1:A3,B1:B3,),1)	3	number	issue 1291: sort_order written empty is 1
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=1;B2=1;B3=2;C1=5;C2=6;C3=7	=INDEX(SORTBY(A1:A3,B1:B3,,C1:C3,-1),1)	2	number	issue 1291: the first sort_order written empty, a second key
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=30;B2=20;B3=10	=INDEX(SORTBY(A1:A3,B1:B3,,B1:B3,),1)	3	number	issue 1291: both sort_orders written empty
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=30;B2=20;B3=10	=INDEX(SORTBY(A1:A3,B1:B3,IF(TRUE,,1)),1)	3	number	issue 1291: sort_order missing through IF
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=30;B2=20;B3=10	=LET(o,,INDEX(SORTBY(A1:A3,B1:B3,o),1))	3	number	issue 1291: sort_order missing through LET
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=30;B2=20;B3=10;C1=	=INDEX(SORTBY(A1:A3,B1:B3,C1),1)	#VALUE!	error	issue 1291: an empty cell is a sort_order of 0
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=30;B2=20;B3=10	=INDEX(SORTBY(A1:A3,B1:B3,""),1)	#VALUE!	error	issue 1291: sort_order the empty string
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=30;B2=20;B3=10	=INDEX(SORTBY(A1:A3,,1),1)	1	number	issue 1291: by_array1 written empty
+SORTBY	lookup	A1=1;A2=2;A3=3;B1=30;B2=20;B3=10	=INDEX(SORTBY(A1:A3,,),1)	1	number	issue 1291: by_array1 and sort_order written empty
+GCD	math		=GCD(,4)	#N/A	error	issue 1297: the first argument written empty is #N/A
+GCD	math		=GCD(4,)	4	number	issue 1297: a later argument written empty is left out
+GCD	math		=GCD(4,,6)	2	number	issue 1297: a later argument written empty is left out
+GCD	math		=GCD(,)	#N/A	error	issue 1297
+GCD	math		=GCD(IF(TRUE,,1),4)	#N/A	error	issue 1297: missing through IF
+GCD	math		=GCD(4,IF(TRUE,,1),6)	2	number	issue 1297: missing through IF, later
+GCD	math		=LET(a,,GCD(a,4))	#N/A	error	issue 1297: missing through LET
+GCD	math		=LET(a,,GCD(4,a))	4	number	issue 1297: missing through LET, later
+GCD	math		=LAMBDA([a],GCD(a,4))()	#N/A	error	issue 1297: an omitted LAMBDA parameter
+GCD	math		=GCD(,{4,6})	#N/A	error	issue 1297
+GCD	math		=GCD(4,{1,2},)	1	number	issue 1297
+GCD	math	A1=	=GCD(A1,4)	4	number	issue 1297: an empty cell is 0
+LCM	math		=LCM(,4)	#N/A	error	issue 1297: the first argument written empty is #N/A
+LCM	math		=LCM(4,)	4	number	issue 1297: a later argument written empty is left out
+LCM	math		=LCM(4,,6)	12	number	issue 1297: a later argument written empty is left out, not 0
+LCM	math		=LCM(4,IF(TRUE,,1),6)	12	number	issue 1297: missing through IF, later
+LCM	math	A1=	=LCM(4,A1,6)	12	number	issue 1297: an empty cell is left out
+RANDBETWEEN	math		=RANDBETWEEN(,0)	#N/A	error	issue 1297
+RANDBETWEEN	math		=RANDBETWEEN(0,)	#N/A	error	issue 1297
+RANDBETWEEN	math		=RANDBETWEEN(IF(TRUE,,1),0)	#N/A	error	issue 1297: missing through IF
+BESSELI	engineering		=BESSELI(,1)	#N/A	error	issue 1297
+BESSELI	engineering		=BESSELI(1,)	#N/A	error	issue 1297
+BESSELJ	engineering		=BESSELJ(,1)	#N/A	error	issue 1297
+BESSELJ	engineering		=BESSELJ(1,)	#N/A	error	issue 1297
+BESSELK	engineering		=BESSELK(,1)	#N/A	error	issue 1297
+BESSELK	engineering		=BESSELK(1,)	#N/A	error	issue 1297
+BESSELY	engineering		=BESSELY(,1)	#N/A	error	issue 1297
+BESSELY	engineering		=BESSELY(1,)	#N/A	error	issue 1297
+DOLLARDE	financial		=DOLLARDE(,2)	#N/A	error	issue 1297
+DOLLARDE	financial		=DOLLARDE(1.5,)	#N/A	error	issue 1297
+DOLLARFR	financial		=DOLLARFR(,2)	#N/A	error	issue 1297
+DOLLARFR	financial		=DOLLARFR(1.5,)	#N/A	error	issue 1297
+SERIESSUM	math		=SERIESSUM(,1,1,1)	#N/A	error	issue 1297
+SERIESSUM	math		=SERIESSUM(1,,1,1)	#N/A	error	issue 1297
+SERIESSUM	math		=SERIESSUM(1,1,,1)	#N/A	error	issue 1297
+SERIESSUM	math		=SERIESSUM(1,1,1,)	#N/A	error	issue 1297
+SERIESSUM	math		=SERIESSUM(1,1,1,IF(TRUE,,1))	#N/A	error	issue 1297: missing coefficients through IF
+MULTINOMIAL	math		=MULTINOMIAL(,1)	#N/A	error	issue 1297: the first argument written empty is #N/A
+MULTINOMIAL	math		=MULTINOMIAL(1,)	1	number	issue 1297: a later argument written empty is left out
+MULTINOMIAL	math		=MULTINOMIAL(1,,2)	3.0000000000000004	number	issue 1297: a later argument written empty is left out
+MULTINOMIAL	math		=MULTINOMIAL(1,IF(TRUE,,1),2)	3.0000000000000004	number	issue 1297: missing through IF, later
+IMSUM	engineering		=IMSUM(,"1")	#N/A	error	issue 1297: the first argument written empty is #N/A
+IMSUM	engineering		=IMSUM("1",)	1	text	issue 1297: a later argument written empty is left out
+IMSUM	engineering		=IMSUM("1",,"2")	3	text	issue 1297: a later argument written empty is left out
+IMSUM	engineering		=IMSUM("1",IF(TRUE,,1),"2")	3	text	issue 1297: missing through IF, later
+IMPRODUCT	engineering		=IMPRODUCT(,"2")	#N/A	error	issue 1297: the first argument written empty is #N/A
+IMPRODUCT	engineering		=IMPRODUCT("2",)	2	text	issue 1297: a later argument written empty is left out
+IMPRODUCT	engineering		=IMPRODUCT("2",,"3")	6	text	issue 1297: a later argument written empty is left out, not 0
+IMPRODUCT	engineering		=IMPRODUCT("2",IF(TRUE,,1),"3")	6	text	issue 1297: missing through IF, later
+IMPRODUCT	engineering	A1=	=IMPRODUCT("2",A1,"3")	0	text	issue 1297: an empty cell is 0
+IMSUB	engineering		=IMSUB(,"1")	#N/A	error	issue 1297
+IMSUB	engineering		=IMSUB("1",)	#N/A	error	issue 1297
+IMDIV	engineering		=IMDIV(,"1")	#N/A	error	issue 1297
+IMDIV	engineering		=IMDIV("1",)	#N/A	error	issue 1297
+IMPOWER	engineering		=IMPOWER(,2)	#N/A	error	issue 1297
+IMPOWER	engineering		=IMPOWER("2",)	#N/A	error	issue 1297
+IMAGINARY	engineering		=IMAGINARY(IF(TRUE,,1))	#N/A	error	issue 1297
+IMARGUMENT	engineering		=IMARGUMENT(IF(TRUE,,1))	#N/A	error	issue 1297
+IMCONJUGATE	engineering		=IMCONJUGATE(IF(TRUE,,1))	#N/A	error	issue 1297
+IMCOS	engineering		=IMCOS(IF(TRUE,,1))	#N/A	error	issue 1297
+IMCOSH	engineering		=IMCOSH(IF(TRUE,,1))	#N/A	error	issue 1297
+IMCOT	engineering		=IMCOT(IF(TRUE,,1))	#N/A	error	issue 1297
+IMCSC	engineering		=IMCSC(IF(TRUE,,1))	#N/A	error	issue 1297
+IMCSCH	engineering		=IMCSCH(IF(TRUE,,1))	#N/A	error	issue 1297
+IMEXP	engineering		=IMEXP(IF(TRUE,,1))	#N/A	error	issue 1297
+IMLN	engineering		=IMLN(IF(TRUE,,1))	#N/A	error	issue 1297
+IMLOG10	engineering		=IMLOG10(IF(TRUE,,1))	#N/A	error	issue 1297
+IMLOG2	engineering		=IMLOG2(IF(TRUE,,1))	#N/A	error	issue 1297
+IMREAL	engineering		=IMREAL(IF(TRUE,,1))	#N/A	error	issue 1297
+IMREAL	engineering	A1=	=IMREAL(A1)	0	number	issue 1297: an empty cell is 0
+IMSEC	engineering		=IMSEC(IF(TRUE,,1))	#N/A	error	issue 1297
+IMSECH	engineering		=IMSECH(IF(TRUE,,1))	#N/A	error	issue 1297
+IMSIN	engineering		=IMSIN(IF(TRUE,,1))	#N/A	error	issue 1297
+IMSINH	engineering		=IMSINH(IF(TRUE,,1))	#N/A	error	issue 1297
+IMSQRT	engineering		=IMSQRT(IF(TRUE,,1))	#N/A	error	issue 1297
+IMTAN	engineering		=IMTAN(IF(TRUE,,1))	#N/A	error	issue 1297
+SQRTPI	math		=SQRTPI(IF(TRUE,,1))	#N/A	error	issue 1297
+SQRTPI	math		=LET(a,,SQRTPI(a))	#N/A	error	issue 1297
+SQRTPI	math	A1=	=SQRTPI(A1)	0	number	issue 1297: an empty cell is 0
+ISEVEN	information		=ISEVEN(IF(TRUE,,1))	#N/A	error	issue 1297
+ISEVEN	information	A1=	=ISEVEN(A1)	TRUE	bool	issue 1297: an empty cell is 0
+ISODD	information		=ISODD(IF(TRUE,,1))	#N/A	error	issue 1297
+CUMIPMT	financial		=CUMIPMT(,12,1000,1,1,0)	#N/A	error	issue 1297
+CUMIPMT	financial		=CUMIPMT(0.01,,1000,1,1,0)	#N/A	error	issue 1297
+CUMIPMT	financial		=CUMIPMT(0.01,12,,1,1,0)	#N/A	error	issue 1297
+CUMIPMT	financial		=CUMIPMT(0.01,12,1000,,1,0)	#N/A	error	issue 1297
+CUMIPMT	financial		=CUMIPMT(0.01,12,1000,1,,0)	#N/A	error	issue 1297
+CUMIPMT	financial		=CUMIPMT(0.01,12,1000,1,1,)	#N/A	error	issue 1297
+CUMPRINC	financial		=CUMPRINC(,12,1000,1,1,0)	#N/A	error	issue 1297
+CUMPRINC	financial		=CUMPRINC(0.01,12,1000,1,1,)	#N/A	error	issue 1297
+FVSCHEDULE	financial		=FVSCHEDULE(,{0.1})	#N/A	error	issue 1297
+FVSCHEDULE	financial		=FVSCHEDULE(1,)	#N/A	error	issue 1297
+FVSCHEDULE	financial		=FVSCHEDULE(1,IF(TRUE,,1))	#N/A	error	issue 1297: missing schedule through IF
+XNPV	financial	A1=0;A2=100;B1=40000;B2=40365	=XNPV(,A1:A2,B1:B2)	#N/A	error	issue 1297
+XNPV	financial	A1=0;A2=100;B1=40000;B2=40365	=XNPV(0.1,,B1:B2)	#N/A	error	issue 1297
+XNPV	financial	A1=0;A2=100;B1=40000;B2=40365	=XNPV(0.1,A1:A2,IF(TRUE,,1))	#N/A	error	issue 1297: missing dates through IF
+XIRR	financial	A1=-100;A2=110;B1=40000;B2=40365	=XIRR(,B1:B2)	#N/A	error	issue 1297
+XIRR	financial	A1=-100;A2=110;B1=40000;B2=40365	=ROUND(XIRR(A1:A2,B1:B2,),6)	0.1	number	issue 1297: guess written empty is left out
+XIRR	financial	A1=-100;A2=110;B1=40000;B2=40365	=ROUND(XIRR(A1:A2,B1:B2,IF(TRUE,,1)),6)	0.1	number	issue 1297: guess missing through IF is left out
+ROW	lookup		=ROW(IF(TRUE,,1))	#VALUE!	error	issue 1298: a missing value is no reference
+COLUMN	lookup		=COLUMN(IF(TRUE,,1))	#VALUE!	error	issue 1298: a missing value is no reference
+ROW	lookup		=LET(a,,ROW(a))	#VALUE!	error	issue 1298: missing through LET
+COLUMN	lookup		=LET(a,,COLUMN(a))	#VALUE!	error	issue 1298: missing through LET
+ROW	lookup		=ROW(CHOOSE(1,,1))	#VALUE!	error	issue 1298: missing through CHOOSE
+ROW	lookup		=ROW(IF(TRUE,,A1))	#VALUE!	error	issue 1298
+ROW	lookup		=ROW(IFS(TRUE,IF(TRUE,,1)))	#VALUE!	error	issue 1298: IFS gives a blank value
+ROW	lookup		=ROW(XLOOKUP(5,5,IF(TRUE,,1)))	#VALUE!	error	issue 1298
+ROW	lookup		=LAMBDA(a,[b],LET(c,b,ROW(c)))(1)	#VALUE!	error	issue 1298: an omitted LAMBDA parameter
+ROW	lookup		=LAMBDA(a,[b],ERROR.TYPE(ROW(b)))(1)	3	number	issue 1298: an omitted LAMBDA parameter. Not LAMBDA(a,[b],ROW(b))(1): entered with Range.Formula it is @LAMBDA(a,[b],@ROW(b))(1), which Excel shows as 0 for any argument
+COLUMN	lookup		=LAMBDA(a,[b],ERROR.TYPE(COLUMN(b)))(1)	3	number	issue 1298: an omitted LAMBDA parameter
