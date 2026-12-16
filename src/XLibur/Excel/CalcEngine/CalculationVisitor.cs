@@ -132,7 +132,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants, outerReferenceConstants) is { } pickedFunction)
                 return pickedFunction;
 
-            var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges);
+            var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
             if (liftsOverArrays && context.Reduction == ArrayReduction.Intersection)
                 IntersectRanges(context, fn!, args, outerRanges);
 
@@ -311,7 +311,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         if (!value.TryPickArray(out var array))
             return value;
 
-        return array is ArrayOfReferences references ? references.GetBroadcastElement(0, 0) : array![0, 0].ToAnyValue();
+        return ArrayOfReferences.GetBroadcastElement(array!, 0, 0);
     }
 
     /// <summary>
@@ -328,16 +328,18 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// <c>=SUMPRODUCT(ABS(A1:A3-2))</c> adds three values. Where only a constant keeps its array it
     /// lifts over that: <c>=SUM(ABS({1,-2}))</c> is 3. Where both are reduced it lifts over an array
     /// that is left, which a call that returns one value or a reference passes on:
-    /// <c>=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))))</c> is 6. A call with nothing to lift over is called as
-    /// on its own.
+    /// <c>=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))))</c> is 6. Where a constant keeps its array it lifts
+    /// over an array for a parameter that takes only references too. A call with nothing to lift
+    /// over is called as on its own.
     /// </summary>
     private static bool LiftsOverArrays(CalcContext context, FunctionDefinition function, Span<AnyValue> args,
-        bool outerRanges)
+        bool outerRanges, bool outerConstants)
     {
         if (context.IsArrayCalculation)
             return true;
 
-        return context.Reduction != ArrayReduction.None && function.HasManyToLiftOver(args, rangesToo: !outerRanges);
+        return context.Reduction != ArrayReduction.None
+               && (function.HasManyToLiftOver(args, rangesToo: !outerRanges) || !outerConstants && function.HasArrayForReferences(args));
     }
 
     /// <summary>

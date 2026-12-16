@@ -98,7 +98,8 @@ internal sealed class FunctionDefinition
         args = PassMissing(args);
         ReadReferencedCells(args);
         RejectRanges(args);
-        if (_flags.HasFlag(FunctionFlags.ReturnsArray) && _allowRanges == AllowRange.All && !HasManyToLiftOver(args, rangesToo: false))
+        if (_flags.HasFlag(FunctionFlags.ReturnsArray) && _allowRanges == AllowRange.All
+            && !HasManyToLiftOver(args, rangesToo: false) && !HasArrayForReferences(args))
             return _function(ctx, args);
 
         if (_flags.HasFlag(FunctionFlags.TakesFunctionValue) && HasFunctionValue(args))
@@ -211,7 +212,7 @@ internal sealed class FunctionDefinition
             // {=MATCH(5,5,0)} is #N/A while {=MATCH(5,{5},0)} is 1, and {=INDEX(NA(),2)} is #N/A
             // while {=INDEX({#N/A},2)} is #REF!. A missing argument stays missing, which no element of
             // an array is.
-            if (!IsParameterSingleValue(i) || args[i].IsMissing || TakenReferences(args[i], i) is not null)
+            if (!IsParameterSingleValue(i) || args[i].IsMissing || LiftedArray(args[i], i) is not null)
                 continue;
 
             ref var arg = ref args[i];
@@ -270,7 +271,7 @@ internal sealed class FunctionDefinition
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            if (!IsParameterSingleValue(i) && TakenReferences(args[i], i) is null
+            if (!IsParameterSingleValue(i) && LiftedArray(args[i], i) is null
                 && args[i].TryPickArray(out var array) && array is ArrayOfReferences)
                 return true;
         }
@@ -280,16 +281,16 @@ internal sealed class FunctionDefinition
 
     /// <summary>
     /// Call the function for one element of the result. Each single-value argument is replaced
-    /// by its element at <paramref name="row"/>, <paramref name="column"/>, and so is an array of
-    /// references the function takes; other multi-value arguments are passed whole.
+    /// by its element at <paramref name="row"/>, <paramref name="column"/>, and so is an array the
+    /// function is lifted over (<see cref="LiftedArray"/>); other multi-value arguments are passed whole.
     /// </summary>
     private AnyValue CallElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column)
     {
         for (var i = 0; i < itemArgs.Length; ++i)
         {
             ref var arg = ref args[i];
-            if (TakenReferences(arg, i) is { } references)
-                itemArgs[i] = RejectRange(i, references.GetBroadcastElement(row, column));
+            if (LiftedArray(arg, i) is { } lifted)
+                itemArgs[i] = LiftedElement(i, ArrayOfReferences.GetBroadcastElement(lifted, row, column));
             else if (IsParameterSingleValue(i) && !arg.IsMissing)
                 itemArgs[i] = arg.GetArray()[row, column].ToAnyValue();
             else
@@ -353,7 +354,7 @@ internal sealed class FunctionDefinition
         for (var i = 0; i < args.Length; ++i)
         {
             ref var arg = ref args[i];
-            if (IsParameterSingleValue(i) || TakenReferences(arg, i) is not null)
+            if (IsParameterSingleValue(i) || LiftedArray(arg, i) is not null)
             {
                 var (argRows, argColumns) = arg.GetArraySize();
                 maxRows = Math.Max(maxRows, argRows);
@@ -379,7 +380,7 @@ internal sealed class FunctionDefinition
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            if (TakenReferences(args[i], i) is not null)
+            if (LiftedArray(args[i], i) is ArrayOfReferences)
                 return true;
 
             if (!IsParameterSingleValue(i))
@@ -390,6 +391,22 @@ internal sealed class FunctionDefinition
 
             if (rangesToo && args[i].TryPickReference(out var reference, out _)
                           && (reference!.AreaCount > 1 || reference[0].NumberOfCells > 1))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether an argument is an array for a parameter that takes only references. A normal formula
+    /// lifts a call over it where a constant keeps its array: <c>=SUBTOTAL(9,LET(r,{#N/A},r))</c> is
+    /// <c>#VALUE!</c>, where <c>=SUM(SUBTOTAL(9,LET(r,{#N/A},r)))</c> is <c>#N/A</c>.
+    /// </summary>
+    internal bool HasArrayForReferences(Span<AnyValue> args)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (args[i].IsArray && TakesOnlyReferences(i))
                 return true;
         }
 
@@ -408,26 +425,49 @@ internal sealed class FunctionDefinition
     }
 
     /// <summary>
-    /// The argument as an array of references the function runs once for each element of, or null.
-    /// A function with <see cref="FunctionFlags.TakesReferences"/> takes them, and so does a
-    /// parameter that rejects a range, which takes a reference of one cell:
-    /// <c>SUM(EDATE(INDIRECT({"A1";"B2"}),0))</c> adds the dates of A1 and B2 (#1376).
+    /// The argument as an array the function runs once for each element of, where a single-value
+    /// parameter would not make it one, or null. A function with <see cref="FunctionFlags.TakesReferences"/>
+    /// takes an array of references, and so does a parameter that rejects a range, which takes a
+    /// reference of one cell: <c>SUM(EDATE(INDIRECT({"A1";"B2"}),0))</c> adds the dates of A1 and
+    /// B2 (#1376). A parameter that takes only references takes any array (#1390).
     /// </summary>
-    private ArrayOfReferences? TakenReferences(in AnyValue arg, int paramIndex) =>
-        (_flags.HasFlag(FunctionFlags.TakesReferences) || RejectsRange(paramIndex))
-        && arg.TryPickArray(out var array) && array is ArrayOfReferences references
-            ? references
+    private Array? LiftedArray(in AnyValue arg, int paramIndex)
+    {
+        if (!arg.TryPickArray(out var array))
+            return null;
+
+        if (TakesOnlyReferences(paramIndex))
+            return array;
+
+        return (_flags.HasFlag(FunctionFlags.TakesReferences) || RejectsRange(paramIndex)) && array is ArrayOfReferences
+            ? array
             : null;
+    }
 
     /// <summary>
-    /// The element, or <c>#VALUE!</c> when it is a reference of more than one cell for a parameter
-    /// that rejects a range: <c>EDATE(INDIRECT({"A1:A2";"B2"}),0)</c> is <c>#VALUE!</c> for A1:A2.
+    /// Whether the parameter is one of <see cref="FunctionFlags.TakesReferences"/> that takes a
+    /// range, which takes nothing but references: Excel refuses an array constant there at entry.
     /// </summary>
-    private AnyValue RejectRange(int paramIndex, AnyValue element) =>
-        RejectsRange(paramIndex) && element.TryPickReference(out var reference, out _)
-        && (reference!.AreaCount > 1 || reference[0].NumberOfCells > 1)
+    private bool TakesOnlyReferences(int paramIndex)
+        => _flags.HasFlag(FunctionFlags.TakesReferences) && !IsParameterSingleValue(paramIndex);
+
+    /// <summary>
+    /// The element of a lifted array the function is called with. A parameter that takes only
+    /// references reads an element that is no reference as <c>#VALUE!</c>, and an error as itself:
+    /// <c>SUBTOTAL(9,LET(r,{1},r),LET(r,{#N/A},r))</c> is <c>#VALUE!</c>. A parameter that rejects
+    /// a range reads a reference of more than one cell as <c>#VALUE!</c>:
+    /// <c>EDATE(INDIRECT({"A1:A2";"B2"}),0)</c> is <c>#VALUE!</c> for A1:A2.
+    /// </summary>
+    private AnyValue LiftedElement(int paramIndex, AnyValue element)
+    {
+        if (TakesOnlyReferences(paramIndex))
+            return element.IsReference || element.IsError ? element : XLError.IncompatibleValue;
+
+        return RejectsRange(paramIndex) && element.TryPickReference(out var reference, out _)
+            && (reference!.AreaCount > 1 || reference[0].NumberOfCells > 1)
             ? XLError.IncompatibleValue
             : element;
+    }
 
     internal bool IsParameterSingleValue(int paramIndex)
     {
