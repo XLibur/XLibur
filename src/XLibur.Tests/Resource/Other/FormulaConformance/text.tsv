@@ -738,3 +738,153 @@ SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,4294967295}))	#VALUE!	error	issue 1307: a sort order past the int range
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,{1,2},{1,-4294967297}))	#VALUE!	error	issue 1307: a sort order below the int range
 SORT	lookup	A1=1;A2=2;A3=1;A4=2;B1=10;B2=20;B3=30;B4=40	=TEXTJOIN(",",,SORT(A1:B4,1,4294967295))	#VALUE!	error	issue 1307: a single sort order past the int range
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:A3,1))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:B3,2,1))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:B3,-1))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:A3,5))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:A3,,1))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A:A,2))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:A3,"1"))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(IF(TRUE,A1:A3),1))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(TAKE(A1:B3,2),1))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(INDEX(A1:B3,0,1),1))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(XLOOKUP(2,A1:A3,A1:B3),,1))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:B3,{1;2}))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROW(TAKE(A1:B3,-2,-1))	2	number	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMN(TAKE(A1:B3,-2,-1))	2	number	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COUNTIF(TAKE(A1:A3,2),">0")	2	number	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COUNTBLANK(TAKE(J1:J3,2))	2	number	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(TAKE(J1:J3,1))	1	number	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISBLANK(TAKE(J1:J3,1))	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TAKE(A1:B3,{1;2}))	11	number	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(TAKE(A1:A3,1))}	TRUE	bool	issue 1306: TAKE of a range is a reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE({1;2;3},1))	FALSE	bool	issue 1306: TAKE of an array, of a reference of two areas, or of nothing is no reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE((A1:A2,B1:B2),1))	FALSE	bool	issue 1306: TAKE of an array, of a reference of two areas, or of nothing is no reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:A3,J9))	FALSE	bool	issue 1306: TAKE of an array, of a reference of two areas, or of nothing is no reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(TAKE(A1:B3,0))	FALSE	bool	issue 1306: TAKE of an array, of a reference of two areas, or of nothing is no reference
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TAKE(A1:A3,2)	1	number	issue 1306, 1318: a legacy formula intersects the reference TAKE gives
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TAKE(A1:B3,{1})	#VALUE!	error	issue 1306, 1318: a legacy formula intersects the reference TAKE gives
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TAKE(A1:B3,{1})}	1	number	issue 1306, 1318: a legacy formula intersects the reference TAKE gives
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TAKE(TAKE(A1:B3,2),{1})	#VALUE!	error	issue 1306, 1318: a legacy formula intersects the reference TAKE gives
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TAKE(TAKE(A1:B3,2),{1})}	1	number	issue 1306, 1318: a legacy formula intersects the reference TAKE gives
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TAKE(A1:B3,{2;1},1)	1	number	issue 1306, 1318: a legacy formula intersects the reference TAKE gives
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(DROP(A1:A3,1))	TRUE	bool	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(DROP(A1:B3,,1))	TRUE	bool	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(DROP(A1:A3,0))	TRUE	bool	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(DROP(A1:A3,J9))	TRUE	bool	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(DROP(TAKE(A1:B3,2),1))	TRUE	bool	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROW(DROP(A1:A3,1))	2	number	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROW(DROP(A1:B3,-1,1))	1	number	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMN(DROP(A1:B3,-1,1))	2	number	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMIF(DROP(A1:B3,1),">1")	55	number	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUBTOTAL(9,DROP(A1:B3,1))	55	number	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(DROP(A:A,2))	1048574	number	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TAKE(A1:B3,1),DROP(A1:B3,2))	44	number	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(DROP(A1:A3,1))}	TRUE	bool	issue 1306: DROP of a range is a reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(DROP({1;2;3},1))	FALSE	bool	issue 1306: DROP of an array or of everything is no reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(DROP(A1:A3,3))	FALSE	bool	issue 1306: DROP of an array or of everything is no reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(DROP(A1:B3,5))	FALSE	bool	issue 1306: DROP of an array or of everything is no reference
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=DROP(A1:A3,1)	#VALUE!	error	issue 1306, 1318: a legacy formula intersects the reference DROP gives
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=DROP(A1:A3,1)}	2	number	issue 1306, 1318: a legacy formula intersects the reference DROP gives
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=DROP(A1:B3,1,1)	#VALUE!	error	issue 1306, 1318: a legacy formula intersects the reference DROP gives
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=DROP(A1:B3,,{1;2})	10	number	issue 1306, 1318: a legacy formula intersects the reference DROP gives
+DROP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=DROP(A1:B3,2)+0	#VALUE!	error	issue 1306, 1318: a legacy formula intersects the reference DROP gives
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(2,A1:A3,B1:B3))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(2,A1:A3,A1:B3))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(9,A1:A3,B1:B3,B1))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(2,{1;2;3},B1:B3))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(10,A1:B1,A2:B3))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(2,A1:A3,B1:B3,,-1))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(2,A1:A3,B1:B3,,0,2))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(2,A1:A3+0,B1:B3))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(1,A1,B1))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP({2;3},A1:A3,B1:B3))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROW(XLOOKUP(2,A1:A3,B1:B3))	2	number	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMN(XLOOKUP(2,A1:A3,B1:B3))	2	number	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMN(XLOOKUP(10,A1:B1,A1:B3))	2	number	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(XLOOKUP(10,A1:B1,A1:B3))	3	number	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=AVERAGEIF(XLOOKUP(2,A1:A3,A1:B3),">1")	11	number	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISBLANK(XLOOKUP(2,A1:A3,J1:J3))	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(2,A1:A3,J1:J3)	0	number	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=ISREF(XLOOKUP(2,A1:A3,B1:B3))}	TRUE	bool	issue 1306: XLOOKUP into a range is a reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(2,A1:A3,{10;20;30}))	FALSE	bool	issue 1306: XLOOKUP into an array, into two areas, or that finds nothing is no reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(9,A1:A3,B1:B3,"n"))	FALSE	bool	issue 1306: XLOOKUP into an array, into two areas, or that finds nothing is no reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(2,A1:A3,(B1:B3,A1:A3)))	FALSE	bool	issue 1306: XLOOKUP into an array, into two areas, or that finds nothing is no reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(XLOOKUP(1,1,A1:B3))	FALSE	bool	issue 1306: XLOOKUP into an array, into two areas, or that finds nothing is no reference
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=XLOOKUP(2,A1:A3,A1:B3)	#VALUE!	error	issue 1306: a legacy formula intersects the reference XLOOKUP gives
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=XLOOKUP(2,A1:A3,A1:B3)}	2	number	issue 1306: a legacy formula intersects the reference XLOOKUP gives
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=XLOOKUP({2;3},A1:A3,A1:B3)	#VALUE!	error	issue 1306: a legacy formula intersects the reference XLOOKUP gives
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(XLOOKUP(1,A1:A3,B1:B3):XLOOKUP(3,A1:A3,B1:B3))	60	number	the range operator between two calls
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX({1,2},1))	1	number	issue 1328: one index into an array of one row gives the value
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX({1,2},1))}	1	number	issue 1328: one index into an array of one row gives the value
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX({1,2},2))}	1	number	issue 1328: one index into an array of one row gives the value
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX(A1:B1+0,1))}	1	number	issue 1328: one index into an array of one row gives the value
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX({5},1))}	1	number	issue 1328: one index into an array of one row gives the value
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(INDEX({1,2},1))	1	number	issue 1328: one index into an array of one row gives the value
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMNS(INDEX({1,2},1))	1	number	issue 1328: one index into an array of one row gives the value
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDEX({1,2},3)}	#REF!	error	issue 1328: one index into an array of one row gives the value
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISOMITTED(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1,1))	TRUE	bool	issue 1328: one index into an array of one row gives the value
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX({1;2},1))}	64	number	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX({1,2},0,1))}	64	number	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX({1,2},1,0))}	64	number	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX({1;2},1,0))}	64	number	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX({1,2},0))}	64	number	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX({5},0))}	64	number	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=TYPE(INDEX(A1:A2+0,1))}	64	number	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMNS(INDEX({1,2},1,0))	2	number	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMNS(INDEX({1,2},0))	2	number	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISOMITTED(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),0,1))	FALSE	bool	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISOMITTED(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1,0))	FALSE	bool	issue 1328: a row or a column of an array is an array, also of one element
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISOMITTED(INDEX(MAP({1;2},LAMBDA(x,IF(x=1,,x))),1,0))	FALSE	bool	issue 1328: a row or a column of an array is an array, also of one element
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N(INDIRECT({"A1";"B2"})))	21	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SUBTOTAL(9,INDIRECT({"A1:A3";"B1:B3"})))	66	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SUM(INDIRECT({"A1:A3";"B1:B3"})))	11	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(T(INDIRECT({"A1";"B2"})))	0	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(COUNTIF(INDIRECT({"A1:A3";"B1:B3"}),">1"))	5	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SUMIF(INDIRECT({"A1:A3";"B1:B3"}),">1"))	65	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SUMIF(INDIRECT({"A1:A3";"B1:B3"}),">1",INDIRECT({"B1:B3";"A1:A3"})))	56	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(COUNTBLANK(INDIRECT({"A1:A3";"J1:J3"})))	3	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SUMIFS(INDIRECT({"A1:A3";"B1:B3"}),INDIRECT({"A1:A3";"B1:B3"}),">1"))	65	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(COUNTIFS(INDIRECT({"A1:A3";"B1:B3"}),">1"))	5	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(AVERAGEIF(INDIRECT({"A1:A3";"B1:B3"}),">1"))	22.5	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SUBTOTAL(9,INDIRECT({"A1:A3";"B1:B3"}),A1))	68	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=AVERAGE(SUBTOTAL(9,INDIRECT({"A1:A3";"B1:B3"})))	33	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N(INDIRECT({"A1";"B2"}))+0)	21	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N(INDIRECT("A"&{1;2})))	3	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(ISREF(INDIRECT({"A1";"B2"}))+0)	0	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(MAX(INDIRECT({"A1";"B2"})))	20	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(COUNTA(INDIRECT({"A1";"B2"})))	2	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N(N(INDIRECT({"A1";"B2"}))))	21	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(ABS(N(INDIRECT({"A1";"B2"}))))	21	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(IF(1,N(INDIRECT({"A1";"B2"}))))	21	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(IF(N(INDIRECT({"A1";"B2"}))>0,1,0))	2	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(-N(INDIRECT({"A1";"B2"})))	-21	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=MAX(N(INDIRECT({"A1";"B2"})))	20	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N((INDIRECT({"A1";"B2"}))))	21	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N(INDIRECT({"A1";"B2"},TRUE)))	21	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N(INDIRECT("A1",{TRUE;TRUE})))	2	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(ROWS(INDIRECT({"A1:A3";"B1:B2"})))	2	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(N(INDIRECT({"A1";"B2"})),2))	20	number	issue 1281: INDIRECT keeps its array constant where the array of the call around it is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDIRECT({"A1";"B2"}))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(INDIRECT({"A1";"B2"}))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(N(INDIRECT({"A1";"B2"})))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ABS(N(INDIRECT({"A1";"B2"})))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=N(INDIRECT({"A1";"B2"}))+0	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUBTOTAL(9,INDIRECT({"A1:A3";"B1:B3"}))	6	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(ABS(INDIRECT({"A1";"B2"})))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N(+INDIRECT({"A1";"B2"})))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(LET(x,INDIRECT({"A1";"B2"}),x))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(IF(TRUE,INDIRECT({"A1";"B2"})))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(CHOOSE(1,INDIRECT({"A1";"B2"})))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(ROW(INDIRECT({"A1:A3";"B2:B3"})))	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDIRECT({"A1";"B2"})+0)	1	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(N(VLOOKUP(2,A1:B3,{1,2},0)))	2	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(VLOOKUP(1,INDIRECT({"A1:B3";"A2:B3"}),2,0))	10	number	issue 1281: INDIRECT takes the first element of its array constant where the array of the call around it is reduced
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(COUNT(INDIRECT({"A1:A3";"B2:B3"})))	0	number	an array of references in a function that reads the values of an array
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(INDIRECT({"A1";"B2"}))	0	number	an array of references in a function that reads the values of an array
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(MATCH(2,INDIRECT({"A1:A3";"A2:A3"}),0))	#N/A	error	an array of references in a function that reads the values of an array
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ROWS(INDIRECT({"A1";"B2"}))	1	number	an array constant of INDIRECT in an argument that takes an array
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(INDIRECT({"A1";"B2"}),2)	#REF!	error	an array constant of INDIRECT in an argument that takes an array
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TAKE(INDIRECT({"A1:A3";"B1:B3"}),1))	1	number	an array constant of INDIRECT in an argument that takes an array
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(XLOOKUP(2,INDIRECT({"A1:A3";"A2:A3"}),B1:B3))	20	number	an array constant of INDIRECT in an argument that takes an array
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(ROWS(INDIRECT({"A1";"B2"})))	2	number	an array constant of INDIRECT in an argument that takes an array
