@@ -73,13 +73,14 @@ internal static class Logical
     /// <c>IF(logical_test, value_if_true, [value_if_false])</c>. The picked branch is returned as it
     /// came, so a reference stays a reference. In an array formula a condition with many values, or
     /// an array of one, picks for each element, so <c>{=IF(A1:A2,B1:B2)}</c> takes B1 or B2 as A1 or
-    /// A2 decides, as <c>CHOOSE</c> does with an array index.
+    /// A2 decides, as <c>CHOOSE</c> does with an array index. A legacy formula does it for an array,
+    /// and intersects a range: <c>=SUM(IF({0,1},5,7))</c> is 12.
     /// </summary>
     private static AnyValue If(CalcContext ctx, Span<AnyValue> args)
     {
         var valueIfFalse = args.Length > 2 ? args[2] : false;
         ScalarValue condition;
-        if (!ctx.IsArrayCalculation)
+        if (!ctx.IsArrayCalculation && !args[0].IsArray)
             condition = args[0].ReduceToScalar(ctx);
         else if (!args[0].TryPickSingleOrMultiValue(out condition, out var conditions, ctx))
             return ChosenArray.Of(ctx, conditions!, [args[1], valueIfFalse], PickBranch);
