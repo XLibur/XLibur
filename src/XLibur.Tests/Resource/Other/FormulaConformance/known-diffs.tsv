@@ -126,9 +126,6 @@ XLOOKUP	XLOOKUP#158	rejected:	number:60	XLibur refuses a range operator between 
 INDIRECT	INDIRECT#54	number:2	number:0	Excel's COUNT finds no number in an array of references. XLibur counts the top-left value of each reference.	#1357
 INDIRECT	INDIRECT#55	number:21	number:0	Excel's SUMPRODUCT finds no number in an array of references. XLibur adds the top-left value of each reference.	#1357
 INDIRECT	INDIRECT#56	number:2	error:#N/A	Excel's MATCH finds nothing in an array of references. XLibur searches the top-left value of each reference.	#1357
-INDIRECT	INDIRECT#57	number:2	number:1	Excel reduces the array constant of INDIRECT to its first element when ROWS at the root of a normal formula takes the result. XLibur keeps the constant, and counts two references.	#1358
-INDIRECT	INDIRECT#58	number:20	error:#REF!	Excel reduces the array constant of INDIRECT to its first element in the array of INDEX, so there is no second row. XLibur keeps the constant, and gives the second reference.	#1358
-INDIRECT	INDIRECT#60	error:#VALUE!	number:20	Excel reduces the array constant of INDIRECT to its first element in the lookup array of XLOOKUP. XLibur keeps the constant, and the array of references is not as long as the return array.	#1358
 XMATCH	XMATCH#517	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
 XMATCH	XMATCH#532	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345
 XMATCH	XMATCH#533	error:#VALUE!	number:2	.NET regex has no recursion or subroutine calls, so XLibur answers #VALUE! for (?R), (?n), (?&name), (?P>name) and \g<n>.	#1345

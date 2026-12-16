@@ -1162,3 +1162,51 @@ MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(-
 MOD	math	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MOD(C1,-1E-307)	#NUM!	error	issue 1349
 MEDIAN	statistical	A1=4E-308;B1=0	=MEDIAN(A1:B1)=0	TRUE	bool	issue 1349: a subnormal mean of the two middle values is 0
 MEDIAN	statistical	A1=2.505210450011216E-293;B1=2.5052104500112176E-293;C1==(A1-B1)	=MEDIAN(C1)=0	FALSE	bool	issue 1349: a single middle value is kept
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMNS(INDIRECT({"A1","B2"}))	1	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(INDIRECT({"A1:A3";"B1:B3"}),2))	2	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(INDEX(INDIRECT({"A1:A3";"B1:B3"}),2))	2	number	an array constant of INDIRECT in an argument that takes a reference, inside SUMPRODUCT
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(INDIRECT({"A1:A3";"B1:B3"}),{1;2}))	1	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(XLOOKUP(2,INDIRECT({"A1:A3";"A2:A3"}),B1:B3))	20	number	an array constant of INDIRECT in an argument that takes a reference, inside SUMPRODUCT
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(XLOOKUP(2,A1:A3,INDIRECT({"B1:B3";"A1:A3"})))	20	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(DROP(INDIRECT({"A1:A3";"B1:B3"}),1))	5	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(FILTER(INDIRECT({"A1:A3";"B1:B3"}),TRUE))	6	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(VSTACK(INDIRECT({"A1:A3";"B1:B3"})))	6	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TOCOL(INDIRECT({"A1:A3";"B1:B3"})))	6	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(CHOOSECOLS(INDIRECT({"A1:B3";"A2:B3"}),1))	6	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(HLOOKUP(1,INDIRECT({"A1:B3";"A2:B3"}),2,0))	2	number	an array constant of INDIRECT in an argument that takes a reference
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SORT(INDIRECT({"A1:A3";"B1:B3"})))	11	number	an array constant of INDIRECT kept in an argument that takes an array
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(ROWS(INDIRECT({"A1";"B2"})))	2	number	ROWS of each reference, inside SUM
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(SUM(INDIRECT({"A1";"B2"})))	21	number	SUM of each reference, inside SUMPRODUCT
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=ISREF(INDIRECT({"A1";"B2"}))	TRUE	bool	an array constant of INDIRECT reduced at the root
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(ROW(INDIRECT({"A2";"B3"})))	2	number	an array constant of INDIRECT in ROW, which SUM intersects
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(ROW(INDIRECT({"A2";"B3"})))	2	number	an array constant of INDIRECT in ROW, inside SUMPRODUCT
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(INDIRECT({"A1";"A2";"A3"}))))	1	number	an array constant of INDIRECT in N, in the row of INDEX
+INDIRECT	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDIRECT(T(IF(1,{"A1";"B2"}))))	21	number	an array from T(IF(1,...)) is not reduced, and INDIRECT is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))))	6	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(INDEX(A1:A3,N(IF(1,{1;2;3}))))	6	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:B3,N(IF(1,{1;2;3})),2))	60	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:B3,0,N(IF(1,{1,2}))))	11	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX((A1:A3,B1:B3),1,1,N(IF(1,{1,2}))))	11	number	an array from N(IF(1,...)) is not reduced, and INDEX is lifted over it
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(SUMIF(INDEX(A1:B3,0,N(IF(1,{1,2}))),">1"))	#VALUE!	error	INDEX lifted over N(IF(1,...)) gives values, which SUMIF refuses
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,ABS(N(IF(1,{1;2;3})))))	6	number	ABS of an array from N(IF(1,...)) is not reduced either
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(N(IF(1,{1;2;3})))))	6	number	N of an array from N(IF(1,...)) is not reduced either
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(CHOOSE({1;2;3},1,2,3))))	6	number	an array from N(CHOOSE(...)) is not reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(INDEX({1;2;3},0))))	6	number	an array from N(INDEX(...)) is not reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))+0))	6	number	an operator does not reduce an array from N(IF(1,...))
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,T(IF(1,{"1";"2";"3"}))))	6	number	an array from T(IF(1,...)) is not reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX(A1:A3,N(IF(1,{1;2;3})))	1	number	INDEX lifted over N(IF(1,...)) at the root
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N({1;2;3})))	1	number	an array constant in N is reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,IF(1,{1;2;3})))	1	number	the array of IF is reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(SEQUENCE(3))))	1	number	the array of SEQUENCE in N is reduced
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(A1:A3+0)))	1	number	a range under an operator in N is intersected
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:A3,N(IF(1,A1:A3))))	1	number	N of a reference is its first cell
+VLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(VLOOKUP(N(IF(1,{1;2})),A1:B3,2,0))	30	number	an array from N(IF(1,...)) is not reduced, and VLOOKUP is lifted over it
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX({1,2},0,1))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX({1;2},1))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX({1,2;3,4},1,0))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX(A1:A2+0,1))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(INDEX(5,0))	1	number	TYPE of INDEX of one value
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TYPE(INDIRECT({"A1";"B2"})))	1	number	TYPE reduces the result of INDIRECT
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(TYPE(INDIRECT({"A1";"B2"})))	64	number	TYPE inside SUMPRODUCT keeps the array
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=TYPE(CHOOSE({1,2},5,7))	1	number	TYPE reduces the result of a call
+TYPE	information	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TYPE(SEQUENCE(2)))	64	number	TYPE of SEQUENCE is an array

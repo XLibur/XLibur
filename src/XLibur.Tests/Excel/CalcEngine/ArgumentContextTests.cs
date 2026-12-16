@@ -112,7 +112,8 @@ public class ArgumentContextTests
             {
                 "@@@" => CallResult.Operand,
                 "-@@" => CallResult.Reference,
-                "--@" or "---" => CallResult.Constant,
+                "--@" => CallResult.Constant,
+                "---" => CallResult.Value,
                 _ => null,
             };
             if (recorded is null)
@@ -125,6 +126,76 @@ public class ArgumentContextTests
 
         await Assert.That(differences).IsEmpty();
         await Assert.That(compared).IsGreaterThan(300);
+    }
+
+    /// <summary>
+    /// The last three columns of <c>argument-contexts.tsv</c> have, for each argument written
+    /// <c>INDIRECT({"A1";"B1"})</c>, whether Excel writes an <c>@</c> before its array constant
+    /// (<c>@</c>), before the call (<c>C</c>) or nowhere: at the top of a formula, inside <c>SUM</c>
+    /// and inside <c>SUMPRODUCT</c>. Either <c>@</c> reduces the array of references to one. A
+    /// parameter for one value is left out: XLibur reduces the call there wherever it intersects a
+    /// range, where Excel lifts a ToolPak function over it inside <c>SUM</c> (#1376).
+    /// </summary>
+    [Test]
+    public async Task EachParameter_ReducesTheArrayOfIndirectWhereExcelDoes()
+    {
+        using var wb = new XLWorkbook();
+        var differences = new List<string>();
+        var compared = 0;
+        foreach (var line in ReadLines("argument-contexts.tsv").Where(x => x[0] != '#'))
+        {
+            var f = line.Split('\t');
+            if (!wb.CalcEngine.Functions.TryGetFunc(f[0], out FunctionDefinition? function))
+                continue;
+
+            for (var i = 0; i < f[13].Length; ++i)
+            {
+                var recorded = string.Concat(f[13..16].Select(x => i < x.Length ? x[i] : '?'));
+                if (recorded.Any(x => x is not ('@' or 'C' or '-')) || function!.IsParameterSingleValue(i))
+                    continue;
+
+                compared++;
+                var excel = recorded.Replace('C', '@');
+                var xlibur = string.Concat(Places.Select(x => ReducesIndirect(function, i, x) ? '@' : '-'));
+                if (xlibur != excel)
+                    differences.Add($"{f[0]} argument {i + 1}: Excel {recorded}, XLibur {xlibur}");
+            }
+        }
+
+        await Assert.That(differences).IsEmpty();
+        await Assert.That(compared).IsGreaterThan(400);
+    }
+
+    /// <summary>
+    /// What <c>CalculationVisitor</c> has, where a function is called, for a range, a constant and
+    /// the constant of a call that returns references: at the top of a formula, inside <c>SUM</c>
+    /// and inside <c>SUMPRODUCT</c>.
+    /// </summary>
+    private static readonly (bool Ranges, bool Constants, bool References)[] Places =
+        [(true, true, true), (true, false, true), (false, false, false)];
+
+    /// <summary>
+    /// Whether <c>CalculationVisitor</c> reduces the array of an <c>INDIRECT</c> given as the argument:
+    /// its constant, by <see cref="ParameterContext.References"/>, or the call, where Excel reads one
+    /// value (<see cref="ParameterContext.TakesValue"/>) and a range is intersected.
+    /// </summary>
+    private static bool ReducesIndirect(FunctionDefinition function, int index, (bool Ranges, bool Constants, bool References) outer)
+    {
+        var parameter = function.ArgumentContextOf(index);
+        if (parameter.TakesValue && Intersects(parameter.Ranges, outer.Ranges))
+            return true;
+
+        if (parameter.References == ArgumentContext.AsRange)
+            return function.ResultContext == CallResult.Reference ? outer.References : outer.Ranges;
+
+        return Intersects(parameter.References, function.ResultContext == CallResult.Operand ? outer.Ranges : outer.Constants);
+
+        static bool Intersects(ArgumentContext context, bool where) => context switch
+        {
+            ArgumentContext.Array => false,
+            ArgumentContext.Value => true,
+            _ => where,
+        };
     }
 
     [Test]
