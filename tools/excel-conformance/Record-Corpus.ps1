@@ -172,8 +172,13 @@ try {
             $function = $f[0]; $family = $f[1]; $setup = $f[2]; $formula = $f[3]
             $note = if ($f.Length -gt 6) { $f[6] } else { '' }
 
-            $ws.Cells.Clear() | Out-Null
-            $ws.Cells.NumberFormat = 'General' | Out-Null
+            # A cell an earlier case used and cleared reads differently from a never-used one (#1421), so each
+            # case gets a new sheet in place of the old one, under the same name and position.
+            $previous = $ws
+            $ws = $wb.Worksheets.Add($previous)
+            $previous.Delete() | Out-Null
+            [void][System.Runtime.InteropServices.Marshal]::ReleaseComObject($previous)
+            $ws.Name = 'Sheet1'
             foreach ($entry in (ConvertFrom-Setup $setup)) {
                 $cell = $ws.Range($entry.Ref)
                 switch ($entry.Kind) {

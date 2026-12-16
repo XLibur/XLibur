@@ -245,8 +245,11 @@ answer changed, or when Excel's stored answer no longer matches the row.
 - Keep locale-dependent text out of cases (`VALUE("1/2/2020")`). The corpus is en-US.
 - Volatile and environment functions (`TODAY`, `NOW`, `RAND`, `INFO`) are not for this corpus. `CELL("filename")` is
   recorded only for the recorder's unsaved workbook, where it is empty.
-- An empty cell that an earlier case used reads differently from a cell no case used, so a full re-record of
-  `strict-numeric.tsv` changes 13 `MAP` rows that read an empty `A1` (#1421). Keep the committed answers.
+- An empty cell that an earlier case used and cleared reads differently from a cell no case used: `=SUM(MAP({1,3},
+  LAMBDA(x,IF(x=1,A1,x))))` gives `#N/A` on a never-used `A1` and 3 after a case wrote and cleared it (#1421). The
+  recorder therefore gives each case a new worksheet in place of the last, named `Sheet1` and in position 1, and
+  never clears cells. A full re-record (Excel 16.0.20625, 582 s for 25.7k cases, no slower than clearing) gives
+  the committed answers for every case.
 
 ## Multithreaded calculation
 
