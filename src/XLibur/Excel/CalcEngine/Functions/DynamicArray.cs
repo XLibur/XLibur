@@ -998,14 +998,14 @@ internal static class DynamicArray
     /// text, a blank as the empty text, and an error element is skipped. An invalid pattern, or a scan
     /// that runs past <see cref="RegexBudget"/>, is <c>#VALUE!</c>, as Excel answers when PCRE2 gives
     /// up on a catastrophic pattern. The budget is checked before each element and also bounds each
-    /// match, so a scan ends within twice the budget. .NET reads the PCRE2 syntax Excel uses, except for constructs
-    /// such as POSIX classes and possessive quantifiers (#1321).
+    /// match, so a scan ends within twice the budget. The pattern is PCRE2 syntax, which
+    /// <see cref="Pcre2Pattern"/> rewrites for .NET.
     /// </summary>
     private static OneOf<int, XLError> FindRegexMatch(Array array, bool vertical, string pattern, int length, int searchMode, CalcContext ctx)
     {
         try
         {
-            var regex = new Regex(pattern, RegexOptions.CultureInvariant, RegexBudget);
+            var regex = new Regex(Pcre2Pattern.ToDotNet(pattern), RegexOptions.CultureInvariant, RegexBudget);
             var start = Stopwatch.GetTimestamp();
             foreach (var i in SearchOrder(length, searchMode))
             {
