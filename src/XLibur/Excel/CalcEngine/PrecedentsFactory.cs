@@ -122,7 +122,9 @@ internal sealed class PrecedentsFactory : IAstFactory<int, int, DependenciesCont
         string lastSheet, ReferenceArea reference) => None;
 
     public int Function(DependenciesContext context, SymbolRange range, ReadOnlySpan<char> functionName,
-        IReadOnlyList<int> arguments) => Call(context, functionName.ToString(), arguments);
+        IReadOnlyList<int> arguments) => FormulaParser.IsImplicitIntersection(functionName, arguments.Count)
+        ? Unary(context, range, UnaryOperation.ImplicitIntersection, arguments[0])
+        : Call(context, functionName.ToString(), arguments);
 
     public int Function(DependenciesContext context, SymbolRange range, string sheetName,
         ReadOnlySpan<char> functionName, IReadOnlyList<int> args) => Call(context, functionName.ToString(), args);
