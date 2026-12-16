@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using XLibur.Extensions;
+using static XLibur.Excel.CalcEngine.ArgumentRead;
 using static XLibur.Excel.CalcEngine.Functions.SignatureAdapter;
 
 namespace XLibur.Excel.CalcEngine.Functions;
@@ -28,13 +29,13 @@ internal static class DateAndTime
         ce.RegisterFunction("DAY", 1, 1, Adapt(GetDay), FunctionFlags.Scalar); // Converts a serial number to a day of the month
         ce.RegisterFunction("DAYS", 2, 2, Adapt(Days), FunctionFlags.Scalar | FunctionFlags.Future); // Returns the number of days between two dates.
         ce.RegisterFunction("DAYS360", 2, 3, AdaptLastOptional(Days360, false), FunctionFlags.Scalar); // Calculates the number of days between two dates based on a 360-day year
-        ce.RegisterStrictNumeric("EDATE", 2, 2, Adapt(EDate), [0, 1], FunctionFlags.Scalar); // Returns the serial number of the date that is the indicated number of months before or after the start date
-        ce.RegisterStrictNumeric("EOMONTH", 2, 2, Adapt(Eomonth), [0, 1], FunctionFlags.Scalar); // Returns the serial number of the last day of the month before or after a specified number of months
+        ce.RegisterStrictNumeric("EDATE", 2, 2, Adapt(EDate), [AsDate(0), AsNumber(1)], FunctionFlags.Scalar); // Returns the serial number of the date that is the indicated number of months before or after the start date
+        ce.RegisterStrictNumeric("EOMONTH", 2, 2, Adapt(Eomonth), [AsDate(0), AsNumber(1)], FunctionFlags.Scalar); // Returns the serial number of the last day of the month before or after a specified number of months
         ce.RegisterFunction("HOUR", 1, 1, Adapt(Hour), FunctionFlags.Scalar); // Converts a serial number to an hour
         ce.RegisterFunction("ISOWEEKNUM", 1, 1, Adapt(IsoWeekNum), FunctionFlags.Scalar | FunctionFlags.Future); // Returns number of the ISO week number of the year for a given date.
         ce.RegisterFunction("MINUTE", 1, 1, Adapt(Minute), FunctionFlags.Scalar); // Converts a serial number to a minute
         ce.RegisterFunction("MONTH", 1, 1, Adapt(GetMonth), FunctionFlags.Scalar); // Converts a serial number to a month
-        ce.RegisterStrictNumeric("NETWORKDAYS", 2, 3, AdaptLastOptional(NetWorkDays), [0, 1], FunctionFlags.Range, AllowRange.Only, 2); // Returns the number of whole workdays between two dates
+        ce.RegisterStrictNumeric("NETWORKDAYS", 2, 3, AdaptLastOptional(NetWorkDays), [AsDate(0), AsDate(1)], FunctionFlags.Range, AllowRange.Only, 2); // Returns the number of whole workdays between two dates
         ce.RegisterFunction("NETWORKDAYS.INTL", 2, 4, NetWorkDaysIntl, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 3); // Whole workdays between two dates, with a configurable weekend
         ce.RegisterFunction("NOW", 0, 0, Now, FunctionFlags.Scalar | FunctionFlags.Volatile); // Returns the serial number of the current date and time
         ce.RegisterFunction("SECOND", 1, 1, Adapt(Second), FunctionFlags.Scalar); // Converts a serial number to a second
@@ -44,11 +45,11 @@ internal static class DateAndTime
         // An omitted return_type is 1, but a blank cell is 0, which is #NUM!: WEEKDAY(43831,A1).
         var weekday = AdaptLastOptional(Weekday);
         ce.RegisterFunction("WEEKDAY", 1, 2, (ctx, args) => args.Length > 1 ? weekday(ctx, args) : weekday(ctx, [args[0], 1d]), FunctionFlags.Scalar); // Converts a serial number to a day of the week
-        ce.RegisterStrictNumeric("WEEKNUM", 1, 2, AdaptLastOptional(WeekNum, 1), [0, 1], FunctionFlags.Scalar); // Converts a serial number to a number representing where the week falls numerically with a year
-        ce.RegisterStrictNumeric("WORKDAY", 2, 3, AdaptLastOptional(Workday), [0, 1], FunctionFlags.Range, AllowRange.Only, 2); // Returns the serial number of the date before or after a specified number of workdays
+        ce.RegisterStrictNumeric("WEEKNUM", 1, 2, AdaptLastOptional(WeekNum, 1), [AsDate(0), AsNumber(1)], FunctionFlags.Scalar); // Converts a serial number to a number representing where the week falls numerically with a year
+        ce.RegisterStrictNumeric("WORKDAY", 2, 3, AdaptLastOptional(Workday), [AsDate(0), AsNumber(1)], FunctionFlags.Range, AllowRange.Only, 2); // Returns the serial number of the date before or after a specified number of workdays
         ce.RegisterFunction("WORKDAY.INTL", 2, 4, WorkdayIntl, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 3); // The date a number of workdays away, with a configurable weekend
         ce.RegisterFunction("YEAR", 1, 1, Adapt(GetYear), FunctionFlags.Scalar); // Converts a serial number to a year
-        ce.RegisterStrictNumeric("YEARFRAC", 2, 3, AdaptLastOptional(YearFrac, 0), [2, 0, 1], FunctionFlags.Scalar); // Returns the year fraction representing the number of whole days between start_date and end_date
+        ce.RegisterStrictNumeric("YEARFRAC", 2, 3, AdaptLastOptional(YearFrac, 0), [AsBasis(2), AsDate(0), AsDate(1)], FunctionFlags.Scalar); // Returns the year fraction representing the number of whole days between start_date and end_date
     }
 
     private static ScalarValue Date(CalcContext ctx, double year, double month, double day)
@@ -595,6 +596,8 @@ internal static class DateAndTime
     /// is one working day back.</item>
     /// <item>A zero offset returns the start date, weekend or not, before the weekend or holidays
     /// are looked at — even when they are errors.</item>
+    /// <item>An offset that as calendar days already leaves the date system is <c>#NUM!</c>, before
+    /// the weekend or holidays are looked at: <c>WORKDAY(1,-2,NA())</c>.</item>
     /// <item>Holidays given as one value (a scalar or a single cell) are converted to a number: an
     /// error propagates, and text or a logical is <c>#VALUE!</c>. A reference of more than one area
     /// is <c>#VALUE!</c>.</item>
@@ -614,6 +617,9 @@ internal static class DateAndTime
         var offset = Math.Floor(offsetNumber);
         if (offset == 0)
             return startDate;
+
+        if (startDate + offset < 0 || startDate + offset >= ctx.DateSystemUpperLimit)
+            return XLError.NumberInvalid;
 
         if (!TryCoerceSingleHoliday(ctx, holidays, out var singleHolidayError))
             return singleHolidayError;
