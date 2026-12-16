@@ -142,7 +142,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 context.KeepsReferencePerCell = true;
 
             if (ReducesPickedCall(fn!, outerIsArgument, outerArgumentReducesCall, outerRanges, outerConstants))
-                PickElement(context, fn!, args);
+                PickElement(context, fn!, parameters, args);
 
             var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
             if (liftsOverArrays && context.Reduction == ArrayReduction.Intersection)
@@ -207,7 +207,12 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         => throw new UnsupportedFeatureException($"Evaluation of {node.FeatureName} is not implemented.");
 
     public AnyValue Visit(CalcContext context, CallNode node)
-        => Call(context, node.Target.Accept(context, this), node.Arguments);
+    {
+        var isWrittenInPlace = node.Target is FunctionNode { Prefix: null } function && IsLambda(function.Name);
+        return Call(context, node.Target.Accept(context, this), node.Arguments, isWrittenInPlace);
+    }
+
+    private static bool IsLambda(string name) => string.Equals(name, "LAMBDA", StringComparison.OrdinalIgnoreCase);
 
     public AnyValue Visit(CalcContext context, StructuredReferenceNode node)
     {
@@ -407,7 +412,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// <c>{=IF({1;1;1},{1;2})+ISNA(A3:A4)*0}</c> is 1, 2 and <c>#VALUE!</c>, where a cell past the
     /// condition, as in <c>{=IF({1;1},ISNA(A3:A4))}</c>, reads <c>#N/A</c>.
     /// </summary>
-    private void PickElement(CalcContext context, FunctionDefinition function, Span<AnyValue> args)
+    private void PickElement(CalcContext context, FunctionDefinition function, IReadOnlyList<ValueNode> parameters, Span<AnyValue> args)
     {
         var picksElement = context.Reduction == ArrayReduction.Element && !context.IsEvaluatedWhole;
         if (!picksElement && (context.Reduction != ArrayReduction.Intersection || function.ResultContext != CallResult.Reference))
@@ -416,13 +421,53 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         if (!LiftsOverCondition(function, args))
             return;
 
+        var takesBranchAreas = picksElement && function.ResultContext == CallResult.Reference && HasBranchOfAreas(function, args);
+        var liftsCondition = !picksElement && !HasBranchOfCells(function, parameters, args);
         for (var i = 0; i < args.Length; ++i)
         {
             if (ArgumentContextOf(function, i, args.Length).TakesValue)
-                args[i] = ConditionElement(context, args[i], picksElement);
+                args[i] = ConditionElement(context, args[i], picksElement, takesBranchAreas);
             else if (picksElement)
                 args[i] = context.IntersectionOf(args[i], BranchOutside(function, i, args.Length));
+            else if (liftsCondition && args[i].IsMissing)
+                args[i] = 0;
         }
+    }
+
+    /// <summary>
+    /// Whether a branch is a range of many cells or a call that can return a reference, where a normal
+    /// formula reduces the condition, as Excel writes <c>=ISNUMBER(@IF(@{1;1},,A3:A4))</c>, and a missing
+    /// branch is blank. With no such branch Excel lifts the call over the condition, and a missing branch
+    /// is 0, as an element of an array: <c>=ISNUMBER(IF({1;0},,7))</c> is TRUE.
+    /// </summary>
+    private bool HasBranchOfCells(FunctionDefinition function, IReadOnlyList<ValueNode> parameters, Span<AnyValue> args)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (!ArgumentContextOf(function, i, args.Length).TakesValue
+                && (IsRangeOfManyCells(args[i]) || parameters[i] is FunctionNode call && ArgumentContexts.CanReturnReference(call.Name)))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether a branch of <c>IF</c> or <c>CHOOSE</c> is a reference of many areas, which Excel cannot
+    /// intersect: the call it picks one element of is <c>#VALUE!</c>, whichever branch it picks.
+    /// <c>{=IF({0;0},(A1:A2,B1:B2),5)}</c> is <c>#VALUE!</c>, where the normal formula is 5 and
+    /// <c>IFS</c> and <c>SWITCH</c> pick the other branch.
+    /// </summary>
+    private bool HasBranchOfAreas(FunctionDefinition function, Span<AnyValue> args)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (!ArgumentContextOf(function, i, args.Length).TakesValue
+                && args[i].TryPickReference(out var reference, out _) && reference!.AreaCount > 1)
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -451,16 +496,21 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// <summary>
     /// The condition of a call <see cref="PickElement"/> evaluates: the element at the position of the
     /// cell, which past the end of the condition is <c>#N/A</c>, or in a normal formula the top-left one.
+    /// Where a branch has many areas (<see cref="HasBranchOfAreas"/>) an element inside the condition is
+    /// <c>#VALUE!</c>: over K1:K3, <c>{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}</c> is FALSE, FALSE and TRUE.
     /// </summary>
-    private static AnyValue ConditionElement(CalcContext context, AnyValue value, bool atPosition)
+    private static AnyValue ConditionElement(CalcContext context, AnyValue value, bool atPosition, bool takesBranchAreas)
     {
         var (row, column) = atPosition ? context.ElementPosition : (0, 0);
+        AnyValue element;
         if (value.TryPickArray(out var array))
-            return ArrayOfReferences.GetBroadcastElement(array!, row, column);
+            element = ArrayOfReferences.GetBroadcastElement(array!, row, column);
+        else if (atPosition && value.TryPickReference(out var reference, out _) && reference!.AreaCount == 1)
+            element = context.ElementOf(reference[0]);
+        else
+            element = value;
 
-        return atPosition && value.TryPickReference(out var reference, out _) && reference!.AreaCount == 1
-            ? context.ElementOf(reference[0])
-            : value;
+        return takesBranchAreas && !element.IsError ? XLError.IncompatibleValue : element;
     }
 
     /// <summary>
@@ -1032,7 +1082,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// its parameter, so <c>LAMBDA(x,5)(1/0)</c> is 5, as in Excel. An argument left empty, <c>(1,)</c>,
     /// is missing.
     /// </remarks>
-    private AnyValue Call(CalcContext context, AnyValue target, IReadOnlyList<ValueNode> arguments)
+    private AnyValue Call(CalcContext context, AnyValue target, IReadOnlyList<ValueNode> arguments, bool isWrittenInPlace = false)
     {
         if (!target.TryPickLambda(out var lambda))
             return target.TryPickError(out var error) ? error : XLError.IncompatibleValue;
@@ -1063,6 +1113,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             }
 
             context.TakesReference = outerTakesReference;
+            if (isWrittenInPlace && context.Reduction == ArrayReduction.Element)
+                return InvokeAlone(context, lambda, values, outerConstants);
+
             var result = Invoke(context, lambda, values);
             return outerConstants ? Element(context, result) : result;
         }
@@ -1074,6 +1127,42 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.TakesReference = outerTakesReference;
             context.IsArgument = outerIsArgument;
             context.ArgumentReducesCall = outerArgumentReducesCall;
+        }
+    }
+
+    /// <summary>
+    /// A call of a <c>LAMBDA</c> written in place, in an array formula, after its arguments are
+    /// evaluated. Excel evaluates the body as a formula of its own. Evaluated whole, nothing in the body
+    /// has the formula evaluated for each cell: over K1:K3, <c>{=LAMBDA(y,ISNUMBER(y))(A4:A5)}</c> is
+    /// TRUE, FALSE and <c>#N/A</c>. Evaluated for one cell, the body is a formula in that cell alone, so
+    /// <c>ROW()</c> there is the row of the cell, and where the formula reduces the result, as Excel
+    /// writes the <c>@</c> before the call, it takes the top-left element, not the one at the position
+    /// of the cell: <c>{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}</c> is the value of A1 in each cell. A
+    /// <c>LAMBDA</c> called by a name is not, as Excel writes the <c>@</c> before the <c>LET</c> that
+    /// binds the name.
+    /// </summary>
+    private AnyValue InvokeAlone(CalcContext context, LambdaFunction lambda, AnyValue?[] values, bool reduces)
+    {
+        var outerPosition = context.ElementPosition;
+        var outerOffset = context.LinesOffset;
+        var outerPerCell = context.KeepsReferencePerCell;
+        context.ElementPosition = (0, 0);
+        context.LinesOffset = (outerOffset.Row + outerPosition.Row, outerOffset.Column + outerPosition.Column);
+        try
+        {
+            var result = Invoke(context, lambda, values);
+            if (!reduces)
+                return result;
+
+            return context.IsEvaluatedWhole || !(result.IsArray || result.IsReference)
+                ? Element(context, result)
+                : context.IntersectionOf(result, XLError.NoValueAvailable);
+        }
+        finally
+        {
+            context.ElementPosition = outerPosition;
+            context.LinesOffset = outerOffset;
+            context.KeepsReferencePerCell = outerPerCell;
         }
     }
 
