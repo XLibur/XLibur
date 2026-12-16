@@ -34,21 +34,27 @@ internal static class Pcre2Pattern
     /// with Unicode properties on, so <c>[:alpha:]</c> is every letter, not only ASCII ones.
     /// <c>\d</c>, <c>\s</c> and <c>\w</c> are <c>digit</c>, <c>space</c> and <c>word</c>.
     /// </summary>
+    private const string Digit = "digit";
+
+    private const string Space = "space";
+
+    private const string Word = "word";
+
     private static readonly Dictionary<string, Func<int, bool>> Sets = new()
     {
         ["alpha"] = IsLetter,
-        ["digit"] = static c => Category(c) == UnicodeCategory.DecimalDigitNumber,
+        [Digit] = static c => Category(c) == UnicodeCategory.DecimalDigitNumber,
         ["alnum"] = static c => IsLetter(c) || IsNumber(c),
         ["upper"] = static c => Category(c) == UnicodeCategory.UppercaseLetter,
         ["lower"] = static c => Category(c) == UnicodeCategory.LowercaseLetter,
-        ["space"] = static c => IsHorizontal(c) || IsVertical(c) || IsSeparator(c),
+        [Space] = static c => IsHorizontal(c) || IsVertical(c) || IsSeparator(c),
         ["blank"] = IsHorizontal,
         ["cntrl"] = static c => Category(c) == UnicodeCategory.Control,
         ["punct"] = static c => IsPunctuation(c) || (c < 128 && IsSymbol(c)),
-        ["xdigit"] = static c => c is >= '0' and <= '9' or >= 'A' and <= 'F' or >= 'a' and <= 'f' or >= 0xFF10 and <= 0xFF19 or >= 0xFF21 and <= 0xFF26 or >= 0xFF41 and <= 0xFF46,
-        ["word"] = static c => IsLetter(c) || IsNumber(c) || Category(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.ConnectorPunctuation,
-        ["graph"] = static c => !IsSeparator(c) && (!IsOther(c) || (IsVisibleFormat(c) && c != 0x180E)),
-        ["print"] = static c => (!IsOther(c) && Category(c) is not (UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)) || IsVisibleFormat(c),
+        ["xdigit"] = IsHexDigit,
+        [Word] = IsWord,
+        ["graph"] = IsGraph,
+        ["print"] = IsPrint,
         ["ascii"] = static c => c < 128,
         [Horizontal] = IsHorizontal,
         [Vertical] = IsVertical,
@@ -65,13 +71,6 @@ internal static class Pcre2Pattern
     private const string EndOrFinalNewline = @"(?=(?:\r\n|[\r\n])?\z)";
 
     internal static string ToDotNet(string pattern) => new Translator(pattern).Run();
-
-    private static CodePointSet Named(string name, bool negated) =>
-        NamedSets.GetOrAdd((name, negated), static key =>
-        {
-            var set = CodePointSet.Where(Sets.TryGetValue(key.Name, out var contains) ? contains : Properties[key.Name]);
-            return key.Negated ? set.Complement() : set;
-        });
 
     private static Dictionary<string, Func<int, bool>> BuildProperties()
     {
@@ -93,9 +92,9 @@ internal static class Pcre2Pattern
             ["p"] = IsPunctuation,
             ["s"] = IsSymbol,
             ["xan"] = static c => IsLetter(c) || IsNumber(c),
-            ["xps"] = Sets["space"],
-            ["xsp"] = Sets["space"],
-            ["xwd"] = Sets["word"],
+            ["xps"] = Sets[Space],
+            ["xsp"] = Sets[Space],
+            ["xwd"] = Sets[Word],
             ["xuc"] = static c => c is '$' or '@' or '`' or >= 0xA0 and < 0xD800 or >= 0xE000,
         };
         for (var i = 0; i < names.Length; i++)
@@ -106,6 +105,14 @@ internal static class Pcre2Pattern
 
         return properties;
     }
+
+    private static bool IsHexDigit(int c) => c is >= '0' and <= '9' or >= 'A' and <= 'F' or >= 'a' and <= 'f' or >= 0xFF10 and <= 0xFF19 or >= 0xFF21 and <= 0xFF26 or >= 0xFF41 and <= 0xFF46;
+
+    private static bool IsWord(int c) => IsLetter(c) || IsNumber(c) || Category(c) is UnicodeCategory.NonSpacingMark or UnicodeCategory.ConnectorPunctuation;
+
+    private static bool IsGraph(int c) => !IsSeparator(c) && (!IsOther(c) || (IsVisibleFormat(c) && c != 0x180E));
+
+    private static bool IsPrint(int c) => (!IsOther(c) && Category(c) is not (UnicodeCategory.LineSeparator or UnicodeCategory.ParagraphSeparator)) || IsVisibleFormat(c);
 
     private static UnicodeCategory Category(int c) => CharUnicodeInfo.GetUnicodeCategory(c);
 
@@ -131,11 +138,6 @@ internal static class Pcre2Pattern
 
     /// <summary>PCRE2's <c>\v</c>. .NET reads <c>\v</c> as the vertical tab alone.</summary>
     private static bool IsVertical(int c) => c is >= '\n' and <= '\r' or 0x85 or 0x2028 or 0x2029;
-
-    /// <summary>Whitespace PCRE2 skips in extended mode: Unicode Pattern_White_Space.</summary>
-    private static bool IsPatternWhiteSpace(int c) => c is >= '\t' and <= '\r' or ' ' or 0x85 or 0x200E or 0x200F or 0x2028 or 0x2029;
-
-    private static bool IsNewline(int c) => c is '\n' or '\r';
 
     private static ArgumentException Invalid(string reason) => new($"Invalid PCRE2 pattern: {reason}.");
 
@@ -235,82 +237,103 @@ internal static class Pcre2Pattern
 
         private char? Peek(int offset = 0) => _i + offset < pattern.Length ? pattern[_i + offset] : null;
 
+        private static CodePointSet Named(string name, bool negated) =>
+            NamedSets.GetOrAdd((name, negated), static key =>
+            {
+                var set = CodePointSet.Where(Sets.TryGetValue(key.Name, out var contains) ? contains : Properties[key.Name]);
+                return key.Negated ? set.Complement() : set;
+            });
+
+        /// <summary>Whitespace PCRE2 skips in extended mode: Unicode Pattern_White_Space.</summary>
+        private static bool IsPatternWhiteSpace(int c) => c is >= '\t' and <= '\r' or ' ' or 0x85 or 0x200E or 0x200F or 0x2028 or 0x2029;
+
+        private static bool IsNewline(int c) => c is '\n' or '\r';
+
         public string Run()
         {
             while (_i < pattern.Length)
             {
                 var c = pattern[_i];
                 if (_flags.Extended && (IsPatternWhiteSpace(c) || c == '#'))
-                {
                     SkipExtendedSpace();
-                    continue;
-                }
-
-                switch (c)
-                {
-                    case '\\':
-                        Escape();
-                        break;
-                    case '[':
-                        Class();
-                        break;
-                    case '(':
-                        OpenGroup();
-                        break;
-                    case ')':
-                        CloseGroup();
-                        break;
-                    case '|':
-                        _out.Append(c);
-                        _i++;
-                        _atom = -1;
-                        Lines.Alternate();
-                        break;
-                    case '^':
-                        _i++;
-                        EmitAssertion(_flags.Multiline ? @"(?:\A|(?<=[\r\n]))" : @"\A", startline: _flags.Multiline);
-                        break;
-                    case '$':
-                        _i++;
-                        EmitAssertion(_flags.Multiline ? @"(?=[\r\n]|\z)" : EndOrFinalNewline);
-                        break;
-                    case '.':
-                        _i++;
-                        EmitSet(_flags.DotAll ? CodePointSet.All : NotNewline);
-                        if (!_flags.DotAll && Lines.FirstAtom == _atom)
-                            Lines.FirstIsDot = true;
-
-                        break;
-                    case '*' or '+' or '?':
-                        _i++;
-                        Quantify(c.ToString());
-                        break;
-                    case '{' when BracesEnd(_i, out var braces) is var end and >= 0:
-                        _i = end;
-                        Quantify(braces);
-                        break;
-                    case '{':
-                        EmitAtom("\\{");
-                        _i++;
-                        break;
-                    default:
-                        if (char.IsSurrogatePair(pattern, _i))
-                        {
-                            EmitCodePoint(char.ConvertToUtf32(pattern, _i));
-                            _i += 2;
-                        }
-                        else
-                        {
-                            _namesNewline |= IsNewline(c);
-                            EmitAtom(c.ToString());
-                            _i++;
-                        }
-
-                        break;
-                }
+                else
+                    Read(c);
             }
 
             return _namesNewline && !_top.Result ? _out.ToString() : $@"(?!(?<=\r)\n)(?:{_out})";
+        }
+
+        private void Read(char c)
+        {
+            switch (c)
+            {
+                case '\\':
+                    Escape();
+                    break;
+                case '[':
+                    Class();
+                    break;
+                case '(':
+                    OpenGroup();
+                    break;
+                case ')':
+                    CloseGroup();
+                    break;
+                case '|':
+                    _out.Append(c);
+                    _i++;
+                    _atom = -1;
+                    Lines.Alternate();
+                    break;
+                case '^':
+                    _i++;
+                    EmitAssertion(_flags.Multiline ? @"(?:\A|(?<=[\r\n]))" : @"\A", startline: _flags.Multiline);
+                    break;
+                case '$':
+                    _i++;
+                    EmitAssertion(_flags.Multiline ? @"(?=[\r\n]|\z)" : EndOrFinalNewline);
+                    break;
+                case '.':
+                    _i++;
+                    Dot();
+                    break;
+                case '*' or '+' or '?':
+                    _i++;
+                    Quantify(c.ToString());
+                    break;
+                case '{' when BracesEnd(_i, out var braces) is var end and >= 0:
+                    _i = end;
+                    Quantify(braces);
+                    break;
+                case '{':
+                    EmitAtom("\\{");
+                    _i++;
+                    break;
+                default:
+                    Literal(c);
+                    break;
+            }
+        }
+
+        private void Dot()
+        {
+            EmitSet(_flags.DotAll ? CodePointSet.All : NotNewline);
+            if (!_flags.DotAll && Lines.FirstAtom == _atom)
+                Lines.FirstIsDot = true;
+        }
+
+        private void Literal(char c)
+        {
+            if (char.IsSurrogatePair(pattern, _i))
+            {
+                EmitCodePoint(char.ConvertToUtf32(pattern, _i));
+                _i += 2;
+                return;
+            }
+
+            _namesNewline |= IsNewline(c);
+            EmitAtom(c.ToString());
+            _i++;
         }
 
         /// <summary>Skips extended-mode whitespace and <c>#</c> comments, which end at CR or LF, and writes one space .NET also skips.</summary>
@@ -504,9 +527,9 @@ internal static class Pcre2Pattern
         {
             var name = char.ToLowerInvariant(e) switch
             {
-                'd' => "digit",
-                's' => "space",
-                'w' => "word",
+                'd' => Digit,
+                's' => Space,
+                'w' => Word,
                 var other => other.ToString(),
             };
             return Named(name, char.IsUpper(e));
@@ -686,7 +709,7 @@ internal static class Pcre2Pattern
         /// <summary><c>\b</c> or <c>\B</c> over PCRE2's word characters, which count every number.</summary>
         private static string WordBoundary(bool boundary)
         {
-            var w = Named("word", false).Pattern;
+            var w = Named(Word, false).Pattern;
             return boundary ? $"(?:(?<={w})(?!{w})|(?<!{w})(?={w}))" : $"(?:(?<={w})(?={w})|(?<!{w})(?!{w}))";
         }
 
@@ -828,7 +851,7 @@ internal static class Pcre2Pattern
             if (string.CompareOrdinal(pattern, _i, "[[:<:]]", 0, 7) == 0 || string.CompareOrdinal(pattern, _i, "[[:>:]]", 0, 7) == 0)
             {
                 // PCRE2 reads these as \b(?=\w) and \b(?<=\w).
-                var w = Named("word", false).Pattern;
+                var w = Named(Word, false).Pattern;
                 var side = pattern[_i + 3] == '<' ? $"(?={w})" : $"(?<={w})";
                 _i += 7;
                 EmitAssertion(WordBoundary(true) + side);
@@ -884,50 +907,57 @@ internal static class Pcre2Pattern
         {
             var points = new List<(int First, int Last)>();
             var sets = new List<CodePointSet>();
-            ClassItem item;
-            while ((item = ReadClassItem(ref quoted, first && points.Count == 0 && sets.Count == 0, extended)).Kind is not (ClassItemKind.End or ClassItemKind.Operator))
+            while (true)
             {
+                var item = ReadClassItem(ref quoted, first && points.Count == 0 && sets.Count == 0, extended);
+                if (item.Kind is ClassItemKind.End or ClassItemKind.Operator)
+                {
+                    op = item.Kind == ClassItemKind.Operator ? (char)item.Value : null;
+                    break;
+                }
+
                 SkipQuoteMarks(ref quoted);
-                if (item.Kind == ClassItemKind.Nested)
-                {
+                if (item.Kind == ClassItemKind.CodePoint)
+                    points.Add(ReadRange(item.Value, ref quoted, extended));
+                else if (item.Kind == ClassItemKind.Set && RangeFollows(quoted, extended))
+                    throw Invalid("a set as the start of a range");
+                else
                     sets.Add(item.Set!);
-                    continue;
-                }
-
-                var hyphen = !quoted && Peek() == '-' && Peek(1) is { } next && next != ']' && !(extended && (next == '-' || (next == '[' && !PosixAt(_i + 1, out _))));
-                if (item.Kind == ClassItemKind.Set)
-                {
-                    if (hyphen)
-                        throw Invalid("a set as the start of a range");
-
-                    sets.Add(item.Set!);
-                    continue;
-                }
-
-                var low = item.Value;
-                var high = low;
-                if (hyphen)
-                {
-                    _i++;
-                    var end = ReadClassItem(ref quoted, first: false, extended);
-                    if (end.Kind != ClassItemKind.CodePoint)
-                        throw Invalid("a set as the end of a range");
-
-                    high = end.Value;
-                    if (high < low)
-                        throw Invalid("a range out of order");
-                }
-
-                _namesNewline |= IsNewline(low) || IsNewline(high);
-                points.Add((low, high));
             }
 
             if (points.Count == 0 && sets.Count == 0)
                 throw Invalid("an empty operand of a set operator");
 
-            op = item.Kind == ClassItemKind.Operator ? (char)item.Value : null;
             var chars = CodePointSet.FromRanges(points);
             return sets.Aggregate(_flags.IgnoreCase ? chars.CaseClosed() : chars, static (all, set) => all.Union(set));
+        }
+
+        /// <summary>
+        /// Whether a <c>-</c> at the cursor makes a range. It does not before <c>]</c>, and in an
+        /// extended class not before <c>-</c>, which makes the operator <c>--</c>, nor before a
+        /// nested class.
+        /// </summary>
+        private bool RangeFollows(bool quoted, bool extended) =>
+            !quoted && Peek() == '-' && Peek(1) is { } next && next != ']' && !(extended && (next == '-' || (next == '[' && !PosixAt(_i + 1, out _))));
+
+        /// <summary>The range that starts at <paramref name="low"/>, or the one character when no <c>-</c> follows it.</summary>
+        private (int First, int Last) ReadRange(int low, ref bool quoted, bool extended)
+        {
+            var high = low;
+            if (RangeFollows(quoted, extended))
+            {
+                _i++;
+                var end = ReadClassItem(ref quoted, first: false, extended);
+                if (end.Kind != ClassItemKind.CodePoint)
+                    throw Invalid("a set as the end of a range");
+
+                high = end.Value;
+                if (high < low)
+                    throw Invalid("a range out of order");
+            }
+
+            _namesNewline |= IsNewline(low) || IsNewline(high);
+            return (low, high);
         }
 
         /// <summary>
@@ -957,61 +987,68 @@ internal static class Pcre2Pattern
         /// <summary>The next item of a class, the <c>]</c> that closes it, or a set operator.</summary>
         private ClassItem ReadClassItem(ref bool quoted, bool first, bool extended)
         {
+            SkipClassMarks(ref quoted);
+            var c = pattern[_i];
+            if (quoted)
+                return ReadClassChar();
+
+            if (c == ']' && !first)
+            {
+                _i++;
+                return new ClassItem(ClassItemKind.End);
+            }
+
+            if (extended && c is '&' or '-' or '|' or '~' && Peek(1) == c)
+            {
+                _i += 2;
+                if (Peek() == c)
+                    throw Invalid($"{c}{c}{c} in a character class");
+
+                return new ClassItem(ClassItemKind.Operator, c);
+            }
+
+            if (c == '[' && PosixAt(_i, out var end))
+                return new ClassItem(ClassItemKind.Set, Set: Posix(end));
+
+            if (c == '[' && extended)
+                return new ClassItem(ClassItemKind.Nested, Set: ReadClass(extended: true));
+
+            return c == '\\' ? ReadClassEscape(pattern[_i + 1]) : ReadClassChar();
+        }
+
+        /// <summary>
+        /// Moves past <c>\Q</c> and <c>\E</c>, and the spaces and tabs <c>(?xx)</c> ignores in a
+        /// class, to the next character of the class.
+        /// </summary>
+        private void SkipClassMarks(ref bool quoted)
+        {
             while (true)
             {
                 if (Peek() is not { } c)
                     throw Invalid("a character class without ]");
 
-                if (quoted)
-                {
-                    if (c == '\\' && Peek(1) == 'E')
-                    {
-                        _i += 2;
-                        quoted = false;
-                        continue;
-                    }
-
-                    return ReadClassChar();
-                }
-
-                if (c == ']' && !first)
-                {
-                    _i++;
-                    return new ClassItem(ClassItemKind.End);
-                }
-
-                if (_flags.ExtendedMore && c is ' ' or '\t')
-                {
-                    _i++;
-                    continue;
-                }
-
-                if (extended && c is '&' or '-' or '|' or '~' && Peek(1) == c)
+                if (c == '\\' && Peek(1) == 'E')
                 {
                     _i += 2;
-                    if (Peek() == c)
-                        throw Invalid($"{c}{c}{c} in a character class");
-
-                    return new ClassItem(ClassItemKind.Operator, c);
+                    quoted = false;
                 }
-
-                if (c == '[' && PosixAt(_i, out var end))
-                    return new ClassItem(ClassItemKind.Set, Set: Posix(end));
-
-                if (c == '[' && extended)
-                    return new ClassItem(ClassItemKind.Nested, Set: ReadClass(extended: true));
-
-                if (c != '\\')
-                    return ReadClassChar();
-
-                if (Peek(1) is not { } e)
+                else if (!quoted && c == '\\' && Peek(1) is not { })
+                {
                     throw Invalid("a pattern ends with \\");
-
-                if (e is not ('Q' or 'E'))
-                    return ReadClassEscape(e);
-
-                _i += 2;
-                quoted = e == 'Q';
+                }
+                else if (!quoted && c == '\\' && Peek(1) == 'Q')
+                {
+                    _i += 2;
+                    quoted = true;
+                }
+                else if (!quoted && _flags.ExtendedMore && c is ' ' or '\t')
+                {
+                    _i++;
+                }
+                else
+                {
+                    return;
+                }
             }
         }
 
