@@ -758,3 +758,12 @@ XMATCH	lookup		=XMATCH("\pLu",{"!","au"},3)	2	number	issue 1345: \pLu
 XMATCH	lookup		=XMATCH("\p{  ^ Lu}",{"a","B"},3)	1	number	issue 1345: \p{  ^ Lu}
 XMATCH	lookup		=XMATCH("\p{^ Lu}",{"a","B"},3)	1	number	issue 1345: \p{^ Lu}
 XMATCH	lookup		=XMATCH("\p{ ^Lu}",{"B","a"},3)	2	number	issue 1345: \p{ ^Lu}
+XMATCH	lookup	A1="x";A2==""&CHAR(13)&""&CHAR(10)&""	=XMATCH("(?m)^\n",A1:A2,3)	#N/A	error	issue 1343: (?m)^\n
+XMATCH	lookup	A1="x";A2=="a"&CHAR(13)&""&CHAR(10)&""&CHAR(10)&""	=XMATCH("(?m)^\n",A1:A2,3)	2	number	issue 1343: (?m)^\n
+XMATCH	lookup	A1="x";A2=="A"&CHAR(13)&""	=XMATCH("(?i)a$",A1:A2,3)	2	number	issue 1343: (?i)a$
+XMATCH	lookup		=XMATCH("\p{Lu",{"x","A"},3)	#VALUE!	error	issue 1344: \p{Lu
+XMATCH	lookup		=XMATCH("(?i)(?[ \x{41} ])",{"x","a"},3)	2	number	issue 1344: (?i)(?[ \x{41} ])
+XMATCH	lookup		=XMATCH("(?i)\bA",{"!","a"},3)	2	number	issue 1344: (?i)\bA
+XMATCH	lookup		=XMATCH("a\Bb",{"a b","ab"},3)	2	number	issue 1344: a\Bb
+XMATCH	lookup		=XMATCH("\B²",{"x","a²"},3)	2	number	issue 1344: \B²
+XMATCH	lookup		=XMATCH("(?i)[[:<:]]A",{"ba","a"},3)	2	number	issue 1344: (?i)[[:<:]]A

@@ -112,3 +112,4 @@ SORTBY	SORTBY#12	error:#VALUE!	number:1	Excel reads a missing by_array as a sing
 SORTBY	SORTBY#13	error:#VALUE!	number:1	Excel reads a missing by_array as a single blank value, and SORTBY with one single-value key keeps the original order, as SORTBY(A1:A3,5) does. XLibur gives #VALUE! for a by_array that is not a column as tall as the array.	#1319
 ISOMITTED	ISOMITTED#62	rejected:	bool:TRUE	XLibur refuses the operator @ before a dynamic array function at parse.	#1330
 ISOMITTED	ISOMITTED#65	rejected:	bool:TRUE	XLibur refuses the operator @ before a dynamic array function at parse.	#1330
+XMATCH	XMATCH#417	number:2	error:#N/A	A pattern whose alternatives all start with a multiline ^ is startline in PCRE2, so Excel does not start a match between the CR and the LF of CR LF, even when the pattern names LF. XLibur skips that position only when the pattern names neither CR nor LF.	#1364
