@@ -297,6 +297,35 @@ public class HypothesisTestTests
     }
 
     [Test]
+    public async Task Rank_is_lifted_over_a_range_number_in_a_dynamic_formula()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("A1").Value = 3;
+            ws.Cell("A2").Value = 1;
+            ws.Cell("A3").Value = 3;
+            ws.Cell("B1").Value = 1;
+            ws.Cell("B2").Value = 3;
+            ws.Cell("B3").Value = 3;
+            ws.Cell("C1").SetDynamicFormulaA1("SUM(RANK(A1:A3,B1:B3))");
+            ws.Cell("C2").SetDynamicFormulaA1("SUMPRODUCT(RANK(A1:A3,B1:B3))");
+            ws.Cell("C3").SetDynamicFormulaA1("SUM(RANK.EQ(A1:A3,B1:B3))");
+            ws.Cell("C4").SetDynamicFormulaA1("SUM(RANK.AVG(A1:A3,B1:B3))");
+            ws.Cell("C5").SetDynamicFormulaA1("SUMPRODUCT(RANK.AVG(A1:A3,B1:B3))");
+            ws.Cell("C6").SetDynamicFormulaA1("INDEX(RANK(A1:A3,B1:B3),2)");
+            wb.RecalculateAllFormulas();
+
+            await Assert.That(ws.Cell("C1").Value).IsEqualTo(5);
+            await Assert.That(ws.Cell("C2").Value).IsEqualTo(5);
+            await Assert.That(ws.Cell("C3").Value).IsEqualTo(5);
+            await Assert.That(ws.Cell("C4").Value).IsEqualTo(6);
+            await Assert.That(ws.Cell("C5").Value).IsEqualTo(6);
+            await Assert.That(ws.Cell("C6").Value).IsEqualTo(3);
+        }
+    }
+
+    [Test]
     public async Task ModeMult_ReturnsEveryTiedMode()
     {
         var ws = NewSheet(out var wb);
