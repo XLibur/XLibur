@@ -13,12 +13,19 @@
     It starts its own Excel instance, closes only the workbook it created and quits only that
     instance. Existing Excel windows are never touched.
 
+    Multithreaded calculation is on, as Excel has it by default, except for a file with the line
+    '# multithreaded-calculation: false'.
+
 .PARAMETER Path
     Corpus files to record. Defaults to every *.tsv beside the test resources.
+
+.PARAMETER SingleThreaded
+    Records every file with multithreaded calculation off, to compare the two settings.
 #>
 [CmdletBinding()]
 param(
-    [string[]] $Path
+    [string[]] $Path,
+    [switch] $SingleThreaded
 )
 
 $ErrorActionPreference = 'Stop'
@@ -133,9 +140,6 @@ try {
     $xl = New-Object -ComObject Excel.Application
     $xl.Visible = $false
     $xl.DisplayAlerts = $false
-    # With multithreaded calculation an answer can depend on earlier cases: WEEKNUM(43831,255) gives #NUM!
-    # alone but 1 right after WEEKNUM(43831,2.5), even in another cell or workbook (#1278).
-    $xl.MultiThreadedCalculation.Enabled = $false
     $wb = $xl.Workbooks.Add()
     $ws = $wb.Worksheets.Item(1)
 
@@ -149,6 +153,10 @@ try {
         $lines = [System.IO.File]::ReadAllLines($file)
         # A file with the line '# date1904: true' is recorded in a workbook in the 1904 date system.
         $wb.Date1904 = [bool]($lines | Where-Object { $_.TrimEnd() -eq '# date1904: true' })
+        # With multithreaded calculation an answer can depend on earlier cases: WEEKNUM(43831,255) gives #NUM!
+        # alone but often 1 right after WEEKNUM(43831,2.5), even in another cell or workbook (#1278).
+        $singleThreadedFile = [bool]($lines | Where-Object { $_.TrimEnd() -eq '# multithreaded-calculation: false' })
+        $xl.MultiThreadedCalculation.Enabled = -not ($SingleThreaded -or $singleThreadedFile)
         $out = New-Object System.Collections.Generic.List[string]
         $out.Add("# excel_build: $stamp")
         $out.Add("# recorded: $today")
