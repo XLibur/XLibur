@@ -569,3 +569,145 @@ SINGLE	lookup		=_xlfn.SINGLE({1,2})	1	number	issue 1330: the stored form of @ be
 SINGLE	lookup	A1=10;A2=20;A3=30	=ISREF(_xlfn.SINGLE(A1:A3))	TRUE	bool	issue 1330: the stored form of @ keeps a reference
 SINGLE	lookup		=SINGLE({1,2})	1	number	issue 1330: SINGLE typed without its prefix
 SINGLE	lookup		=_xlfn.SINGLE(1,2)		rejected	issue 1330: the stored form of @ with two arguments
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1,1)	20	number	issue 1363: down and right
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(B2,-1,-1)	1	number	issue 1363: up and left
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(C3,-2,-2)	1	number	issue 1363: up and left by two
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,,1)	10	number	issue 1363: rows omitted is 0
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1,)	2	number	issue 1363: columns omitted is 0
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,0,0)	1	number	issue 1363: no offset
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1)		rejected	issue 1363: too few arguments
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1,1,1,1,1)		rejected	issue 1363: too many arguments
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,0,0,2,2)	#VALUE!	error	issue 1363: a range of more than one cell, intersected with K1
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=OFFSET(A1,0,0,2,2)}	1	number	issue 1363: a range of more than one cell, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,2,2))	33	number	issue 1363: height and width
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,1,1,2))	50	number	issue 1363: width omitted is the width of the base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1:B2,1,1))	550	number	issue 1363: height and width omitted are those of the base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1:B2,1,1,,))	550	number	issue 1363: height and width blank are those of the base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1:B2,1,1,1))	220	number	issue 1363: height given, width of the base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1:B2,1,1,,1))	50	number	issue 1363: height of the base, width given
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,0,1))	#REF!	error	issue 1363: height 0
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,1,0))	#REF!	error	issue 1363: width 0
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A3,0,0,-2,1))	5	number	issue 1363: negative height counts up from the base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(B3,0,0,-2,-2))	55	number	issue 1363: negative height and width
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,-1,1))	1	number	issue 1363: height -1 is one row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,-2,1))	#REF!	error	issue 1363: negative height past the first row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1.9,0)	2	number	issue 1363: fractional rows truncated
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A2,-0.5,0)	2	number	issue 1363: negative fractional rows truncated toward zero
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A3,-1.5,0)	2	number	issue 1363: negative fractional rows truncated toward zero
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A3,-1.9,0)	2	number	issue 1363: negative fractional rows truncated toward zero
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,0,1.9)	10	number	issue 1363: fractional columns truncated
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,1.9,1))	1	number	issue 1363: fractional height truncated
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,2.5,1))	3	number	issue 1363: fractional height truncated
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,0.5,1))	#REF!	error	issue 1363: height 0.5 from the first row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A3,0,0,0.5,1))	5	number	issue 1363: height 0.5 is the row and the one above
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A3,0,0,0.9,1))	5	number	issue 1363: height 0.9 is the row and the one above
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A3,0,0,-1.5,1))	3	number	issue 1363: height -1.5 is one row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A3,0,0,-1.9,1))	3	number	issue 1363: height -1.9 is one row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A3,0,0,-2.5,1))	5	number	issue 1363: height -2.5 is two rows up
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A3,0,0,-0.5,1))	7	number	issue 1363: height -0.5 is the row and the one below
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A3,0,0,-0.0000001,1))	7	number	issue 1363: a tiny negative height is the row and the one below
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,-0.5,1))	3	number	issue 1363: height -0.5 from the first row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(B3,0,0,1,0.5))	33	number	issue 1363: width 0.5 is the column and the one left
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(B3,0,0,1,-0.5))	330	number	issue 1363: width -0.5 is the column and the one right
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1:B3,0,0,-1))	11	number	issue 1363: negative height, width of the base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1:B3,2,1,-2,-1))	50	number	issue 1363: negative height and width from a range
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,-1,0)	#REF!	error	issue 1363: above the first row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,0,-1)	#REF!	error	issue 1363: left of the first column
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1048575,0)	0	number	issue 1363: the last row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1048576,0)	#REF!	error	issue 1363: past the last row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1048575.9,0)	0	number	issue 1363: fraction just short of past the last row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,0,16383)	0	number	issue 1363: the last column
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,0,16384)	#REF!	error	issue 1363: past the last column
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1E10,0)	#REF!	error	issue 1363: far past the last row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,-1E10,0)	#REF!	error	issue 1363: far above the first row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,1048576,1))	15	number	issue 1363: height of the whole sheet
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,1048577,1))	#REF!	error	issue 1363: height past the sheet
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A2,0,0,1048576,1))	#REF!	error	issue 1363: height past the last row
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,1,16385))	#REF!	error	issue 1363: width past the sheet
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,1E10,1))	#REF!	error	issue 1363: huge height
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,-1E10,1))	#REF!	error	issue 1363: huge negative height
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET((A1,B1),1,0)	#VALUE!	error	issue 1363: a reference of two areas
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET((A1,B1),1,0))	#VALUE!	error	issue 1363: a reference of two areas, in SUM
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET((A1,B1),#N/A,0)	#N/A	error	issue 1363: an error in rows comes before two areas
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET({1,2},0,0)		rejected	issue 1363: an array base is refused
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(5,0,0)		rejected	issue 1363: a number base is refused
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET("A1",0,0)		rejected	issue 1363: a text base is refused
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1+0,0,0)		rejected	issue 1363: an operator base is refused
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(IF(TRUE,A1,5),1,0)	2	number	issue 1363: a reference from IF
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(IF(FALSE,A1,5),1,0)	#VALUE!	error	issue 1363: a number from IF
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(IF(FALSE,A1,5),#N/A,0)	#VALUE!	error	issue 1363: a number from IF comes before an error in rows
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(CHOOSE(2,A1,{1,2}),0,0)	#VALUE!	error	issue 1363: an array from CHOOSE
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(INDIRECT("ZZZ"),0,0)	#REF!	error	issue 1363: an error base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(INDIRECT("ZZZ"),#N/A,0)	#REF!	error	issue 1363: an error base comes before an error in rows
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,#N/A,0)	#N/A	error	issue 1363: error in rows
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,#DIV/0!,#N/A)	#DIV/0!	error	issue 1363: rows error before columns error
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,0,0,#N/A,#DIV/0!)	#N/A	error	issue 1363: height error before width error
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,"x",0)	#VALUE!	error	issue 1363: text rows
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,"1",0)	2	number	issue 1363: numeric text rows
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,TRUE,0)	2	number	issue 1363: logical rows
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,0,0,"x")	#VALUE!	error	issue 1363: text height
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,0,0,0,"x")	#VALUE!	error	issue 1363: text width after height 0
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,-1,0,"x")	#VALUE!	error	issue 1363: text height before the position is out of the sheet
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,"x",-1)	#VALUE!	error	issue 1363: text rows before columns out of the sheet
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,"2",1))	3	number	issue 1363: numeric text height
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,TRUE,1))	1	number	issue 1363: height TRUE
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,FALSE,1))	#REF!	error	issue 1363: height FALSE
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,A2,0)	3	number	issue 1363: rows from a cell
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,J1,0)	1	number	issue 1363: rows from an empty cell
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,J1,1))	#REF!	error	issue 1363: height from an empty cell
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0,2,J1))	#REF!	error	issue 1363: width from an empty cell
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,A1:A2,0)	2	number	issue 1363: rows a range, intersected
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,J1:J2,0)	1	number	issue 1363: rows a range of empty cells, intersected
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,{1,2},0)	2	number	issue 1363: rows an array
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=OFFSET(A1,{1,2},0)}	2	number	issue 1363: rows an array, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,{0;1},{0,1})	1	number	issue 1363: rows and columns arrays
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,{0;1},0,1,2)	#VALUE!	error	issue 1363: rows an array, two cells wide
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=OFFSET(A1,{0;1},0,1,2)}	1	number	issue 1363: rows an array, two cells wide, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,{0,1,2},0))	1	number	issue 1363: SUM of an array of references
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=SUM(OFFSET(A1,{0,1,2},0))}	1	number	issue 1363: SUM of an array of references, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=SUM(OFFSET(A1,ROW(A1:A3)-1,0))}	1	number	issue 1363: SUM of an array of references from ROW, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=SUM(OFFSET(A1,{0;1},0,1,2))}	11	number	issue 1363: SUM of an array of ranges, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=MAX(OFFSET(A1,{0,1,2},0))}	1	number	issue 1363: MAX of an array of references, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=COUNT(OFFSET(A1,{0,1,2},0))}	1	number	issue 1363: COUNT of an array of references, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=AVERAGE(OFFSET(A1,{0,1,2},1))}	10	number	issue 1363: AVERAGE of an array of references, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=SUM(OFFSET(A1,{0,1,2},0)+0)}	#VALUE!	error	issue 1363: an operator on an array of references, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,{0;1},0,1,2)+0)	#VALUE!	error	issue 1363: an operator on two-cell ranges
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUMPRODUCT(SUBTOTAL(9,OFFSET(A1,{0;1;2},0)))	6	number	issue 1363: SUBTOTAL for each reference
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUMPRODUCT(SUBTOTAL(9,OFFSET(A1,{0;1;2},0,1,2)))	66	number	issue 1363: SUBTOTAL for each range
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=SUM(SUBTOTAL(9,OFFSET(A1,{0;1;2},0,1,2)))}	66	number	issue 1363: SUBTOTAL for each range, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(N(OFFSET(A1,{0,1,2},0)))	6	number	issue 1363: N of each reference
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUMPRODUCT(N(OFFSET(A1,{0,1,2},0)))	6	number	issue 1363: N of each reference in SUMPRODUCT
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUMPRODUCT(N(OFFSET(A1,ROW(A1:A3)-1,1)))	60	number	issue 1363: N of each reference from ROW
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=SUM(COUNTIF(OFFSET(A1,{0;1;2},0,1,3),">5"))}	6	number	issue 1363: COUNTIF for each range, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=SUM(SUMIF(OFFSET(A1,{0;1;2},0,1,3),">5"))}	660	number	issue 1363: SUMIF for each range, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUMPRODUCT(SUBTOTAL(9,OFFSET(INDIRECT({"A1","B1"}),1,0)))	22	number	issue 1363: an array of references as the base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=INDEX(ROW(OFFSET(A1,{1,2},0)),2)}	#REF!	error	issue 1363: ROW of an array of references, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=TYPE(OFFSET(A1,{0,1},0))}	64	number	issue 1363: TYPE of an array of references, array formula
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=TYPE(OFFSET(A1,0,0,2,2))	16	number	issue 1363: TYPE of a range
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=ROWS(OFFSET(A1,0,0,3,2))	3	number	issue 1363: ROWS
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=COLUMNS(OFFSET(A1,0,0,3,2))	2	number	issue 1363: COLUMNS
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=ISREF(OFFSET(A1,0,0))	TRUE	bool	issue 1363: ISREF
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=ISREF(OFFSET(A1,-1,0))	FALSE	bool	issue 1363: ISREF of #REF!
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=CELL("address",OFFSET(A1,1,1))	$B$2	text	issue 1363: CELL address
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=COUNTIF(OFFSET(A1,0,0,3,1),">1")	2	number	issue 1363: COUNTIF
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUMIF(OFFSET(A1,0,0,3,1),">1")	5	number	issue 1363: SUMIF
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUBTOTAL(9,OFFSET(A1,0,0,1,2))	11	number	issue 1363: SUBTOTAL
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=AREAS(OFFSET(A1,0,0,2,2))	1	number	issue 1363: AREAS
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=COUNTA(OFFSET(A1,0,0,5,3))	15	number	issue 1363: COUNTA
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=COUNTBLANK(OFFSET(A1,4,2,2,2))	3	number	issue 1363: COUNTBLANK
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=INDEX(OFFSET(A1,0,0,3,3),2,3)	200	number	issue 1363: INDEX into the range
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,1,0):B5)	154	number	issue 1363: a range operator after OFFSET
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(A1:OFFSET(A1,2,1))	66	number	issue 1363: a range operator before OFFSET
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1,0,0):OFFSET(B2,1,0))	66	number	issue 1363: a range operator between two OFFSET
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A1:B2 B2:C3,0,0))	20	number	issue 1363: an intersection as the base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A:A,0,1))	150	number	issue 1363: a whole column base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A:A,1,0)	#REF!	error	issue 1363: a whole column moved down
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(A:A,0,0,5))	15	number	issue 1363: a whole column base, height 5
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(1:1,1,0,1,2))	22	number	issue 1363: a whole row base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(Sheet1!A1,1,0,2))	5	number	issue 1363: a sheet-qualified base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1,1)+OFFSET(A1,2,2)	320	number	issue 1363: two OFFSET under an operator
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1,1,1)*2	40	number	issue 1363: OFFSET under an operator
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=SUM(OFFSET(B2,-1,-1,3,3))	666	number	issue 1363: a 3x3 range around the base
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1:C3,1,1,1,1)	20	number	issue 1363: one cell from a range
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=OFFSET(A1:A3,1,0)	#VALUE!	error	issue 1363: a column moved down, intersected with K1
+OFFSET	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	{=OFFSET(A1:A3,1,0)}	2	number	issue 1363: a column moved down, array formula
