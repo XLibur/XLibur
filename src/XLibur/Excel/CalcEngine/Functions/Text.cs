@@ -1210,8 +1210,9 @@ internal static class Text
                 magnitude = DateAndTime.RoundToSecond(magnitude);
 
             // Values formated as date/time must be in the limit for dates. CanFormatAsDate lets a
-            // negative number through only in the 1904 date system.
-            if (!shape.IsElapsedOnly && !ctx.DateSystem.CanFormatAsDate(Math.CopySign(magnitude, number)))
+            // negative number through only in the 1904 date system, and takes its sign before
+            // rounding: TEXT(-1E-9,"hh:mm:ss") is #VALUE! in the 1900 date system.
+            if (!shape.IsElapsedOnly && !(ctx.DateSystem.CanFormatAsDate(number) && ctx.DateSystem.CanFormatAsDate(magnitude)))
                 return XLError.IncompatibleValue;
 
             var text = nf.IsTimeSpanFormat && !shape.HasSubSeconds
