@@ -419,9 +419,9 @@ internal static class DynamicArray
 
     /// <summary>
     /// TAKE/DROP(array, rows, [columns]) — keep (or discard) that many lines from the start of each
-    /// axis, or from the end when the count is negative. An omitted or blank count leaves the axis
-    /// alone. What is left of a range is a reference, as in Excel: <c>ROW(DROP(A1:A3,1))</c> is 2,
-    /// and a legacy formula intersects it with its cell.
+    /// axis, or from the end when the count is negative. An omitted count leaves the axis alone.
+    /// What is left of a range is a reference, as in Excel: <c>ROW(DROP(A1:A3,1))</c> is 2, and a
+    /// legacy formula intersects it with its cell.
     /// </summary>
     private static AnyValue Slice(CalcContext ctx, Span<AnyValue> args, bool dropping)
     {
@@ -532,13 +532,14 @@ internal static class DynamicArray
 
     /// <summary>
     /// Read an argument that may be left out entirely or written as an empty placeholder, as in
-    /// <c>TAKE(A1:C3,,2)</c>. Both mean "leave this axis alone".
+    /// <c>TAKE(A1:C3,,2)</c>. Both mean "leave this axis alone". An empty cell is a count of 0, also
+    /// as the element an array formula passes for it: <c>{=TAKE(A1:A3,J9)}</c> is <c>#CALC!</c>.
     /// </summary>
     private static bool TryOptionalIntArg(CalcContext ctx, Span<AnyValue> args, int index, out int? value, out XLError error)
     {
         value = null;
         error = default;
-        if (args.IsOmitted(index))
+        if (!IsGiven(args, index))
             return true;
 
         if (!args[index].TryReduceToInt(ctx, 0, out var number, out error))

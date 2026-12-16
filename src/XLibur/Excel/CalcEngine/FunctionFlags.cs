@@ -68,7 +68,7 @@ internal enum FunctionFlags
     /// <summary>
     /// Each range parameter of the function takes only a reference, so an
     /// <see cref="ArrayOfReferences"/> there lifts the function, which runs once for each reference:
-    /// <c>SUMIF</c>, <c>SUBTOTAL</c>. <c>SUM</c> reads the values of the array instead.
+    /// <c>SUMIF</c>, <c>SUBTOTAL</c>, <c>RANK</c>. <c>SUM</c> reads the values of the array instead.
     /// </summary>
     TakesReferences = 128,
 
@@ -87,5 +87,13 @@ internal enum FunctionFlags
     /// <c>TAKE(A1:A3,{1})</c> is in Excel. Given an array instead, or in an array formula, the
     /// element keeps the top-left value, as <c>INDEX</c> and <c>XLOOKUP</c> lifted over a range do.
     /// </summary>
-    NoReferenceWhenLifted = 512
+    NoReferenceWhenLifted = 512,
+
+    /// <summary>
+    /// Given an <see cref="ArrayOfReferences"/>, the function reads the top-left cell of each
+    /// element, as Excel's <c>SUM</c>, <c>MAX</c> and <c>N</c> do: <c>SUM(INDIRECT({"A1";"B2"}))</c>
+    /// adds A1 and B2. Any other function reads each element as <c>#VALUE!</c>, as <c>MEDIAN</c> and
+    /// <c>CONCAT</c> do in Excel.
+    /// </summary>
+    ReadsReferencedCells = 1024
 }

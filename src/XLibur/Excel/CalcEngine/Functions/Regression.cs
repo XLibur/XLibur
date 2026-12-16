@@ -31,14 +31,14 @@ internal static class Regression
 
     public static void Register(FunctionRegistry ce)
     {
-        ce.RegisterFunction("AVEDEV", 1, 255, AveDev, FunctionFlags.Range, AllowRange.All); // Average of the absolute deviations from the mean
+        ce.RegisterFunction("AVEDEV", 1, 255, AveDev, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells, AllowRange.All); // Average of the absolute deviations from the mean
         ce.RegisterFunction("CORREL", 2, 2, Correl, FunctionFlags.Range, AllowRange.All); // Correlation coefficient between two data sets
         ce.RegisterFunction("COVAR", 2, 2, CovarianceP, FunctionFlags.Range, AllowRange.All); // Population covariance
         ce.RegisterFunction("COVARIANCE.P", 2, 2, CovarianceP, FunctionFlags.Range | FunctionFlags.Future, AllowRange.All);
         ce.RegisterFunction("COVARIANCE.S", 2, 2, CovarianceS, FunctionFlags.Range | FunctionFlags.Future, AllowRange.All); // Sample covariance
         ce.RegisterFunction("FORECAST", 3, 3, Forecast, FunctionFlags.Range, AllowRange.Only, 1, 2); // A value along a linear trend
         ce.RegisterFunction("FORECAST.LINEAR", 3, 3, Forecast, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Only, 1, 2);
-        ce.RegisterFunction("FREQUENCY", 2, 2, Frequency, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Distribution of values across bins
+        ce.RegisterFunction("FREQUENCY", 2, 2, Frequency, FunctionFlags.Range | FunctionFlags.ReadsReferencedCells | FunctionFlags.ReturnsArray, AllowRange.All); // Distribution of values across bins
         ce.RegisterFunction("GROWTH", 1, 4, Growth, FunctionFlags.Range | FunctionFlags.ReturnsArray, AllowRange.All); // Values along an exponential trend
         ce.RegisterFunction("HARMEAN", 1, 255, HarMean, FunctionFlags.Range, AllowRange.All); // Harmonic mean
         ce.RegisterFunction("INTERCEPT", 2, 2, Intercept, FunctionFlags.Range, AllowRange.All); // Where the regression line meets the y axis

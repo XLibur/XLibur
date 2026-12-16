@@ -260,8 +260,10 @@ internal static class ArgumentContexts
         ["EXPAND"] = "---@",
         ["FILTER"] = "--@",
         ["IF"] = "@-",
+        ["IFS"] = string.Concat(Enumerable.Repeat("@-", 127)),
         ["REDUCE"] = "--@",
         ["SCAN"] = "--@",
+        ["SWITCH"] = "@" + string.Concat(Enumerable.Repeat("@-", 127)),
         ["TEXTAFTER"] = "@",
         ["TEXTBEFORE"] = "@",
         ["TEXTSPLIT"] = "@",
@@ -280,6 +282,17 @@ internal static class ArgumentContexts
         ["INDEX"] = CallResult.Reference,
         ["INDIRECT"] = CallResult.Reference,
         ["ROW"] = CallResult.Operand,
+    };
+
+    /// <summary>
+    /// The functions that can return a reference but whose call Excel reduces as it does a constant
+    /// (<see cref="CallResult.Constant"/>). In a parameter that rejects a range Excel writes no
+    /// <c>@</c> before them, as before a <see cref="CallResult.Reference"/> call: <c>=EDATE(TAKE({1,2},1,1),1)</c>
+    /// is <c>#VALUE!</c> (#1329).
+    /// </summary>
+    private static readonly HashSet<string> OtherReferenceResults = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "DROP", "IFS", "SWITCH", "TAKE", "XLOOKUP",
     };
 
     /// <summary>
@@ -304,6 +317,10 @@ internal static class ArgumentContexts
 
     public static CallResult ResultOf(string functionName)
         => RecordedResults.GetValueOrDefault(functionName);
+
+    /// <summary>Whether a call of <paramref name="functionName"/> can return a reference.</summary>
+    public static bool CanReturnReference(string functionName)
+        => ResultOf(functionName) == CallResult.Reference || OtherReferenceResults.Contains(functionName);
 
     public static IEnumerable<string> RecordedFunctions => Recorded.Keys;
 

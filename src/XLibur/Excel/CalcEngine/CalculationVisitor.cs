@@ -35,6 +35,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// </summary>
     private FunctionDefinition? If => field ??= _functions.TryGetFunc("IF", out var definition) ? definition : null;
 
+    private FunctionDefinition? Switch => field ??= _functions.TryGetFunc("SWITCH", out var definition) ? definition : null;
+
     public CalculationVisitor(FunctionRegistry functions)
     {
         _functions = functions;
@@ -246,8 +248,32 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         return isWrittenAsReference ? TopLeft(value) : value;
     }
 
+    /// <summary>
+    /// Whether a node is a call that can return a reference: one of the functions that can, a
+    /// <c>LET</c>, or a call of a <c>LAMBDA</c>. In a parameter that rejects a range Excel writes no
+    /// <c>@</c> before such a call, and the array it returns there is <c>#VALUE!</c>:
+    /// <c>=EDATE(IF(TRUE,{1}),1)</c> and <c>=EDATE(LET(m,{1},m),1)</c> are <c>#VALUE!</c>, where
+    /// <c>=EDATE(SEQUENCE(1),1)</c> is <c>=EDATE(@SEQUENCE(1),1)</c>, 32.
+    /// </summary>
+    private static bool CanReturnReference(ValueNode node) => node switch
+    {
+        CallNode => true,
+        FunctionNode { Prefix: null } call when DependenciesVisitor.IsLet(call.Name) => true,
+        FunctionNode call => ArgumentContexts.CanReturnReference(call.Name),
+        _ => false,
+    };
+
+    /// <summary>
+    /// The top-left element of an array, which for an array of references is the first reference:
+    /// <c>=SUM(ABS(@INDIRECT({"A1";"B2"})))</c> reads A1.
+    /// </summary>
     private static AnyValue TopLeft(AnyValue value)
-        => value.TryPickArray(out var array) ? array![0, 0].ToAnyValue() : value;
+    {
+        if (!value.TryPickArray(out var array))
+            return value;
+
+        return array is ArrayOfReferences references ? references.GetBroadcastElement(0, 0) : array![0, 0].ToAnyValue();
+    }
 
     /// <summary>
     /// Whether the array a call of <paramref name="function"/> returns is reduced to its top-left
@@ -410,17 +436,20 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 continue;
             }
 
-            var parameter = function.ArgumentContextOf(i);
+            var parameter = ArgumentContextOf(function, i, parameters.Count);
             var intersectsRanges = Intersects(context, parameter.Ranges, outerRanges);
+            var keepsArray = intersectsRanges && function.RejectsRange(i) && CanReturnReference(parameters[i]);
             context.IntersectOperands = intersectsRanges;
-            context.IntersectConstants = parameter.Constants == ArgumentContext.AsRange
+            context.IntersectConstants = !keepsArray && (parameter.Constants == ArgumentContext.AsRange
                 ? constantsAsRange
-                : Intersects(context, parameter.Constants, outerConstants);
+                : Intersects(context, parameter.Constants, outerConstants));
             context.IntersectReferenceConstants = Intersects(context, parameter.Ranges, intersectsResult);
             args[i] = parameters[i].Accept(context, this);
 
-            if (intersectsRanges)
-                args[i] = IntersectArgument(context, function, i, parameters[i], args[i]);
+            if (keepsArray && args[i].IsArray)
+                args[i] = XLError.IncompatibleValue;
+            else if (intersectsRanges)
+                args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i]);
 
             if (!isIf)
                 continue;
@@ -440,14 +469,28 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// A parameter XLibur registers as taking a range that Excel reads as one value
     /// (<see cref="ParameterContext.TakesValue"/>) intersects its range here.
     /// </summary>
-    private AnyValue IntersectArgument(CalcContext context, FunctionDefinition function, int index, ValueNode node, AnyValue value)
+    private AnyValue IntersectArgument(CalcContext context, FunctionDefinition function, int index,
+        ParameterContext parameter, ValueNode node, AnyValue value)
     {
         if (function.IsParameterSingleValue(index))
             return IntersectAsReference(node, value);
 
-        return function.ArgumentContextOf(index).TakesValue
+        return parameter.TakesValue
             ? IntersectAsReference(node, value).ImplicitIntersection(context)
             : value;
+    }
+
+    /// <summary>
+    /// The context of an argument. The last argument of a <c>SWITCH</c> that no result follows is
+    /// its default, a result Excel takes whole as it does the others, though a case value stands in
+    /// that place in a longer call: <c>=ROWS(SWITCH(2,1,5,A1:A3))</c> is 3.
+    /// </summary>
+    private ParameterContext ArgumentContextOf(FunctionDefinition function, int index, int count)
+    {
+        var parameter = function.ArgumentContextOf(index);
+        return ReferenceEquals(function, Switch) && count % 2 == 0 && index == count - 1
+            ? parameter with { TakesValue = false }
+            : parameter;
     }
 
     /// <summary>
