@@ -83,9 +83,13 @@ internal static class Lookup
         return array[rowIndex, column].ToAnyValue();
     }
 
+    /// <summary>The friendly name, or else the link. A blank or missing friendly name is 0 (#1340).</summary>
     private static AnyValue Hyperlink(CalcContext ctx, string linkLocation, ScalarValue? friendlyName)
     {
-        return friendlyName?.ToAnyValue() ?? linkLocation;
+        if (friendlyName is not { } name)
+            return linkLocation;
+
+        return name.IsBlank ? 0 : name.ToAnyValue();
     }
 
     public static AnyValue Index(CalcContext ctx, AnyValue value, List<int> p)
@@ -105,7 +109,7 @@ internal static class Lookup
         var width = data.Match(static area => area.ColumnSpan, static array => array!.Width);
         var height = data.Match(static area => area.RowSpan, static array => array!.Height);
 
-        var (rowNumber, colNumber) = ResolveIndexNumbers(p, width, height);
+        var (rowNumber, colNumber) = ResolveIndexNumbers(p, height);
 
         // Check the bounded values
         if (rowNumber < 0 || colNumber < 0)
@@ -372,10 +376,14 @@ internal static class Lookup
         return RowsOrColumns(value, true);
     }
 
+    /// <summary>
+    /// A single value is itself, except that a blank or missing one is 0, the value a cell would
+    /// show. An element of an array stays blank (#1340).
+    /// </summary>
     private static AnyValue Transpose(CalcContext ctx, AnyValue value)
     {
         if (value.TryPickSingleOrMultiValue(out var single, out var multi, ctx))
-            return single.ToAnyValue();
+            return single.IsBlank ? 0 : single.ToAnyValue();
 
         return new TransposedArray(multi!);
     }
@@ -551,17 +559,19 @@ internal static class Lookup
     /// <summary>
     /// Determine row and column numbers from the INDEX parameter list, given the data dimensions.
     /// </summary>
-    private static (int RowNumber, int ColNumber) ResolveIndexNumbers(List<int> p, int width, int height)
+    private static (int RowNumber, int ColNumber) ResolveIndexNumbers(List<int> p, int height)
     {
         var rowNumber = 0;
         var colNumber = 0;
         if (p.Count == 1)
         {
-            if (width == 1 || height > 1)
-                rowNumber = p[0];
-
+            // One index into one row picks an element of it, which is a value: TYPE(INDEX({1,2},1))
+            // is 1 in Excel. Into one column it picks a row, an array of one element:
+            // TYPE(INDEX({1;2},1)) is 64.
             if (height == 1)
-                colNumber = p[0];
+                (rowNumber, colNumber) = (1, p[0]);
+            else
+                rowNumber = p[0];
         }
 
         if (p.Count >= 2)

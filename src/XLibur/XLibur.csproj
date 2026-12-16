@@ -36,7 +36,7 @@
           without CS0433. The assembly names differ, so both load side by side.
         -->
         <PackageReference Include="XLibur.DocumentFormat.OpenXml" Version="$(XLiburOpenXmlVersion)" PrivateAssets="compile;contentfiles;analyzers;build" />
-        <PackageReference Include="XLibur.ExcelNumberFormat" Version="1.2.3" />
+        <PackageReference Include="XLibur.ExcelNumberFormat" Version="1.2.4" />
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
         <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="All" />
         <PackageReference Include="OpenMcdf" Version="3.4.0" />

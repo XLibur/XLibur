@@ -57,8 +57,9 @@ internal readonly struct ScalarValue
 
     /// <summary>
     /// A missing element, which only the <c>LAMBDA</c> helpers put in the array they return, for a
-    /// call that gave <see cref="AnyValue.Missing"/>. It is blank to everything that reads it as a
-    /// value, and it is <see cref="AnyValue.Missing"/> again when it is taken out of the array, so
+    /// call that gave a blank value. It is blank to everything that reads it as a value, except the
+    /// numeric aggregates, which read it as <c>#N/A</c> (#1326), and it is
+    /// <see cref="AnyValue.Missing"/> again when it is taken out of the array, so
     /// <c>EDATE(INDEX(MAP({1,2},LAMBDA(x,IF(x=1,,x))),1),1)</c> is <c>#N/A</c> in Excel (#1295).
     /// </summary>
     public static readonly ScalarValue Missing = new(MissingValue, default, default, default, default);

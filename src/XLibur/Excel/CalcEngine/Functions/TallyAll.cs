@@ -10,7 +10,7 @@ namespace XLibur.Excel.CalcEngine.Functions;
 internal sealed class TallyAll : ITally
 {
     private readonly bool _ignoreArrayText;
-    private readonly bool _includeErrors;
+    private readonly bool _countAll;
     private readonly bool _ignoreErrors;
     // Null reads a reference through the context's struct enumerator, which allocates nothing.
     private readonly Func<CalcContext, Reference, IEnumerable<ScalarValue>>? _getNonBlankValues;
@@ -36,14 +36,11 @@ internal sealed class TallyAll : ITally
     internal static readonly ITally WithArrayText = new TallyAll(ignoreArrayText: false);
 
     /// <summary>
-    /// <list type="bullet">
-    ///   <item>Scalar values are converted to number, conversion might lead to errors.</item>
-    ///   <item>Array values includes numbers, text is considered a zero and logical values are ignored.</item>
-    ///   <item>Reference values include logical, number and text is considered a zero.</item>
-    /// </list>
-    /// Errors are considered zero and are <strong>not</strong> propagated.
+    /// Tally algorithm for <c>COUNTA</c>: every scalar value, every element of an array, a blank or
+    /// missing one too, and every non-blank cell of a reference. Errors are tallied, <strong>not</strong>
+    /// propagated.
     /// </summary>
-    internal static readonly ITally IncludeErrors = new TallyAll(includeErrors: true);
+    internal static readonly ITally CountA = new TallyAll(countAll: true);
 
     /// <summary>
     /// Tally algorithm for <c>SUBTOTAL</c> functions 1..11.
@@ -75,10 +72,10 @@ internal sealed class TallyAll : ITally
     internal static ITally AggregateCountA(bool skipNested, bool skipHiddenRows, bool ignoreErrors)
         => AggregateVariants[(skipNested ? 4 : 0) + (skipHiddenRows ? 2 : 0) + (ignoreErrors ? 1 : 0)];
 
-    private TallyAll(bool ignoreArrayText = true, bool includeErrors = false, Func<CalcContext, Reference, IEnumerable<ScalarValue>>? getNonBlankValues = null, bool ignoreErrors = false)
+    private TallyAll(bool ignoreArrayText = true, bool countAll = false, Func<CalcContext, Reference, IEnumerable<ScalarValue>>? getNonBlankValues = null, bool ignoreErrors = false)
     {
         _ignoreArrayText = ignoreArrayText;
-        _includeErrors = includeErrors;
+        _countAll = countAll;
         _getNonBlankValues = getNonBlankValues;
         _ignoreErrors = ignoreErrors;
     }
@@ -105,7 +102,7 @@ internal sealed class TallyAll : ITally
         // Scalars are converted to number.
         if (!scalar.ToNumber(ctx).TryPickT0(out var number, out var error))
         {
-            if (!_includeErrors)
+            if (!_countAll)
                 return error;
 
             number = 0;
@@ -155,7 +152,11 @@ internal sealed class TallyAll : ITally
     private OneOf<bool, XLError> TallyValue<T>(ScalarValue value, bool isArray, ref T state)
         where T : ITallyState<T>
     {
-        if (!isArray && value.TryPickLogical(out var logical))
+        if (isArray && _countAll)
+        {
+            state = state.Tally(0);
+        }
+        else if (!isArray && value.TryPickLogical(out var logical))
         {
             state = state.Tally(logical ? 1 : 0);
         }
@@ -171,6 +172,10 @@ internal sealed class TallyAll : ITally
         {
             return TallyError(error, ref state);
         }
+        else if (value.IsMissing)
+        {
+            return XLError.NoValueAvailable;
+        }
 
         return true;
     }
@@ -181,7 +186,7 @@ internal sealed class TallyAll : ITally
         if (_ignoreErrors)
             return true;
 
-        if (!_includeErrors)
+        if (!_countAll)
             return error;
 
         state = state.Tally(0);
