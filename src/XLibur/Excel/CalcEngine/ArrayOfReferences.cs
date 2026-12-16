@@ -69,6 +69,27 @@ internal sealed class ArrayOfReferences : Array
     /// </summary>
     public Array WithReferencesMissing() => WithReferencesAs(ScalarValue.Missing);
 
+    /// <summary>
+    /// The array XIRR reads, in which an element that is a reference to one cell is the value of the
+    /// cell, and a larger reference is <c>#VALUE!</c>: <c>XIRR({-1;2},INDIRECT({"A1";"B2"}))</c>
+    /// reads its dates from A1 and B2.
+    /// </summary>
+    public Array WithSingleCellsRead()
+    {
+        var values = new ScalarValue[Height, Width];
+        for (var y = 0; y < Height; ++y)
+        {
+            for (var x = 0; x < Width; ++x)
+            {
+                values[y, x] = _elements[y, x].TryPickReference(out var reference, out _) && !reference!.IsSingleCell()
+                    ? XLError.IncompatibleValue
+                    : _cellValues[y, x];
+            }
+        }
+
+        return new ConstArray(values);
+    }
+
     private ConstArray WithReferencesAs(ScalarValue reference)
     {
         var values = new ScalarValue[Height, Width];
