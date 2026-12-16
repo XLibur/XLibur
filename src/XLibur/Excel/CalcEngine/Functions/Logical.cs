@@ -149,7 +149,7 @@ internal static class Logical
             if (tests.Count > 0)
             {
                 tests.Add(new ScalarArray(condition, 1, 1));
-                if (IsTrue(condition).TryPickT0(out var met, out _) && met)
+                if (IsMet(IsTrue(condition)))
                     break;
 
                 continue;
@@ -173,6 +173,8 @@ internal static class Logical
 
         return ChooseEach(ctx, null, tests, values, static (_, condition) => IsTrue(condition));
     }
+
+    private static bool IsMet(OneOf<bool, XLError> test) => test.TryPickT0(out var met, out _) && met;
 
     private static OneOf<bool, XLError> IsTrue(ScalarValue condition)
         => condition.TryCoerceLogicalOrBlankOrNumberOrText(out var isTrue, out var error) ? isTrue : error;
@@ -208,7 +210,7 @@ internal static class Logical
             if (tests.Count > 0)
             {
                 tests.Add(new ScalarArray(ToScalar(match), 1, 1));
-                matched = match.TryPickT0(out var met, out _) && met;
+                matched = IsMet(match);
                 continue;
             }
 
