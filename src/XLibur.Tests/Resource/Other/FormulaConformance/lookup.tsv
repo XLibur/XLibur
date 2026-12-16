@@ -1503,3 +1503,658 @@ AREAS	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=20
 AREAS	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=AREAS(IFERROR(A1,B1))		rejected	issue 1372: IFERROR
 AREAS	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=AREAS()		rejected	issue 1372: no argument
 AREAS	lookup	A1=1;A2=2;A3=3;A4=4;A5=5;B1=10;B2=20;B3=30;B4=40;B5=50;C1=100;C2=200;C3=300;C4=400;C5=500	=AREAS(A1,B1)		rejected	issue 1372: two arguments
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: default CR dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: default CR \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("\Aa$",A1:A1,3)	1	number	issue 1381: default CR $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("\Aa\Z",A1:A1,3)	1	number	issue 1381: default CR \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default CR $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(?m)\Aa$",A1:A1,3)	1	number	issue 1381: default CR multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(?m)^b\z",A1:A1,3)	1	number	issue 1381: default CR multiline ^
+XMATCH	lookup	A1==UNICHAR(13)	=XMATCH("\A\R\z",A1:A1,3)	1	number	issue 1381: default CR \R
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: default LF dot
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: default LF \N
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("\Aa$",A1:A1,3)	1	number	issue 1381: default LF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("\Aa\Z",A1:A1,3)	1	number	issue 1381: default LF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default LF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(?m)\Aa$",A1:A1,3)	1	number	issue 1381: default LF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(?m)^b\z",A1:A1,3)	1	number	issue 1381: default LF multiline ^
+XMATCH	lookup	A1==UNICHAR(10)	=XMATCH("\A\R\z",A1:A1,3)	1	number	issue 1381: default LF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("\Aa..b\z",A1:A1,3)	#N/A	error	issue 1381: default CRLF dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("\Aa\N\Nb\z",A1:A1,3)	#N/A	error	issue 1381: default CRLF \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("\Aa$",A1:A1,3)	1	number	issue 1381: default CRLF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("\Aa\Z",A1:A1,3)	1	number	issue 1381: default CRLF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default CRLF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(?m)\Aa$",A1:A1,3)	1	number	issue 1381: default CRLF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(?m)^b\z",A1:A1,3)	1	number	issue 1381: default CRLF multiline ^
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("\A\R\z",A1:A1,3)	1	number	issue 1381: default CRLF \R
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("\Aa.b\z",A1:A1,3)	1	number	issue 1381: default NEL dot
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: default NEL \N
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default NEL $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: default NEL \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default NEL $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: default NEL multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: default NEL multiline ^
+XMATCH	lookup	A1==UNICHAR(133)	=XMATCH("\A\R\z",A1:A1,3)	1	number	issue 1381: default NEL \R
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("\Aa.b\z",A1:A1,3)	1	number	issue 1381: default LS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: default LS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default LS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: default LS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default LS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: default LS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: default LS multiline ^
+XMATCH	lookup	A1==UNICHAR(8232)	=XMATCH("\A\R\z",A1:A1,3)	1	number	issue 1381: default LS \R
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("\Aa.b\z",A1:A1,3)	1	number	issue 1381: default PS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: default PS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default PS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: default PS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default PS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: default PS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: default PS multiline ^
+XMATCH	lookup	A1==UNICHAR(8233)	=XMATCH("\A\R\z",A1:A1,3)	1	number	issue 1381: default PS \R
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("\Aa.b\z",A1:A1,3)	1	number	issue 1381: default VT dot
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: default VT \N
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default VT $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: default VT \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default VT $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: default VT multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: default VT multiline ^
+XMATCH	lookup	A1==UNICHAR(11)	=XMATCH("\A\R\z",A1:A1,3)	1	number	issue 1381: default VT \R
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("\Aa.b\z",A1:A1,3)	1	number	issue 1381: default FF dot
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: default FF \N
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default FF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: default FF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default FF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: default FF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: default FF multiline ^
+XMATCH	lookup	A1==UNICHAR(12)	=XMATCH("\A\R\z",A1:A1,3)	1	number	issue 1381: default FF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: default one dot over CRLF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("\Aa.\nb\z",A1:A1,3)	#N/A	error	issue 1381: default dot over CR before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("\Aa\r.b\z",A1:A1,3)	#N/A	error	issue 1381: default dot over LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(?<=\v)\v\z",A1:A1,3)	#N/A	error	issue 1381: default start between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(?m)^\n",A1:A1,3)	#N/A	error	issue 1381: default startline ^ before LF after CR
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH(".*\n",A1:A1,3)	#N/A	error	issue 1381: default startline .* before LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(?m)a\v^\z",A1:A1,3)	1	number	issue 1381: default multiline ^ at end after newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(?m)a$\v\z",A1:A1,3)	#N/A	error	issue 1381: default multiline $ between CR and LF... before CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(?m)\Aa\r$",A1:A1,3)	1	number	issue 1381: default multiline $ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(?m)\Aa\r^",A1:A1,3)	1	number	issue 1381: default multiline ^ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("\Aa\r$",A1:A1,3)	1	number	issue 1381: default $ between final CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(10)&UNICHAR(10)	=XMATCH("\Aa$",A1:A1,3)	#N/A	error	issue 1381: default $ before two LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CR)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) CR dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CR)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) CR \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CR)\Aa$",A1:A1,3)	1	number	issue 1381: (*CR) CR $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CR)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*CR) CR \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) CR $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CR)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*CR) CR multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CR)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*CR) CR multiline ^
+XMATCH	lookup	A1==UNICHAR(13)	=XMATCH("(*CR)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CR) CR \R
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CR)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CR) LF dot
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CR)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CR) LF \N
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) LF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CR)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CR) LF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) LF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CR)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) LF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CR)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) LF multiline ^
+XMATCH	lookup	A1==UNICHAR(10)	=XMATCH("(*CR)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CR) LF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CR)\Aa..b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) CRLF dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CR)\Aa\N\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) CRLF \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) CRLF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CR)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CR) CRLF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) CRLF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CR)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*CR) CRLF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CR)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) CRLF multiline ^
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CR)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CR) CRLF \R
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CR)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CR) NEL dot
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CR)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CR) NEL \N
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) NEL $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*CR)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CR) NEL \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) NEL $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CR)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) NEL multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CR)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) NEL multiline ^
+XMATCH	lookup	A1==UNICHAR(133)	=XMATCH("(*CR)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CR) NEL \R
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CR)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CR) LS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CR)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CR) LS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) LS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*CR)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CR) LS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) LS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CR)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) LS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CR)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) LS multiline ^
+XMATCH	lookup	A1==UNICHAR(8232)	=XMATCH("(*CR)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CR) LS \R
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CR)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CR) PS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CR)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CR) PS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) PS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*CR)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CR) PS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) PS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CR)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) PS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CR)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) PS multiline ^
+XMATCH	lookup	A1==UNICHAR(8233)	=XMATCH("(*CR)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CR) PS \R
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CR)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CR) VT dot
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CR)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CR) VT \N
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) VT $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*CR)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CR) VT \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) VT $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CR)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) VT multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CR)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) VT multiline ^
+XMATCH	lookup	A1==UNICHAR(11)	=XMATCH("(*CR)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CR) VT \R
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CR)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CR) FF dot
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CR)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CR) FF \N
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) FF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*CR)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CR) FF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) FF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CR)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) FF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CR)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) FF multiline ^
+XMATCH	lookup	A1==UNICHAR(12)	=XMATCH("(*CR)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CR) FF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CR)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) one dot over CRLF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CR)\Aa.\nb\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) dot over CR before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CR)\Aa\r.b\z",A1:A1,3)	1	number	issue 1381: (*CR) dot over LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CR)(?<=\v)\v\z",A1:A1,3)	1	number	issue 1381: (*CR) start between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CR)(?m)^\n",A1:A1,3)	1	number	issue 1381: (*CR) startline ^ before LF after CR
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CR).*\n",A1:A1,3)	1	number	issue 1381: (*CR) startline .* before LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CR)(?m)a\v^\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) multiline ^ at end after newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CR)(?m)a$\v\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) multiline $ between CR and LF... before CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CR)(?m)\Aa\r$",A1:A1,3)	#N/A	error	issue 1381: (*CR) multiline $ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CR)(?m)\Aa\r^",A1:A1,3)	1	number	issue 1381: (*CR) multiline ^ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CR)\Aa\r$",A1:A1,3)	#N/A	error	issue 1381: (*CR) $ between final CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(10)&UNICHAR(10)	=XMATCH("(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR) $ before two LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*LF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*LF) CR dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*LF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*LF) CR \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) CR $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*LF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*LF) CR \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) CR $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*LF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) CR multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*LF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) CR multiline ^
+XMATCH	lookup	A1==UNICHAR(13)	=XMATCH("(*LF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*LF) CR \R
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*LF)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) LF dot
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*LF)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) LF \N
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*LF)\Aa$",A1:A1,3)	1	number	issue 1381: (*LF) LF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*LF)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*LF) LF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) LF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*LF)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*LF) LF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*LF)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*LF) LF multiline ^
+XMATCH	lookup	A1==UNICHAR(10)	=XMATCH("(*LF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*LF) LF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*LF)\Aa..b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) CRLF dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*LF)\Aa\N\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) CRLF \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) CRLF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*LF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*LF) CRLF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) CRLF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*LF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) CRLF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*LF)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*LF) CRLF multiline ^
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*LF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*LF) CRLF \R
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*LF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*LF) NEL dot
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*LF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*LF) NEL \N
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) NEL $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*LF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*LF) NEL \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) NEL $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*LF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) NEL multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*LF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) NEL multiline ^
+XMATCH	lookup	A1==UNICHAR(133)	=XMATCH("(*LF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*LF) NEL \R
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*LF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*LF) LS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*LF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*LF) LS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) LS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*LF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*LF) LS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) LS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*LF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) LS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*LF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) LS multiline ^
+XMATCH	lookup	A1==UNICHAR(8232)	=XMATCH("(*LF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*LF) LS \R
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*LF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*LF) PS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*LF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*LF) PS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) PS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*LF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*LF) PS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) PS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*LF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) PS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*LF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) PS multiline ^
+XMATCH	lookup	A1==UNICHAR(8233)	=XMATCH("(*LF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*LF) PS \R
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*LF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*LF) VT dot
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*LF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*LF) VT \N
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) VT $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*LF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*LF) VT \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) VT $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*LF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) VT multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*LF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) VT multiline ^
+XMATCH	lookup	A1==UNICHAR(11)	=XMATCH("(*LF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*LF) VT \R
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*LF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*LF) FF dot
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*LF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*LF) FF \N
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) FF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*LF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*LF) FF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) FF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*LF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) FF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*LF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) FF multiline ^
+XMATCH	lookup	A1==UNICHAR(12)	=XMATCH("(*LF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*LF) FF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*LF)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) one dot over CRLF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*LF)\Aa.\nb\z",A1:A1,3)	1	number	issue 1381: (*LF) dot over CR before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*LF)\Aa\r.b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) dot over LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*LF)(?<=\v)\v\z",A1:A1,3)	1	number	issue 1381: (*LF) start between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*LF)(?m)^\n",A1:A1,3)	#N/A	error	issue 1381: (*LF) startline ^ before LF after CR
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*LF).*\n",A1:A1,3)	1	number	issue 1381: (*LF) startline .* before LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*LF)(?m)a\v^\z",A1:A1,3)	1	number	issue 1381: (*LF) multiline ^ at end after newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*LF)(?m)a$\v\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) multiline $ between CR and LF... before CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*LF)(?m)\Aa\r$",A1:A1,3)	1	number	issue 1381: (*LF) multiline $ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*LF)(?m)\Aa\r^",A1:A1,3)	#N/A	error	issue 1381: (*LF) multiline ^ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*LF)\Aa\r$",A1:A1,3)	1	number	issue 1381: (*LF) $ between final CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(10)&UNICHAR(10)	=XMATCH("(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF) $ before two LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) CR dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CRLF) CR \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) CR $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) CR \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) CR $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) CR multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*CRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) CR multiline ^
+XMATCH	lookup	A1==UNICHAR(13)	=XMATCH("(*CRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CRLF) CR \R
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) LF dot
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CRLF) LF \N
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*CRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LF multiline ^
+XMATCH	lookup	A1==UNICHAR(10)	=XMATCH("(*CRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CRLF) LF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CRLF)\Aa..b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) CRLF dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CRLF)\Aa\N\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) CRLF \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*CRLF) CRLF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CRLF)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*CRLF) CRLF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) CRLF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CRLF)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*CRLF) CRLF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CRLF)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) CRLF multiline ^
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CRLF) CRLF \R
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) NEL dot
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CRLF) NEL \N
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) NEL $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*CRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) NEL \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) NEL $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) NEL multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*CRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) NEL multiline ^
+XMATCH	lookup	A1==UNICHAR(133)	=XMATCH("(*CRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CRLF) NEL \R
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) LS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CRLF) LS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*CRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*CRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) LS multiline ^
+XMATCH	lookup	A1==UNICHAR(8232)	=XMATCH("(*CRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CRLF) LS \R
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) PS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CRLF) PS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) PS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*CRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) PS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) PS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) PS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*CRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) PS multiline ^
+XMATCH	lookup	A1==UNICHAR(8233)	=XMATCH("(*CRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CRLF) PS \R
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) VT dot
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CRLF) VT \N
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) VT $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*CRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) VT \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) VT $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) VT multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*CRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) VT multiline ^
+XMATCH	lookup	A1==UNICHAR(11)	=XMATCH("(*CRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CRLF) VT \R
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) FF dot
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*CRLF) FF \N
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) FF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*CRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) FF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) FF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) FF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*CRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) FF multiline ^
+XMATCH	lookup	A1==UNICHAR(12)	=XMATCH("(*CRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*CRLF) FF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CRLF)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) one dot over CRLF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CRLF)\Aa.\nb\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) dot over CR before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CRLF)\Aa\r.b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) dot over LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CRLF)(?<=\v)\v\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) start between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CRLF)(?m)^\n",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) startline ^ before LF after CR
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CRLF).*\n",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) startline .* before LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CRLF)(?m)a\v^\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) multiline ^ at end after newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CRLF)(?m)a$\v\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) multiline $ between CR and LF... before CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CRLF)(?m)\Aa\r$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) multiline $ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*CRLF)(?m)\Aa\r^",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) multiline ^ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*CRLF)\Aa\r$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) $ between final CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(10)&UNICHAR(10)	=XMATCH("(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) $ before two LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANYCRLF)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) CR dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANYCRLF)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) CR \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CR $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANYCRLF)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CR \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) CR $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANYCRLF)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CR multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANYCRLF)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CR multiline ^
+XMATCH	lookup	A1==UNICHAR(13)	=XMATCH("(*ANYCRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CR \R
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) LF dot
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) LF \N
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) LF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANYCRLF)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) LF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) LF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) LF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) LF multiline ^
+XMATCH	lookup	A1==UNICHAR(10)	=XMATCH("(*ANYCRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) LF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)\Aa..b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) CRLF dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)\Aa\N\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) CRLF \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CRLF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANYCRLF)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CRLF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) CRLF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CRLF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CRLF multiline ^
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANYCRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) CRLF \R
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANYCRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) NEL dot
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANYCRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) NEL \N
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) NEL $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*ANYCRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) NEL \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) NEL $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANYCRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) NEL multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANYCRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) NEL multiline ^
+XMATCH	lookup	A1==UNICHAR(133)	=XMATCH("(*ANYCRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) NEL \R
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANYCRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) LS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANYCRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) LS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) LS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*ANYCRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) LS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) LS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANYCRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) LS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANYCRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) LS multiline ^
+XMATCH	lookup	A1==UNICHAR(8232)	=XMATCH("(*ANYCRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) LS \R
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANYCRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) PS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANYCRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) PS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) PS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*ANYCRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) PS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) PS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANYCRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) PS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANYCRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) PS multiline ^
+XMATCH	lookup	A1==UNICHAR(8233)	=XMATCH("(*ANYCRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) PS \R
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANYCRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) VT dot
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANYCRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) VT \N
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) VT $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*ANYCRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) VT \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) VT $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANYCRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) VT multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANYCRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) VT multiline ^
+XMATCH	lookup	A1==UNICHAR(11)	=XMATCH("(*ANYCRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) VT \R
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANYCRLF)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) FF dot
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANYCRLF)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) FF \N
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) FF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*ANYCRLF)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) FF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) FF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANYCRLF)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) FF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANYCRLF)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) FF multiline ^
+XMATCH	lookup	A1==UNICHAR(12)	=XMATCH("(*ANYCRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) FF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) one dot over CRLF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)\Aa.\nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) dot over CR before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)\Aa\r.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) dot over LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANYCRLF)(?<=\v)\v\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) start between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANYCRLF)(?m)^\n",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) startline ^ before LF after CR
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANYCRLF).*\n",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) startline .* before LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANYCRLF)(?m)a\v^\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) multiline ^ at end after newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANYCRLF)(?m)a$\v\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) multiline $ between CR and LF... before CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANYCRLF)(?m)\Aa\r$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) multiline $ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANYCRLF)(?m)\Aa\r^",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) multiline ^ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANYCRLF)\Aa\r$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) $ between final CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(10)&UNICHAR(10)	=XMATCH("(*ANYCRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) $ before two LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANY)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) CR dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANY)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) CR \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) CR $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANY)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANY) CR \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANY)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY) CR $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANY)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) CR multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*ANY)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANY) CR multiline ^
+XMATCH	lookup	A1==UNICHAR(13)	=XMATCH("(*ANY)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANY) CR \R
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANY)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) LF dot
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANY)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) LF \N
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) LF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANY)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANY) LF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANY)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY) LF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANY)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) LF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*ANY)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANY) LF multiline ^
+XMATCH	lookup	A1==UNICHAR(10)	=XMATCH("(*ANY)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANY) LF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANY)\Aa..b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) CRLF dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANY)\Aa\N\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) CRLF \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) CRLF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANY)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANY) CRLF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANY)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY) CRLF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANY)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) CRLF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANY)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANY) CRLF multiline ^
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANY)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANY) CRLF \R
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANY)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) NEL dot
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANY)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) NEL \N
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) NEL $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*ANY)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANY) NEL \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANY)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY) NEL $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANY)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) NEL multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*ANY)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANY) NEL multiline ^
+XMATCH	lookup	A1==UNICHAR(133)	=XMATCH("(*ANY)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANY) NEL \R
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANY)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) LS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANY)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) LS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) LS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*ANY)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANY) LS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANY)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY) LS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANY)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) LS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*ANY)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANY) LS multiline ^
+XMATCH	lookup	A1==UNICHAR(8232)	=XMATCH("(*ANY)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANY) LS \R
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANY)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) PS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANY)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) PS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) PS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*ANY)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANY) PS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANY)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY) PS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANY)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) PS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*ANY)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANY) PS multiline ^
+XMATCH	lookup	A1==UNICHAR(8233)	=XMATCH("(*ANY)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANY) PS \R
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANY)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) VT dot
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANY)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) VT \N
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) VT $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*ANY)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANY) VT \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANY)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY) VT $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANY)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) VT multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*ANY)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANY) VT multiline ^
+XMATCH	lookup	A1==UNICHAR(11)	=XMATCH("(*ANY)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANY) VT \R
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANY)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) FF dot
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANY)\Aa\Nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) FF \N
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) FF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*ANY)\Aa\Z",A1:A1,3)	1	number	issue 1381: (*ANY) FF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANY)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY) FF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANY)(?m)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY) FF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*ANY)(?m)^b\z",A1:A1,3)	1	number	issue 1381: (*ANY) FF multiline ^
+XMATCH	lookup	A1==UNICHAR(12)	=XMATCH("(*ANY)\A\R\z",A1:A1,3)	1	number	issue 1381: (*ANY) FF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANY)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) one dot over CRLF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANY)\Aa.\nb\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) dot over CR before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANY)\Aa\r.b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) dot over LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANY)(?<=\v)\v\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) start between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANY)(?m)^\n",A1:A1,3)	#N/A	error	issue 1381: (*ANY) startline ^ before LF after CR
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANY).*\n",A1:A1,3)	#N/A	error	issue 1381: (*ANY) startline .* before LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANY)(?m)a\v^\z",A1:A1,3)	1	number	issue 1381: (*ANY) multiline ^ at end after newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANY)(?m)a$\v\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) multiline $ between CR and LF... before CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANY)(?m)\Aa\r$",A1:A1,3)	1	number	issue 1381: (*ANY) multiline $ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*ANY)(?m)\Aa\r^",A1:A1,3)	1	number	issue 1381: (*ANY) multiline ^ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*ANY)\Aa\r$",A1:A1,3)	1	number	issue 1381: (*ANY) $ between final CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(10)&UNICHAR(10)	=XMATCH("(*ANY)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY) $ before two LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*NUL)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*NUL) CR dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*NUL)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*NUL) CR \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CR $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*NUL)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CR \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CR $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*NUL)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CR multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&"b"	=XMATCH("(*NUL)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CR multiline ^
+XMATCH	lookup	A1==UNICHAR(13)	=XMATCH("(*NUL)\A\R\z",A1:A1,3)	1	number	issue 1381: (*NUL) CR \R
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*NUL)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*NUL) LF dot
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*NUL)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*NUL) LF \N
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*NUL)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*NUL)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(10)&"b"	=XMATCH("(*NUL)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LF multiline ^
+XMATCH	lookup	A1==UNICHAR(10)	=XMATCH("(*NUL)\A\R\z",A1:A1,3)	1	number	issue 1381: (*NUL) LF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*NUL)\Aa..b\z",A1:A1,3)	1	number	issue 1381: (*NUL) CRLF dot
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*NUL)\Aa\N\Nb\z",A1:A1,3)	1	number	issue 1381: (*NUL) CRLF \N
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CRLF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*NUL)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CRLF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CRLF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*NUL)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CRLF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*NUL)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) CRLF multiline ^
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*NUL)\A\R\z",A1:A1,3)	1	number	issue 1381: (*NUL) CRLF \R
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*NUL)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*NUL) NEL dot
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*NUL)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*NUL) NEL \N
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) NEL $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)	=XMATCH("(*NUL)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) NEL \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) NEL $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*NUL)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) NEL multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(133)&"b"	=XMATCH("(*NUL)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) NEL multiline ^
+XMATCH	lookup	A1==UNICHAR(133)	=XMATCH("(*NUL)\A\R\z",A1:A1,3)	1	number	issue 1381: (*NUL) NEL \R
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*NUL)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*NUL) LS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*NUL)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*NUL) LS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)	=XMATCH("(*NUL)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*NUL)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8232)&"b"	=XMATCH("(*NUL)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) LS multiline ^
+XMATCH	lookup	A1==UNICHAR(8232)	=XMATCH("(*NUL)\A\R\z",A1:A1,3)	1	number	issue 1381: (*NUL) LS \R
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*NUL)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*NUL) PS dot
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*NUL)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*NUL) PS \N
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) PS $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)	=XMATCH("(*NUL)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) PS \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) PS $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*NUL)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) PS multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(8233)&"b"	=XMATCH("(*NUL)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) PS multiline ^
+XMATCH	lookup	A1==UNICHAR(8233)	=XMATCH("(*NUL)\A\R\z",A1:A1,3)	1	number	issue 1381: (*NUL) PS \R
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*NUL)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*NUL) VT dot
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*NUL)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*NUL) VT \N
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) VT $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)	=XMATCH("(*NUL)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) VT \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) VT $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*NUL)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) VT multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(11)&"b"	=XMATCH("(*NUL)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) VT multiline ^
+XMATCH	lookup	A1==UNICHAR(11)	=XMATCH("(*NUL)\A\R\z",A1:A1,3)	1	number	issue 1381: (*NUL) VT \R
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*NUL)\Aa.b\z",A1:A1,3)	1	number	issue 1381: (*NUL) FF dot
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*NUL)\Aa\Nb\z",A1:A1,3)	1	number	issue 1381: (*NUL) FF \N
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) FF $ at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)	=XMATCH("(*NUL)\Aa\Z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) FF \Z at end
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) FF $ before inner newline
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*NUL)(?m)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) FF multiline $
+XMATCH	lookup	A1=="a"&UNICHAR(12)&"b"	=XMATCH("(*NUL)(?m)^b\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) FF multiline ^
+XMATCH	lookup	A1==UNICHAR(12)	=XMATCH("(*NUL)\A\R\z",A1:A1,3)	1	number	issue 1381: (*NUL) FF \R
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*NUL)\Aa.b\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) one dot over CRLF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*NUL)\Aa.\nb\z",A1:A1,3)	1	number	issue 1381: (*NUL) dot over CR before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*NUL)\Aa\r.b\z",A1:A1,3)	1	number	issue 1381: (*NUL) dot over LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*NUL)(?<=\v)\v\z",A1:A1,3)	1	number	issue 1381: (*NUL) start between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*NUL)(?m)^\n",A1:A1,3)	#N/A	error	issue 1381: (*NUL) startline ^ before LF after CR
+XMATCH	lookup	A1==UNICHAR(13)&UNICHAR(10)	=XMATCH("(*NUL).*\n",A1:A1,3)	1	number	issue 1381: (*NUL) startline .* before LF after CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*NUL)(?m)a\v^\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) multiline ^ at end after newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*NUL)(?m)a$\v\z",A1:A1,3)	#N/A	error	issue 1381: (*NUL) multiline $ between CR and LF... before CR
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*NUL)(?m)\Aa\r$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) multiline $ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)&"b"	=XMATCH("(*NUL)(?m)\Aa\r^",A1:A1,3)	#N/A	error	issue 1381: (*NUL) multiline ^ between CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)&UNICHAR(10)	=XMATCH("(*NUL)\Aa\r$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) $ between final CR and LF
+XMATCH	lookup	A1=="a"&UNICHAR(10)&UNICHAR(10)	=XMATCH("(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL) $ before two LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CR)(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR)(*LF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CR)(*LF)\Aa$",A1:A1,3)	1	number	issue 1381: (*CR)(*LF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CR)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR)(*CRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CR)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR)(*CRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CR)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*CR)(*ANYCRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CR)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*CR)(*ANYCRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CR)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*CR)(*ANY) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CR)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*CR)(*ANY) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CR)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR)(*NUL) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CR)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CR)(*NUL) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*LF)(*CR)\Aa$",A1:A1,3)	1	number	issue 1381: (*LF)(*CR) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*LF)(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF)(*CR) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*LF)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF)(*CRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*LF)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF)(*CRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*LF)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*LF)(*ANYCRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*LF)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*LF)(*ANYCRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*LF)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*LF)(*ANY) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*LF)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*LF)(*ANY) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*LF)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF)(*NUL) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*LF)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*LF)(*NUL) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CRLF)(*CR)\Aa$",A1:A1,3)	1	number	issue 1381: (*CRLF)(*CR) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CRLF)(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF)(*CR) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CRLF)(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF)(*LF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CRLF)(*LF)\Aa$",A1:A1,3)	1	number	issue 1381: (*CRLF)(*LF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CRLF)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*CRLF)(*ANYCRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CRLF)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*CRLF)(*ANYCRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CRLF)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*CRLF)(*ANY) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CRLF)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*CRLF)(*ANY) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*CRLF)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF)(*NUL) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*CRLF)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*CRLF)(*NUL) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANYCRLF)(*CR)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF)(*CR) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANYCRLF)(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF)(*CR) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANYCRLF)(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF)(*LF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANYCRLF)(*LF)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF)(*LF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANYCRLF)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF)(*CRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANYCRLF)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF)(*CRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANYCRLF)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF)(*ANY) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANYCRLF)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANYCRLF)(*ANY) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANYCRLF)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF)(*NUL) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANYCRLF)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF)(*NUL) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANY)(*CR)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY)(*CR) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANY)(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY)(*CR) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANY)(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY)(*LF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANY)(*LF)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY)(*LF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANY)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY)(*CRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANY)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY)(*CRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANY)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY)(*ANYCRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANY)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*ANY)(*ANYCRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*ANY)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY)(*NUL) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*ANY)(*NUL)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*ANY)(*NUL) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*NUL)(*CR)\Aa$",A1:A1,3)	1	number	issue 1381: (*NUL)(*CR) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*NUL)(*CR)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL)(*CR) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*NUL)(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL)(*LF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*NUL)(*LF)\Aa$",A1:A1,3)	1	number	issue 1381: (*NUL)(*LF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*NUL)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL)(*CRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*NUL)(*CRLF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: (*NUL)(*CRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*NUL)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*NUL)(*ANYCRLF) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*NUL)(*ANYCRLF)\Aa$",A1:A1,3)	1	number	issue 1381: (*NUL)(*ANYCRLF) $ before LF
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*NUL)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*NUL)(*ANY) $ before CR
+XMATCH	lookup	A1=="a"&UNICHAR(10)	=XMATCH("(*NUL)(*ANY)\Aa$",A1:A1,3)	1	number	issue 1381: (*NUL)(*ANY) $ before LF
+XMATCH	lookup	A1==UNICHAR(8232)	=XMATCH("(*BSR_ANYCRLF)(*BSR_UNICODE)\A\R\z",A1:A1,3)	1	number	issue 1381: BSR last wins
+XMATCH	lookup	A1==UNICHAR(8232)	=XMATCH("(*BSR_UNICODE)(*BSR_ANYCRLF)\A\R\z",A1:A1,3)	#N/A	error	issue 1381: BSR last wins reversed
+XMATCH	lookup	A1==UNICHAR(10)	=XMATCH("(*CR)(*BSR_ANYCRLF)\A\R\z",A1:A1,3)	1	number	issue 1381: newline and BSR
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*BSR_ANYCRLF)(*LF)\Aa$",A1:A1,3)	#N/A	error	issue 1381: BSR then newline
+XMATCH	lookup	A1=="a"&UNICHAR(13)	=XMATCH("(*UTF)(*CR)\Aa$",A1:A1,3)	1	number	issue 1381: UTF then CR
+XMATCH	lookup	A1="a"	=XMATCH("(?x)\Aa#c"&UNICHAR(13)&"b\z",A1:A1,3)	#N/A	error	issue 1381: default CR ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(?x)\Aa#c"&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: default LF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(?x)\Aa#c"&UNICHAR(13)&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: default CRLF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(?x)\Aa#c"&UNICHAR(133)&"b\z",A1:A1,3)	1	number	issue 1381: default NEL ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(?x)\Aa#c"&UNICHAR(8232)&"b\z",A1:A1,3)	1	number	issue 1381: default LS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(?x)\Aa#c"&UNICHAR(8233)&"b\z",A1:A1,3)	1	number	issue 1381: default PS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(?x)\Aa#c"&UNICHAR(11)&"b\z",A1:A1,3)	1	number	issue 1381: default VT ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(?x)\Aa#c"&UNICHAR(12)&"b\z",A1:A1,3)	1	number	issue 1381: default FF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CR)(?x)\Aa#c"&UNICHAR(13)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) CR ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CR)(?x)\Aa#c"&UNICHAR(10)&"b\z",A1:A1,3)	1	number	issue 1381: (*CR) LF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CR)(?x)\Aa#c"&UNICHAR(13)&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*CR) CRLF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CR)(?x)\Aa#c"&UNICHAR(133)&"b\z",A1:A1,3)	1	number	issue 1381: (*CR) NEL ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CR)(?x)\Aa#c"&UNICHAR(8232)&"b\z",A1:A1,3)	1	number	issue 1381: (*CR) LS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CR)(?x)\Aa#c"&UNICHAR(8233)&"b\z",A1:A1,3)	1	number	issue 1381: (*CR) PS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CR)(?x)\Aa#c"&UNICHAR(11)&"b\z",A1:A1,3)	1	number	issue 1381: (*CR) VT ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CR)(?x)\Aa#c"&UNICHAR(12)&"b\z",A1:A1,3)	1	number	issue 1381: (*CR) FF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*LF)(?x)\Aa#c"&UNICHAR(13)&"b\z",A1:A1,3)	1	number	issue 1381: (*LF) CR ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*LF)(?x)\Aa#c"&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) LF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*LF)(?x)\Aa#c"&UNICHAR(13)&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*LF) CRLF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*LF)(?x)\Aa#c"&UNICHAR(133)&"b\z",A1:A1,3)	1	number	issue 1381: (*LF) NEL ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*LF)(?x)\Aa#c"&UNICHAR(8232)&"b\z",A1:A1,3)	1	number	issue 1381: (*LF) LS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*LF)(?x)\Aa#c"&UNICHAR(8233)&"b\z",A1:A1,3)	1	number	issue 1381: (*LF) PS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*LF)(?x)\Aa#c"&UNICHAR(11)&"b\z",A1:A1,3)	1	number	issue 1381: (*LF) VT ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*LF)(?x)\Aa#c"&UNICHAR(12)&"b\z",A1:A1,3)	1	number	issue 1381: (*LF) FF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CRLF)(?x)\Aa#c"&UNICHAR(13)&"b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) CR ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CRLF)(?x)\Aa#c"&UNICHAR(10)&"b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) LF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CRLF)(?x)\Aa#c"&UNICHAR(13)&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*CRLF) CRLF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CRLF)(?x)\Aa#c"&UNICHAR(133)&"b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) NEL ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CRLF)(?x)\Aa#c"&UNICHAR(8232)&"b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) LS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CRLF)(?x)\Aa#c"&UNICHAR(8233)&"b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) PS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CRLF)(?x)\Aa#c"&UNICHAR(11)&"b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) VT ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*CRLF)(?x)\Aa#c"&UNICHAR(12)&"b\z",A1:A1,3)	1	number	issue 1381: (*CRLF) FF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANYCRLF)(?x)\Aa#c"&UNICHAR(13)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) CR ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANYCRLF)(?x)\Aa#c"&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) LF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANYCRLF)(?x)\Aa#c"&UNICHAR(13)&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANYCRLF) CRLF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANYCRLF)(?x)\Aa#c"&UNICHAR(133)&"b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) NEL ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANYCRLF)(?x)\Aa#c"&UNICHAR(8232)&"b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) LS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANYCRLF)(?x)\Aa#c"&UNICHAR(8233)&"b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) PS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANYCRLF)(?x)\Aa#c"&UNICHAR(11)&"b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) VT ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANYCRLF)(?x)\Aa#c"&UNICHAR(12)&"b\z",A1:A1,3)	1	number	issue 1381: (*ANYCRLF) FF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANY)(?x)\Aa#c"&UNICHAR(13)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) CR ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANY)(?x)\Aa#c"&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) LF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANY)(?x)\Aa#c"&UNICHAR(13)&UNICHAR(10)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) CRLF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANY)(?x)\Aa#c"&UNICHAR(133)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) NEL ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANY)(?x)\Aa#c"&UNICHAR(8232)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) LS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANY)(?x)\Aa#c"&UNICHAR(8233)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) PS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANY)(?x)\Aa#c"&UNICHAR(11)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) VT ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*ANY)(?x)\Aa#c"&UNICHAR(12)&"b\z",A1:A1,3)	#N/A	error	issue 1381: (*ANY) FF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(13)&"b\z",A1:A1,3)	1	number	issue 1381: (*NUL) CR ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(10)&"b\z",A1:A1,3)	1	number	issue 1381: (*NUL) LF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(13)&UNICHAR(10)&"b\z",A1:A1,3)	1	number	issue 1381: (*NUL) CRLF ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(133)&"b\z",A1:A1,3)	1	number	issue 1381: (*NUL) NEL ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(8232)&"b\z",A1:A1,3)	1	number	issue 1381: (*NUL) LS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(8233)&"b\z",A1:A1,3)	1	number	issue 1381: (*NUL) PS ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(11)&"b\z",A1:A1,3)	1	number	issue 1381: (*NUL) VT ends an extended comment
+XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(12)&"b\z",A1:A1,3)	1	number	issue 1381: (*NUL) FF ends an extended comment
+XMATCH	lookup	A1=="a"	=XMATCH("(*cr)a",A1:A1,3)	#VALUE!	error	issue 1381: lower case option
+XMATCH	lookup	A1=="a"	=XMATCH("a(*CR)",A1:A1,3)	#VALUE!	error	issue 1381: option not at start
