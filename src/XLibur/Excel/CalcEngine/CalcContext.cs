@@ -81,7 +81,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// name is never reused, so its name and caller are not reset.
     /// </remarks>
     internal void Reuse(XLWorkbook? workbook, XLWorksheet? worksheet, Point? formulaPoint, bool recursive,
-        uint? recalculateSheetId, bool intersectOperands, bool demandDriven = false)
+        uint? recalculateSheetId, ArrayReduction reduction, bool demandDriven = false)
     {
         _workbook = workbook;
         _dateSystem = DateSystem.Of(workbook);
@@ -91,10 +91,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
         DemandDriven = demandDriven;
         RecalculateSheetId = recalculateSheetId;
         IsArrayCalculation = false;
-        IntersectOperands = intersectOperands;
-        IntersectConstants = intersectOperands;
-        IntersectReferenceConstants = intersectOperands;
-        IntersectsAtRoot = intersectOperands;
+        StartAt(reduction);
         LetScope = null;
         LambdaDepth = 0;
         _recursiveCellValueCache = null;
@@ -256,12 +253,24 @@ internal sealed class CalcContext : IStructuredReferenceScope
     internal bool IntersectReferenceConstants { get; set; }
 
     /// <summary>
-    /// The value <see cref="IntersectOperands"/>, <see cref="IntersectConstants"/> and
-    /// <see cref="IntersectReferenceConstants"/> have at the root of the formula: set for the
-    /// normal formula of a cell. An argument with <see cref="ArgumentContext.Value"/> goes back to
-    /// it.
+    /// How the formula reduces an array. Unless it is <see cref="ArrayReduction.None"/>,
+    /// <see cref="IntersectOperands"/>, <see cref="IntersectConstants"/> and
+    /// <see cref="IntersectReferenceConstants"/> are set at the root of the formula, and an argument
+    /// with <see cref="ArgumentContext.Value"/> goes back to that.
     /// </summary>
-    internal bool IntersectsAtRoot { get; private set; }
+    internal ArrayReduction Reduction
+    {
+        get => _reduction;
+        init => StartAt(value);
+    }
+
+    private ArrayReduction _reduction;
+
+    private void StartAt(ArrayReduction reduction)
+    {
+        _reduction = reduction;
+        IntersectOperands = IntersectConstants = IntersectReferenceConstants = reduction != ArrayReduction.None;
+    }
 
     /// <summary>
     /// The names the <c>LET</c> calls around the node being evaluated have bound, or <c>null</c>

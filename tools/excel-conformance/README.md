@@ -107,6 +107,18 @@ formula (#1232). A formula entered with `Range.Formula` has the semantics of Exc
 
 XLibur does not use the columns for a range yet (#1301).
 
+An array formula in one cell follows the same tables (#1222). Excel shows no `@` in an array formula, so
+the `{=...}` rows of the conformance corpus record what it does:
+
+- Where the normal formula writes an `@` before an array constant, the array formula reduces each array to
+  its top-left element: a constant, a range, and the array a call returns.
+- Where the normal formula keeps a constant, the array formula reduces nothing. It lifts the function over
+  a range that the normal formula intersects.
+- In the `indirect` columns, `@` is where the array formula reduces the constant of the call too. `C` is
+  where it lifts the function over the array of references, because it has no `@` before a call.
+
+An array formula over several cells does not follow these rules, and XLibur reduces nothing in one.
+
 ## CELL format codes
 
 `Record-CellFormatCodes.ps1` records what `CELL("format")`, `CELL("color")` and `CELL("parentheses")` give

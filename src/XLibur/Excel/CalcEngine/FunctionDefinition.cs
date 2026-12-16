@@ -309,9 +309,9 @@ internal sealed class FunctionDefinition
 
         // Excel keeps only the top-left value of each element's result: FILTERXML lifted over two
         // documents gives the first node of each, and INDEX lifted over two rows the first cell
-        // of each. An array formula in Excel does more, which XLibur does not: unless the array
-        // is written N(IF(1,...)), each cell of the formula gets the result for one element,
-        // through every function around the call (#1222).
+        // of each. An array formula over several cells does more in Excel, which XLibur does not:
+        // unless the array is written N(IF(1,...)), each cell of the formula gets the result for
+        // one element, through every function around the call (#1222).
         if (itemResult.TryPickSingleOrMultiValue(out var scalarResult, out var arrayResult, ctx))
             return scalarResult;
 
