@@ -389,10 +389,8 @@ internal static class ArgumentContexts
     /// <c>@</c> before them, as before a <see cref="CallResult.Reference"/> call: <c>=EDATE(TAKE({1,2},1,1),1)</c>
     /// is <c>#VALUE!</c> (#1329).
     /// </summary>
-    private static readonly HashSet<string> OtherReferenceResults = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "DROP", "IFS", "SWITCH", "TAKE", "XLOOKUP",
-    };
+    private static readonly HashSet<string> OtherReferenceResults =
+        new("DROP IFS SWITCH TAKE XLOOKUP".Split(' '), StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// The contexts of the parameters of <paramref name="functionName"/>, the last one standing for
