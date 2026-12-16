@@ -138,12 +138,19 @@ internal static class CellFormatCode
             if (_digits == 0 || _hasSlash)
                 return "G";
 
-            var letter = _hasCurrency ? "C"
-                : _hasExponent ? "S"
-                : _hasPercent ? "P"
-                : _hasThousands ? ","
-                : "F";
-            return letter + Math.Min(_decimals, 15);
+            return NumberLetter() + Math.Min(_decimals, 15);
+        }
+
+        private string NumberLetter()
+        {
+            if (_hasCurrency)
+                return "C";
+            if (_hasExponent)
+                return "S";
+            if (_hasPercent)
+                return "P";
+
+            return _hasThousands ? "," : "F";
         }
 
         private string DateCode()
@@ -179,13 +186,9 @@ internal static class CellFormatCode
             switch (char.ToLowerInvariant(c))
             {
                 case '"':
-                    var close = EndOf(format, '"', i);
-                    // Excel stores "$" as a bare $, so it is the currency sign. "US$" is not.
-                    if (close == i + 2 && format[i + 1] == '$')
-                        _hasCurrency = true;
-                    return close + 1;
+                    return ReadQuoted(format, i);
                 case '\\':
-                    if (i + 1 < format.Length && format[i + 1] == '(')
+                    if (NextIs(format, i, '('))
                         HasParenthesis = true;
                     return i + 2;
                 case '_' or '*':
@@ -210,41 +213,63 @@ internal static class CellFormatCode
                     _hasDecimalPoint = true;
                     break;
                 case ',':
-                    if (!_hasDecimalPoint && _digits > 0 && i + 1 < format.Length && format[i + 1] is '0' or '#' or '?')
+                    if (!_hasDecimalPoint && _digits > 0 && NextIs(format, i, '0', '#', '?'))
                         _hasThousands = true;
                     break;
                 case '0' or '#' or '?':
-                    _digits++;
-                    if (_hasDecimalPoint && !_hasExponent)
-                        _decimals++;
+                    ReadDigit();
                     break;
-                case 'e' when i + 1 < format.Length && format[i + 1] is '+' or '-':
+                case 'e' when NextIs(format, i, '+', '-'):
                     _hasExponent = true;
                     return i + 2;
-                case 'g' when string.Compare(format, i, "General", 0, 7, StringComparison.OrdinalIgnoreCase) == 0:
+                case 'g' when IsAt(format, i, "General"):
                     _hasGeneral = true;
                     return i + 7;
-                case 'a' when string.Compare(format, i, "AM/PM", 0, 5, StringComparison.OrdinalIgnoreCase) == 0:
+                case 'a' when IsAt(format, i, "AM/PM"):
                     AddDatePart(DatePart.AmPm);
                     return i + 5;
-                case 'a' when string.Compare(format, i, "A/P", 0, 3, StringComparison.OrdinalIgnoreCase) == 0:
+                case 'a' when IsAt(format, i, "A/P"):
                     AddDatePart(DatePart.AmPm);
                     return i + 3;
                 case 'd' or 'm' or 'y' or 'e' or 'b' or 'h' or 's' or 'g':
-                    AddDatePart(char.ToLowerInvariant(c) switch
-                    {
-                        'd' => DatePart.Day,
-                        'm' => DatePart.Month,
-                        'y' or 'e' or 'b' => DatePart.Year,
-                        'h' => DatePart.Hour,
-                        's' => DatePart.Second,
-                        _ => DatePart.Other,
-                    });
+                    AddDatePart(DatePartOf(c));
                     return SkipRun(format, i);
             }
 
             return i + 1;
         }
+
+        private int ReadQuoted(string format, int i)
+        {
+            var close = EndOf(format, '"', i);
+            // Excel stores "$" as a bare $, so it is the currency sign. "US$" is not.
+            if (close == i + 2 && format[i + 1] == '$')
+                _hasCurrency = true;
+            return close + 1;
+        }
+
+        private void ReadDigit()
+        {
+            _digits++;
+            if (_hasDecimalPoint && !_hasExponent)
+                _decimals++;
+        }
+
+        private static DatePart DatePartOf(char letter) => char.ToLowerInvariant(letter) switch
+        {
+            'd' => DatePart.Day,
+            'm' => DatePart.Month,
+            'y' or 'e' or 'b' => DatePart.Year,
+            'h' => DatePart.Hour,
+            's' => DatePart.Second,
+            _ => DatePart.Other,
+        };
+
+        private static bool NextIs(string format, int i, params ReadOnlySpan<char> chars)
+            => i + 1 < format.Length && chars.Contains(format[i + 1]);
+
+        private static bool IsAt(string format, int i, string text)
+            => string.Compare(format, i, text, 0, text.Length, StringComparison.OrdinalIgnoreCase) == 0;
 
         /// <summary>
         /// Excel reads a locale tag in a date format as a day:
