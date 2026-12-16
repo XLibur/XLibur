@@ -207,7 +207,7 @@ dots replaced by hyphens (`CEILING.MATH` → `ceiling-math-function`).
 `ATANH` · `BASE` · `CEILING` · `CEILING.MATH` · `COMBIN` · `COMBINA` · `COS` · `COSH` · `COT` ·
 `COTH` · `CSC` · `CSCH` · `DECIMAL` · `DEGREES` · `EVEN` · `EXP` · `FACT` · `FACTDOUBLE` ·
 `FLOOR` · `FLOOR.MATH` · `GCD` · `INT` · `LCM` · `LN` · `LOG` · `LOG10` · `MDETERM` ·
-`MINVERSE` · `MMULT` · `MOD` · `MROUND` · `MULTINOMIAL` · `ODD` · `PI` · `POWER` · `PRODUCT` ·
+`MINVERSE` · `MMULT` · `MOD` · `MROUND` · `MULTINOMIAL` · `MUNIT` · `ODD` · `PI` · `POWER` · `PRODUCT` ·
 `QUOTIENT` · `RADIANS` · `RAND` · `RANDBETWEEN` · `ROMAN` · `ROUND` · `ROUNDDOWN` · `ROUNDUP` ·
 `SEC` · `SECH` · `SERIESSUM` · `SIGN` · `SIN` · `SINH` · `SQRT` · `SQRTPI` · `SUBTOTAL` ·
 `SUM` · `SUMIF` · `SUMIFS` · `SUMPRODUCT` · `SUMSQ` · `SUMX2MY2` · `SUMX2PY2` · `SUMXMY2` ·
