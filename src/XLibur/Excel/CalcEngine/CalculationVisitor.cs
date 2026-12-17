@@ -512,8 +512,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     }
 
     /// <summary>
-    /// Whether a branch is a reference or a call that can return one, and its text does not show it is
-    /// one cell or no reference (<see cref="WrittenShape"/>), where a normal formula reduces the condition, as Excel writes
+    /// Whether a branch is a reference, a name or a call that can return a reference, and its text does not
+    /// show it is one cell or no reference (<see cref="WrittenShape"/>), where a normal formula reduces the condition, as Excel writes
     /// <c>=ISNUMBER(@IF(@{1;1},,A3:A4))</c>, and a missing branch or an empty cell is blank:
     /// <c>=ISBLANK(IF({1},A5:A5))</c> and <c>=ISBLANK(IF({1},INDIRECT("A5")))</c> are TRUE for an empty A5.
     /// With no such branch Excel lifts the call over the condition, and a missing branch or an empty cell
@@ -525,38 +525,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         for (var i = 0; i < args.Length; ++i)
         {
             if (!ArgumentContextOf(function, i, args.Length).TakesValue
-                && (IsRangeOfManyCells(args[i]) || parameters[i] is FunctionNode call && ArgumentContexts.CanReturnReference(call.Name) || args[i].IsReference)
-                && !WrittenShape.IsOneCellOrValue(parameters[i], name => DefinedName(context, name)))
+                && (IsRangeOfManyCells(args[i]) || parameters[i] is NameNode || parameters[i] is FunctionNode call && ArgumentContexts.CanReturnReference(call.Name)
+                    || args[i].IsReference)
+                && !WrittenShape.IsOneCellOrValue(parameters[i], context))
                 return true;
         }
 
         return false;
-    }
-
-    /// <summary>
-    /// The parsed formula of the defined name a name node refers to, or null. A name a <c>LET</c> binds
-    /// is none: <c>=LET(MyName,A5:A5,ISBLANK(IF({1},MyName)))</c> is TRUE for an empty A5.
-    /// </summary>
-    private static ValueNode? DefinedName(CalcContext context, NameNode node)
-    {
-        IXLWorksheet sheet;
-        if (node.Prefix is { Sheet: not null } prefix)
-        {
-            if (!prefix.GetWorksheet(context.Workbook).TryPickT0(out var prefixSheet, out _))
-                return null;
-
-            sheet = prefixSheet;
-        }
-        else if (node.Prefix is null && context.HasWorksheet && context.LetScope?.TryGetValue(node.Name, out _) != true)
-        {
-            sheet = context.Worksheet;
-        }
-        else
-        {
-            return null;
-        }
-
-        return node.TryGetNameRange(sheet, out var name) ? context.CalcEngine.ParseName(name.RefersTo) : null;
     }
 
     /// <summary>

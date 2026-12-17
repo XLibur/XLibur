@@ -15,14 +15,14 @@ internal static class WrittenShape
 {
     /// <summary>
     /// Whether the text of <paramref name="node"/> shows it gives one cell or no reference. A defined name
-    /// does when it refers to a cell written alone, which <paramref name="definedName"/> gives the parsed
-    /// formula of.
+    /// does when it refers to a cell written alone or a constant, and a name a <c>LET</c> binds when its value
+    /// is no reference: <c>=ISBLANK(IF({1},A5,MyName))</c> is FALSE for a name of 5 or <c>#REF!</c>, and TRUE
+    /// for a name of <c>1+1</c> or a name that is not defined.
     /// </summary>
-    public static bool IsOneCellOrValue(ValueNode node, Func<NameNode, ValueNode?> definedName)
-        => IsOneCellOrValue(node, new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase), definedName);
+    public static bool IsOneCellOrValue(ValueNode node, CalcContext context) => IsOneCellOrValue(node, null, context);
 
-    // let holds whether each name a LET around the node binds is one cell or no reference.
-    private static bool IsOneCellOrValue(ValueNode node, Dictionary<string, bool> let, Func<NameNode, ValueNode?> definedName)
+    // let holds whether each name a LET inside the branch binds is one cell or no reference.
+    private static bool IsOneCellOrValue(ValueNode node, Dictionary<string, bool>? let, CalcContext context)
     {
         switch (node)
         {
@@ -31,15 +31,18 @@ internal static class WrittenShape
             case UnaryNode unary:
                 return unary.Operation != UnaryOp.SpillRange;
             case BinaryNode { Operation: BinaryOp.Intersection } intersection:
-                return IsOneCellOrValue(intersection.LeftExpression, let, definedName) || IsOneCellOrValue(intersection.RightExpression, let, definedName);
+                return IsOneCellOrValue(intersection.LeftExpression, let, context) || IsOneCellOrValue(intersection.RightExpression, let, context);
             case BinaryNode binary:
                 return binary.Operation is not (BinaryOp.Range or BinaryOp.Union);
-            case NameNode { Prefix: null } name when let.TryGetValue(name.Name, out var isOneCell):
+            case NameNode { Prefix: null } name when let is not null && let.TryGetValue(name.Name, out var isOneCell):
                 return isOneCell;
+            case NameNode { Prefix: null } name when context.LetScope is not null && context.LetScope.TryGetValue(name.Name, out var value):
+                return !value.IsReference;
             case NameNode name:
-                return definedName(name) is ReferenceNode { IsArea: false };
+                return DefinedName(context, name) is ReferenceNode { IsArea: false } or ScalarNode or ArrayNode
+                    or UnaryNode { Operation: UnaryOp.Subtract, Expression: ScalarNode };
             case FunctionNode { Prefix: null } call:
-                return IsOneCellOrValueCall(call, let, definedName);
+                return IsOneCellOrValueCall(call, let, context);
             case FunctionNode call:
                 return !ArgumentContexts.CanReturnReference(call.Name);
             default:
@@ -47,13 +50,13 @@ internal static class WrittenShape
         }
     }
 
-    private static bool IsOneCellOrValueCall(FunctionNode call, Dictionary<string, bool> let, Func<NameNode, ValueNode?> definedName)
+    private static bool IsOneCellOrValueCall(FunctionNode call, Dictionary<string, bool>? let, CalcContext context)
     {
         var args = call.Parameters;
         switch (call.Name.ToUpperInvariant())
         {
             case "LET":
-                return IsOneCellOrValueLet(args, let, definedName);
+                return IsOneCellOrValueLet(args, let, context);
             case "INDEX":
                 for (var i = 1; i < Math.Min(args.Count, 3); ++i)
                 {
@@ -69,36 +72,38 @@ internal static class WrittenShape
                         return false;
                 }
 
-                return args.Count > 0 && IsOneCellOrValue(args[0], let, definedName);
+                return args.Count > 0 && IsOneCellOrValue(args[0], let, context);
             case "XLOOKUP":
                 return args.Count >= 3 && IsOneCellLookup(args[1], args[2])
-                       && (args.Count < 4 || IsOneCellOrValue(args[3], let, definedName));
+                       && (args.Count < 4 || IsOneCellOrValue(args[3], let, context));
             case "IF":
             case "CHOOSE":
-                return AreOneCellOrValues(args, 1, let, definedName);
+                return AreOneCellOrValues(args, 1, let, context);
             case "IFERROR":
             case "IFNA":
-                return AreOneCellOrValues(args, 0, let, definedName);
+                return AreOneCellOrValues(args, 0, let, context);
             default:
                 return !ArgumentContexts.CanReturnReference(call.Name);
         }
     }
 
-    private static bool IsOneCellOrValueLet(IReadOnlyList<ValueNode> args, Dictionary<string, bool> let, Func<NameNode, ValueNode?> definedName)
+    private static bool IsOneCellOrValueLet(IReadOnlyList<ValueNode> args, Dictionary<string, bool>? let, CalcContext context)
     {
         if (args.Count < 3 || args.Count % 2 == 0)
             return false;
 
-        var scope = new Dictionary<string, bool>(let, StringComparer.OrdinalIgnoreCase);
+        var scope = let is null
+            ? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
+            : new Dictionary<string, bool>(let, StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < args.Count - 1; i += 2)
         {
             if (args[i] is not NameNode { Prefix: null } name)
                 return false;
 
-            scope[name.Name] = IsOneCellOrValue(args[i + 1], scope, definedName);
+            scope[name.Name] = IsOneCellOrValue(args[i + 1], scope, context);
         }
 
-        return IsOneCellOrValue(args[^1], scope, definedName);
+        return IsOneCellOrValue(args[^1], scope, context);
     }
 
     /// <summary>
@@ -129,12 +134,11 @@ internal static class WrittenShape
         }
     }
 
-    private static bool AreOneCellOrValues(IReadOnlyList<ValueNode> args, int first, Dictionary<string, bool> let,
-        Func<NameNode, ValueNode?> definedName)
+    private static bool AreOneCellOrValues(IReadOnlyList<ValueNode> args, int first, Dictionary<string, bool>? let, CalcContext context)
     {
         for (var i = first; i < args.Count; ++i)
         {
-            if (!IsOneCellOrValue(args[i], let, definedName))
+            if (!IsOneCellOrValue(args[i], let, context))
                 return false;
         }
 
@@ -143,4 +147,27 @@ internal static class WrittenShape
 
     private static bool IsNumber(ValueNode node, Func<double, bool> accepts)
         => node is ScalarNode scalar && scalar.Value.TryPickNumber(out var number) && accepts(number);
+
+    /// <summary>The parsed formula of the defined name a name node refers to, or null.</summary>
+    private static ValueNode? DefinedName(CalcContext context, NameNode node)
+    {
+        IXLWorksheet sheet;
+        if (node.Prefix is { Sheet: not null } prefix)
+        {
+            if (!prefix.GetWorksheet(context.Workbook).TryPickT0(out var prefixSheet, out _))
+                return null;
+
+            sheet = prefixSheet;
+        }
+        else if (node.Prefix is null && context.HasWorksheet)
+        {
+            sheet = context.Worksheet;
+        }
+        else
+        {
+            return null;
+        }
+
+        return node.TryGetNameRange(sheet, out var name) ? context.CalcEngine.ParseName(name.RefersTo) : null;
+    }
 }
