@@ -2248,3 +2248,13 @@ IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISBLANK(IF(1
 IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	{=ISBLANK(IF({1},A5))}	TRUE	bool	issue 1424: Excel writes the @ before the condition where a branch is written as an area or is a call such as INDIRECT, and an empty cell stays blank
 IF	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISREF(IF({1},A5))	FALSE	bool	issue 1424: a normal formula lifts IF or CHOOSE over its condition where the branch is a cell or a call that gives no reference: an empty cell is 0
 LAMBDA	logical	A1=1;A2=2;A3=3;A4=4;B1=10;B2=20;B3=30;B4=40	=ISNUMBER(LAMBDA(x,ROW(x))(A1:A3))	0	number	issue 1424: recorded through Range.Formula, which writes @ROW(x) as the body; Excel then leaves the cell uncalculated at 0, a number even under ISNUMBER
+MOD	math	A1=-1.335044315104321E-307;B1=4.450147717014403E-308	=MOD(A1,B1)	4.450147717014405E-308	number	issue 1369: a remainder below 2^-1026 with the other sign has a result
+MOD	math	A1=-1.335044315104321E-307;B1=4.450147717014403E-308	=MOD(A1,B1)>B1	FALSE	bool	issue 1369: that result is two steps of a double above the divisor, which > reads as equal
+MOD	math	A1=-9.332636254565747E-302;B1=9.332636185032189E-302	=MOD(A1,B1)>B1	TRUE	bool	issue 1369: a remainder of 2^-1027 is added
+MOD	math	A1=-9.332636324099305E-302;B1=9.332636185032189E-302	=MOD(A1,B1)<B1	TRUE	bool	issue 1369: a remainder of 2^-1026 is taken from the divisor
+MOD	math	A1=1.335044315104321E-307;B1=4.450147717014403E-308	=MOD(A1,B1)	#NUM!	error	issue 1369: a subnormal remainder with the sign of the divisor is #NUM!
+MOD	math	A1=-9.332637306260813E-302;B1=9.332636193723884E-302	=MOD(A1,B1)	#NUM!	error	issue 1369: #NUM! for a subnormal remainder when the low 27 bits of the divisor are a subnormal
+MOD	math	A1=-9.332638418797742E-302;B1=9.332636193723884E-302	=MOD(A1,B1)<B1	TRUE	bool	issue 1369: the same divisor with a normal remainder
+MOD	math	A1=-6.11623645023382E-297;B1=9.113902524445497E-305	=MOD(A1,B1)	#NUM!	error	issue 1369: #NUM! for a subnormal remainder when the quotient is 2^26
+MOD	math	A1=-6.1162363590947954E-297;B1=9.113902524445497E-305	=MOD(A1,B1)<B1	TRUE	bool	issue 1369: a quotient of 2^26-1 has a result
+MOD	math	A1=2.233765553266995E-308;B1=2.2250738585072014E-308;C1==(A1-B1);D1=-9.332636185032189E-302	=MOD(C1,D1)<D1	TRUE	bool	issue 1369: a subnormal number below 2^-1026 is added to the divisor too

@@ -1862,6 +1862,42 @@ public class MathTrigTests
     }
 
     [Test]
+    public async Task Mod_near_the_smallest_normal_double_gives_the_bits_excel_gives()
+    {
+        // Recorded in Excel 16 by tools/excel-conformance/Record-ModNearSmallestNormal.ps1 (#1369).
+        var assembly = typeof(MathTrigTests).Assembly;
+        var name = assembly.GetManifestResourceNames().Single(x => x.EndsWith(".Other.ModNearSmallestNormal.tsv", StringComparison.Ordinal));
+        using var stream = assembly.GetManifestResourceStream(name)!;
+        using var reader = new StreamReader(stream);
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var differences = new List<string>();
+        var cases = 0;
+        while (reader.ReadLine() is { } line)
+        {
+            if (line.StartsWith("# ", StringComparison.Ordinal))
+                continue;
+
+            var f = line.Split('\t');
+            for (var column = 1; column <= 4; column++)
+                ws.Cell(1, column).Value = BitConverter.Int64BitsToDouble(Convert.ToInt64(f[column - 1], 16));
+
+            var result = ws.Evaluate("MOD((A1-B1),(C1-D1))");
+            var actual = result.IsError
+                ? result.GetError() == XLError.NumberInvalid ? "#NUM!" : result.GetError().ToString()
+                : BitConverter.DoubleToInt64Bits(result.GetNumber()).ToString("X16", CultureInfo.InvariantCulture);
+            if (actual != f[4])
+                differences.Add($"MOD({f[0]}-{f[1]}, {f[2]}-{f[3]}) is {actual}, Excel gives {f[4]} ({f[5]})");
+
+            cases++;
+        }
+
+        await Assert.That(cases).IsGreaterThan(500);
+        await Assert.That($"{differences.Count} of {cases} differ" + string.Concat(differences.Take(10).Select(x => Environment.NewLine + x)))
+            .IsEqualTo($"0 of {cases} differ");
+    }
+
+    [Test]
     [Arguments(10, 3, 9.0)]
     [Arguments(10.5, 3, 12.0)]
     [Arguments(10.4, 3, 9.0)]

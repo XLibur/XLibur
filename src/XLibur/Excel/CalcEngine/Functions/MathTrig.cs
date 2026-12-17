@@ -836,23 +836,57 @@ internal static class MathTrig
             return XLError.DivisionByZero;
 
         // Excel's limit, measured: 1125899999999.75 still has a result, 1125900000000 is #NUM!.
-        if (Math.Abs(number / divisor) >= 1.1259e12)
+        var quotient = Math.Abs(number / divisor);
+        if (quotient >= 1.1259e12)
             return XLError.NumberInvalid;
 
         var remainder = number % divisor;
         if (remainder == 0)
             return 0;
 
-        var result = (remainder < 0) != (divisor < 0) ? remainder + divisor : remainder;
+        var signsDiffer = (remainder < 0) != (divisor < 0);
+        if (double.IsSubnormal(remainder))
+        {
+            // A number smaller than the divisor is its own remainder, not a division:
+            // MOD(-1.67E-308, 1E-307) is 8.33E-308 (#1349).
+            var isDivided = remainder != number;
+            if (isDivided && !(signsDiffer && KeepsSubnormalRemainder(quotient, divisor)))
+                return XLError.NumberInvalid;
 
-        // Excel has no subnormal numbers, and gives #NUM! when either step produces one. A number
-        // smaller than the divisor is its own remainder, not a step: MOD(-1.67E-308, 1E-307) is
-        // 8.33E-308 (#1349).
-        if (double.IsSubnormal(result) || (double.IsSubnormal(remainder) && remainder != number))
+            // Excel adds a remainder below 2^-1026 to the divisor where it takes a larger one from
+            // it: MOD(-(3*2^-1021+2^-1072), 2^-1021) is 2^-1021+2^-1072 (#1369). The top 16 bits of
+            // such a double are zero, so Excel seems to read it as zero and leave it without the
+            // sign of the number.
+            if (signsDiffer && Math.Abs(remainder) < SmallestWithTopSixteenBits)
+                remainder = -remainder;
+        }
+
+        var result = signsDiffer ? remainder + divisor : remainder;
+
+        // Excel has no subnormal numbers.
+        if (double.IsSubnormal(result))
             return XLError.NumberInvalid;
 
         // Excel gives 0, not the divisor, when moving the sign rounds to the divisor.
         return result == divisor ? 0 : result;
+    }
+
+    /// <summary>2^-1026, the smallest positive double with a bit set in its top 16 bits.</summary>
+    private static readonly double SmallestWithTopSixteenBits = BitConverter.Int64BitsToDouble(1L << 48);
+
+    /// <summary>
+    /// Whether Excel's MOD has a result when the division leaves a subnormal remainder with the sign
+    /// opposite to the divisor. Measured in Excel 16 to the bit (#1369): it does when the quotient is
+    /// below 2^26 and the low 27 bits of the divisor's mantissa, read as a number of their own, are
+    /// zero or a normal number. A quotient of 26 bits times a divisor cut into 26 and 27 bits is two
+    /// exact products, so the limits fit a division done in one exact step. Otherwise MOD is #NUM!,
+    /// as it is for a subnormal divisor (#1436).
+    /// </summary>
+    private static bool KeepsSubnormalRemainder(double quotient, double divisor)
+    {
+        const long low27Bits = (1L << 27) - 1;
+        var highPart = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(divisor) & ~low27Bits);
+        return quotient < 1 << 26 && double.IsNormal(divisor) && !double.IsSubnormal(divisor - highPart);
     }
 
     private static ScalarValue MRound(CalcContext ctx, double number, double multiple)
