@@ -1337,6 +1337,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         return _cache[nameFormula].AstRoot.Accept(ctx, _visitor);
     }
 
+    /// <summary>The parsed formula of a defined name, from the cache <see cref="EvaluateName"/> reads.</summary>
+    internal ValueNode ParseName(string nameFormula) => _cache[nameFormula].AstRoot;
+
     /// <summary>
     /// Calls <paramref name="lambda"/> with <paramref name="arguments"/>, for a function that takes a
     /// <c>LAMBDA</c>, such as <c>MAP</c>. A null argument is one left out.
