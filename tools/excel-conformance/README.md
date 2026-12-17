@@ -264,6 +264,15 @@ for each number format in `src/XLibur.Tests/Resource/Other/CellFormatCodes.tsv`,
 (#1372). To add a format, add a row with the format alone and run the script. `CellFunctionTests` checks
 XLibur against the file.
 
+## MOD near the smallest normal double
+
+`Record-ModNearSmallestNormal.ps1` records `MOD` to the bit for each row of
+`src/XLibur.Tests/Resource/Other/ModNearSmallestNormal.tsv` (#1369). The corpus cannot hold these cases: it
+compares numbers within a tolerance, and its absolute tolerance of 1e-300 is larger than the numbers. A row
+holds four doubles as 16 hexadecimal digits each. The number is `(a-b)` and the divisor is `(c-d)`, so a row
+can give `MOD` a subnormal number. To add a case, add a row with the four doubles and an empty result, and
+run the script. `MathTrigTests` checks XLibur against the file.
+
 ## Comparison rules
 
 Numbers match within relative 1e-12 (absolute 1e-300 near zero). Text is ordinal. An error must be the same
