@@ -113,7 +113,7 @@ Other notes:
 
 ## Key Dependencies
 
-- **XLibur.DocumentFormat.OpenXml** 3.5.100 - Core OpenXML implementation; our fork of the Open XML SDK
+- **XLibur.DocumentFormat.OpenXml** 3.5.101 - Core OpenXML implementation; our fork of the Open XML SDK
   3.5.1 with allocation and read-path improvements ([source](https://github.com/XLibur/Open-XML-SDK),
   [upstream](https://github.com/dotnet/Open-XML-SDK)). Namespaces are unchanged (`DocumentFormat.OpenXml.*`),
   but the assemblies are renamed `XLibur.DocumentFormat.OpenXml*.dll` and replace both
