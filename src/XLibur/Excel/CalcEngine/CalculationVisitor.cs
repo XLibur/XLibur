@@ -867,7 +867,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                                                   IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
             var reducesReferences = ReducesReferencesFirst(context, function, i, parameter, reducesConstants, intersectsResult);
             var value = parameters[i].Accept(context, this);
-            takesElement |= reducesReferences && context.Reduction == ArrayReduction.Intersection && value.IsArray && !CanReturnReference(parameters[i]);
+            takesElement |= TakesElementOfValues(context, reducesReferences, value, parameters[i]);
             args[i] = ElementFirst(context, function, value, reducesReferences);
 
             if (intersectsRanges)
@@ -959,6 +959,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         ParameterContext parameter, bool reducesConstants, bool intersectsResult)
         => intersectsResult && function.ResultContext is CallResult.Operand or CallResult.Constant
            && context.Reduction != ArrayReduction.None && !reducesConstants && LiftsOverReferences(function, index, parameter);
+
+    /// <summary>
+    /// Whether a normal formula evaluates a call for the top-left element of an array of values that no
+    /// call that can give a reference gave (<see cref="BlankArgumentsAsZero"/>).
+    /// </summary>
+    private static bool TakesElementOfValues(CalcContext context, bool reduces, in AnyValue value, ValueNode node)
+        => reduces && context.Reduction == ArrayReduction.Intersection && value.IsArray && !CanReturnReference(node);
 
     /// <summary>
     /// The arguments of a call a normal formula evaluates for the top-left element of an array it is
