@@ -332,11 +332,12 @@ internal sealed class ReferenceNode : ValueNode
     /// </summary>
     private readonly bool _isRelativeR1C1;
 
-    public ReferenceNode(PrefixNode? prefix, ReferenceArea referenceArea, bool isA1)
+    public ReferenceNode(PrefixNode? prefix, ReferenceArea referenceArea, bool isA1, bool isArea)
     {
         Prefix = prefix;
         ReferenceArea = referenceArea;
         IsA1 = isA1;
+        IsArea = isArea;
         _isRelativeR1C1 = !isA1 && (IsRelative(referenceArea.First) || IsRelative(referenceArea.Second));
 
         static bool IsRelative(RowCol end)
@@ -366,6 +367,13 @@ internal sealed class ReferenceNode : ValueNode
     /// Is the reference in A1 style? If <c>false</c>, then it is R1C1.
     /// </summary>
     public bool IsA1 { get; }
+
+    /// <summary>
+    /// Whether the reference is written with two corners, as <c>A5:A5</c> is and <c>A5</c> is not. Excel
+    /// tells them apart where it decides to write an <c>@</c>, which <see cref="ReferenceArea"/> cannot:
+    /// <c>=ISBLANK(IF({1},A5:A5))</c> is TRUE for an empty A5, and <c>=ISBLANK(IF({1},A5))</c> is FALSE.
+    /// </summary>
+    public bool IsArea { get; }
 
     public override TResult Accept<TContext, TResult>(TContext context, IFormulaVisitor<TContext, TResult> visitor) => visitor.Visit(context, this);
 

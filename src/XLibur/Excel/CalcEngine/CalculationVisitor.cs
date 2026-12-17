@@ -57,6 +57,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     public AnyValue Visit(CalcContext context, UnaryNode node)
     {
+        if (node.Operation == UnaryOp.ImplicitIntersection)
+            return EvaluateImplicitIntersection(context, IntersectionOperand(context, node.Expression));
+
         var arg = Operand(context, node.Expression, node.Operation is UnaryOp.Add or UnaryOp.Subtract or UnaryOp.Percentage);
 
         return node.Operation switch
@@ -65,7 +68,6 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             UnaryOp.Subtract => arg.UnaryMinus(context),
             UnaryOp.Percentage => arg.UnaryPercent(context),
             UnaryOp.SpillRange => EvaluateSpillRange(context, arg),
-            UnaryOp.ImplicitIntersection => EvaluateImplicitIntersection(context, arg),
             _ => throw new NotSupportedException($"Unknown operator {node.Operation}.")
         };
     }
@@ -141,8 +143,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             if (IsEvaluatedForEachCell(context, fn!, args, outerTakesReference))
                 context.KeepsReferencePerCell = true;
 
-            if (ReducesPickedCall(fn!, outerIsArgument, outerArgumentReducesCall, outerRanges, outerConstants))
-                PickElement(context, fn!, parameters, args);
+            if (ReducesPickedCall(fn!, outerIsArgument, outerArgumentReducesCall, outerRanges, outerConstants)
+                && PickElement(context, fn!, parameters, args) is { } picked)
+                return picked;
 
             var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
             if (liftsOverArrays && context.Reduction == ArrayReduction.Intersection)
@@ -286,6 +289,31 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         }
     }
 
+    /// <summary>
+    /// The operand of <c>@</c>, as an argument that keeps the array of a call: <c>@</c> takes the
+    /// top-left element of the array <c>IF</c> gives, so <c>{=ISLOGICAL(@IF({0;1},7))}</c> is TRUE,
+    /// where <c>{=ISLOGICAL(IF({0;1},7))}</c> picks the condition 0 (<see cref="PickElement"/>).
+    /// </summary>
+    private AnyValue IntersectionOperand(CalcContext context, ValueNode node)
+    {
+        var outerTakesReference = context.TakesReference;
+        var outerIsArgument = context.IsArgument;
+        var outerArgumentReducesCall = context.ArgumentReducesCall;
+        context.TakesReference = true;
+        context.IsArgument = true;
+        context.ArgumentReducesCall = false;
+        try
+        {
+            return Intersected(context, node, node.Accept(context, this));
+        }
+        finally
+        {
+            context.TakesReference = outerTakesReference;
+            context.IsArgument = outerIsArgument;
+            context.ArgumentReducesCall = outerArgumentReducesCall;
+        }
+    }
+
     private AnyValue OperandValue(CalcContext context, ValueNode node, bool takesValues)
     {
         if (!takesValues || context.Reduction != ArrayReduction.Element || context.IntersectConstants)
@@ -320,7 +348,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
         var isWrittenAsReference = node switch
         {
-            NameNode => true,
+            NameNode or CallNode => true,
+            FunctionNode { Prefix: null } call when DependenciesVisitor.IsLet(call.Name) => true,
             FunctionNode call => _functions.TryGetFunc(call.Name, out var function) && function!.ResultContext == CallResult.Reference,
             _ => false,
         };
@@ -410,14 +439,20 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// <c>{=IF({1;1;1},{1;2})+ISNA(A3:A4)*0}</c> is 1, 2 and <c>#VALUE!</c>, where a cell past the
     /// condition, as in <c>{=IF({1;1},ISNA(A3:A4))}</c>, reads <c>#N/A</c>.
     /// </summary>
-    private void PickElement(CalcContext context, FunctionDefinition function, IReadOnlyList<ValueNode> parameters, Span<AnyValue> args)
+    /// <returns>
+    /// The result of an <c>IF</c> with no third argument whose picked condition is false: the condition
+    /// itself, where it is evaluated for one element. <c>{=IF({0;1},7)}</c> is 0, <c>{=IF({FALSE},7)}</c> is
+    /// FALSE, and over an empty A5:A6 <c>{=ISBLANK(IF(A5:A6,7))}</c> is TRUE, where <c>=IF(0,7)</c> and the
+    /// array <c>IF</c> gives are FALSE. Otherwise null.
+    /// </returns>
+    private AnyValue? PickElement(CalcContext context, FunctionDefinition function, IReadOnlyList<ValueNode> parameters, Span<AnyValue> args)
     {
         var picksElement = context.Reduction == ArrayReduction.Element && !context.IsEvaluatedWhole;
         if (!picksElement && (context.Reduction != ArrayReduction.Intersection || function.ResultContext != CallResult.Reference))
-            return;
+            return null;
 
         if (!LiftsOverCondition(function, args))
-            return;
+            return null;
 
         var takesBranchAreas = picksElement && function.ResultContext == CallResult.Reference && HasBranchOfAreas(function, args);
         var liftsCondition = !picksElement && !HasBranchOfCells(function, parameters, args);
@@ -427,28 +462,78 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 args[i] = ConditionElement(context, args[i], picksElement, takesBranchAreas);
             else if (picksElement)
                 args[i] = context.IntersectionOf(args[i], BranchOutside(function, i, args.Length));
-            else if (liftsCondition && args[i].IsMissing)
-                args[i] = 0;
+            else if (liftsCondition)
+                args[i] = LiftedBranch(context, args[i]);
         }
+
+        if (picksElement && args.Length == 2 && ReferenceEquals(function, If) && FalseCondition(context, args[0]) is { } condition)
+            return condition.ToAnyValue();
+
+        return null;
+    }
+
+    /// <summary>The value of a condition that is false, or null.</summary>
+    private static ScalarValue? FalseCondition(CalcContext context, in AnyValue condition)
+    {
+        ScalarValue value;
+        if (condition.TryPickReference(out var cell, out _))
+        {
+            if (!cell!.TryGetSingleCellValue(out value, context))
+                return null;
+        }
+        else if (!condition.TryPickScalar(out value, out _))
+        {
+            return null;
+        }
+
+        if (value.TryCoerceLogicalOrBlankOrNumberOrText(out var isTrue, out _) && !isTrue)
+            return value;
+
+        return null;
     }
 
     /// <summary>
-    /// Whether a branch is a range of many cells or a call that can return a reference, where a normal
-    /// formula reduces the condition, as Excel writes <c>=ISNUMBER(@IF(@{1;1},,A3:A4))</c>, and a missing
-    /// branch is blank. With no such branch Excel lifts the call over the condition, and a missing branch
-    /// is 0, as an element of an array: <c>=ISNUMBER(IF({1;0},,7))</c> is TRUE.
+    /// A branch of a call a normal formula lifts over its condition, as an element of the array the call
+    /// gives: a missing branch or an empty cell is 0. <c>=ISNUMBER(IF({1;0},,7))</c> and
+    /// <c>=ISNUMBER(IF({1},A5))</c> are TRUE for an empty A5.
+    /// </summary>
+    private static AnyValue LiftedBranch(CalcContext context, AnyValue branch)
+    {
+        if (branch.IsMissing)
+            return 0;
+
+        if (branch.TryPickArray(out var array))
+            return ChosenArray.Of(context, array!, [branch], static _ => 0);
+
+        if (branch.TryPickReference(out var reference, out _) && reference!.TryGetSingleCellValue(out var cell, context))
+            return cell.IsBlank ? 0 : cell.ToAnyValue();
+
+        return branch.TryPickScalar(out var scalar, out _) && scalar.IsBlank ? 0 : branch;
+    }
+
+    /// <summary>
+    /// Whether a branch is a range of many cells, a call that can return a reference, or another
+    /// reference than a cell written alone or a <c>LET</c>, where a normal formula reduces the condition,
+    /// as Excel writes <c>=ISNUMBER(@IF(@{1;1},,A3:A4))</c>, and a missing branch or an empty cell is
+    /// blank: <c>=ISBLANK(IF({1},A5:A5))</c> is TRUE for an empty A5. With no such branch Excel lifts the
+    /// call over the condition, and a missing branch or an empty cell is 0, as an element of an array:
+    /// <c>=ISNUMBER(IF({1;0},,7))</c> and <c>=ISNUMBER(IF({1},A5))</c> are TRUE.
     /// </summary>
     private bool HasBranchOfCells(FunctionDefinition function, IReadOnlyList<ValueNode> parameters, Span<AnyValue> args)
     {
         for (var i = 0; i < args.Length; ++i)
         {
             if (!ArgumentContextOf(function, i, args.Length).TakesValue
-                && (IsRangeOfManyCells(args[i]) || parameters[i] is FunctionNode call && ArgumentContexts.CanReturnReference(call.Name)))
+                && (IsRangeOfManyCells(args[i]) || parameters[i] is FunctionNode call && ArgumentContexts.CanReturnReference(call.Name)
+                    || args[i].IsReference && !IsLiftedReference(parameters[i])))
                 return true;
         }
 
         return false;
     }
+
+    private static bool IsLiftedReference(ValueNode node)
+        => node is ReferenceNode { IsArea: false } || node is FunctionNode { Prefix: null } call && DependenciesVisitor.IsLet(call.Name);
 
     /// <summary>
     /// Whether a branch of <c>IF</c> or <c>CHOOSE</c> is a reference of many areas, which Excel cannot
@@ -748,7 +833,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             var intersectsRanges = ReducesRanges(context, parameter, outerRanges, reducesConstants);
             var keepsArray = KeepsArray(context, function, i, parameters[i], intersectsRanges);
             context.IntersectOperands = intersectsRanges;
-            context.IntersectConstants = !keepsArray && reducesConstants;
+            context.IntersectConstants = !keepsArray && !KeepsCallArray(context, function, i, parameter, parameters[i]) && reducesConstants;
             context.TakesReference = TakesReference(function, i, parameter);
             context.TakesReferenceAsValue = function.ValueTakesReference;
             context.IsArgument = true;
@@ -893,6 +978,20 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// </summary>
     private static bool KeepsArray(CalcContext context, FunctionDefinition function, int index, ValueNode node, bool intersectsRanges)
         => context.Reduction == ArrayReduction.Intersection && intersectsRanges && function.TakesReference(index) && CanReturnReference(node);
+
+    /// <summary>
+    /// Whether a normal formula keeps the array of a call that can return a reference, for a parameter
+    /// that takes a range in the default context, as <c>N</c>, <c>T</c>, <c>ISEVEN</c> and <c>ISODD</c>
+    /// do. Excel writes no <c>@</c> before such a call there, as it writes none before a range, so the
+    /// function is lifted over the array, which the formula shows as <c>#VALUE!</c>:
+    /// <c>=N(LET(x,1,{3;4}))</c> and <c>=N(TAKE({3;4},2))</c> are <c>#VALUE!</c>, where
+    /// <c>=N(SORT({4;3}))</c> is <c>=N(@SORT({4;3}))</c>, 3.
+    /// </summary>
+    private static bool KeepsCallArray(CalcContext context, FunctionDefinition function, int index, ParameterContext parameter,
+        ValueNode node)
+        => context.Reduction == ArrayReduction.Intersection && !function.IsParameterSingleValue(index)
+           && parameter is { Ranges: ArgumentContext.Inherit, Constants: ArgumentContext.Inherit, References: ArgumentContext.Inherit, TakesValue: false }
+           && CanReturnReference(node);
 
     /// <summary>
     /// The context of an argument. The last argument of a <c>SWITCH</c> that no result follows is
