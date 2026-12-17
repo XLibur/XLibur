@@ -42,6 +42,19 @@
 - **A load counts how deep a UTF-8 part nests from the bytes of the part, without an `XmlReader` for each part.** The check that refuses a part nested more than 128 levels deep created a reader for each part it read, which allocated 16 to 24 KB a part ([#1162](https://github.com/XLibur/XLibur/issues/1162)). Opening a template of ten sheets went from 1.78 to 1.60 MB allocated, and opening it and refreshing a column of it from 4.28 to 4.03 MB (Ryzen 9 5950X, net10.0, three alternated runs each). A part in any other encoding is checked by a reader, as before. The count does not stop at markup that is not well formed, so a part that nests too deep after such an error now fails with a `PartStructureException`, where it failed with the error of whoever read it.
 - **A sheet whose cells wait keeps the buffer the load inflated its part into, instead of a copy of the part.** The load used to copy the bytes a waiting sheet keeps out of its pooled buffer, which allocated the size of the sheet's cells again for every waiting sheet ([#1162](https://github.com/XLibur/XLibur/issues/1162)). The sheet now holds the pooled array until its cells are read or it is dropped, and the array goes back to the pool then. Opening a 27 KB template went from 1,781,308 to 1,710,255 bytes allocated, and opening it and refreshing a lookup column from 4,276,502 to 4,198,670 bytes (net10.0, allocation counted exactly). A pooled array is the part rounded up to the pool's size, so a small waiting sheet holds somewhat more than its cells did, and the 64 MB limit on what a workbook's waiting sheets keep counts the array. A part whose array would be a large object (85,000 bytes or more) is still copied, so a workbook left unread does not pin arrays the next load would otherwise reuse.
 
+### 🐛 Bug Fixes
+
+- **XLibur accepts and calculates formulas that Excel accepts and that the parser refused.** These formulas failed with `ExpressionParseException`. They now give Excel's answer:
+  - The implicit intersection operator `@` before any operand, such as `=@SEQUENCE(2)`, which is 1 ([#1330](https://github.com/XLibur/XLibur/issues/1330)).
+  - A range operator or an intersection between calls that return a reference. `=SUM(XLOOKUP(1,A1:A3,B1:B3):XLOOKUP(3,A1:A3,B1:B3))` is 60, `=SUM(TAKE(A1:B3,1):DROP(A1:B3,2,1))` is 66 and `=SUM(XLOOKUP(2,A1:A3,A1:B3) B1:B3)` is 20 ([#1356](https://github.com/XLibur/XLibur/issues/1356)).
+  - A call of a `LAMBDA` as an operand of the range operator, such as `=ROWS(LAMBDA(x,x)(A1:A3):A1)`, which is 3 ([#1424](https://github.com/XLibur/XLibur/issues/1424)).
+
+  A formula nested so deeply that the parser's stack runs low is now refused with `ExpressionParseException` before the process runs out of stack.
+
+### 🔧 Dependencies
+
+- XLibur.ClosedXML.Parser 5.2.0 to 5.3.0. Its lexer and rewriting are faster, and it ships net8.0, net10.0 and net11.0 builds. The net9.0 build of XLibur uses the parser's net8.0 build.
+
 ## v0.910.0 - 2026-12-11
 
 ### Added

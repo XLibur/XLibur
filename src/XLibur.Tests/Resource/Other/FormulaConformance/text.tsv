@@ -2166,3 +2166,11 @@ SWITCH	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNUMBER
 SWITCH	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNUMBER(SWITCH({1;2},1,,7))	TRUE	bool	issue 1419: an array IF, CHOOSE, IFS, SWITCH or IFERROR gives holds 0 for a missing branch or an empty cell
 IFS	logical	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNUMBER(IFS({1;1},,1,2))	TRUE	bool	issue 1419: an array IF, CHOOSE, IFS, SWITCH or IFERROR gives holds 0 for a missing branch or an empty cell
 LET	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNUMBER(LET(x,1,IF({1;1},A5)))	TRUE	bool	issue 1419: an array IF, CHOOSE, IFS, SWITCH or IFERROR gives holds 0 for a missing branch or an empty cell
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(XLOOKUP(2,A1:A3,A1:B3) B1:B3)	20	number	issue 1356: the intersection of a call of XLOOKUP and a range
+XLOOKUP	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(XLOOKUP(2,A1:A3,A1:B3) B1:B3)}	20	number	issue 1356: the intersection of a call of XLOOKUP and a range
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(TAKE(A1:B3,1):DROP(A1:B3,2,1))	66	number	issue 1356: the range operator between calls of TAKE and DROP
+TAKE	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(TAKE(A1:B3,1):DROP(A1:B3,2,1))}	66	number	issue 1356: the range operator between calls of TAKE and DROP
+ROWS	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ROWS(LAMBDA(x,x)(A1:A3):A1)	3	number	issue 1424: a call of a LAMBDA as an operand of the range operator
+ROWS	lookup	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	K1:K3{=ROWS(LAMBDA(x,x)(A1:A3):A1)}	number:3||number:3||number:3	grid	issue 1424: a call of a LAMBDA as an operand of the range operator
+ISNUMBER	information	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	=ISNUMBER(LAMBDA(y,y)(A4:A5):A4)	FALSE	bool	issue 1424: a call of a LAMBDA as an operand of the range operator
+ISNUMBER	information	A1=1;A2="x";A3=#N/A;A4=3;B1="y";B2=2;B3=#DIV/0!;B4=TRUE	{=ISNUMBER(LAMBDA(y,y)(A4:A5):A4)}	TRUE	bool	issue 1424: a call of a LAMBDA as an operand of the range operator

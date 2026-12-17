@@ -19,7 +19,7 @@ directly.
 | Target frameworks  | net8.0, net9.0, net10.0                                     |
 | License            | MIT                                                         |
 | Core dependency    | XLibur.DocumentFormat.OpenXml 3.5.100                       |
-| Parser             | XLibur.ClosedXML.Parser 5.2.0                               |
+| Parser             | XLibur.ClosedXML.Parser 5.3.0                               |
 | Font handling       | SixLabors.Fonts 1.0.1                                       |
 | Spatial indexing   | XLibur.RBush 5.0.0                                          |
 | Number formatting  | XLibur.ExcelNumberFormat 1.2.4                              |
