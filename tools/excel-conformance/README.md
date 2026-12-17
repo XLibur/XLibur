@@ -186,6 +186,10 @@ Some rules hold in every array formula (#1405, #1406):
   before (#1417). The default of `SWITCH` is `#N/A` past its end, as a condition is:
   `{=ISNA(SWITCH({1;1;1},2,9,A3:A4))}` is TRUE, FALSE and TRUE. A missing branch is 0:
   `{=ISNUMBER(IF({1;1},,A3:A4))}` is TRUE.
+- Where `IF` with no third argument is evaluated for one element, a false condition gives the condition
+  itself, not FALSE: `{=IF({0;1},7)}` is 0, `{=IF({FALSE},7)}` is FALSE, and over an empty A5:A6
+  `{=ISBLANK(IF(A5:A6,7))}` is TRUE. Evaluated whole, as in `=IF({0;1},7)`, `{=ISLOGICAL(@IF({0;1},7))}` or
+  `{=ISLOGICAL(LET(x,1,IF({0;1},7)))}`, it is FALSE (#1422).
 - Where `IF` or `CHOOSE` is evaluated for one element, a branch that is a reference of many areas makes the
   element `#VALUE!`, whichever branch the condition picks: `{=IF({0;0},(A1:A2,B1:B2),5)}` is `#VALUE!`, and
   over `K1:K3` `{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}` is FALSE, FALSE and TRUE, as a cell past the condition
@@ -219,11 +223,18 @@ Some rules hold in normal and array formulas alike (#1412):
   `=N(IF({1;1},A3:A4))` with no `@` (#1417). A `LET` value or result, an argument of a `LAMBDA` call and its
   body keep the array of `IF`, as Excel writes the `@` before the `LET`: `=ISNA(LET(x,1,IF({1;1},A3:A4)))`
   reads A3, and is TRUE. An operator or an argument for one value inside them still reduces it.
+- A parameter that takes a range as it is and reduces a constant (`N`, `T`, `ISEVEN`, `ISODD`) gets no `@`
+  before a call that can give a reference, such as `LET`, a `LAMBDA` call, `IF` or `TAKE`. The function is
+  lifted over the array, which a normal formula shows as `#VALUE!`: `=N(LET(x,1,{3;4}))` is `#VALUE!`, where
+  `=N(SORT({4;3}))` is 3 and `=SUM(N(LET(x,1,{3;4})))` is 7. `TYPE`, an operator and the condition of `IF`
+  get the `@` before a `LET` or a `LAMBDA` call: `=TYPE(LET(x,1,{3;4}))` is 1 (#1423).
 - The array `IF`, `CHOOSE`, `IFS`, `SWITCH` or `IFERROR` gives holds 0 for a missing branch or an empty cell, as
   an array holds no blank: `=COUNT(IF({1;0},,7))` is 2. A normal formula lifts the call, and a missing branch
-  is 0, only where no branch is a range of many cells or a call that can give a reference; otherwise Excel
-  writes the `@` before the condition, as in `=ISNUMBER(@IF(@{1;1},,A3:A4))`, and the branch stays blank:
-  `=ISNUMBER(IF({1;0},,INDIRECT("A3")))` is FALSE (#1419).
+  or an empty cell is 0, only where each branch that is a reference is a cell written alone (`A5`, not
+  `A5:A5`) or a `LET`, and no branch is a call that can give a reference: `=ISBLANK(IF({1},A5))` is FALSE.
+  Otherwise Excel writes the `@` before the condition, as in `=ISNUMBER(@IF(@{1;1},,A3:A4))`, and the branch
+  stays blank: `=ISNUMBER(IF({1;0},,INDIRECT("A3")))` is FALSE (#1419), and `=ISBLANK(IF({1},A5:A5))` is
+  TRUE (#1424).
 - An IS function evaluated for each cell reads the reference at the position of the cell:
   `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` over `K1:K3` is FALSE, FALSE and TRUE. `ABS`, `LEN`, `N` and the
   other functions over the same array are evaluated whole.

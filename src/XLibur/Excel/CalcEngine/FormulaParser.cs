@@ -283,13 +283,22 @@ internal sealed class FormulaParser
 
         public ValueNode Reference(string context, SymbolRange range, ReferenceArea reference)
         {
-            return new ReferenceNode(null, reference, _isA1);
+            return new ReferenceNode(null, reference, _isA1, IsArea(context, range));
         }
 
         public ValueNode SheetReference(string context, SymbolRange range, string sheet, ReferenceArea reference)
         {
             var prefixNode = new PrefixNode(null, sheet, null, null);
-            return new ReferenceNode(prefixNode, reference, _isA1);
+            return new ReferenceNode(prefixNode, reference, _isA1, IsArea(context, range));
+        }
+
+        /// <summary>
+        /// Whether the text of a reference has two corners, after the sheet or sheets it names.
+        /// </summary>
+        private static bool IsArea(string context, SymbolRange range)
+        {
+            var text = context.AsSpan(range.Start, range.Length);
+            return text[(text.LastIndexOf('!') + 1)..].Contains(':');
         }
 
         public ValueNode BangReference(string context, SymbolRange range, ReferenceArea reference)
@@ -297,14 +306,14 @@ internal sealed class FormulaParser
             // `!A1` means "on the sheet the formula is evaluated for", which is what a reference
             // without a sheet already gets: evaluation falls back to the context's sheet, and a
             // defined name is evaluated in the context of the cell that uses it.
-            return new ReferenceNode(null, reference, _isA1);
+            return new ReferenceNode(null, reference, _isA1, IsArea(context, range));
         }
 
         public ValueNode Reference3D(string context, SymbolRange range, string firstSheet, string lastSheet,
             ReferenceArea reference)
         {
             var prefixNode = new PrefixNode(null, null, firstSheet, lastSheet);
-            return new ReferenceNode(prefixNode, reference, _isA1);
+            return new ReferenceNode(prefixNode, reference, _isA1, IsArea(context, range));
         }
 
         public ValueNode ExternalSheetReference(string context, SymbolRange range, int workbookIndex, string sheet,
@@ -312,7 +321,7 @@ internal sealed class FormulaParser
         {
             var fileNode = new FileNode(workbookIndex);
             var prefixNode = new PrefixNode(fileNode, sheet, null, null);
-            return new ReferenceNode(prefixNode, reference, _isA1);
+            return new ReferenceNode(prefixNode, reference, _isA1, IsArea(context, range));
         }
 
         public ValueNode ExternalReference3D(string context, SymbolRange range, int workbookIndex, string firstSheet,
@@ -320,7 +329,7 @@ internal sealed class FormulaParser
         {
             var fileNode = new FileNode(workbookIndex);
             var prefixNode = new PrefixNode(fileNode, null, firstSheet, lastSheet);
-            return new ReferenceNode(prefixNode, reference, _isA1);
+            return new ReferenceNode(prefixNode, reference, _isA1, IsArea(context, range));
         }
 
         public ValueNode Function(string context, SymbolRange range, ReadOnlySpan<char> functionName,
