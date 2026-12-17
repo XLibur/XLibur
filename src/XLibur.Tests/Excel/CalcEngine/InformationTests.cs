@@ -872,4 +872,43 @@ public class InformationTests
     }
 
     #endregion IsFormula Test
+
+    /// <summary>
+    /// Excel 16 lifts <c>IF</c> over an array condition where a branch is a name of one cell written alone,
+    /// as it does for <c>A5</c>, so an empty cell is 0, and writes <c>@IF(@{1},MyName)</c> for any other
+    /// name, which keeps the cell blank (#1429). Recorded with multithreaded calculation on.
+    /// </summary>
+    [Test]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},MyName))", false)]
+    [Arguments("Sheet1!$A$5", "ISNUMBER(IF({1},MyName))", true)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(CHOOSE({1},MyName))", false)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IFERROR({#N/A},MyName))", true)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(MyName)", true)]
+    [Arguments("Sheet1!$A$5:$A$5", "ISBLANK(IF({1},MyName))", true)]
+    [Arguments("LET(x,Sheet1!$A$5,x)", "ISBLANK(IF({1},MyName))", true)]
+    [Arguments("INDEX(Sheet1!$A$5:$A$6,1)", "ISBLANK(IF({1},MyName))", true)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},LET(x,MyName,x)))", false)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},Sheet1!MyName))", false)]
+    [Arguments("Sheet1!$A$5:$A$5", "ISBLANK(IF({1},Sheet1!MyName))", true)]
+    [Arguments("Sheet1!$A$5", "LET(MyName,A5:A5,ISBLANK(IF({1},MyName)))", true)]
+    public async Task If_over_an_array_lifts_a_name_of_one_cell(string refersTo, string formula, bool expected)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        wb.DefinedNames.Add("MyName", refersTo);
+        ws.Cell("K1").FormulaA1 = formula;
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo(ExpectedCellValue.From(expected));
+    }
+
+    [Test]
+    public async Task If_over_an_array_in_an_array_formula_keeps_a_name_of_one_cell_blank()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        wb.DefinedNames.Add("MyName", "Sheet1!$A$5");
+        ws.Range("K1").FormulaArrayA1 = "ISBLANK(IF({1},MyName))";
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo(ExpectedCellValue.From(true));
+    }
 }
