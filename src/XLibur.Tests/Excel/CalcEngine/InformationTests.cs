@@ -1,7 +1,9 @@
 using XLibur.Excel;
 using System;
 using XLibur.Extensions;
+using System.IO;
 using System.Threading.Tasks;
+using XLibur.Tests.Utils;
 
 namespace XLibur.Tests.Excel.CalcEngine;
 
@@ -872,4 +874,84 @@ public class InformationTests
     }
 
     #endregion IsFormula Test
+
+    /// <summary>
+    /// Excel 16 lifts <c>IF</c> over an array condition where a branch is a name of one cell written alone,
+    /// as it does for <c>A5</c>, so an empty cell is 0, and writes <c>@IF(@{1},MyName)</c> for any other
+    /// name, which keeps the cell blank (#1429). Recorded with multithreaded calculation on.
+    /// </summary>
+    [Test]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},MyName))", false)]
+    [Arguments("Sheet1!$A$5", "ISNUMBER(IF({1},MyName))", true)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(CHOOSE({1},MyName))", false)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IFERROR({#N/A},MyName))", true)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(MyName)", true)]
+    [Arguments("Sheet1!$A$5:$A$5", "ISBLANK(IF({1},MyName))", true)]
+    [Arguments("LET(x,Sheet1!$A$5,x)", "ISBLANK(IF({1},MyName))", true)]
+    [Arguments("INDEX(Sheet1!$A$5:$A$6,1)", "ISBLANK(IF({1},MyName))", true)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},LET(x,MyName,x)))", false)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},Sheet1!MyName))", false)]
+    [Arguments("Sheet1!$A$5:$A$5", "ISBLANK(IF({1},Sheet1!MyName))", true)]
+    [Arguments("Sheet1!$A$5", "LET(MyName,A5:A5,ISBLANK(IF({1},MyName)))", true)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},A5,IF(1,2,MyName)))", false)]
+    [Arguments("Sheet1!$A$5:$A$6", "ISBLANK(IF({1},A5,IF(1,2,MyName)))", true)]
+    [Arguments("5", "ISBLANK(IF({1},A5,IF(1,2,MyName)))", false)]
+    [Arguments("-5", "ISBLANK(IF({1},A5,IF(1,2,MyName)))", false)]
+    [Arguments("\"a\"", "ISBLANK(IF({1},A5,IF(1,2,MyName)))", false)]
+    [Arguments("{1,2}", "ISBLANK(IF({1},A5,IF(1,2,MyName)))", false)]
+    [Arguments("#N/A", "ISBLANK(IF({1},A5,IF(1,2,MyName)))", false)]
+    [Arguments("#REF!", "ISBLANK(IF({1},A5,IF(1,2,MyName)))", false)]
+    [Arguments("#REF!", "ISBLANK(IF({1},A5,MyName))", false)]
+    [Arguments("1+1", "ISBLANK(IF({1},A5,MyName))", true)]
+    [Arguments("1+1", "ISBLANK(IF({1},A5,IF(1,2,MyName)))", true)]
+    [Arguments("LEN(\"a\")", "ISBLANK(IF({1},A5,MyName))", true)]
+    [Arguments("IFERROR(Sheet1!$A$5,0)", "ISBLANK(IF({1},A5,MyName))", true)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},A5,Undefined))", true)]
+    [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},A5,IF(1,2,Undefined)))", true)]
+    public async Task If_over_an_array_lifts_a_name_of_one_cell(string refersTo, string formula, bool expected)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        wb.DefinedNames.Add("MyName", refersTo);
+        ws.Cell("K1").FormulaA1 = formula;
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo(ExpectedCellValue.From(expected));
+    }
+
+    [Test]
+    public async Task If_over_an_array_in_an_array_formula_keeps_a_name_of_one_cell_blank()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        wb.DefinedNames.Add("MyName", "Sheet1!$A$5");
+        ws.Range("K1").FormulaArrayA1 = "ISBLANK(IF({1},MyName))";
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo(ExpectedCellValue.From(true));
+    }
+
+    /// <summary>
+    /// A name in a branch that is never taken is read for its text alone. One the parser refuses, which a
+    /// loaded file can hold, is not one cell. One of a cell on a missing sheet is, as Excel lifts <c>IF</c>
+    /// over a name of <c>Sheet1!#REF!</c>.
+    /// </summary>
+    [Test]
+    [Arguments("SUM(", true)]
+    [Arguments("Sheet9!$A$5", false)]
+    public async Task If_over_an_array_reads_a_name_in_a_branch_not_taken_without_evaluating_it(string refersTo, bool expected)
+    {
+        var package = new MemoryStream();
+        using (var saved = new XLWorkbook())
+        {
+            saved.AddWorksheet("Sheet1");
+            saved.SaveAs(package);
+        }
+
+        using var loaded = package.RewriteWorkbook(xml => xml.Replace("<x:definedNames />",
+            $"<x:definedNames><x:definedName name=\"MyName\">{refersTo}</x:definedName></x:definedNames>"));
+        using var wb = new XLWorkbook(loaded);
+        var ws = wb.Worksheet("Sheet1");
+        ws.Cell("K1").FormulaA1 = "ISBLANK(IF({1},A5,IF(1,2,MyName)))";
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo(ExpectedCellValue.From(expected));
+    }
 }

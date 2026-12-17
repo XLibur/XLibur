@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.CompilerServices;
 
 namespace XLibur.Excel.CalcEngine;
@@ -37,5 +38,18 @@ internal sealed class ExpressionCache
             }
             return formula;
         }
+    }
+
+    /// <summary>The parsed version of a string expression, or <c>false</c> where the parser refuses it.</summary>
+    public bool TryGet(string expression, [NotNullWhen(true)] out Formula? formula)
+    {
+        if (_cache.TryGetValue(expression, out formula))
+            return true;
+
+        if (!_ce.TryParse(expression, out formula))
+            return false;
+
+        _cache.Add(expression, formula);
+        return true;
     }
 }

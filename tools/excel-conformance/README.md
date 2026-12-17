@@ -229,12 +229,24 @@ Some rules hold in normal and array formulas alike (#1412):
   `=N(SORT({4;3}))` is 3 and `=SUM(N(LET(x,1,{3;4})))` is 7. `TYPE`, an operator and the condition of `IF`
   get the `@` before a `LET` or a `LAMBDA` call: `=TYPE(LET(x,1,{3;4}))` is 1 (#1423).
 - The array `IF`, `CHOOSE`, `IFS`, `SWITCH` or `IFERROR` gives holds 0 for a missing branch or an empty cell, as
-  an array holds no blank: `=COUNT(IF({1;0},,7))` is 2. A normal formula lifts the call, and a missing branch
-  or an empty cell is 0, only where each branch that is a reference is a cell written alone (`A5`, not
-  `A5:A5`) or a `LET`, and no branch is a call that can give a reference: `=ISBLANK(IF({1},A5))` is FALSE.
-  Otherwise Excel writes the `@` before the condition, as in `=ISNUMBER(@IF(@{1;1},,A3:A4))`, and the branch
-  stays blank: `=ISNUMBER(IF({1;0},,INDIRECT("A3")))` is FALSE (#1419), and `=ISBLANK(IF({1},A5:A5))` is
-  TRUE (#1424).
+  an array holds no blank: `=COUNT(IF({1;0},,7))` is 2. A normal formula lifts `IF` and `CHOOSE`, and a
+  missing branch or an empty cell is 0, only where each branch that can give a reference is one cell by its
+  text: `=ISBLANK(IF({1},A5))` and `=ISBLANK(IF({1},INDEX(A5:A6,1)))` are FALSE. Otherwise Excel writes the `@`
+  before the condition, as in `=ISNUMBER(@IF(@{1;1},,A3:A4))`, and the branch stays blank:
+  `=ISNUMBER(IF({1;0},,INDIRECT("A3")))` is FALSE (#1419), and `=ISBLANK(IF({1},A5:A5))` is TRUE (#1424).
+  One cell by its text is a cell written alone (`A5`, not `A5:A5`), a value after `@`, a name defined as a
+  cell written alone or a constant (`5`, `-5`, `"a"`, `{1,2}`, `#REF!`), a name a `LET` binds to no reference,
+  `INDEX` whose row and column, where given, are numbers other than 0 (`INDEX(A5:B6,1)` too, though it gives
+  a row of two cells, and not `INDEX(A5:B6,,1)`), `OFFSET` of one cell with no
+  height or width but 1, `XLOOKUP` whose return array is one column for a lookup array of one column, or
+  one row for one row, and `IF`, `CHOOSE`, `IFERROR`, `IFNA` or `LET` whose results are each one cell or no
+  reference. `INDIRECT`, `TAKE`, `DROP`, `SWITCH`, `IFS`, a `LAMBDA` call, a name defined as a formula such
+  as `1+1`, and a name that is not defined never are:
+  `=ISBLANK(IF({1},INDEX(A5:A6,B2)))` and `=ISBLANK(IF({1},TAKE(A5:A6,1)))` are TRUE (#1429).
+- A normal formula evaluates `IFERROR` and `IFNA` over an array that no call gives for its top-left element,
+  as Excel writes `=ISBLANK(@IFERROR({#N/A},A5))`. A reference the alternative gives stays a reference, and
+  any other blank is 0, as an element of the array: `=ISBLANK(IFERROR({#N/A},A5))` is TRUE,
+  `=N(IFERROR({#N/A},A5:A6))` is `#VALUE!`, and `=ISBLANK(IFERROR({#N/A},IFERROR(A5,0)))` is FALSE (#1429).
 - An IS function evaluated for each cell reads the reference at the position of the cell:
   `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` over `K1:K3` is FALSE, FALSE and TRUE. `ABS`, `LEN`, `N` and the
   other functions over the same array are evaluated whole.
