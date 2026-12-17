@@ -137,11 +137,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         context.ReducedArray = false;
         try
         {
-            if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants, outerReferenceConstants, out var takesElement) is { } pickedFunction)
+            if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants, outerReferenceConstants) is { } pickedFunction)
                 return pickedFunction;
-
-            if (takesElement)
-                BlankArgumentsAsZero(args);
 
             if (IsEvaluatedForEachCell(context, fn!, args, outerTakesReference))
                 context.KeepsReferencePerCell = true;
@@ -841,9 +838,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// </returns>
     private AnyValue? EvaluateArguments(CalcContext context, FunctionDefinition function,
         IReadOnlyList<ValueNode> parameters, Span<AnyValue> args, bool outerRanges, bool outerConstants,
-        bool outerReferenceConstants, out bool takesElement)
+        bool outerReferenceConstants)
     {
-        takesElement = false;
+        var takesElement = false;
         var isIf = ReferenceEquals(function, If);
         var constantsAsRange = function.ResultContext == CallResult.Reference ? outerReferenceConstants : outerRanges;
         var intersectsResult = IntersectsResult(function, outerRanges, outerConstants);
@@ -884,6 +881,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             else if (unused != 0 && args[i].IsLambda)
                 return args[i];
         }
+
+        if (takesElement)
+            BlankArgumentsAsZero(args);
 
         return null;
     }

@@ -65,7 +65,7 @@ internal static class WrittenShape
             case "OFFSET":
                 for (var i = 3; i < args.Count; ++i)
                 {
-                    if (!IsNumber(args[i], static x => x == 1))
+                    if (!IsNumber(args[i], static x => x is 1.0))
                         return false;
                 }
 
