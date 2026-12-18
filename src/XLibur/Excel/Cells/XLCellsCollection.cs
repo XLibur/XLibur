@@ -156,6 +156,20 @@ internal sealed class XLCellsCollection : IWorkbookListener
         }
     }
 
+    /// <summary>
+    /// Is the row one of <see cref="RowsUsedKeys"/>? Asks each slice, without building the set.
+    /// </summary>
+    internal bool IsRowUsed(int row)
+    {
+        foreach (var slice in Slices)
+        {
+            if (slice.IsRowUsed(row))
+                return true;
+        }
+
+        return false;
+    }
+
     internal HashSet<int> RowsUsedKeys
     {
         get

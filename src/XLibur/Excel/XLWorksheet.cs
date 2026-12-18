@@ -385,6 +385,8 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         }
     }
 
+    public bool RowsHiddenByDefault { get; set; }
+
     public string Name
     {
         get => _name;
@@ -579,6 +581,11 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
 
     public IXLRows Rows(int firstRow, int lastRow)
     {
+        // Rows to the last row are made on first use, so hiding or showing them all need not make
+        // a million rows (XLRows.Hide).
+        if (lastRow == XLHelper.MaxRowNumber && firstRow >= XLHelper.MinRowNumber)
+            return XLRows.ToLastRow(this, firstRow);
+
         var retVal = new XLRows(null, StyleValue);
 
         for (var ro = firstRow; ro <= lastRow; ro++)
@@ -856,6 +863,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
                                          || Math.Abs(ColumnWidth - targetSheet.Workbook.StandardColumnWidth) > XLHelper.Epsilon;
         targetSheet.RowHeight = RowHeight;
         targetSheet.RowHeightChanged = RowHeightChanged;
+        targetSheet.RowsHiddenByDefault = RowsHiddenByDefault;
         targetSheet.InnerStyle = InnerStyle;
         targetSheet.PageSetup = new XLPageSetup((XLPageSetup)PageSetup, targetSheet);
         ((XLHeaderFooter)targetSheet.PageSetup.Header).Changed = true;
@@ -1437,9 +1445,54 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         }
 
         row = RangeFactory.CreateRow(rowNumber);
+
+        // A row the sheet does not write is hidden when rows are hidden by default; a row with
+        // cells is written. The new row looks as it did before the sheet held it.
+        if (RowsHiddenByDefault && !Internals.CellsCollection.IsRowUsed(rowNumber))
+            row.IsHidden = true;
+
         Internals.RowsCollection.Add(rowNumber, row);
 
         return row;
+    }
+
+    /// <summary>
+    /// Hides or shows every row from <paramref name="firstRow"/> to the last row of the sheet without
+    /// creating a row for each, by setting <see cref="RowsHiddenByDefault"/>. Rows above
+    /// <paramref name="firstRow"/> keep how they look: those that would change get a row of their own.
+    /// Returns <c>false</c>, and changes nothing, when that costs more rows than it saves.
+    /// </summary>
+    internal bool TrySetHiddenToLastRow(int firstRow, bool hidden)
+    {
+        var rows = Internals.RowsCollection;
+        if (RowsHiddenByDefault != hidden)
+        {
+            if (firstRow - 1 > XLHelper.MaxRowNumber - firstRow + 1)
+                return false;
+
+            for (var r = 1; r < firstRow; r++)
+            {
+                if (!rows.ContainsKey(r) && !Internals.CellsCollection.IsRowUsed(r))
+                    Row(r).IsHidden = RowsHiddenByDefault;
+            }
+
+            RowsHiddenByDefault = hidden;
+        }
+
+        foreach (var (number, row) in rows)
+        {
+            if (number >= firstRow)
+                row.IsHidden = hidden;
+        }
+
+        // A row with cells is written, so it is shown unless a row of its own hides it.
+        if (hidden)
+        {
+            foreach (var number in Internals.CellsCollection.RowsUsedKeys.Where(r => r >= firstRow).ToArray())
+                Row(number).IsHidden = true;
+        }
+
+        return true;
     }
 
     public XLColumn Column(int columnNumber)

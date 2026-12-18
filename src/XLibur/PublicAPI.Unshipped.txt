@@ -245,6 +245,8 @@ XLibur.Excel.IXLWorksheet.EnumerateUsedCells() -> XLibur.Excel.XLUsedCellEnumera
 XLibur.Excel.IXLWorksheet.FocusCell(string! address) -> XLibur.Excel.IXLWorksheet!
 XLibur.Excel.IXLWorksheet.FocusCell(XLibur.Excel.IXLCell! cell) -> XLibur.Excel.IXLWorksheet!
 XLibur.Excel.IXLWorksheet.PictureGroups.get -> System.Collections.Generic.IEnumerable<XLibur.Excel.Drawings.IXLPictureGroup!>!
+XLibur.Excel.IXLWorksheet.RowsHiddenByDefault.get -> bool
+XLibur.Excel.IXLWorksheet.RowsHiddenByDefault.set -> void
 XLibur.Excel.IXLWorksheet.SetActiveCell(string! address) -> XLibur.Excel.IXLWorksheet!
 XLibur.Excel.IXLWorksheet.SetActiveCell(XLibur.Excel.IXLCell! cell) -> XLibur.Excel.IXLWorksheet!
 XLibur.Excel.LoadOptions.EagerLoad.get -> bool

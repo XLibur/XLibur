@@ -720,9 +720,14 @@ internal static class SheetDataWriter
     /// </summary>
     private readonly record struct RowToWrite(int Number, XLRow? Row, bool ThickTop, bool ThickBottom)
     {
-        /// <summary>Is the row written even when it has no cells?</summary>
+        /// <summary>
+        /// Is the row written even when it has no cells? A sheet that hides rows by default shows
+        /// a row only when it is written. A hidden row it holds is written too, so a file's own
+        /// hidden rows stay as the file had them.
+        /// </summary>
         public bool HasCustomProps => ThickTop || ThickBottom || Row is { } row
-            && (row.HeightChanged || row.IsHidden || WritesRowStyle(row) || row.Collapsed || row.OutlineLevel > 0);
+            && (row.HeightChanged || row.IsHidden || row.Worksheet.RowsHiddenByDefault || WritesRowStyle(row)
+                || row.Collapsed || row.OutlineLevel > 0);
     }
 
     /// <summary>
