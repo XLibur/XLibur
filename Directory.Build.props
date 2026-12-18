@@ -9,7 +9,7 @@
     each project here that names an OpenXml type references it directly, at this one version.
   -->
   <PropertyGroup>
-    <XLiburOpenXmlVersion>3.5.101</XLiburOpenXmlVersion>
+    <XLiburOpenXmlVersion>3.5.102</XLiburOpenXmlVersion>
   </PropertyGroup>
 
   <!-- MinVer derives version from git tags (e.g. v0.105.0). Set tag prefix to 'v'. -->
