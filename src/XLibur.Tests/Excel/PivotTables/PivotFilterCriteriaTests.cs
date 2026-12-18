@@ -85,12 +85,6 @@ public class PivotFilterCriteriaTests
     /// what Excel writes for a mixed tick-box selection over a date column: a fully ticked month
     /// becomes a <c>dateGroupItem</c>, individually ticked dates become <c>filter</c> entries.
     /// </para>
-    /// <para>
-    /// Worth pinning because <c>OpenXmlValidator</c> reports the combination as an error. The
-    /// validator is stricter than the schema here, which is why
-    /// <see cref="EveryFilterKindTogether_ProducesASchemaValidPackage"/> keeps the two apart and
-    /// this test does not go through it.
-    /// </para>
     /// </remarks>
     [Test]
     public async Task ValuesAndDateGroupsTogether_SurviveARoundTrip()
@@ -119,6 +113,13 @@ public class PivotFilterCriteriaTests
         // Schema order: every filter, then every dateGroupItem.
         await Assert.That(written.ChildElements.Select(child => child.LocalName).ToList())
             .IsEquivalentTo(new[] { "filter", "dateGroupItem" }, CollectionOrdering.Matching);
+
+        var errors = new OpenXmlValidator(FileFormatVersions.Office2010)
+            .Validate(written)
+            .Select(error => $"{error.Path?.XPath}: {error.Description}")
+            .ToList();
+
+        await Assert.That(errors).IsEmpty();
     }
 
     /// <summary>
@@ -337,20 +338,12 @@ public class PivotFilterCriteriaTests
     /// trip. Excel repairs a file it cannot parse rather than reporting where it broke, so this
     /// is the check that catches a criteria writer emitting the right values in the wrong shape.
     /// </summary>
-    /// <remarks>
-    /// The validator is not the schema, and it is stricter than the schema on <c>CT_Filters</c>:
-    /// it rejects <c>filter</c> and <c>dateGroupItem</c> in one element, which the
-    /// <c>xsd:sequence</c> allows and Excel writes. The two are kept in separate columns here so
-    /// that this test says something about the writer rather than about that quirk;
-    /// <see cref="ValuesAndDateGroupsTogether_SurviveARoundTrip"/> covers the combination.
-    /// </remarks>
     [Test]
     public async Task EveryFilterKindTogether_ProducesASchemaValidPackage()
     {
         var kinds = new OpenXmlElement[]
         {
-            BuildValuesFilter(),
-            BuildDateGroupFilter(),
+            BuildValuesAndDateGroupFilter(),
             new Top10 { Top = false, Percent = true, Val = 25D, FilterValue = 640D },
             BuildCustomFilters(),
             new DynamicFilter { Type = DynamicFilterValues.LastQuarter, Val = 45000D },
@@ -400,16 +393,10 @@ public class PivotFilterCriteriaTests
         await Assert.That(errors).IsEmpty();
     }
 
-    private static Filters BuildValuesFilter()
+    private static Filters BuildValuesAndDateGroupFilter()
     {
         var filters = new Filters { Blank = true };
         filters.Append(new Filter { Val = "Cookies" });
-        return filters;
-    }
-
-    private static Filters BuildDateGroupFilter()
-    {
-        var filters = new Filters();
         filters.Append(new DateGroupItem
         {
             DateTimeGrouping = DateTimeGroupingValues.Month,
