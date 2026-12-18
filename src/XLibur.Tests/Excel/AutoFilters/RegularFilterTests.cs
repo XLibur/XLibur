@@ -15,9 +15,6 @@ public class RegularFilterTests
     [Test]
     public async Task DateTimeGrouping_and_regular_values_can_be_used_together()
     {
-        // OpenXML SDK validator considers filter and dateTimeGroup filter elements together to
-        // be an error, but it isn't (XSD allows and Excel reads). Therefore, disable
-        // validation for the test.
         await TestHelper.CreateSaveLoadAssert(
             (_, ws) =>
             {
@@ -37,7 +34,7 @@ public class RegularFilterTests
                 ws.AutoFilter.Reapply();
                 var dataVisibility = ws.Rows("2:5").Select(row => !row.IsHidden);
                 await Assert.That(dataVisibility).IsEquivalentTo([true, false, false, true], CollectionOrdering.Matching);
-            }, false);
+            });
     }
 
     /// <summary>

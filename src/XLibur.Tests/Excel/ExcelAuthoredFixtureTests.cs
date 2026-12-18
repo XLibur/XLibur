@@ -341,8 +341,7 @@ public class ExcelAuthoredFixtureTests
     }
 
     /// <summary>
-    /// None of the three filters puts <c>filter</c> and <c>dateGroupItem</c> in one <c>filters</c>
-    /// element, the shape the validator wrongly rejects (#316), so the validator has a say here.
+    /// The pivot table definition XLibur writes back from Excel's file passes the validator.
     /// </summary>
     /// <remarks>
     /// Only the pivot table definition is validated. The chart part Excel wrote fails the
