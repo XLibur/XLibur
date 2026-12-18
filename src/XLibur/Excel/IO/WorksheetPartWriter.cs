@@ -224,6 +224,10 @@ internal static class WorksheetPartWriter
 
         var worksheet = partIsEmpty ? new Worksheet() : ReadWorksheetDomWithoutSheetData(worksheetPart, loadedMarkup);
 
+        // First, so the default namespace is the first declaration, as Excel writes it. A loaded root
+        // that binds the namespace to a prefix, such as x:, keeps it.
+        ExcelNamespaceConvention.Apply(worksheet);
+
         if (worksheet.NamespaceDeclarations.All(ns => ns.Value != RelationshipsNs))
             worksheet.AddNamespaceDeclaration("r", RelationshipsNs);
 
@@ -242,15 +246,6 @@ internal static class WorksheetPartWriter
 
             worksheet.SetAttribute(new OpenXmlAttribute("mc", "Ignorable", MarkupCompatibilityNs, "x14ac"));
         }
-
-        // Every prefix the root is written with is declared in the DOM, so StreamToPart writes the
-        // declarations ahead of the attributes. Left to the XmlWriter, a missing one is declared
-        // where it is first needed: mc after mc:Ignorable, and the root's own prefix after all the
-        // attributes. Loading that output puts them all in the DOM, so the next save wrote them in
-        // another order, and a sheet XLibur created did not save the same bytes twice.
-        if (!string.IsNullOrEmpty(worksheet.Prefix)
-            && worksheet.NamespaceDeclarations.All(ns => ns.Key != worksheet.Prefix))
-            worksheet.AddNamespaceDeclaration(worksheet.Prefix, worksheet.NamespaceUri);
 
         #endregion Worksheet
 
@@ -485,17 +480,21 @@ internal static class WorksheetPartWriter
     }
 
     /// <summary>
-    /// Opens <c>&lt;worksheet&gt;</c> with the same prefix, name, namespace, attributes and namespace
-    /// declarations as the DOM.
+    /// Opens <c>&lt;worksheet&gt;</c> with the prefix <see cref="ExcelNamespaceConvention.WritePrefix"/>
+    /// gives, and the attributes and namespace declarations of the DOM.
     /// </summary>
     /// <remarks>
-    /// The default-namespace declaration is emitted implicitly by <c>WriteStartElement</c> when the
-    /// element is in that namespace, so it is skipped from the explicit declaration loop to avoid an
-    /// <c>xmlns</c> duplicate.
+    /// An unprefixed root gets its <c>xmlns</c> written first, as Excel writes it. Left to
+    /// <c>WriteStartElement</c> it would come after the attributes. The loop skips the empty key, so
+    /// the declaration is not written twice.
     /// </remarks>
     private static void WriteRootStartTag(XmlWriter xml, Worksheet worksheet)
     {
-        xml.WriteStartElement(worksheet.Prefix, worksheet.LocalName, worksheet.NamespaceUri);
+        var prefix = ExcelNamespaceConvention.WritePrefix(worksheet);
+        xml.WriteStartElement(prefix, worksheet.LocalName, worksheet.NamespaceUri);
+        if (prefix.Length == 0)
+            xml.WriteAttributeString("xmlns", worksheet.NamespaceUri);
+
         foreach (var ns in worksheet.NamespaceDeclarations)
         {
             if (string.IsNullOrEmpty(ns.Key))

@@ -56,7 +56,7 @@ public class RichTextColorRoundTripTests
             await Assert.That(savedSharedStrings).Contains("漢字").Because("Phonetic base text should be preserved.");
 
             // Two <si> entries, only the first of which is rich text, so exactly two runs.
-            await Assert.That(CountOccurrences(savedSharedStrings, "<x:r>")).IsEqualTo(2).Because($"Plain text with a phonetic guide must not be promoted to a rich-text run.\n\n{savedSharedStrings}");
+            await Assert.That(CountOccurrences(savedSharedStrings, "<r>")).IsEqualTo(2).Because($"Plain text with a phonetic guide must not be promoted to a rich-text run.\n\n{savedSharedStrings}");
         }
     }
 
@@ -290,7 +290,7 @@ public class RichTextColorRoundTripTests
         using (Assert.Multiple())
         {
             await Assert.That(savedSharedStrings).Contains("rPr").Because("An edited run must state its formatting.");
-            await Assert.That(savedSharedStrings).Contains("<x:b ").Because("Bold was lost.");
+            await Assert.That(savedSharedStrings).Contains("<b ").Because("Bold was lost.");
             await Assert.That(savedSharedStrings).Contains("FF00FF00", StringComparison.OrdinalIgnoreCase).Because($"The inherited color must be materialized once the run owns its formatting.\n\n{savedSharedStrings}");
         }
     }

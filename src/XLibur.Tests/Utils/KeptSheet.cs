@@ -21,7 +21,7 @@ internal static class KeptSheet
     private const string Declaration = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>";
 
     /// <summary>The number 1.5 as XLibur never writes it.</summary>
-    private const string Number = "<x:v>1.50</x:v>";
+    private const string Number = "<v>1.50</v>";
 
     /// <summary>
     /// Respells the declaration of <paramref name="partName"/>, and every <c>1.5</c> in its cells as
@@ -31,7 +31,7 @@ internal static class KeptSheet
         package.RewritePart(partName, xml =>
         {
             var afterDeclaration = xml.IndexOf("?>", StringComparison.Ordinal) + 2;
-            return Declaration + xml[afterDeclaration..].Replace("<x:v>1.5</x:v>", Number, StringComparison.Ordinal);
+            return Declaration + xml[afterDeclaration..].Replace("<v>1.5</v>", Number, StringComparison.Ordinal);
         });
 
     /// <summary>Is the part as the file had it, declaration and all?</summary>

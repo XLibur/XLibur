@@ -13,6 +13,12 @@ internal static class OpenXmlConst
 
     public const string X14Main2009SsNs = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/main";
 
+    public const string X15Main2010SsNs = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/main";
+
+    public const string ExtendedPropertiesNs = "http://schemas.openxmlformats.org/officeDocument/2006/extended-properties";
+
+    public const string CustomPropertiesNs = "http://schemas.openxmlformats.org/officeDocument/2006/custom-properties";
+
     public const string X14Ac2009SsNs = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac";
 
     public const string X12Ac2011SsNs = "http://schemas.microsoft.com/office/spreadsheetml/2011/1/ac";

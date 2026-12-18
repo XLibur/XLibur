@@ -224,6 +224,7 @@ public sealed class XLStreamingWorkbook : IDisposable
         var stylesheet = new Stylesheet();
         WorkbookStylesPartWriter.GenerateStreamingContent(stylesheet, Styles.OrderedStyles);
 
+        ExcelNamespaceConvention.Apply(stylesheet);
         using var xml = _package.CreatePart(StylesPartName);
         xml.WriteStartDocument(true);
         stylesheet.WriteTo(xml);

@@ -382,7 +382,7 @@ public class KeepExcelMarkupTests
             ws.Column(2).Style.Font.Bold = true;
         });
 
-        var original = Regex.Match(source.Sheet1Xml(), "<x:col min=\"2\" max=\"2\"[^>]*style=\"(\\d+)\"").Groups[1].Value;
+        var original = Regex.Match(source.Sheet1Xml(), "<col min=\"2\" max=\"2\"[^>]*style=\"(\\d+)\"").Groups[1].Value;
         var index = -1;
         source.RewritePart("xl/styles.xml", xml =>
         {
@@ -397,7 +397,7 @@ public class KeepExcelMarkupTests
 
         repeated = index.ToString(CultureInfo.InvariantCulture);
         var styleIndex = repeated;
-        source.RewriteSheet1(xml => Regex.Replace(xml, "(<x:col min=\"2\" max=\"2\"[^>]*style=\")\\d+\"",
+        source.RewriteSheet1(xml => Regex.Replace(xml, "(<col min=\"2\" max=\"2\"[^>]*style=\")\\d+\"",
             m => m.Groups[1].Value + styleIndex + "\""));
         return source;
     }

@@ -132,7 +132,7 @@ public class FirstFontDigitWidthTests
             wb.SaveAs(saved);
         }
 
-        await Assert.That(FirstFont(saved)).Contains($"<x:sz val=\"{firstFontSize}\" />").And.Contains("<x:name val=\"Calibri\" />");
+        await Assert.That(FirstFont(saved)).Contains($"<sz val=\"{firstFontSize}\" />").And.Contains("<name val=\"Calibri\" />");
 
         using var reloaded = new XLWorkbook(saved, AtExcelDpi);
         await Assert.That(reloaded.Worksheet(1).ColumnWidth).IsEqualTo(fonts == "firstFont" ? 8.29 : 8.11).Within(0.005);
@@ -209,7 +209,7 @@ public class FirstFontDigitWidthTests
         using var saved = new MemoryStream();
         wb.SaveAs(saved);
         await Assert.That(FirstFont(saved))
-            .Contains("<x:sz val=\"11\" />").And.Contains("<x:name val=\"Calibri\" />");
+            .Contains("<sz val=\"11\" />").And.Contains("<name val=\"Calibri\" />");
     }
 
     /// <summary>
@@ -235,10 +235,10 @@ public class FirstFontDigitWidthTests
         await Assert.That(actual).IsEqualTo(excel).Within(excel * 0.05);
 
     private const string Calibri11 =
-        "<x:font><x:sz val=\"11\" /><x:color rgb=\"FF000000\" /><x:name val=\"Calibri\" /><x:family val=\"2\" /></x:font>";
+        "<font><sz val=\"11\" /><color rgb=\"FF000000\" /><name val=\"Calibri\" /><family val=\"2\" /></font>";
 
     private const string Calibri20 =
-        "<x:font><x:sz val=\"20\" /><x:color rgb=\"FF000000\" /><x:name val=\"Calibri\" /><x:family val=\"2\" /></x:font>";
+        "<font><sz val=\"20\" /><color rgb=\"FF000000\" /><name val=\"Calibri\" /><family val=\"2\" /></font>";
 
     /// <summary>
     /// An empty sheet (a 1 in E5) whose <c>sheetFormatPr</c> states <paramref name="sheetFormat"/>, in a
@@ -255,39 +255,39 @@ public class FirstFontDigitWidthTests
 
         var sheetFormatPr = sheetFormat switch
         {
-            "defaultColWidth" => "<x:sheetFormatPr defaultColWidth=\"12.78\" defaultRowHeight=\"15\" />",
-            "baseColWidth" => "<x:sheetFormatPr baseColWidth=\"12\" defaultRowHeight=\"15\" />",
-            "none" => "<x:sheetFormatPr defaultRowHeight=\"15\" />",
+            "defaultColWidth" => "<sheetFormatPr defaultColWidth=\"12.78\" defaultRowHeight=\"15\" />",
+            "baseColWidth" => "<sheetFormatPr baseColWidth=\"12\" defaultRowHeight=\"15\" />",
+            "none" => "<sheetFormatPr defaultRowHeight=\"15\" />",
             _ => throw new ArgumentOutOfRangeException(nameof(sheetFormat)),
         };
-        package.RewriteSheet1(xml => xml.Replace("<x:sheetFormatPr defaultRowHeight=\"15\" />", sheetFormatPr));
+        package.RewriteSheet1(xml => xml.Replace("<sheetFormatPr defaultRowHeight=\"15\" />", sheetFormatPr));
 
         return fonts switch
         {
             "plain" => package,
             "firstFont" => package.RewritePart("xl/styles.xml", xml => WithStyles(xml, Calibri20 + Calibri11,
-                "<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-                "<x:cellXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></x:cellXfs>",
-                "<x:cellStyles count=\"1\"><x:cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></x:cellStyles>")),
+                "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+                "<cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs>",
+                "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles>")),
             "cellFont" => package.RewritePart("xl/styles.xml", xml => WithStyles(xml, Calibri11 + Calibri20,
-                "<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-                "<x:cellXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></x:cellXfs>",
-                "<x:cellStyles count=\"1\"><x:cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></x:cellStyles>")),
+                "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+                "<cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs>",
+                "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles>")),
             "normalStyleFont" => package.RewritePart("xl/styles.xml", xml => WithStyles(xml, Calibri11 + Calibri20,
-                "<x:cellStyleXfs count=\"2\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" />" +
-                "<x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-                "<x:cellXfs count=\"2\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
-                "<x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"1\" /></x:cellXfs>",
-                "<x:cellStyles count=\"2\"><x:cellStyle name=\"Plain\" xfId=\"0\" />" +
-                "<x:cellStyle name=\"Normal\" xfId=\"1\" builtinId=\"0\" /></x:cellStyles>")),
+                "<cellStyleXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" />" +
+                "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+                "<cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
+                "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"1\" /></cellXfs>",
+                "<cellStyles count=\"2\"><cellStyle name=\"Plain\" xfId=\"0\" />" +
+                "<cellStyle name=\"Normal\" xfId=\"1\" builtinId=\"0\" /></cellStyles>")),
             "noCellStyles" => package.RewritePart("xl/styles.xml", xml => WithStyles(xml, Calibri20 + Calibri11,
-                "<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-                "<x:cellXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></x:cellXfs>",
+                "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+                "<cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs>",
                 "")),
             "noNormalStyle" => package.RewritePart("xl/styles.xml", xml => WithStyles(xml, Calibri20 + Calibri11,
-                "<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-                "<x:cellXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></x:cellXfs>",
-                "<x:cellStyles count=\"1\"><x:cellStyle name=\"Plain\" xfId=\"0\" /></x:cellStyles>")),
+                "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+                "<cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" /></cellXfs>",
+                "<cellStyles count=\"1\"><cellStyle name=\"Plain\" xfId=\"0\" /></cellStyles>")),
             // Fills and borders only, the stylesheet Excel opened without a repair.
             "noFonts" => package.RewritePart("xl/styles.xml", _ =>
                 "<x:styleSheet xmlns:x=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\">" +
@@ -301,7 +301,7 @@ public class FirstFontDigitWidthTests
 
     private static string WithStyles(string xml, string fonts, string cellStyleXfs, string cellXfs, string cellStyles) =>
         StylesPart.ReplaceElements(xml,
-            ("fonts", $"<x:fonts count=\"2\">{fonts}</x:fonts>"),
+            ("fonts", $"<fonts count=\"2\">{fonts}</fonts>"),
             ("cellStyleXfs", cellStyleXfs),
             ("cellXfs", cellXfs),
             ("cellStyles", cellStyles));

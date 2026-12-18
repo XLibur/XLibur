@@ -946,8 +946,8 @@ public class InformationTests
             saved.SaveAs(package);
         }
 
-        using var loaded = package.RewriteWorkbook(xml => xml.Replace("<x:definedNames />",
-            $"<x:definedNames><x:definedName name=\"MyName\">{refersTo}</x:definedName></x:definedNames>"));
+        using var loaded = package.RewriteWorkbook(xml => xml.Replace("<definedNames />",
+            $"<definedNames><definedName name=\"MyName\">{refersTo}</definedName></definedNames>"));
         using var wb = new XLWorkbook(loaded);
         var ws = wb.Worksheet("Sheet1");
         ws.Cell("K1").FormulaA1 = "ISBLANK(IF({1},A5,IF(1,2,MyName)))";

@@ -759,8 +759,8 @@ public class RefusedAndUnsupportedFormulaTests
     private static string WithRefusedDefinedName(string workbookXml)
     {
         var refersTo = Refused.Replace("'", "&apos;", StringComparison.Ordinal);
-        var rewritten = workbookXml.Replace("<x:definedNames />",
-            $"<x:definedNames><x:definedName name=\"Ext\">{refersTo}</x:definedName></x:definedNames>");
+        var rewritten = workbookXml.Replace("<definedNames />",
+            $"<definedNames><definedName name=\"Ext\">{refersTo}</definedName></definedNames>");
         if (ReferenceEquals(rewritten, workbookXml))
             throw new InvalidOperationException("The defined name was not spliced into the workbook part.");
 

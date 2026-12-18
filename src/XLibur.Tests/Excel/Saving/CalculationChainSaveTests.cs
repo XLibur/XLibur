@@ -38,9 +38,9 @@ public class CalculationChainSaveTests
         wb.SaveAs(saved);
 
         await Assert.That(CalculationChainXml(saved)).IsEqualTo(
-            """<?xml version="1.0" encoding="utf-8"?><x:calcChain xmlns:x="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"""
-            + """<x:c r="A1" i="1" /><x:c r="B2" i="1" a="1" /><x:c r="B2" i="1" /><x:c r="C2" i="1" /><x:c r="B3" i="1" /><x:c r="C3" i="1" />"""
-            + """<x:c r="XFD1048576" i="3" /></x:calcChain>""");
+            """<?xml version="1.0" encoding="utf-8"?><calcChain xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"""
+            + """<c r="A1" i="1" /><c r="B2" i="1" a="1" /><c r="B2" i="1" /><c r="C2" i="1" /><c r="B3" i="1" /><c r="C3" i="1" />"""
+            + """<c r="XFD1048576" i="3" /></calcChain>""");
     }
 
     [Test]

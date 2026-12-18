@@ -121,7 +121,7 @@ public class SlicerPositionTests
         }
 
         await Assert.That(saved.PartExists("xl/drawings/drawing3.xml")).IsTrue();
-        await Assert.That(saved.ReadPart("xl/worksheets/sheet3.xml")).Contains("<x:drawing");
+        await Assert.That(saved.ReadPart("xl/worksheets/sheet3.xml")).Contains("<drawing");
     }
 
     // ── Moving ──────────────────────────────────────────────────────────

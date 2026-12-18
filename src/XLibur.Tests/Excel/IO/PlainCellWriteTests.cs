@@ -209,7 +209,7 @@ public class PlainCellWriteTests
     [Test]
     public async Task A_shared_text_inside_a_spill_range_is_written_as_a_formula_result()
     {
-        const string spilled = "<x:c r=\"A2\" t=\"str\"><x:v>two</x:v></x:c>";
+        const string spilled = "<c r=\"A2\" t=\"str\"><v>two</v></c>";
         using var ms = new MemoryStream();
         using (var wb = new XLWorkbook())
         {
@@ -222,7 +222,7 @@ public class PlainCellWriteTests
         // A file can hold a spilled text as a shared string, which Excel reads as a cell in the way
         // of the spill.
         await Assert.That(ms.Sheet1Xml()).Contains(spilled);
-        ms.RewriteSheet1(xml => xml.Replace(spilled, "<x:c r=\"A2\" t=\"s\"><x:v>0</x:v></x:c>"));
+        ms.RewriteSheet1(xml => xml.Replace(spilled, "<c r=\"A2\" t=\"s\"><v>0</v></c>"));
 
         using var resaved = new MemoryStream();
         using (var loaded = new XLWorkbook(ms))

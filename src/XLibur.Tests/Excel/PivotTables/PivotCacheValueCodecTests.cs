@@ -89,7 +89,7 @@ public class PivotCacheValueCodecTests
         await Assert.That(records).Contains("<e v=\"#N/A\"");
         await Assert.That(records).Contains("<e v=\"#REF!\"");
         await Assert.That(records).DoesNotContain("<b v=\"#");
-        await Assert.That(definition).Contains("<x:e v=\"#DIV/0!\"");
+        await Assert.That(definition).Contains("<e v=\"#DIV/0!\"");
     }
 
     /// <summary>

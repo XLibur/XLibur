@@ -21,7 +21,7 @@ public class SharedFormulaWriteTests
     private static readonly TimeSpan RegexTimeout = TimeSpan.FromSeconds(10);
 
     private static readonly Regex FormulaCell = new(
-        "<x:c r=\"([A-Z]+[0-9]+)\"[^>]*>(<x:f[^>]*/>|<x:f[^>]*>[^<]*</x:f>)", RegexOptions.None, RegexTimeout);
+        "<c r=\"([A-Z]+[0-9]+)\"[^>]*>(<f[^>]*/>|<f[^>]*>[^<]*</f>)", RegexOptions.None, RegexTimeout);
 
     private static readonly Regex Attribute = new("(\\w+)=\"([^\"]*)\"", RegexOptions.None, RegexTimeout);
 
@@ -33,9 +33,9 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</x:f>");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</f>");
         for (var row = 2; row <= 10; row++)
-            await Assert.That(f[$"B{row}"]).IsEqualTo("<x:f t=\"shared\" si=\"0\" />");
+            await Assert.That(f[$"B{row}"]).IsEqualTo("<f t=\"shared\" si=\"0\" />");
 
         await AssertReadsBack(saved, ExpectedColumn());
     }
@@ -53,7 +53,7 @@ public class SharedFormulaWriteTests
 
         var f = FormulaElements(saved);
         for (var row = 1; row <= 10; row++)
-            await Assert.That(f[$"B{row}"]).IsEqualTo($"<x:f>A{row}*2</x:f>");
+            await Assert.That(f[$"B{row}"]).IsEqualTo($"<f>A{row}*2</f>");
     }
 
     [Test]
@@ -67,7 +67,7 @@ public class SharedFormulaWriteTests
         var f = FormulaElements(Save(wb));
 
         for (var row = 1; row <= 3; row++)
-            await Assert.That(f[$"B{row}"]).IsEqualTo($"<x:f>A{row}*2</x:f>");
+            await Assert.That(f[$"B{row}"]).IsEqualTo($"<f>A{row}*2</f>");
     }
 
     [Test]
@@ -79,9 +79,9 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</x:f>");
-        await Assert.That(f["B5"]).IsEqualTo("<x:f>A5*3</x:f>");
-        await Assert.That(f["B6"]).IsEqualTo("<x:f t=\"shared\" si=\"0\" />");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</f>");
+        await Assert.That(f["B5"]).IsEqualTo("<f>A5*3</f>");
+        await Assert.That(f["B6"]).IsEqualTo("<f t=\"shared\" si=\"0\" />");
         await AssertReadsBack(saved, ExpectedColumn(("B5", "A5*3")));
     }
 
@@ -95,7 +95,7 @@ public class SharedFormulaWriteTests
 
         var f = FormulaElements(saved);
         await Assert.That(f.ContainsKey("B10")).IsFalse();
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B9\" si=\"0\">A1*2</x:f>");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B9\" si=\"0\">A1*2</f>");
         await AssertReadsBack(saved, ExpectedColumn(("B10", null)));
     }
 
@@ -108,9 +108,9 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f>A1*3</x:f>");
-        await Assert.That(f["B2"]).IsEqualTo("<x:f t=\"shared\" ref=\"B2:B10\" si=\"0\">A2*2</x:f>");
-        await Assert.That(f["B3"]).IsEqualTo("<x:f t=\"shared\" si=\"0\" />");
+        await Assert.That(f["B1"]).IsEqualTo("<f>A1*3</f>");
+        await Assert.That(f["B2"]).IsEqualTo("<f t=\"shared\" ref=\"B2:B10\" si=\"0\">A2*2</f>");
+        await Assert.That(f["B3"]).IsEqualTo("<f t=\"shared\" si=\"0\" />");
         await AssertReadsBack(saved, ExpectedColumn(("B1", "A1*3")));
     }
 
@@ -128,7 +128,7 @@ public class SharedFormulaWriteTests
         var f = FormulaElements(Save(wb));
 
         await Assert.That(f.Count).IsEqualTo(1);
-        await Assert.That(f["B4"]).IsEqualTo("<x:f>A4*2</x:f>");
+        await Assert.That(f["B4"]).IsEqualTo("<f>A4*2</f>");
     }
 
     [Test]
@@ -141,7 +141,7 @@ public class SharedFormulaWriteTests
 
         var f = FormulaElements(saved);
         for (var row = 2; row <= 11; row++)
-            await Assert.That(f[$"B{row}"]).IsEqualTo($"<x:f>A{row}*2</x:f>");
+            await Assert.That(f[$"B{row}"]).IsEqualTo($"<f>A{row}*2</f>");
 
         await AssertReadsBack(saved, Enumerable.Range(2, 10).ToDictionary(r => $"B{r}", r => (string?)$"A{r}*2"));
     }
@@ -155,10 +155,10 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B4\" si=\"0\">A1*2</x:f>");
-        await Assert.That(f["B4"]).IsEqualTo("<x:f t=\"shared\" si=\"0\" />");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B4\" si=\"0\">A1*2</f>");
+        await Assert.That(f["B4"]).IsEqualTo("<f t=\"shared\" si=\"0\" />");
         for (var row = 6; row <= 11; row++)
-            await Assert.That(f[$"B{row}"]).IsEqualTo($"<x:f>A{row}*2</x:f>");
+            await Assert.That(f[$"B{row}"]).IsEqualTo($"<f>A{row}*2</f>");
 
         var expected = new Dictionary<string, string?>();
         for (var row = 1; row <= 4; row++)
@@ -177,9 +177,9 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B4\" si=\"0\">A1*2</x:f>");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B4\" si=\"0\">A1*2</f>");
         for (var row = 5; row <= 9; row++)
-            await Assert.That(f[$"B{row}"]).IsEqualTo($"<x:f>A{row}*2</x:f>");
+            await Assert.That(f[$"B{row}"]).IsEqualTo($"<f>A{row}*2</f>");
 
         await AssertReadsBack(saved, Enumerable.Range(1, 9).ToDictionary(r => $"B{r}", r => (string?)$"A{r}*2"));
     }
@@ -194,7 +194,7 @@ public class SharedFormulaWriteTests
 
         var f = FormulaElements(saved);
         for (var row = 1; row <= 10; row++)
-            await Assert.That(f[$"C{row}"]).IsEqualTo($"<x:f>B{row}*2</x:f>");
+            await Assert.That(f[$"C{row}"]).IsEqualTo($"<f>B{row}*2</f>");
 
         await AssertReadsBack(saved, Enumerable.Range(1, 10).ToDictionary(r => $"C{r}", r => (string?)$"B{r}*2"));
     }
@@ -213,7 +213,7 @@ public class SharedFormulaWriteTests
 
         var f = FormulaElements(saved);
         for (var row = 1; row <= 10; row++)
-            await Assert.That(f[$"B{row}"]).IsEqualTo($"<x:f>A{row}+$A$19</x:f>");
+            await Assert.That(f[$"B{row}"]).IsEqualTo($"<f>A{row}+$A$19</f>");
 
         await AssertValidSharedFormulas(saved);
     }
@@ -228,9 +228,9 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</x:f>");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</f>");
         for (var row = 1; row <= 10; row++)
-            await Assert.That(f[$"D{row}"]).IsEqualTo($"<x:f>C{row}*2</x:f>");
+            await Assert.That(f[$"D{row}"]).IsEqualTo($"<f>C{row}*2</f>");
 
         var expected = ExpectedColumn();
         for (var row = 1; row <= 10; row++)
@@ -267,7 +267,7 @@ public class SharedFormulaWriteTests
 
         var f = FormulaElements(saved);
         for (var row = 1; row <= 10; row++)
-            await Assert.That(f[$"B{row}"]).IsEqualTo($"<x:f>Sheet1!A{row}*2</x:f>");
+            await Assert.That(f[$"B{row}"]).IsEqualTo($"<f>Sheet1!A{row}*2</f>");
     }
 
     /// <summary>
@@ -283,7 +283,7 @@ public class SharedFormulaWriteTests
 
         var f = FormulaElements(Save(wb));
 
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</x:f>");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</f>");
     }
 
     [Test]
@@ -293,8 +293,8 @@ public class SharedFormulaWriteTests
 
         var f = FormulaElements(Save(wb));
 
-        await Assert.That(f["B1"]).IsEqualTo("<x:f>SUM(T[Val])+A1</x:f>");
-        await Assert.That(f["B2"]).IsEqualTo("<x:f>SUM(T[Val])+A2</x:f>");
+        await Assert.That(f["B1"]).IsEqualTo("<f>SUM(T[Val])+A1</f>");
+        await Assert.That(f["B2"]).IsEqualTo("<f>SUM(T[Val])+A2</f>");
     }
 
     /// <summary>
@@ -309,8 +309,8 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B10\" si=\"0\">IF(A1=0,#DIV/0!,\"[!\"&amp;A1)</x:f>");
-        await Assert.That(f["B2"]).IsEqualTo("<x:f t=\"shared\" si=\"0\" />");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B10\" si=\"0\">IF(A1=0,#DIV/0!,\"[!\"&amp;A1)</f>");
+        await Assert.That(f["B2"]).IsEqualTo("<f t=\"shared\" si=\"0\" />");
         await AssertReadsBack(saved, Enumerable.Range(1, 10).ToDictionary(r => $"B{r}", r => (string?)$"IF(A{r}=0,#DIV/0!,\"[!\"&A{r})"));
     }
 
@@ -347,9 +347,9 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</x:f>");
-        await Assert.That(f["B5"]).IsEqualTo("<x:f t=\"array\" ref=\"B5:B6\">A5:A6*3</x:f>");
-        await Assert.That(f["B7"]).IsEqualTo("<x:f t=\"shared\" si=\"0\" />");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</f>");
+        await Assert.That(f["B5"]).IsEqualTo("<f t=\"array\" ref=\"B5:B6\">A5:A6*3</f>");
+        await Assert.That(f["B7"]).IsEqualTo("<f t=\"shared\" si=\"0\" />");
         await AssertValidSharedFormulas(saved);
     }
 
@@ -369,9 +369,9 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f>#REF!</x:f>");
-        await Assert.That(f["B2"]).IsEqualTo("<x:f t=\"shared\" ref=\"B2:B3\" si=\"0\">B1</x:f>");
-        await Assert.That(f["B3"]).IsEqualTo("<x:f t=\"shared\" si=\"0\" />");
+        await Assert.That(f["B1"]).IsEqualTo("<f>#REF!</f>");
+        await Assert.That(f["B2"]).IsEqualTo("<f t=\"shared\" ref=\"B2:B3\" si=\"0\">B1</f>");
+        await Assert.That(f["B3"]).IsEqualTo("<f t=\"shared\" si=\"0\" />");
         await AssertReadsBack(saved, new Dictionary<string, string?> { ["B1"] = "#REF!", ["B2"] = "B1", ["B3"] = "B2" });
     }
 
@@ -389,9 +389,9 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["C1"]).IsEqualTo("<x:f t=\"shared\" ref=\"C1:C3\" si=\"0\">B1*2</x:f>");
-        await Assert.That(f["B2"]).IsEqualTo("<x:f>A2*2</x:f>");
-        await Assert.That(f["C2"]).IsEqualTo("<x:f t=\"shared\" si=\"0\" />");
+        await Assert.That(f["C1"]).IsEqualTo("<f t=\"shared\" ref=\"C1:C3\" si=\"0\">B1*2</f>");
+        await Assert.That(f["B2"]).IsEqualTo("<f>A2*2</f>");
+        await Assert.That(f["C2"]).IsEqualTo("<f t=\"shared\" si=\"0\" />");
         await AssertReadsBack(saved, new Dictionary<string, string?>
         {
             ["C1"] = "B1*2",
@@ -414,10 +414,10 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         var f = FormulaElements(saved);
-        await Assert.That(f["B1"]).IsEqualTo("<x:f t=\"shared\" ref=\"B1:B2\" si=\"0\">A1*2</x:f>");
-        await Assert.That(f["C1"]).IsEqualTo("<x:f t=\"shared\" ref=\"C1:C2\" si=\"1\">B1*3</x:f>");
-        await Assert.That(f["D5"]).IsEqualTo("<x:f t=\"shared\" ref=\"D5:D6\" si=\"2\">C5*4</x:f>");
-        await Assert.That(f["E9"]).IsEqualTo("<x:f>D9*5</x:f>");
+        await Assert.That(f["B1"]).IsEqualTo("<f t=\"shared\" ref=\"B1:B2\" si=\"0\">A1*2</f>");
+        await Assert.That(f["C1"]).IsEqualTo("<f t=\"shared\" ref=\"C1:C2\" si=\"1\">B1*3</f>");
+        await Assert.That(f["D5"]).IsEqualTo("<f t=\"shared\" ref=\"D5:D6\" si=\"2\">C5*4</f>");
+        await Assert.That(f["E9"]).IsEqualTo("<f>D9*5</f>");
         await AssertValidSharedFormulas(saved);
     }
 
@@ -431,9 +431,9 @@ public class SharedFormulaWriteTests
         var saved = Save(wb);
 
         await Assert.That(FormulaElements(saved)["B1"])
-            .IsEqualTo("<x:f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</x:f>");
+            .IsEqualTo("<f t=\"shared\" ref=\"B1:B10\" si=\"0\">A1*2</f>");
         await Assert.That(FormulaElements(saved, "xl/worksheets/sheet2.xml")["B1"])
-            .IsEqualTo("<x:f t=\"shared\" ref=\"B1:B2\" si=\"0\">A1*2</x:f>");
+            .IsEqualTo("<f t=\"shared\" ref=\"B1:B2\" si=\"0\">A1*2</f>");
     }
 
     /// <summary>A file of Excel's own, from LibreOffice's tests: every formula reads back the same.</summary>
@@ -488,9 +488,9 @@ public class SharedFormulaWriteTests
             for (var row = 1; row <= 10; row++)
             {
                 var replacement = row == 1
-                    ? $"<x:f t=\"shared\" ref=\"B1:B10\" si=\"0\">{string.Format(format, 1)}</x:f>"
-                    : "<x:f t=\"shared\" si=\"0\"/>";
-                xml = xml.Replace($"<x:f>ROW()+{row}</x:f>", replacement, StringComparison.Ordinal);
+                    ? $"<f t=\"shared\" ref=\"B1:B10\" si=\"0\">{string.Format(format, 1)}</f>"
+                    : "<f t=\"shared\" si=\"0\"/>";
+                xml = xml.Replace($"<f>ROW()+{row}</f>", replacement, StringComparison.Ordinal);
             }
 
             return xml;

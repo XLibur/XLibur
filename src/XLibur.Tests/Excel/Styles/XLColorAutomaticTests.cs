@@ -192,6 +192,6 @@ public partial class XLColorAutomaticTests
         return ms.ToArray();
     }
 
-    [GeneratedRegex("<x:fonts.*?</x:fonts>", RegexOptions.Singleline)]
+    [GeneratedRegex("<fonts.*?</fonts>", RegexOptions.Singleline)]
     private static partial Regex FontsBlockPattern();
 }

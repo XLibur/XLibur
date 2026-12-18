@@ -24,7 +24,7 @@ public class KeepFormulaSheetTests
 
     private const string Declaration = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>";
 
-    private const string KeptCells = "<x:v>1.50</x:v>";
+    private const string KeptCells = "<v>1.50</v>";
 
     [Test]
     public async Task An_unchanged_formula_sheet_keeps_its_part()
@@ -64,8 +64,8 @@ public class KeepFormulaSheetTests
     public async Task A_shared_formula_is_kept_as_the_file_wrote_it()
     {
         using var source = Source(xml => xml
-            .Replace("<x:f>A2*2</x:f>", """<x:f t="shared" ref="C2:C3" si="0">A2*2</x:f>""", StringComparison.Ordinal)
-            .Replace("<x:f>A3*2</x:f>", """<x:f t="shared" si="0" />""", StringComparison.Ordinal));
+            .Replace("<f>A2*2</f>", """<f t="shared" ref="C2:C3" si="0">A2*2</f>""", StringComparison.Ordinal)
+            .Replace("<f>A3*2</f>", """<f t="shared" si="0" />""", StringComparison.Ordinal));
         await Assert.That(source.Sheet1Xml()).Contains("t=\"shared\"");
 
         using var saved = LoadAndSave(source);
@@ -222,7 +222,7 @@ public class KeepFormulaSheetTests
         return stream.RewritePart(Sheet1, xml =>
         {
             var afterDeclaration = xml.IndexOf("?>", StringComparison.Ordinal) + 2;
-            var marked = Declaration + xml[afterDeclaration..].Replace("<x:v>1.5</x:v>", KeptCells, StringComparison.Ordinal);
+            var marked = Declaration + xml[afterDeclaration..].Replace("<v>1.5</v>", KeptCells, StringComparison.Ordinal);
             return rewrite is null ? marked : rewrite(marked);
         });
     }
