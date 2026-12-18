@@ -113,7 +113,7 @@ Other notes:
 
 ## Key Dependencies
 
-- **XLibur.DocumentFormat.OpenXml** 3.5.101 - Core OpenXML implementation; our fork of the Open XML SDK
+- **XLibur.DocumentFormat.OpenXml** 3.5.102 - Core OpenXML implementation; our fork of the Open XML SDK
   3.5.1 with allocation and read-path improvements ([source](https://github.com/XLibur/Open-XML-SDK),
   [upstream](https://github.com/dotnet/Open-XML-SDK)). Namespaces are unchanged (`DocumentFormat.OpenXml.*`),
   but the assemblies are renamed `XLibur.DocumentFormat.OpenXml*.dll` and replace both
@@ -130,7 +130,7 @@ Other notes:
 - **XLibur.ExcelNumberFormat** 1.2.5 - Excel number formatting; our fork of ExcelNumberFormat, same
   `ExcelNumberFormat` namespace ([source](https://github.com/XLibur/ExcelNumberFormat),
   [upstream](https://github.com/andersnm/ExcelNumberFormat))
-- **PinataLabs.Typography** 1.1.0 - Font handling in `XLibur.Fonts.PinataLabs`, the engine
+- **PinataLabs.Typography** 1.1.1 - Font handling in `XLibur.Fonts.PinataLabs`, the engine
   `XLibur.Tests`, the benchmarks and the fuzzer register; an Apache 2.0 fork of SixLabors.Fonts
   1.x with the namespace renamed to `PinataLabs.Typography` ([source](https://github.com/PinataLabs/Typography)).
   It replaced `XLibur.Fonts.SixLabors.V1` (SixLabors.Fonts 1.0.1). Keep it on a stable version:
