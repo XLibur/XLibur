@@ -53,11 +53,6 @@ internal interface ISlice
     IEnumerable<int> UsedRows { get; }
 
     /// <summary>
-    /// Is the row one of <see cref="UsedRows"/>?
-    /// </summary>
-    bool IsRowUsed(int row);
-
-    /// <summary>
     /// Clear all values in the range and mark them as unused.
     /// </summary>
     void Clear(Area range);

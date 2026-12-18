@@ -273,6 +273,136 @@ public class RowsHiddenByDefaultTests
     }
 
     [Test]
+    public async Task An_empty_row_stays_hidden_on_a_sheet_with_column_styles()
+    {
+        using var ms = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            ws.Column(1).Style.Fill.BackgroundColor = XLColor.Red;
+            ws.Cell("B1").Value = "x";
+            ws.RowsHiddenByDefault = true;
+
+            await Assert.That(ws.Row(2005).IsHidden).IsTrue();
+            wb.SaveAs(ms);
+        }
+
+        var row2005 = Rows(SheetXml(ms)).SingleOrDefault(r => (int)r.Attribute("r")! == 2005);
+        await Assert.That(row2005?.Attribute("hidden")?.Value ?? "1").IsEqualTo("1");
+    }
+
+    [Test]
+    public async Task A_row_that_gets_a_value_after_it_was_made_is_shown()
+    {
+        using var ms = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            ws.RowsHiddenByDefault = true;
+            ws.Row(5).Height = 30;
+            ws.Cell(5, 1).Value = "x";
+
+            await Assert.That(ws.Row(5).IsHidden).IsFalse();
+            wb.SaveAs(ms);
+        }
+
+        var row5 = Rows(SheetXml(ms)).Single(r => (int)r.Attribute("r")! == 5);
+        await Assert.That(row5.Attribute("hidden")).IsNull();
+    }
+
+    [Test]
+    public async Task A_styled_cell_without_a_value_does_not_show_its_row()
+    {
+        using var ms = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            ws.Cell("A1").Value = "x";
+            ws.Cell("A3000").Style.Fill.BackgroundColor = XLColor.Red;
+            ws.RowsHiddenByDefault = true;
+            wb.SaveAs(ms);
+        }
+
+        var row3000 = Rows(SheetXml(ms)).Single(r => (int)r.Attribute("r")! == 3000);
+        await Assert.That(row3000.Attribute("hidden")?.Value).IsEqualTo("1");
+    }
+
+    [Test]
+    public async Task A_shown_empty_row_of_a_loaded_file_stays_shown()
+    {
+        using var first = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            ws.Cell("A1").Value = "x";
+            ws.RowsHiddenByDefault = true;
+            ws.Row(10).Unhide();
+            wb.SaveAs(first);
+        }
+
+        first.Position = 0;
+        using var second = new MemoryStream();
+        using (var wb = new XLWorkbook(first))
+        {
+            var ws = wb.Worksheet("Sheet1");
+            await Assert.That(ws.Row(10).IsHidden).IsFalse();
+            ws.Cell("A2").Value = "y";
+            wb.SaveAs(second);
+        }
+
+        var row10 = Rows(SheetXml(second)).Single(r => (int)r.Attribute("r")! == 10);
+        await Assert.That(row10.Attribute("hidden")).IsNull();
+    }
+
+    [Test]
+    public async Task Hiding_to_the_last_row_in_a_loaded_sheet_rewrites_its_rows()
+    {
+        using var first = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("Sheet1");
+            for (var r = 1; r <= 10; r++)
+                ws.Cell(r, 1).Value = r;
+            ws.Cell(15, 1).Value = 15;
+            wb.SaveAs(first);
+        }
+
+        first.Position = 0;
+        using var second = new MemoryStream();
+        using (var wb = new XLWorkbook(first))
+        {
+            wb.Worksheet("Sheet1").Rows(20, XLHelper.MaxRowNumber).Hide();
+            wb.SaveAs(second);
+        }
+
+        var sheet = SheetXml(second);
+        await Assert.That(SheetFormatPr(sheet).Attribute("zeroHeight")?.Value).IsEqualTo("1");
+        await Assert.That(Rows(sheet).Where(r => r.Attribute("hidden") is null).Select(r => (int)r.Attribute("r")!))
+            .IsEquivalentTo(Enumerable.Range(1, 19));
+    }
+
+    [Test]
+    public async Task Rows_past_the_last_row_are_none()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+
+        await Assert.That(ws.Rows(XLHelper.MaxRowNumber + 5, XLHelper.MaxRowNumber).Count()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task Hiding_rows_to_the_last_row_by_address_hides_them_by_default()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        ws.Cell("A1").Value = "x";
+        ws.Rows("2005:1048576").Hide();
+
+        await Assert.That(ws.RowsHiddenByDefault).IsTrue();
+        await Assert.That(((XLWorksheet)ws).Internals.RowsCollection.Count).IsLessThan(2005);
+    }
+
+    [Test]
     public async Task Copying_a_worksheet_copies_the_setting()
     {
         using var ms = new MemoryStream();

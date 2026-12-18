@@ -84,7 +84,9 @@ internal sealed partial class Slice<TElement> : ISlice
         }
     }
 
-    /// <inheritdoc />
+    /// <summary>
+    /// Is the row one of <see cref="UsedRows"/>?
+    /// </summary>
     public bool IsRowUsed(int row) => _data.Get(row - 1).IsNonEmpty;
 
     /// <inheritdoc />

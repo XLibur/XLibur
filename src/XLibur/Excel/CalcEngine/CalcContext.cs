@@ -963,7 +963,9 @@ internal sealed class CalcContext : IStructuredReferenceScope
             if (_currentRow != row)
             {
                 _currentRow = row;
-                _isHidden = sheet.Internals.RowsCollection.TryGetValue(row, out var r) && r.IsHidden;
+                _isHidden = sheet.Internals.RowsCollection.TryGetValue(row, out var r)
+                    ? r.IsHidden
+                    : sheet.IsRowHiddenByDefault(row);
             }
 
             return _isHidden;

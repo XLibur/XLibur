@@ -44,7 +44,7 @@ internal sealed class FormulaSlice : ISlice
 
     public IEnumerable<int> UsedRows => _formulas.UsedRows;
 
-    public bool IsRowUsed(int row) => _formulas.IsRowUsed(row);
+    internal bool IsRowUsed(int row) => _formulas.IsRowUsed(row);
 
     public void Clear(Area range)
     {

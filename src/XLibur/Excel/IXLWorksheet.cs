@@ -32,14 +32,14 @@ public interface IXLWorksheet : IXLRangeBase, IXLProtectable<IXLSheetProtection,
 
     /// <summary>
     /// Gets or sets whether rows are hidden unless shown one by one, as Excel's <c>zeroHeight</c>
-    /// does. When <c>true</c>, a row with cells is shown, and an empty row is hidden; either can be
-    /// changed with <see cref="IXLRow.Hide"/> and <see cref="IXLRow.Unhide"/>. Hiding the rows below
+    /// does. When <c>true</c>, a row with a value or a formula is shown, and any other row is hidden;
+    /// either can be changed with <see cref="IXLRow.Hide"/> and <see cref="IXLRow.Unhide"/>. Hiding the rows below
     /// the data this way costs one attribute in the file, where hiding them one by one writes a
     /// record per row. <c>Rows(firstRow, XLHelper.MaxRowNumber).Hide()</c> sets it for you.
     /// </summary>
     /// <remarks>
-    /// A row that <see cref="Row(int)"/> has already returned keeps its <see cref="IXLRow.IsHidden"/>
-    /// when this changes. The setting decides only for the rows the sheet has not made yet.
+    /// A row hidden or shown one by one stays so when this changes. Every other row follows it, and
+    /// follows its own cells: giving a hidden empty row a value shows it.
     /// </remarks>
     bool RowsHiddenByDefault { get; set; }
 

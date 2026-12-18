@@ -157,18 +157,9 @@ internal sealed class XLCellsCollection : IWorkbookListener
     }
 
     /// <summary>
-    /// Is the row one of <see cref="RowsUsedKeys"/>? Asks each slice, without building the set.
+    /// Does the row have a cell with a value or a formula?
     /// </summary>
-    internal bool IsRowUsed(int row)
-    {
-        foreach (var slice in Slices)
-        {
-            if (slice.IsRowUsed(row))
-                return true;
-        }
-
-        return false;
-    }
+    internal bool HasContentInRow(int row) => ValueSlice.IsRowUsed(row) || FormulaSlice.IsRowUsed(row);
 
     internal HashSet<int> RowsUsedKeys
     {

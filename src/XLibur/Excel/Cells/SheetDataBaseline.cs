@@ -58,6 +58,11 @@ internal sealed class SheetDataBaseline
     private readonly bool _use1904DateSystem;
 
     /// <summary>
+    /// Changes which rows <c>sheetData</c> shows, through the rows it leaves out.
+    /// </summary>
+    private readonly bool _rowsHiddenByDefault;
+
+    /// <summary>
     /// Every row that writes an attribute or passes a style to its cells, ordered by row number.
     /// </summary>
     private RowAttributes[] _rows = [];
@@ -71,6 +76,7 @@ internal sealed class SheetDataBaseline
     {
         _sheetStyle = sheet.StyleValue;
         _use1904DateSystem = sheet.Workbook.Use1904DateSystem;
+        _rowsHiddenByDefault = sheet.RowsHiddenByDefault;
         _columns = CaptureColumns(sheet);
     }
 
@@ -128,7 +134,8 @@ internal sealed class SheetDataBaseline
             return false;
         }
 
-        if (sheet.StyleValue != _sheetStyle || sheet.Workbook.Use1904DateSystem != _use1904DateSystem)
+        if (sheet.StyleValue != _sheetStyle || sheet.Workbook.Use1904DateSystem != _use1904DateSystem
+            || sheet.RowsHiddenByDefault != _rowsHiddenByDefault)
             return false;
 
         return RowsMatch(sheet) && ColumnsMatch(sheet) && !HasStaleCachedValue(cells);
@@ -146,7 +153,7 @@ internal sealed class SheetDataBaseline
         foreach (var (rowNumber, row) in sheet.Internals.RowsCollection)
         {
             var attributes = RowAttributes.Of(rowNumber, row);
-            if (!attributes.IsPlain(sheetStyle))
+            if (!attributes.IsPlain(sheetStyle, sheet.RowsHiddenByDefault))
                 rows[count++] = attributes;
         }
 
@@ -180,7 +187,7 @@ internal sealed class SheetDataBaseline
         foreach (var (rowNumber, row) in sheet.Internals.RowsCollection)
         {
             var attributes = RowAttributes.Of(rowNumber, row);
-            if (attributes.IsPlain(sheet.StyleValue))
+            if (attributes.IsPlain(sheet.StyleValue, sheet.RowsHiddenByDefault))
                 continue;
 
             var index = Array.BinarySearch(_rows, attributes, RowNumberComparer.Instance);
@@ -270,10 +277,11 @@ internal sealed class SheetDataBaseline
             row.StyleValue);
 
         /// <summary>
-        /// Does the row write no attribute and pass on only the sheet's style?
+        /// Does the row write no attribute and pass on only the sheet's style? A sheet that hides
+        /// rows by default writes every row it has, so none is plain there.
         /// </summary>
-        internal bool IsPlain(XLStyleValue sheetStyle) =>
-            !HeightChanged && !Hidden && !Collapsed && OutlineLevel == 0 && !ShowPhonetic
+        internal bool IsPlain(XLStyleValue sheetStyle, bool rowsHiddenByDefault) =>
+            !rowsHiddenByDefault && !HeightChanged && !Hidden && !Collapsed && OutlineLevel == 0 && !ShowPhonetic
             && DyDescent is null && !Formatted && Style == sheetStyle;
     }
 
