@@ -6,7 +6,7 @@ namespace XLibur.Tests.Utils;
 
 /// <summary>
 /// Hand-edits the stylesheet of a saved package, <c>xl/styles.xml</c>, whose elements XLibur writes
-/// with the <c>x:</c> prefix: tests put fonts, style formats, cell formats and cell styles in it
+/// in the default namespace: tests put fonts, style formats, cell formats and cell styles in it
 /// that XLibur would never write itself.
 /// </summary>
 internal static class StylesPart
@@ -17,7 +17,7 @@ internal static class StylesPart
 
     /// <summary>
     /// Replaces each named element of the stylesheet in <paramref name="package"/>, with all it holds,
-    /// by the XML given for it, e.g. <c>("cellXfs", "&lt;x:cellXfs count=\"1\"&gt;...")</c>. Returns
+    /// by the XML given for it, e.g. <c>("cellXfs", "&lt;cellXfs count=\"1\"&gt;...")</c>. Returns
     /// the same stream, rewound, for chaining.
     /// </summary>
     internal static MemoryStream RewriteStyles(this MemoryStream package, params (string Element, string Xml)[] replacements) =>
@@ -30,12 +30,12 @@ internal static class StylesPart
     internal static string ReplaceElements(string xml, params (string Element, string Xml)[] replacements)
     {
         foreach (var (element, replacement) in replacements)
-            xml = Regex.Replace(xml, $"<x:{element}.*?</x:{element}>", replacement, RegexOptions.None, RegexTimeout);
+            xml = Regex.Replace(xml, $"<{element}.*?</{element}>", replacement, RegexOptions.None, RegexTimeout);
 
         return xml;
     }
 
     /// <summary>The first element named <paramref name="element"/> in the stylesheet a save wrote, e.g. the first <c>font</c>.</summary>
     internal static string FirstElement(Stream saved, string element) =>
-        Regex.Match(saved.ReadPart(PartName), $"<x:{element}>.*?</x:{element}>", RegexOptions.None, RegexTimeout).Value;
+        Regex.Match(saved.ReadPart(PartName), $"<{element}>.*?</{element}>", RegexOptions.None, RegexTimeout).Value;
 }

@@ -49,8 +49,8 @@ public class DefinedNameLoadResilienceTests
         {
             var scope = scopeToFirstSheet ? " localSheetId=\"0\"" : string.Empty;
             var definedNames =
-                $"<x:definedNames><x:definedName name=\"x\"{scope}>{refersToText}</x:definedName></x:definedNames>";
-            var rewritten = xml.Replace("<x:definedNames />", definedNames);
+                $"<definedNames><definedName name=\"x\"{scope}>{refersToText}</definedName></definedNames>";
+            var rewritten = xml.Replace("<definedNames />", definedNames);
             if (ReferenceEquals(rewritten, xml) || !rewritten.Contains("definedName name=\"x\"", StringComparison.Ordinal))
                 throw new InvalidOperationException("The defined name was not spliced into the workbook part.");
 

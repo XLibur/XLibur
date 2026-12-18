@@ -189,8 +189,8 @@ public class TextCodecRemainingTests
         }
 
         var patched = Patch(ms, "xl/worksheets/sheet1.xml",
-            sheet => Regex.Replace(sheet, "<x:t>MARKER</x:t>",
-                "<x:r><x:t>a_x0001_b</x:t></x:r><x:r><x:t>_x005F_x0041_</x:t></x:r>"));
+            sheet => Regex.Replace(sheet, "<t>MARKER</t>",
+                "<r><t>a_x0001_b</t></r><r><t>_x005F_x0041_</t></r>"));
 
         using var loaded = new XLWorkbook(patched);
         await Assert.That(loaded.Worksheet("S").Cell("A1").GetString()).IsEqualTo(Control + "_x0041_");
@@ -303,9 +303,9 @@ public class TextCodecRemainingTests
         }
 
         var patched = Patch(ms, "xl/worksheets/sheet1.xml",
-            sheet => sheet.Replace("<x:t>MARKER</x:t>", "<x:t xml:space=\"preserve\">" + raw + "</x:t>"));
+            sheet => sheet.Replace("<t>MARKER</t>", "<t xml:space=\"preserve\">" + raw + "</t>"));
         var shared = Patch(patched, "xl/sharedStrings.xml",
-            sst => Regex.Replace(sst, "<x:t>MARKER</x:t>|<t>MARKER</t>", m => m.Value.Replace("MARKER", raw)));
+            sst => Regex.Replace(sst, "<t>MARKER</t>|<t>MARKER</t>", m => m.Value.Replace("MARKER", raw)));
 
         using var loaded = new XLWorkbook(shared);
         var inline = loaded.Worksheet("S").Cell("A1").GetString();

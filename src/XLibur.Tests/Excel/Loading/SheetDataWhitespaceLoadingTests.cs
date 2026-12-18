@@ -90,11 +90,11 @@ public class SheetDataWhitespaceLoadingTests
     {
         var run = new string(' ', length);
         var content = richText
-            ? $"<x:r><x:t>t</x:t></x:r>{run}<x:r><x:rPr><x:b/></x:rPr><x:t>wo</x:t></x:r>"
-            : "<x:t>two</x:t>";
-        var cell = $"<x:c r=\"A2\" t=\"inlineStr\">{run}<x:is>{run}{content}{run}</x:is>{run}</x:c>";
+            ? $"<r><t>t</t></r>{run}<r><rPr><b/></rPr><t>wo</t></r>"
+            : "<t>two</t>";
+        var cell = $"<c r=\"A2\" t=\"inlineStr\">{run}<is>{run}{content}{run}</is>{run}</c>";
         using var source = Source();
-        source.RewriteSheet1(xml => Regex.Replace(xml, "<x:c r=\"A2\"[^>]*>.*?</x:c>", _ => cell));
+        source.RewriteSheet1(xml => Regex.Replace(xml, "<c r=\"A2\"[^>]*>.*?</c>", _ => cell));
 
         using var wb = new XLWorkbook(source);
 
@@ -122,7 +122,7 @@ public class SheetDataWhitespaceLoadingTests
         using var source = Source();
         source.RewriteSheet1(xml =>
         {
-            foreach (var tag in new[] { "<x:col ", "</x:cols>", "<x:mergeCell ", "</x:mergeCells>" })
+            foreach (var tag in new[] { "<col ", "</cols>", "<mergeCell ", "</mergeCells>" })
                 xml = InsertBefore(xml, tag, run);
 
             return xml;
@@ -187,7 +187,7 @@ public class SheetDataWhitespaceLoadingTests
     [Test]
     public async Task An_unknown_element_between_rows_and_cells_loses_no_cell()
     {
-        const string unknown = "<u:unknown xmlns:u=\"urn:example\"><x:row r=\"9\"><x:c r=\"A9\"><x:v>9</x:v></x:c></x:row></u:unknown>";
+        const string unknown = "<u:unknown xmlns:u=\"urn:example\"><row r=\"9\"><c r=\"A9\"><v>9</v></c></row></u:unknown>";
         using var source = Source();
         source.RewriteSheet1(xml =>
         {
@@ -326,16 +326,16 @@ public class SheetDataWhitespaceLoadingTests
     private static string Pad(string xml, Placement placement, string run, ReadPath path)
     {
         if (path == ReadPath.Streamed)
-            xml = InsertOnce(xml, "<x:sheetData>", "<x:sheetData><!-- no byte search -->");
+            xml = InsertOnce(xml, "<sheetData>", "<sheetData><!-- no byte search -->");
 
         return placement switch
         {
-            Placement.BetweenRows => InsertBefore(InsertBefore(xml, "<x:row ", run), "</x:sheetData>", run),
-            Placement.BetweenCells => InsertBefore(InsertBefore(xml, "<x:c ", run), "</x:row>", run),
+            Placement.BetweenRows => InsertBefore(InsertBefore(xml, "<row ", run), "</sheetData>", run),
+            Placement.BetweenCells => InsertBefore(InsertBefore(xml, "<c ", run), "</row>", run),
             Placement.InsideCells => InsertBefore(
-                InsertAfter(Regex.Replace(xml, "<x:c [^>]*[^/]>", m => m.Value + run), "</x:f>", run),
-                "</x:c>", run),
-            Placement.AroundSheetData => InsertBefore(InsertAfter(xml, "</x:sheetData>", run), "<x:sheetData", run),
+                InsertAfter(Regex.Replace(xml, "<c [^>]*[^/]>", m => m.Value + run), "</f>", run),
+                "</c>", run),
+            Placement.AroundSheetData => InsertBefore(InsertAfter(xml, "</sheetData>", run), "<sheetData", run),
             _ => throw new ArgumentOutOfRangeException(nameof(placement)),
         };
     }

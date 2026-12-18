@@ -14,20 +14,20 @@ namespace XLibur.Tests.Excel.Styles;
 public class NormalStyleLoadTests
 {
     private const string Arial14Bold =
-        "<x:font><x:b /><x:sz val=\"14\" /><x:color rgb=\"FF000000\" /><x:name val=\"Arial\" /><x:family val=\"2\" /></x:font>";
+        "<font><b /><sz val=\"14\" /><color rgb=\"FF000000\" /><name val=\"Arial\" /><family val=\"2\" /></font>";
 
     private const string Calibri11 =
-        "<x:font><x:sz val=\"11\" /><x:color rgb=\"FF000000\" /><x:name val=\"Calibri\" /><x:family val=\"2\" /></x:font>";
+        "<font><sz val=\"11\" /><color rgb=\"FF000000\" /><name val=\"Calibri\" /><family val=\"2\" /></font>";
 
     [Test]
     public async Task The_workbook_style_is_the_Normal_style_format_not_the_cell_format_at_its_index()
     {
         // cellStyleXfs[0] is Arial 14 bold in General; cellXfs[0] is Calibri 11 in a date format.
         using var wb = new XLWorkbook(Fixture(
-            "<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-            "<x:cellXfs count=\"1\"><x:xf numFmtId=\"14\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" " +
-            "applyNumberFormat=\"1\" applyFont=\"1\" /></x:cellXfs>",
-            "<x:cellStyles count=\"1\"><x:cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></x:cellStyles>"));
+            "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+            "<cellXfs count=\"1\"><xf numFmtId=\"14\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" " +
+            "applyNumberFormat=\"1\" applyFont=\"1\" /></cellXfs>",
+            "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles>"));
 
         using (Assert.Multiple())
         {
@@ -52,10 +52,10 @@ public class NormalStyleLoadTests
     public async Task A_sheet_added_after_the_load_takes_the_Normal_style()
     {
         using var wb = new XLWorkbook(Fixture(
-            "<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-            "<x:cellXfs count=\"1\"><x:xf numFmtId=\"14\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" " +
-            "applyNumberFormat=\"1\" applyFont=\"1\" /></x:cellXfs>",
-            "<x:cellStyles count=\"1\"><x:cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></x:cellStyles>"));
+            "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+            "<cellXfs count=\"1\"><xf numFmtId=\"14\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" " +
+            "applyNumberFormat=\"1\" applyFont=\"1\" /></cellXfs>",
+            "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles>"));
 
         var cell = wb.AddWorksheet("Added").Cell("A1");
 
@@ -72,10 +72,10 @@ public class NormalStyleLoadTests
     {
         // xfId 1 is past the end of cellStyleXfs. cellXfs has an entry at 1, which must not be used.
         using var wb = new XLWorkbook(Fixture(
-            "<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-            "<x:cellXfs count=\"2\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
-            "<x:xf numFmtId=\"14\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" /></x:cellXfs>",
-            "<x:cellStyles count=\"1\"><x:cellStyle name=\"Normal\" xfId=\"1\" builtinId=\"0\" /></x:cellStyles>"));
+            "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+            "<cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
+            "<xf numFmtId=\"14\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" applyFont=\"1\" /></cellXfs>",
+            "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"1\" builtinId=\"0\" /></cellStyles>"));
 
         using var inMemory = new XLWorkbook();
         using (Assert.Multiple())
@@ -101,7 +101,7 @@ public class NormalStyleLoadTests
         }
 
         return package.RewriteStyles(
-            ("fonts", $"<x:fonts count=\"2\">{Arial14Bold}{Calibri11}</x:fonts>"),
+            ("fonts", $"<fonts count=\"2\">{Arial14Bold}{Calibri11}</fonts>"),
             ("cellStyleXfs", cellStyleXfs),
             ("cellXfs", cellXfs),
             ("cellStyles", cellStyles));

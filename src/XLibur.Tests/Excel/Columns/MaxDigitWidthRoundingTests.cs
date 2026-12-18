@@ -50,7 +50,7 @@ public class MaxDigitWidthRoundingTests
             wb.SaveAs(saved);
         }
 
-        await Assert.That(saved.Sheet1Xml()).Contains("<x:col min=\"2\" max=\"2\" width=\"23\" customWidth=\"1\" />");
+        await Assert.That(saved.Sheet1Xml()).Contains("<col min=\"2\" max=\"2\" width=\"23\" customWidth=\"1\" />");
 
         using var reloaded = new XLWorkbook(saved, options);
         await Assert.That(reloaded.Worksheet(1).Column(2).Width).IsEqualTo(20);

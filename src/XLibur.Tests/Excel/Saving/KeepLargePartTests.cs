@@ -27,7 +27,7 @@ public class KeepLargePartTests
     private const string Declaration = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>";
 
     /// <summary>Rows of eight numbers under a header row of texts: a part of about 18 MB.</summary>
-    private const int RowCount = 52_000;
+    private const int RowCount = 60_000;
 
     private const int ColumnCount = 8;
 
@@ -129,7 +129,7 @@ public class KeepLargePartTests
     public async Task A_large_part_whose_cells_cannot_be_cut_out_is_loaded_and_written_whole()
     {
         var padding = WorksheetPartBuffer.MaxBufferedLength + 1024 * 1024;
-        using var source = new MemoryStream(BuildPaddedSource(padding, "<!-- </x:sheetData> -->"));
+        using var source = new MemoryStream(BuildPaddedSource(padding, "<!-- </sheetData> -->"));
 
         using var saved = LoadAndSave(source);
 
@@ -147,7 +147,7 @@ public class KeepLargePartTests
     /// </summary>
     [Test]
     [Arguments("")]
-    [Arguments("<!-- </x:sheetData> -->")]
+    [Arguments("<!-- </sheetData> -->")]
     public async Task A_large_part_loads_the_elements_on_both_sides_of_its_cells(string beforePadding)
     {
         var padding = WorksheetPartBuffer.MaxBufferedLength + 1024 * 1024;
@@ -236,7 +236,7 @@ public class KeepLargePartTests
         RewriteSheet1(stream, (xml, part) =>
         {
             var afterDeclaration = xml.AsSpan().IndexOf("?>"u8) + 2;
-            var sheetDataEnd = xml.AsSpan().IndexOf("</x:sheetData>"u8);
+            var sheetDataEnd = xml.AsSpan().IndexOf("</sheetData>"u8);
             part.Write(Encoding.UTF8.GetBytes(Declaration));
             part.Write(xml.AsSpan(afterDeclaration..sheetDataEnd));
 
@@ -245,7 +245,7 @@ public class KeepLargePartTests
                 rows.Write(beforePadding);
                 for (var (row, written) = (3, 0L); written < padding; row++)
                 {
-                    var empty = $"<x:row r=\"{row}\" spans=\"1:2\"/>";
+                    var empty = $"<row r=\"{row}\" spans=\"1:2\"/>";
                     rows.Write(empty);
                     written += empty.Length;
                 }

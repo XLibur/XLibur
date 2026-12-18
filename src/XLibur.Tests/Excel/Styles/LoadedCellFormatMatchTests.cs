@@ -18,7 +18,7 @@ namespace XLibur.Tests.Excel.Styles;
 public class LoadedCellFormatMatchTests
 {
     private const string Calibri11 =
-        "<x:font><x:sz val=\"11\" /><x:color theme=\"1\" /><x:name val=\"Calibri\" /><x:family val=\"2\" /><x:scheme val=\"minor\" /></x:font>";
+        "<font><sz val=\"11\" /><color theme=\"1\" /><name val=\"Calibri\" /><family val=\"2\" /><scheme val=\"minor\" /></font>";
 
     private static readonly XNamespace Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
@@ -55,8 +55,8 @@ public class LoadedCellFormatMatchTests
         // Font 1 leaves out the family, font 2 states it. Both decode to Arial 10 in the default
         // family. A1 has font 2, A2 font 1.
         using var saved = SaveAfterEdit(FontFixture(
-            "<x:font><x:sz val=\"10\" /><x:name val=\"Arial\" /></x:font>",
-            "<x:font><x:sz val=\"10\" /><x:name val=\"Arial\" /><x:family val=\"2\" /></x:font>"));
+            "<font><sz val=\"10\" /><name val=\"Arial\" /></font>",
+            "<font><sz val=\"10\" /><name val=\"Arial\" /><family val=\"2\" /></font>"));
 
         using (Assert.Multiple())
         {
@@ -70,8 +70,8 @@ public class LoadedCellFormatMatchTests
     {
         // Font 1 states only the colour, so it decodes to Calibri 11 like font 2.
         using var saved = SaveAfterEdit(FontFixture(
-            "<x:font><x:color theme=\"1\" /></x:font>",
-            "<x:font><x:name val=\"Calibri\" /><x:color theme=\"1\" /><x:sz val=\"11\" /></x:font>"));
+            "<font><color theme=\"1\" /></font>",
+            "<font><name val=\"Calibri\" /><color theme=\"1\" /><sz val=\"11\" /></font>"));
 
         using (Assert.Multiple())
         {
@@ -87,36 +87,36 @@ public class LoadedCellFormatMatchTests
     /// </summary>
     private static MemoryStream NamedStyleFixture() =>
         Fixture(
-            ("fonts", $"<x:fonts count=\"1\">{Calibri11}</x:fonts>"),
+            ("fonts", $"<fonts count=\"1\">{Calibri11}</fonts>"),
             ("cellStyleXfs",
-                "<x:cellStyleXfs count=\"2\">" +
-                "<x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" />" +
-                "<x:xf numFmtId=\"43\" fontId=\"0\" fillId=\"0\" borderId=\"0\" applyFont=\"0\" applyBorder=\"0\" " +
-                "applyAlignment=\"0\" applyProtection=\"0\" /></x:cellStyleXfs>"),
+                "<cellStyleXfs count=\"2\">" +
+                "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" />" +
+                "<xf numFmtId=\"43\" fontId=\"0\" fillId=\"0\" borderId=\"0\" applyFont=\"0\" applyBorder=\"0\" " +
+                "applyAlignment=\"0\" applyProtection=\"0\" /></cellStyleXfs>"),
             ("cellXfs",
-                "<x:cellXfs count=\"3\">" +
-                "<x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
-                "<x:xf numFmtId=\"43\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" />" +
-                "<x:xf numFmtId=\"43\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"1\" /></x:cellXfs>"),
+                "<cellXfs count=\"3\">" +
+                "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
+                "<xf numFmtId=\"43\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyNumberFormat=\"1\" />" +
+                "<xf numFmtId=\"43\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"1\" /></cellXfs>"),
             ("cellStyles",
-                "<x:cellStyles count=\"2\"><x:cellStyle name=\"Comma\" xfId=\"1\" builtinId=\"3\" />" +
-                "<x:cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></x:cellStyles>"));
+                "<cellStyles count=\"2\"><cellStyle name=\"Comma\" xfId=\"1\" builtinId=\"3\" />" +
+                "<cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles>"));
 
     /// <summary>
     /// Fonts 0 (Calibri 11), 1 and 2, with one cellXf for each. A1 has font 2, A2 font 1.
     /// </summary>
     private static MemoryStream FontFixture(string font1, string font2) =>
         Fixture(
-            ("fonts", $"<x:fonts count=\"3\">{Calibri11}{font1}{font2}</x:fonts>"),
+            ("fonts", $"<fonts count=\"3\">{Calibri11}{font1}{font2}</fonts>"),
             ("cellStyleXfs",
-                "<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>"),
+                "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>"),
             ("cellXfs",
-                "<x:cellXfs count=\"3\">" +
-                "<x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
-                "<x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" />" +
-                "<x:xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></x:cellXfs>"),
+                "<cellXfs count=\"3\">" +
+                "<xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
+                "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" />" +
+                "<xf numFmtId=\"0\" fontId=\"2\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs>"),
             ("cellStyles",
-                "<x:cellStyles count=\"1\"><x:cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></x:cellStyles>"));
+                "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles>"));
 
     /// <summary>
     /// A one-sheet workbook with a 1 in A1 and A2, with the given stylesheet elements, whose A1 has
@@ -138,7 +138,7 @@ public class LoadedCellFormatMatchTests
     }
 
     private static string WithStyleIndex(string sheetXml, string cell, int styleIndex) =>
-        Regex.Replace(sheetXml, $"<x:c r=\"{cell}\"( s=\"\\d+\")?", $"<x:c r=\"{cell}\" s=\"{styleIndex}\"");
+        Regex.Replace(sheetXml, $"<c r=\"{cell}\"( s=\"\\d+\")?", $"<c r=\"{cell}\" s=\"{styleIndex}\"");
 
     /// <summary>Loads <paramref name="package"/>, writes a value to C1, and saves it.</summary>
     private static MemoryStream SaveAfterEdit(MemoryStream package)

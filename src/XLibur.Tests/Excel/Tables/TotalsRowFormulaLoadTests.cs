@@ -65,7 +65,7 @@ public class TotalsRowFormulaLoadTests
     {
         // Not a file Excel writes, but the load has always given such a cell its function's formula.
         using var source = Source(field => field.TotalsRowFunction = XLTotalsRowFunction.Sum);
-        source.RewriteSheet1(xml => Regex.Replace(xml, "<x:c r=\"B4\"([^>]*)>.*?</x:c>", "<x:c r=\"B4\"$1 />"));
+        source.RewriteSheet1(xml => Regex.Replace(xml, "<c r=\"B4\"([^>]*)>.*?</c>", "<c r=\"B4\"$1 />"));
         await Assert.That(source.Sheet1Xml()).DoesNotContain("SUBTOTAL");
 
         using var wb = new XLWorkbook(source);
@@ -79,8 +79,8 @@ public class TotalsRowFormulaLoadTests
     {
         // The load keeps the formula; one with no cached value still loads dirty, as any formula does.
         using var source = Source(field => field.TotalsRowFunction = XLTotalsRowFunction.Sum);
-        source.RewriteSheet1(xml => Regex.Replace(xml, "(<x:c r=\"B4\"[^>]*>.*?</x:f>)<x:v>[^<]*</x:v>", "$1"));
-        await Assert.That(source.Sheet1Xml()).Contains("SUBTOTAL(109,[Amount])</x:f></x:c>");
+        source.RewriteSheet1(xml => Regex.Replace(xml, "(<c r=\"B4\"[^>]*>.*?</f>)<v>[^<]*</v>", "$1"));
+        await Assert.That(source.Sheet1Xml()).Contains("SUBTOTAL(109,[Amount])</f></c>");
 
         using var wb = new XLWorkbook(source);
         var cell = wb.Worksheet("Data").Cell("B4");

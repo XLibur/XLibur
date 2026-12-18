@@ -316,7 +316,7 @@ public class PictureAnchorSizeTests
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
-    private const string StatedRowHeight = "<x:sheetFormatPr defaultRowHeight=\"15\" />";
+    private const string StatedRowHeight = "<sheetFormatPr defaultRowHeight=\"15\" />";
 
     /// <summary>
     /// The B8:D12 <c>oneCell</c> picture of <c>issue</c>, on a sheet whose <c>sheetFormatPr</c>,
@@ -325,57 +325,57 @@ public class PictureAnchorSizeTests
     private static MemoryStream StatedColumnsCase(string name) => name switch
     {
         "rangeDefault" => WithColumns(StatedRowHeight,
-            "<x:col min=\"1\" max=\"16384\" width=\"12.7109375\" customWidth=\"1\" />"),
+            "<col min=\"1\" max=\"16384\" width=\"12.7109375\" customWidth=\"1\" />"),
         "rangeExplicit" => WithColumns(StatedRowHeight,
-            "<x:col min=\"2\" max=\"3\" width=\"9.140625\" customWidth=\"1\" />" +
-            "<x:col min=\"4\" max=\"16384\" width=\"9.140625\" customWidth=\"1\" />"),
-        "explicitAtDefault" => WithColumns("<x:sheetFormatPr defaultColWidth=\"12.78\" defaultRowHeight=\"15\" />",
-            "<x:col min=\"2\" max=\"3\" width=\"12.710625\" customWidth=\"1\" />"),
+            "<col min=\"2\" max=\"3\" width=\"9.140625\" customWidth=\"1\" />" +
+            "<col min=\"4\" max=\"16384\" width=\"9.140625\" customWidth=\"1\" />"),
+        "explicitAtDefault" => WithColumns("<sheetFormatPr defaultColWidth=\"12.78\" defaultRowHeight=\"15\" />",
+            "<col min=\"2\" max=\"3\" width=\"12.710625\" customWidth=\"1\" />"),
         "rangeZero" => WithColumns(StatedRowHeight,
-            "<x:col min=\"2\" max=\"2\" width=\"12.7109375\" customWidth=\"1\" />" +
-            "<x:col min=\"3\" max=\"16384\" width=\"0\" customWidth=\"1\" />"),
-        "zeroWidth" => WithColumns(StatedRowHeight, "<x:col min=\"3\" max=\"3\" width=\"0\" customWidth=\"1\" />"),
+            "<col min=\"2\" max=\"2\" width=\"12.7109375\" customWidth=\"1\" />" +
+            "<col min=\"3\" max=\"16384\" width=\"0\" customWidth=\"1\" />"),
+        "zeroWidth" => WithColumns(StatedRowHeight, "<col min=\"3\" max=\"3\" width=\"0\" customWidth=\"1\" />"),
         "cellFont" => WithArialCellFormat(WithColumns(
-            "<x:sheetFormatPr defaultColWidth=\"12.78\" defaultRowHeight=\"15\" />", null)),
+            "<sheetFormatPr defaultColWidth=\"12.78\" defaultRowHeight=\"15\" />", null)),
         "normalStyleFont" => WithArialNormalStyle(WithColumns(
-            "<x:sheetFormatPr defaultColWidth=\"12.78\" defaultRowHeight=\"15\" />", null)),
+            "<sheetFormatPr defaultColWidth=\"12.78\" defaultRowHeight=\"15\" />", null)),
         "cellFontBaseWidth" => WithArialCellFormat(WithColumns(
-            "<x:sheetFormatPr baseColWidth=\"12\" defaultRowHeight=\"15\" />", null)),
+            "<sheetFormatPr baseColWidth=\"12\" defaultRowHeight=\"15\" />", null)),
         "cellFontNoWidth" => WithArialCellFormat(WithColumns(StatedRowHeight, null)),
         _ => throw new ArgumentOutOfRangeException(nameof(name)),
     };
 
     private static MemoryStream WithColumns(string sheetFormat, string? columns) =>
         Case("issue", "oneCell").RewriteSheet1(xml => xml
-            .Replace("<x:sheetFormatPr defaultRowHeight=\"15\" />", sheetFormat)
-            .Replace("<x:sheetData", columns is null ? "<x:sheetData" : $"<x:cols>{columns}</x:cols><x:sheetData"));
+            .Replace("<sheetFormatPr defaultRowHeight=\"15\" />", sheetFormat)
+            .Replace("<sheetData", columns is null ? "<sheetData" : $"<cols>{columns}</cols><sheetData"));
 
     private const string Calibri11 =
-        "<x:font><x:sz val=\"11\" /><x:color rgb=\"FF000000\" /><x:name val=\"Calibri\" /><x:family val=\"2\" /></x:font>";
+        "<font><sz val=\"11\" /><color rgb=\"FF000000\" /><name val=\"Calibri\" /><family val=\"2\" /></font>";
 
     private const string Arial20 =
-        "<x:font><x:sz val=\"20\" /><x:color rgb=\"FF000000\" /><x:name val=\"Arial\" /><x:family val=\"2\" /></x:font>";
+        "<font><sz val=\"20\" /><color rgb=\"FF000000\" /><name val=\"Arial\" /><family val=\"2\" /></font>";
 
     /// <summary>The first font is Calibri 11, the default cell format Arial 20.</summary>
     private static MemoryStream WithArialCellFormat(MemoryStream package) => package.RewritePart("xl/styles.xml",
         xml => WithStyles(xml,
-            "<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-            "<x:cellXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></x:cellXfs>",
-            "<x:cellStyles count=\"1\"><x:cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></x:cellStyles>"));
+            "<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+            "<cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"0\" applyFont=\"1\" /></cellXfs>",
+            "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles>"));
 
     /// <summary>The first font is Calibri 11, the Normal style (the second style format) Arial 20.</summary>
     private static MemoryStream WithArialNormalStyle(MemoryStream package) => package.RewritePart("xl/styles.xml",
         xml => WithStyles(xml,
-            "<x:cellStyleXfs count=\"2\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" />" +
-            "<x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></x:cellStyleXfs>",
-            "<x:cellXfs count=\"2\"><x:xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
-            "<x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"1\" /></x:cellXfs>",
-            "<x:cellStyles count=\"2\"><x:cellStyle name=\"Plain\" xfId=\"0\" />" +
-            "<x:cellStyle name=\"Normal\" xfId=\"1\" builtinId=\"0\" /></x:cellStyles>"));
+            "<cellStyleXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" />" +
+            "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" /></cellStyleXfs>",
+            "<cellXfs count=\"2\"><xf numFmtId=\"0\" fontId=\"0\" fillId=\"0\" borderId=\"0\" xfId=\"0\" />" +
+            "<xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"0\" xfId=\"1\" /></cellXfs>",
+            "<cellStyles count=\"2\"><cellStyle name=\"Plain\" xfId=\"0\" />" +
+            "<cellStyle name=\"Normal\" xfId=\"1\" builtinId=\"0\" /></cellStyles>"));
 
     private static string WithStyles(string xml, string cellStyleXfs, string cellXfs, string cellStyles) =>
         StylesPart.ReplaceElements(xml,
-            ("fonts", $"<x:fonts count=\"2\">{Calibri11}{Arial20}</x:fonts>"),
+            ("fonts", $"<fonts count=\"2\">{Calibri11}{Arial20}</fonts>"),
             ("cellStyleXfs", cellStyleXfs),
             ("cellXfs", cellXfs),
             ("cellStyles", cellStyles));

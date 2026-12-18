@@ -41,10 +41,10 @@ public class ErrorValueSavingTests
 
         await Assert.That(xml).DoesNotContain("#SPILL!");
         await Assert.That(xml).DoesNotContain("#CALC!");
-        await Assert.That(xml).Contains("<x:c r=\"A1\" t=\"e\" vm=\"1\"><x:v>#VALUE!</x:v></x:c>");
-        await Assert.That(xml).Contains("<x:c r=\"A2\" t=\"e\" vm=\"2\"><x:v>#VALUE!</x:v></x:c>");
-        await Assert.That(xml).Contains("<x:c r=\"A3\" t=\"e\"><x:v>#N/A</x:v></x:c>");
-        await Assert.That(xml).Contains("<x:c r=\"A4\" t=\"e\" vm=\"2\"><x:v>#VALUE!</x:v></x:c>");
+        await Assert.That(xml).Contains("<c r=\"A1\" t=\"e\" vm=\"1\"><v>#VALUE!</v></c>");
+        await Assert.That(xml).Contains("<c r=\"A2\" t=\"e\" vm=\"2\"><v>#VALUE!</v></c>");
+        await Assert.That(xml).Contains("<c r=\"A3\" t=\"e\"><v>#N/A</v></c>");
+        await Assert.That(xml).Contains("<c r=\"A4\" t=\"e\" vm=\"2\"><v>#VALUE!</v></c>");
         await Assert.That(richValues).Contains("<v>8</v>");
         await Assert.That(richValues).Contains("<v>13</v>");
     }
@@ -172,7 +172,7 @@ public class ErrorValueSavingTests
         }
 
         var xml = output.Sheet1Xml();
-        await Assert.That(xml).Contains("<x:c r=\"B1\" t=\"e\" vm=\"1\">");
+        await Assert.That(xml).Contains("<c r=\"B1\" t=\"e\" vm=\"1\">");
         await Assert.That(output.ReadPart(RichDataPartName(output, RichDataWriter.RichValueStructureRelType)))
             .Contains("_webImage");
 

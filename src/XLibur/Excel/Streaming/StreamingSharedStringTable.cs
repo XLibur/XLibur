@@ -50,7 +50,7 @@ internal sealed class StreamingSharedStringTable
     internal void Write(XmlWriter xml)
     {
         xml.WriteStartDocument();
-        xml.WriteStartElement("x", "sst", Main2006SsNs);
+        xml.WriteStartElement("sst", Main2006SsNs);
         // count is how many cells point at the table; uniqueCount is how many entries it holds.
         xml.WriteAttributeString("count", _referenceCount.ToString(CultureInfo.InvariantCulture));
         xml.WriteAttributeString("uniqueCount", _texts.Count.ToString(CultureInfo.InvariantCulture));

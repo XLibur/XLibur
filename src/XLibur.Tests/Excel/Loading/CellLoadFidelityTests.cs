@@ -12,13 +12,13 @@ namespace XLibur.Tests.Excel.Loading;
 public class CellLoadFidelityTests
 {
     [Test]
-    [Arguments("<x:is><x:t>漢字</x:t><x:rPh sb=\"0\" eb=\"2\"><x:t>かんじ</x:t></x:rPh><x:phoneticPr fontId=\"0\"/></x:is>",
+    [Arguments("<is><t>漢字</t><rPh sb=\"0\" eb=\"2\"><t>かんじ</t></rPh><phoneticPr fontId=\"0\"/></is>",
         "漢字", "かんじ")]
-    [Arguments("<x:is><x:t>a<x:b/></x:t><x:rPh sb=\"0\" eb=\"1\"><x:t>p</x:t></x:rPh></x:is>", "a", "p")]
+    [Arguments("<is><t>a<b/></t><rPh sb=\"0\" eb=\"1\"><t>p</t></rPh></is>", "a", "p")]
     public async Task A_plain_inline_string_keeps_its_phonetic_guide(string inlineString, string text,
         string phonetic)
     {
-        using var source = WithCellA1($"<x:c r=\"A1\" t=\"inlineStr\">{inlineString}</x:c>");
+        using var source = WithCellA1($"<c r=\"A1\" t=\"inlineStr\">{inlineString}</c>");
 
         using var wb = new XLWorkbook(source);
         var ws = wb.Worksheet("Sheet1");
@@ -33,10 +33,10 @@ public class CellLoadFidelityTests
     [Test]
     public async Task A_plain_inline_string_loads_its_phonetic_guide_as_a_shared_string_does()
     {
-        const string guide = "<x:rPh sb=\"0\" eb=\"2\"><x:t>かんじ</x:t></x:rPh><x:phoneticPr fontId=\"0\"/>";
-        using var source = WithCellA1($"<x:c r=\"A1\" t=\"inlineStr\"><x:is><x:t>漢字</x:t>{guide}</x:is></x:c>");
+        const string guide = "<rPh sb=\"0\" eb=\"2\"><t>かんじ</t></rPh><phoneticPr fontId=\"0\"/>";
+        using var source = WithCellA1($"<c r=\"A1\" t=\"inlineStr\"><is><t>漢字</t>{guide}</is></c>");
         source.RewritePart("xl/sharedStrings.xml",
-            xml => xml.Replace("<x:t>shared</x:t>", $"<x:t>漢字</x:t>{guide}", StringComparison.Ordinal));
+            xml => xml.Replace("<t>shared</t>", $"<t>漢字</t>{guide}", StringComparison.Ordinal));
 
         using var wb = new XLWorkbook(source);
         var ws = wb.Worksheet("Sheet1");
@@ -52,7 +52,7 @@ public class CellLoadFidelityTests
     [Arguments("&#10;", "\n")]
     public async Task A_formula_whitespace_only_cached_text_loads_as_saved(string saved, string expected)
     {
-        using var source = WithCellA1($"<x:c r=\"A1\" t=\"str\"><x:f>\" \"&amp;CHAR(9)</x:f><x:v>{saved}</x:v></x:c>");
+        using var source = WithCellA1($"<c r=\"A1\" t=\"str\"><f>\" \"&amp;CHAR(9)</f><v>{saved}</v></c>");
 
         using var wb = new XLWorkbook(source);
         var a1 = wb.Worksheet("Sheet1").Cell("A1");
@@ -80,7 +80,7 @@ public class CellLoadFidelityTests
     [Test]
     public async Task An_element_inside_a_cell_value_fails_the_load_naming_the_cell()
     {
-        using var source = WithCellA1("<x:c r=\"A1\" t=\"str\"><x:v>aaa<x:q/>bbb</x:v></x:c>");
+        using var source = WithCellA1("<c r=\"A1\" t=\"str\"><v>aaa<q/>bbb</v></c>");
 
         using var wb = new XLWorkbook(source);
 
@@ -100,7 +100,7 @@ public class CellLoadFidelityTests
     public async Task A_date_cell_with_an_iso_8601_value_loads_as_that_date(string iso, int year, int month,
         int day, int hour, int minute, int second)
     {
-        using var source = WithCellA1($"<x:c r=\"A1\" t=\"d\"><x:v>{iso}</x:v></x:c>");
+        using var source = WithCellA1($"<c r=\"A1\" t=\"d\"><v>{iso}</v></c>");
 
         using var wb = new XLWorkbook(source);
         var value = wb.Worksheet("Sheet1").Cell("A1").GetDateTime();
@@ -117,7 +117,7 @@ public class CellLoadFidelityTests
     [Arguments("00:00", 0.0)]
     public async Task A_date_cell_with_a_time_alone_loads_as_that_serial_like_excel(string time, double serial)
     {
-        using var source = WithCellA1($"<x:c r=\"A1\" t=\"d\"><x:v>{time}</x:v></x:c>");
+        using var source = WithCellA1($"<c r=\"A1\" t=\"d\"><v>{time}</v></c>");
 
         using var wb = new XLWorkbook(source);
         var value = wb.Worksheet("Sheet1").Cell("A1").Value;
@@ -129,7 +129,7 @@ public class CellLoadFidelityTests
     [Test]
     public async Task A_date_cell_with_a_fraction_past_seven_digits_loads_to_the_millisecond()
     {
-        using var source = WithCellA1("<x:c r=\"A1\" t=\"d\"><x:v>2026-11-06T12:00:00.123456789</x:v></x:c>");
+        using var source = WithCellA1("<c r=\"A1\" t=\"d\"><v>2026-11-06T12:00:00.123456789</v></c>");
 
         using var wb = new XLWorkbook(source);
         var value = wb.Worksheet("Sheet1").Cell("A1").GetDateTime();
@@ -147,7 +147,7 @@ public class CellLoadFidelityTests
     [Arguments("0050-01-31")]
     public async Task A_date_cell_with_a_value_that_is_not_a_date_fails_the_load_naming_the_cell(string value)
     {
-        using var source = WithCellA1($"<x:c r=\"A1\" t=\"d\"><x:v>{value}</x:v></x:c>");
+        using var source = WithCellA1($"<c r=\"A1\" t=\"d\"><v>{value}</v></c>");
 
         using var wb = new XLWorkbook(source);
 
@@ -155,16 +155,16 @@ public class CellLoadFidelityTests
     }
 
     [Test]
-    [Arguments("<x:is><x:r><x:rPr><x:b/></x:rPr></x:r></x:is>")]
-    [Arguments("<x:is><x:r><x:r><x:t>b</x:t></x:r></x:r></x:is>")]
-    [Arguments("<x:is><x:t>a</x:t><x:rPh sb=\"0\" eb=\"1\"/></x:is>")]
-    [Arguments("<x:is><x:t>a</x:t><x:rPh eb=\"1\"><x:t>p</x:t></x:rPh></x:is>")]
-    [Arguments("<x:is><x:t>a</x:t><x:rPh sb=\"0\" eb=\"5\"><x:t>p</x:t></x:rPh></x:is>")]
-    [Arguments("<x:is><x:t>abc</x:t><x:rPh sb=\"0\" eb=\"2\"><x:t>p</x:t></x:rPh>" +
-               "<x:rPh sb=\"1\" eb=\"3\"><x:t>q</x:t></x:rPh></x:is>")]
+    [Arguments("<is><r><rPr><b/></rPr></r></is>")]
+    [Arguments("<is><r><r><t>b</t></r></r></is>")]
+    [Arguments("<is><t>a</t><rPh sb=\"0\" eb=\"1\"/></is>")]
+    [Arguments("<is><t>a</t><rPh eb=\"1\"><t>p</t></rPh></is>")]
+    [Arguments("<is><t>a</t><rPh sb=\"0\" eb=\"5\"><t>p</t></rPh></is>")]
+    [Arguments("<is><t>abc</t><rPh sb=\"0\" eb=\"2\"><t>p</t></rPh>" +
+               "<rPh sb=\"1\" eb=\"3\"><t>q</t></rPh></is>")]
     public async Task A_malformed_inline_string_fails_the_load_naming_the_cell(string inlineString)
     {
-        using var source = WithCellA1($"<x:c r=\"A1\" t=\"inlineStr\">{inlineString}</x:c>");
+        using var source = WithCellA1($"<c r=\"A1\" t=\"inlineStr\">{inlineString}</c>");
 
         using var wb = new XLWorkbook(source);
 
@@ -172,13 +172,13 @@ public class CellLoadFidelityTests
     }
 
     [Test]
-    [Arguments("<x:is q:a=\"1\" xmlns:q=\"urn:q\"><x:r><x:t>a</x:t></x:r></x:is>", "a")]
-    [Arguments("<x:is><x:t q:a=\"1\" xmlns:q=\"urn:q\">a<x:b/></x:t></x:is>", "a")]
-    [Arguments("<x:is><x:r q:a=\"1\" xmlns:q=\"urn:q\"><x:t>a</x:t></x:r></x:is>", "a")]
+    [Arguments("<is q:a=\"1\" xmlns:q=\"urn:q\"><r><t>a</t></r></is>", "a")]
+    [Arguments("<is><t q:a=\"1\" xmlns:q=\"urn:q\">a<b/></t></is>", "a")]
+    [Arguments("<is><r q:a=\"1\" xmlns:q=\"urn:q\"><t>a</t></r></is>", "a")]
     public async Task An_inline_string_with_a_namespace_declared_after_its_use_loads(string inlineString,
         string expected)
     {
-        using var source = WithCellA1($"<x:c r=\"A1\" t=\"inlineStr\">{inlineString}</x:c>");
+        using var source = WithCellA1($"<c r=\"A1\" t=\"inlineStr\">{inlineString}</c>");
 
         using var wb = new XLWorkbook(source);
 
@@ -186,12 +186,12 @@ public class CellLoadFidelityTests
     }
 
     [Test]
-    [Arguments("<x:si><x:r><x:r><x:t>b</x:t></x:r></x:r></x:si>")]
-    [Arguments("<x:si><x:r><x:rPr><x:b/></x:rPr></x:r></x:si>")]
+    [Arguments("<si><r><r><t>b</t></r></r></si>")]
+    [Arguments("<si><r><rPr><b/></rPr></r></si>")]
     public async Task A_shared_string_with_a_run_without_text_fails_the_load_naming_the_cell(string item)
     {
-        using var source = WithCellA1("<x:c r=\"A1\" t=\"inlineStr\"><x:is><x:t>a</x:t></x:is></x:c>");
-        source.RewritePart("xl/sharedStrings.xml", xml => Regex.Replace(xml, "<x:si>.*?</x:si>", _ => item));
+        using var source = WithCellA1("<c r=\"A1\" t=\"inlineStr\"><is><t>a</t></is></c>");
+        source.RewritePart("xl/sharedStrings.xml", xml => Regex.Replace(xml, "<si>.*?</si>", _ => item));
 
         using var wb = new XLWorkbook(source);
 
@@ -251,7 +251,7 @@ public class CellLoadFidelityTests
             wb.SaveAs(package);
         }
 
-        return package.RewriteSheet1(xml => Regex.Replace(xml, "<x:c r=\"A1\"[^>]*>.*?</x:c>", _ => cellA1));
+        return package.RewriteSheet1(xml => Regex.Replace(xml, "<c r=\"A1\"[^>]*>.*?</c>", _ => cellA1));
     }
 
     private static string Visible(string s) => s.Replace("\r", "\\r").Replace("\n", "\\n");

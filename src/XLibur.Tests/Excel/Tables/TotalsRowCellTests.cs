@@ -18,7 +18,7 @@ namespace XLibur.Tests.Excel.Tables;
 /// </remarks>
 public class TotalsRowCellTests
 {
-    private const string A4 = "<x:c r=\"A4\"([^>]*?) t=\"s\"><x:v>\\d+</x:v></x:c>";
+    private const string A4 = "<c r=\"A4\"([^>]*?) t=\"s\"><v>\\d+</v></c>";
 
     [Test]
     [Arguments(false)]
@@ -71,7 +71,7 @@ public class TotalsRowCellTests
     {
         using var source = Source(label: "Total");
         source.RewriteSheet1(xml => Regex.Replace(xml, A4,
-            "<x:c r=\"A4\"$1 t=\"inlineStr\"><x:is><x:t>Total</x:t></x:is></x:c>"));
+            "<c r=\"A4\"$1 t=\"inlineStr\"><is><t>Total</t></is></c>"));
         await Assert.That(source.Sheet1Xml()).Contains("inlineStr");
 
         using var saved = source.LoadAndSave(options: Options(rewrite));
@@ -88,7 +88,7 @@ public class TotalsRowCellTests
     public async Task A_blank_totals_cell_with_a_comment_under_a_label_is_saved(bool rewrite)
     {
         using var source = Source(label: "Total", comment: "note");
-        source.RewriteSheet1(xml => Regex.Replace(xml, A4, "<x:c r=\"A4\"$1 />"));
+        source.RewriteSheet1(xml => Regex.Replace(xml, A4, "<c r=\"A4\"$1 />"));
 
         using var saved = source.LoadAndSave(options: Options(rewrite));
 
@@ -171,7 +171,7 @@ public class TotalsRowCellTests
     private static MemoryStream NumberUnderLabelSource()
     {
         var source = Source(label: "Total");
-        source.RewriteSheet1(xml => Regex.Replace(xml, A4, "<x:c r=\"A4\"$1><x:v>5</x:v></x:c>"));
+        source.RewriteSheet1(xml => Regex.Replace(xml, A4, "<c r=\"A4\"$1><v>5</v></c>"));
         return source;
     }
 

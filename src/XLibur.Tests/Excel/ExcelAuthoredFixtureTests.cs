@@ -165,8 +165,8 @@ public class ExcelAuthoredFixtureTests
         using var saved = Resave("PivotWithErrorValues.xlsx");
 
         var definition = saved.ReadPartUnder("xl/pivotCache/pivotCacheDefinition");
-        await Assert.That(definition).Contains("<x:e v=\"#N/A\"");
-        await Assert.That(definition).Contains("<x:e v=\"#DIV/0!\"");
+        await Assert.That(definition).Contains("<e v=\"#N/A\"");
+        await Assert.That(definition).Contains("<e v=\"#DIV/0!\"");
 
         saved.Position = 0;
         using var reloaded = new XLWorkbook(saved);
@@ -195,7 +195,7 @@ public class ExcelAuthoredFixtureTests
         using var saved = Resave("PivotMixedDatesAndNumbers.xlsx");
 
         var definition = saved.ReadPartUnder("xl/pivotCache/pivotCacheDefinition");
-        var mixed = Regex.Match(definition, "<x:cacheField name=\"Mixed\".*?</x:cacheField>", RegexOptions.Singleline).Value;
+        var mixed = Regex.Match(definition, "<cacheField name=\"Mixed\".*?</cacheField>", RegexOptions.Singleline).Value;
         await Assert.That(mixed).Contains("containsDate=\"1\"");
         await Assert.That(mixed).Contains("containsMixedTypes=\"1\"");
         await Assert.That(mixed).Contains("minDate=");
@@ -203,8 +203,8 @@ public class ExcelAuthoredFixtureTests
         await Assert.That(mixed).DoesNotContain("containsNumber");
         await Assert.That(mixed).DoesNotContain("minValue");
         await Assert.That(mixed).DoesNotContain("maxValue");
-        await Assert.That(mixed).Contains("<x:n v=\"4.5\"");
-        await Assert.That(mixed).Contains("<x:d v=\"2025-01-15T00:00:00\"");
+        await Assert.That(mixed).Contains("<n v=\"4.5\"");
+        await Assert.That(mixed).Contains("<d v=\"2025-01-15T00:00:00\"");
 
         saved.Position = 0;
         using var reloaded = new XLWorkbook(saved);
@@ -221,8 +221,8 @@ public class ExcelAuthoredFixtureTests
         var definition = saved.ReadPartUnder("xl/pivotCache/pivotCacheDefinition");
         var records = saved.ReadPartUnder("xl/pivotCache/pivotCacheRecords");
 
-        var fieldCount = Regex.Count(definition, "<x:cacheField ");
-        var nonDatabase = Regex.Count(definition, "<x:cacheField [^>]*databaseField=\"0\"");
+        var fieldCount = Regex.Count(definition, "<cacheField ");
+        var nonDatabase = Regex.Count(definition, "<cacheField [^>]*databaseField=\"0\"");
         var firstRecord = Regex.Match(records, "<r>(.*?)</r>", RegexOptions.Singleline).Groups[1].Value;
         var columns = Regex.Count(firstRecord, "<[a-z] ");
         await Assert.That(columns).IsEqualTo(fieldCount - nonDatabase);
