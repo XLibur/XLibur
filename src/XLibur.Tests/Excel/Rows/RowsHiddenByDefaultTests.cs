@@ -382,6 +382,21 @@ public class RowsHiddenByDefaultTests
     }
 
     [Test]
+    public async Task A_value_written_below_rows_hidden_to_the_last_row_shows_its_row_unless_the_row_is_hidden()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        ws.Cell("A1").Value = "x";
+        ws.Rows(10, XLHelper.MaxRowNumber).Hide();
+        ws.Cell("A20").Value = "shown";
+        ws.Row(30).Hide();
+        ws.Cell("A30").Value = "hidden";
+
+        await Assert.That(ws.Row(20).IsHidden).IsFalse();
+        await Assert.That(ws.Row(30).IsHidden).IsTrue();
+    }
+
+    [Test]
     public async Task Rows_past_the_last_row_are_none()
     {
         using var wb = new XLWorkbook();
