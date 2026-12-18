@@ -101,7 +101,7 @@ public class KeepCellMetadataSheetTests
             wb.SaveAs(stream);
         }
 
-        stream.RewriteSheet1(xml => ReplaceOnce(xml, "<x:c r=\"C1\"", "<x:c r=\"C1\" cm=\"1\""));
+        stream.RewriteSheet1(xml => ReplaceOnce(xml, "<c r=\"C1\"", "<c r=\"C1\" cm=\"1\""));
         if (renameDynamicArrayType)
             stream.RewritePart(MetadataPart(stream), xml => xml.Replace("XLDAPR", "XLFAKE", StringComparison.Ordinal));
 

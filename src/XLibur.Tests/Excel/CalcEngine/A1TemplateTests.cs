@@ -190,14 +190,14 @@ public class A1TemplateTests
 
         package.RewriteSheet1(xml =>
         {
-            xml = Share(xml, "A1*$B$1+'Sheet 2'!A1", "<x:f t=\"shared\" ref=\"C1:C3\" si=\"0\">A1*$B$1+'Sheet 2'!A1</x:f>");
-            xml = Share(xml, "1+2", "<x:f t=\"shared\" si=\"0\" />");
-            xml = Share(xml, "1+3", "<x:f t=\"shared\" si=\"0\" />");
-            xml = Share(xml, "XFD1*2", "<x:f t=\"shared\" ref=\"XFC1:XFD1\" si=\"1\">XFD1*2</x:f>");
-            xml = Share(xml, "1+4", "<x:f t=\"shared\" si=\"1\" />");
+            xml = Share(xml, "A1*$B$1+'Sheet 2'!A1", "<f t=\"shared\" ref=\"C1:C3\" si=\"0\">A1*$B$1+'Sheet 2'!A1</f>");
+            xml = Share(xml, "1+2", "<f t=\"shared\" si=\"0\" />");
+            xml = Share(xml, "1+3", "<f t=\"shared\" si=\"0\" />");
+            xml = Share(xml, "XFD1*2", "<f t=\"shared\" ref=\"XFC1:XFD1\" si=\"1\">XFD1*2</f>");
+            xml = Share(xml, "1+4", "<f t=\"shared\" si=\"1\" />");
             xml = Share(xml, "SUM(B1048576:C1048576)",
-                "<x:f t=\"shared\" ref=\"A1048575:A1048576\" si=\"2\">SUM(B1048576:C1048576)</x:f>");
-            return Share(xml, "1+5", "<x:f t=\"shared\" si=\"2\" />");
+                "<f t=\"shared\" ref=\"A1048575:A1048576\" si=\"2\">SUM(B1048576:C1048576)</f>");
+            return Share(xml, "1+5", "<f t=\"shared\" si=\"2\" />");
         });
 
         package.Position = 0;
@@ -455,7 +455,7 @@ public class A1TemplateTests
     /// <summary>Replace the formula element that holds <paramref name="text"/> with <paramref name="shared"/>.</summary>
     private static string Share(string sheetXml, string text, string shared)
     {
-        var original = $"<x:f>{text}</x:f>";
+        var original = $"<f>{text}</f>";
         var rewritten = sheetXml.Replace(original, shared, StringComparison.Ordinal);
         if (ReferenceEquals(rewritten, sheetXml))
             throw new InvalidOperationException($"'{original}' was not found in the sheet part.");

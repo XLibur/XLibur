@@ -167,11 +167,11 @@ public class DefinedNameBangTests
         return package.RewriteWorkbook(xml =>
         {
             const string definedNames =
-                "<x:definedNames>" +
-                "<x:definedName name=\"Total\" localSheetId=\"0\">Sheet1!$A$1</x:definedName>" +
-                "<x:definedName name=\"x\">!Total</x:definedName>" +
-                "</x:definedNames>";
-            var rewritten = xml.Replace("<x:definedNames />", definedNames);
+                "<definedNames>" +
+                "<definedName name=\"Total\" localSheetId=\"0\">Sheet1!$A$1</definedName>" +
+                "<definedName name=\"x\">!Total</definedName>" +
+                "</definedNames>";
+            var rewritten = xml.Replace("<definedNames />", definedNames);
             if (ReferenceEquals(rewritten, xml) || !rewritten.Contains("definedName name=\"x\"", StringComparison.Ordinal))
                 throw new InvalidOperationException("The defined names were not spliced into the workbook part.");
 

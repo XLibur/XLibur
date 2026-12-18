@@ -23,7 +23,7 @@ public class KeepUnchangedPartTests
     private const string Declaration = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>";
 
     /// <summary>The number 1.5 as XLibur never writes it, in the cells of the source's Data sheet.</summary>
-    private const string KeptCells = "<x:v>1.50</x:v>";
+    private const string KeptCells = "<v>1.50</v>";
 
     [Test]
     public async Task An_unchanged_sheet_keeps_its_part_as_the_file_had_it()
@@ -93,7 +93,7 @@ public class KeepUnchangedPartTests
 
         await Assert.That(IsAsTheFileHadIt(saved, Sheet1)).IsFalse();
         await Assert.That(saved.Sheet1Xml()).Contains(KeptCells);
-        await Assert.That(saved.Sheet1Xml()).Contains("<x:col min=\"3\" max=\"3\"");
+        await Assert.That(saved.Sheet1Xml()).Contains("<col min=\"3\" max=\"3\"");
     }
 
     [Test]
@@ -184,7 +184,7 @@ public class KeepUnchangedPartTests
         return stream.RewritePart(Sheet1, xml =>
         {
             var afterDeclaration = xml.IndexOf("?>", StringComparison.Ordinal) + 2;
-            return Declaration + xml[afterDeclaration..].Replace("<x:v>1.5</x:v>", KeptCells, StringComparison.Ordinal);
+            return Declaration + xml[afterDeclaration..].Replace("<v>1.5</v>", KeptCells, StringComparison.Ordinal);
         });
     }
 

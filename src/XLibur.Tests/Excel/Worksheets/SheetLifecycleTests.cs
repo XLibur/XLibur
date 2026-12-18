@@ -1417,8 +1417,8 @@ public class SheetLifecycleTests
 
         return package.RewriteWorkbook(xml =>
         {
-            var rewritten = xml.Replace("<x:definedNames />",
-                $"<x:definedNames><x:definedName name=\"x\">{refersToText}</x:definedName></x:definedNames>");
+            var rewritten = xml.Replace("<definedNames />",
+                $"<definedNames><definedName name=\"x\">{refersToText}</definedName></definedNames>");
             if (!rewritten.Contains("definedName name=\"x\"", StringComparison.Ordinal))
                 throw new InvalidOperationException("The defined name was not spliced into the workbook part.");
 

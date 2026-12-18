@@ -184,9 +184,9 @@ public class ArrayFormulaTests
         // Previously, only the master cell (A1) would have a value, and child cells
         // (A2, A3) would be empty because cached values were only written when
         // EvaluateFormulasBeforeSaving was true.
-        await Assert.That(sheetXml).Contains("<x:v>10</x:v>").Because("Master cell A1 value missing from XML");
-        await Assert.That(sheetXml).Contains("<x:v>20</x:v>").Because("Child cell A2 value missing from XML");
-        await Assert.That(sheetXml).Contains("<x:v>30</x:v>").Because("Child cell A3 value missing from XML");
+        await Assert.That(sheetXml).Contains("<v>10</v>").Because("Master cell A1 value missing from XML");
+        await Assert.That(sheetXml).Contains("<v>20</v>").Because("Child cell A2 value missing from XML");
+        await Assert.That(sheetXml).Contains("<v>30</v>").Because("Child cell A3 value missing from XML");
     }
 
     [Test]

@@ -668,10 +668,10 @@ internal class DependencyTreeTests
     {
         for (var i = 0; i < cellFormulas.Length; ++i)
         {
-            var original = $"<x:f>{cellFormulas[i]}</x:f>";
+            var original = $"<f>{cellFormulas[i]}</f>";
             var shared = i == 0
-                ? $"<x:f t=\"shared\" ref=\"{reference}\" si=\"{index}\">{cellFormulas[i]}</x:f>"
-                : $"<x:f t=\"shared\" si=\"{index}\" />";
+                ? $"<f t=\"shared\" ref=\"{reference}\" si=\"{index}\">{cellFormulas[i]}</f>"
+                : $"<f t=\"shared\" si=\"{index}\" />";
             var rewritten = sheetXml.Replace(original, shared, StringComparison.Ordinal);
             if (ReferenceEquals(rewritten, sheetXml))
                 throw new InvalidOperationException($"'{original}' was not found in the sheet part.");

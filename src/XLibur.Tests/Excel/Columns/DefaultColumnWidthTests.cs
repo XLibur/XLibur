@@ -67,7 +67,7 @@ public class DefaultColumnWidthTests
         }
 
         await Assert.That(engine.MaxDigitWidthCalls).IsEqualTo(0);
-        await Assert.That(saved.Sheet1Xml()).DoesNotContain("<x:cols");
+        await Assert.That(saved.Sheet1Xml()).DoesNotContain("<cols");
     }
 
     [Test]
@@ -137,7 +137,7 @@ public class DefaultColumnWidthTests
             wb.SaveAs(saved);
         }
 
-        await Assert.That(saved.Sheet1Xml()).Contains("<x:sheetFormatPr defaultRowHeight=\"15\" />");
+        await Assert.That(saved.Sheet1Xml()).Contains("<sheetFormatPr defaultRowHeight=\"15\" />");
     }
 
     /// <summary>

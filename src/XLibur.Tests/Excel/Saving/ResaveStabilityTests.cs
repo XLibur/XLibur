@@ -55,19 +55,16 @@ public class ResaveStabilityTests
     [Test]
     public async Task A_sheet_written_in_the_default_namespace_saves_the_same_bytes_from_its_first_save_on()
     {
-        // Excel writes <worksheet xmlns="…main">, with no prefix. XLibur saves it with an x: prefix,
-        // and that first save has to be one the next save repeats.
-        using var created = Save(wb =>
+        // Excel writes <worksheet xmlns="…main">, with no prefix, and so does XLibur. A sheet loaded
+        // from one has to save as the next save repeats.
+        using var defaultNamespace = Save(wb =>
         {
             var ws = wb.AddWorksheet("Data");
             ws.Cell("A1").Value = "Header";
             ws.Cell("A2").Value = 12.5;
         });
-        using var defaultNamespace = Copy(created).RewriteSheet1(xml => xml
-            .Replace("<x:", "<", StringComparison.Ordinal)
-            .Replace("</x:", "</", StringComparison.Ordinal)
-            .Replace("xmlns:x=", "xmlns=", StringComparison.Ordinal));
         await Assert.That(defaultNamespace.Sheet1Xml()).DoesNotContain("<x:");
+        await Assert.That(defaultNamespace.Sheet1Xml()).Contains("<worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"");
 
         using var firstSave = LoadAndSave(defaultNamespace);
         using var secondSave = LoadAndSave(firstSave);
@@ -96,15 +93,6 @@ public class ResaveStabilityTests
 
         output.Position = 0;
         return output;
-    }
-
-    /// <summary>An expandable copy, which a package rewrite needs.</summary>
-    private static MemoryStream Copy(MemoryStream package)
-    {
-        var copy = new MemoryStream();
-        copy.Write(package.GetBuffer(), 0, (int)package.Length);
-        copy.Position = 0;
-        return copy;
     }
 
     private static MemoryStream LoadAndSave(MemoryStream package)

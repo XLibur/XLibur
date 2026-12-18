@@ -143,9 +143,9 @@ public class SharedFormulaEvaluationTests
         }
 
         package.RewriteSheet1(xml => xml
-            .Replace("<x:f>A1*10</x:f>", "<x:f t=\"shared\" ref=\"B1:B3\" si=\"0\">A1*10</x:f>", StringComparison.Ordinal)
-            .Replace("<x:f>A2*10</x:f>", "<x:f t=\"shared\" si=\"0\" />", StringComparison.Ordinal)
-            .Replace("<x:f>A3*10</x:f>", "<x:f t=\"shared\" si=\"0\" />", StringComparison.Ordinal));
+            .Replace("<f>A1*10</f>", "<f t=\"shared\" ref=\"B1:B3\" si=\"0\">A1*10</f>", StringComparison.Ordinal)
+            .Replace("<f>A2*10</f>", "<f t=\"shared\" si=\"0\" />", StringComparison.Ordinal)
+            .Replace("<f>A3*10</f>", "<f t=\"shared\" si=\"0\" />", StringComparison.Ordinal));
 
         package.Position = 0;
         using var loaded = new XLWorkbook(package);

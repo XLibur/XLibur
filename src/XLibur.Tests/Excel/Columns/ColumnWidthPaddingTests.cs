@@ -56,7 +56,7 @@ public class ColumnWidthPaddingTests
             wb.SaveAs(saved);
         }
 
-        await Assert.That(saved.Sheet1Xml()).Contains($"<x:col min=\"2\" max=\"2\" width=\"{expected}\" customWidth=\"1\" />");
+        await Assert.That(saved.Sheet1Xml()).Contains($"<col min=\"2\" max=\"2\" width=\"{expected}\" customWidth=\"1\" />");
     }
 
     [Test]
@@ -134,7 +134,7 @@ public class ColumnWidthPaddingTests
             wb.SaveAs(saved);
         }
 
-        await Assert.That(saved.Sheet1Xml()).Contains($"<x:col min=\"2\" max=\"2\" width=\"{fileWidth}\" customWidth=\"1\" />");
+        await Assert.That(saved.Sheet1Xml()).Contains($"<col min=\"2\" max=\"2\" width=\"{fileWidth}\" customWidth=\"1\" />");
     }
 
     /// <summary>A workbook XLibur saved, with column B's width rewritten to <paramref name="fileWidth"/>.</summary>
@@ -151,6 +151,6 @@ public class ColumnWidthPaddingTests
 
         return saved.RewriteSheet1(xml =>
             Regex.Replace(xml,
-                "<x:col min=\"2\" max=\"2\" width=\"[^\"]+\"", $"<x:col min=\"2\" max=\"2\" width=\"{fileWidth}\""));
+                "<col min=\"2\" max=\"2\" width=\"[^\"]+\"", $"<col min=\"2\" max=\"2\" width=\"{fileWidth}\""));
     }
 }

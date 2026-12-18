@@ -177,11 +177,11 @@ public class KeepTotalsRowSheetTests
         // shared string the cell no longer uses goes too, and Other's text moves up into its index: a
         // text no cell uses ahead of a used one refuses the cells of every sheet.
         using var source = Source(label: "Total");
-        source.RewriteSheet1(xml => Regex.Replace(xml, "<x:c r=\"A4\"([^>]*) t=\"s\"><x:v>\\d+</x:v></x:c>",
-            "<x:c r=\"A4\"$1 t=\"inlineStr\"><x:is><x:t>Total</x:t></x:is></x:c>"));
-        source.RewritePart("xl/sharedStrings.xml", xml => xml.Replace("<x:si><x:t>Total</x:t></x:si>", string.Empty,
+        source.RewriteSheet1(xml => Regex.Replace(xml, "<c r=\"A4\"([^>]*) t=\"s\"><v>\\d+</v></c>",
+            "<c r=\"A4\"$1 t=\"inlineStr\"><is><t>Total</t></is></c>"));
+        source.RewritePart("xl/sharedStrings.xml", xml => xml.Replace("<si><t>Total</t></si>", string.Empty,
             StringComparison.Ordinal));
-        source.RewritePart("xl/worksheets/sheet2.xml", xml => xml.Replace("<x:v>5</x:v>", "<x:v>4</x:v>",
+        source.RewritePart("xl/worksheets/sheet2.xml", xml => xml.Replace("<v>5</v>", "<v>4</v>",
             StringComparison.Ordinal));
         await Assert.That(source.Sheet1Xml()).Contains("inlineStr");
         await Assert.That(source.ReadPart("xl/sharedStrings.xml")).DoesNotContain(">Total<");

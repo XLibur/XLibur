@@ -177,9 +177,9 @@ public class RowThickBorderFlagTests
 
         // The save that built the source may have written the flags itself; set them the same either way.
         return stream.RewriteSheet1(xml => Regex.Replace(Regex.Replace(xml, " thick(?:Top|Bot)=\"1\"", ""),
-                """<x:row r="2"[^>]*/>""", "")
-            .Replace("""<x:row r="1" """, """<x:row r="1" thickBot="1" """, StringComparison.Ordinal)
-            .Replace("</x:sheetData>", """<x:row r="2" thickTop="1" /></x:sheetData>""", StringComparison.Ordinal));
+                """<row r="2"[^>]*/>""", "")
+            .Replace("""<row r="1" """, """<row r="1" thickBot="1" """, StringComparison.Ordinal)
+            .Replace("</sheetData>", """<row r="2" thickTop="1" /></sheetData>""", StringComparison.Ordinal));
     }
 
     private static MemoryStream SaveNew(Action<IXLWorksheet> edit)

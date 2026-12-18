@@ -154,7 +154,7 @@ public class ExcelAuthoredConditionalFormatTests
             .AddValue(XLCFIconSetOperator.EqualOrGreaterThan, 33, XLCFContentType.Percent)
             .AddValue(XLCFIconSetOperator.EqualOrGreaterThan, 67, XLCFContentType.Percent);
         // cfvo val is optional: Excel omits it for the first threshold of an icon set.
-        return Save(wb).RewriteSheet1(xml => Edit(xml, "(<x:cfvo[^>]*?) val=\"0\"", "$1"));
+        return Save(wb).RewriteSheet1(xml => Edit(xml, "(<cfvo[^>]*?) val=\"0\"", "$1"));
     }
 
     [Test]
@@ -241,8 +241,8 @@ public class ExcelAuthoredConditionalFormatTests
         SaveDataBar(XLColor.Red, XLColor.Blue)
             .RewriteSheet1(xml =>
             {
-                xml = Edit(xml, "<x:extLst><x:ext [^>]*uri=\"\\{78C0D931.*?</x:ext></x:extLst>", "");
-                return legacyAttributes is null ? xml : Edit(xml, "<x:dataBar>", "<x:dataBar " + legacyAttributes + ">");
+                xml = Edit(xml, "<extLst><ext [^>]*uri=\"\\{78C0D931.*?</ext></extLst>", "");
+                return legacyAttributes is null ? xml : Edit(xml, "<dataBar>", "<dataBar " + legacyAttributes + ">");
             });
 
     [Test]

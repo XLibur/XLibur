@@ -27,7 +27,7 @@ public class LoadSaveFastPathTests
         // A comment ahead of <sheetData> is legal, but it is where a byte search for the element
         // could be fooled, so SheetDataLocator refuses the part and the load streams it instead.
         using var withComment = Copy(package)
-            .RewriteSheet1(xml => xml.Replace("<x:sheetData>", "<!-- <x:sheetData> --><x:sheetData>"));
+            .RewriteSheet1(xml => xml.Replace("<sheetData>", "<!-- <sheetData> --><sheetData>"));
 
         using var split = new XLWorkbook(package);
         using var streamed = new XLWorkbook(withComment);
@@ -57,7 +57,7 @@ public class LoadSaveFastPathTests
     {
         using var package = SaveStructuredWorkbook();
         using var withComment = Copy(package)
-            .RewriteSheet1(xml => xml.Replace("<x:sheetData>", "<!-- c --><x:sheetData>"));
+            .RewriteSheet1(xml => xml.Replace("<sheetData>", "<!-- c --><sheetData>"));
 
         using var fromSplit = new MemoryStream();
         using (var wb = new XLWorkbook(package))
@@ -230,13 +230,13 @@ public class LoadSaveFastPathTests
         }
 
         var xml = output.Sheet1Xml();
-        await Assert.That(xml).Contains("<x:c r=\"A1\"><x:v>1.5</x:v></x:c>");
-        await Assert.That(xml).Contains("<x:c r=\"B1\" t=\"b\"><x:v>1</x:v></x:c>");
-        await Assert.That(xml).Contains("<x:c r=\"C1\" t=\"e\"><x:v>#N/A</x:v></x:c>");
-        await Assert.That(xml).Contains("<x:c r=\"D1\" t=\"s\"><x:v>0</x:v></x:c>");
-        await Assert.That(xml).Contains("<x:c r=\"E1\" s=\"1\"><x:v>46024</x:v></x:c>");
-        await Assert.That(xml).Contains("<x:c r=\"F1\" s=\"2\"><x:v>0.25</x:v></x:c>");
-        await Assert.That(xml).Contains("<x:c r=\"G1\"><x:v>-1E+20</x:v></x:c>");
+        await Assert.That(xml).Contains("<c r=\"A1\"><v>1.5</v></c>");
+        await Assert.That(xml).Contains("<c r=\"B1\" t=\"b\"><v>1</v></c>");
+        await Assert.That(xml).Contains("<c r=\"C1\" t=\"e\"><v>#N/A</v></c>");
+        await Assert.That(xml).Contains("<c r=\"D1\" t=\"s\"><v>0</v></c>");
+        await Assert.That(xml).Contains("<c r=\"E1\" s=\"1\"><v>46024</v></c>");
+        await Assert.That(xml).Contains("<c r=\"F1\" s=\"2\"><v>0.25</v></c>");
+        await Assert.That(xml).Contains("<c r=\"G1\"><v>-1E+20</v></c>");
     }
 
     [Test]
@@ -263,7 +263,7 @@ public class LoadSaveFastPathTests
 
         await Assert.That(order.All(i => i >= 0)).IsTrue();
         await Assert.That(order.SequenceEqual(order.Order())).IsTrue();
-        await Assert.That(xml).Contains("<x:c r=\"D1\" t=\"inlineStr\"><x:is><x:t>inline</x:t></x:is></x:c>");
+        await Assert.That(xml).Contains("<c r=\"D1\" t=\"inlineStr\"><is><t>inline</t></is></c>");
 
         using var reloaded = new XLWorkbook(output);
         var sheet = reloaded.Worksheet(1);
@@ -316,32 +316,25 @@ public class LoadSaveFastPathTests
     }
 
     /// <summary>
-    /// Rewrites a sheet XLibur saved (every element prefixed <c>x:</c>, declared on the root) so the
-    /// root and everything outside the cells use the default namespace, and <c>&lt;x:sheetData&gt;</c>
-    /// declares <c>xmlns:x</c> for itself.
+    /// Rewrites a sheet XLibur saved (the default namespace declared on the root) so the root and
+    /// everything outside the cells stay in it, and the cells are prefixed <c>x:</c>, declared on
+    /// <c>&lt;x:sheetData&gt;</c> for itself.
     /// </summary>
     private static string PrefixDeclaredOnSheetDataOnly(string xml)
     {
         const string mainNs = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-        var sheetDataStart = xml.IndexOf("<x:sheetData>", StringComparison.Ordinal);
-        var sheetDataEnd = xml.IndexOf("</x:sheetData>", StringComparison.Ordinal) + "</x:sheetData>".Length;
+        var sheetDataStart = xml.IndexOf("<sheetData>", StringComparison.Ordinal);
+        var sheetDataEnd = xml.IndexOf("</sheetData>", StringComparison.Ordinal) + "</sheetData>".Length;
         if (sheetDataStart < 0 || sheetDataEnd < sheetDataStart)
-            throw new InvalidOperationException("The saved sheet has no <x:sheetData> element to rewrite.");
+            throw new InvalidOperationException("The saved sheet has no <sheetData> element to rewrite.");
 
-        static string Unprefixed(string markup) => markup
-            .Replace("<x:", "<", StringComparison.Ordinal)
-            .Replace("</x:", "</", StringComparison.Ordinal);
-
-        var before = Unprefixed(xml[..sheetDataStart])
-            .Replace($"xmlns:x=\"{mainNs}\"", $"xmlns=\"{mainNs}\"", StringComparison.Ordinal);
-        var cells = xml[sheetDataStart..sheetDataEnd]
+        var cells = System.Text.RegularExpressions.Regex.Replace(xml[sheetDataStart..sheetDataEnd], "<(/?)(?=[A-Za-z])", "<$1x:")
             .Replace("<x:sheetData>", $"<x:sheetData xmlns:x=\"{mainNs}\">", StringComparison.Ordinal);
-        var after = Unprefixed(xml[sheetDataEnd..]);
 
-        if (!before.Contains($"xmlns=\"{mainNs}\"", StringComparison.Ordinal))
-            throw new InvalidOperationException("The saved sheet does not declare the x prefix on its root.");
+        if (!xml[..sheetDataStart].Contains($"xmlns=\"{mainNs}\"", StringComparison.Ordinal))
+            throw new InvalidOperationException("The saved sheet does not declare the default namespace on its root.");
 
-        return before + cells + after;
+        return xml[..sheetDataStart] + cells + xml[sheetDataEnd..];
     }
 
     /// <summary>An expandable copy, which a package rewrite needs.</summary>
