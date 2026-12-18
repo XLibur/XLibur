@@ -480,13 +480,13 @@ internal static class WorksheetPartWriter
     }
 
     /// <summary>
-    /// Opens <c>&lt;worksheet&gt;</c> with the same prefix, name, namespace, attributes and namespace
-    /// declarations as the DOM.
+    /// Opens <c>&lt;worksheet&gt;</c> with the prefix <see cref="ExcelNamespaceConvention.WritePrefix"/>
+    /// gives, and the attributes and namespace declarations of the DOM.
     /// </summary>
     /// <remarks>
-    /// The default-namespace declaration is emitted implicitly by <c>WriteStartElement</c> when the
-    /// element is in that namespace, so it is skipped from the explicit declaration loop to avoid an
-    /// <c>xmlns</c> duplicate.
+    /// An unprefixed root gets its <c>xmlns</c> written first, as Excel writes it. Left to
+    /// <c>WriteStartElement</c> it would come after the attributes. The loop skips the empty key, so
+    /// the declaration is not written twice.
     /// </remarks>
     private static void WriteRootStartTag(XmlWriter xml, Worksheet worksheet)
     {
