@@ -85,7 +85,8 @@ internal readonly record struct AnchorBox(int Left, int Top, int Width, int Heig
 /// </para>
 /// <para>
 /// The rows come from the model, which holds every row height in points. A row the sheet does not
-/// hold is at the sheet's default height. When the file states no default (no
+/// hold is at the sheet's default height, unless rows are hidden by default (<c>zeroHeight</c>):
+/// then it is 0 px when it has no value. When the file states no default (no
 /// <c>customHeight</c>), Excel derives it from the font at its own DPI, and XLibur uses its stored
 /// default instead. The two agree at 96 DPI.
 /// </para>
@@ -132,19 +133,18 @@ internal sealed class AnchorGrid
 
     private static PixelAxis RowAxis(XLWorksheet ws, double dpiY)
     {
-        var defaultPx = PointsToPixels(ws.RowHeight, dpiY);
+        var (defaultHeight, rows) = ws.RowHeights();
+        var defaultPx = PointsToPixels(defaultHeight, dpiY);
         var runs = new List<(int First, int Last, int Px)>();
-        foreach (var (number, row) in ws.Internals.RowsCollection)
+        foreach (var (number, height) in rows)
         {
-            var px = RowPx(row, dpiY);
+            var px = PointsToPixels(height, dpiY);
             if (px != defaultPx)
                 runs.Add((number, number, px));
         }
 
         return new PixelAxis(defaultPx, XLHelper.MaxRowNumber, runs);
     }
-
-    private static int RowPx(XLRow row, double dpiY) => row.IsHidden ? 0 : PointsToPixels(row.Height, dpiY);
 
     /// <summary>Excel draws a row in whole pixels and drops the fraction.</summary>
     private static int PointsToPixels(double points, double dpi) =>

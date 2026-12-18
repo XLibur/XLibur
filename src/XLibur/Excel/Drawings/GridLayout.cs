@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 
 namespace XLibur.Excel.Drawings;
@@ -22,11 +23,14 @@ internal sealed class GridLayout
     internal LineLayout Columns { get; }
 
     /// <summary>The layout <paramref name="worksheet"/> has now. A hidden line has size 0.</summary>
-    internal static GridLayout Of(XLWorksheet worksheet) => new(
-        LineLayout.Of(worksheet.Internals.RowsCollection, worksheet.RowHeight,
-            static row => row.IsHidden ? 0 : row.Height),
-        LineLayout.Of(worksheet.Internals.ColumnsCollection, worksheet.ColumnWidth,
-            static column => column.IsHidden ? 0 : column.Width));
+    internal static GridLayout Of(XLWorksheet worksheet)
+    {
+        var (defaultHeight, rows) = worksheet.RowHeights();
+        return new GridLayout(
+            LineLayout.Of(rows, defaultHeight),
+            LineLayout.Of(worksheet.Internals.ColumnsCollection.Select(static c => (c.Key, c.Value.IsHidden ? 0 : c.Value.Width)),
+                worksheet.ColumnWidth));
+    }
 
     /// <summary>
     /// The layout <paramref name="worksheet"/> has when it is first asked for: one for every kept
@@ -70,13 +74,14 @@ internal sealed class LineLayout
         _sizes = sizes;
     }
 
-    internal static LineLayout Of<TLine>(IDictionary<int, TLine> lines, double defaultSize, Func<TLine, double> sizeOf)
+    /// <param name="lines">Each line that may differ from the default, with its size, in any order.</param>
+    /// <param name="defaultSize">The size of a line not listed.</param>
+    internal static LineLayout Of(IEnumerable<(int Line, double Size)> lines, double defaultSize)
     {
         var numbers = new List<int>();
         var sizes = new List<double>();
-        foreach (var (number, line) in lines)
+        foreach (var (number, size) in lines)
         {
-            var size = sizeOf(line);
             if (SameSize(size, defaultSize))
                 continue;
 
