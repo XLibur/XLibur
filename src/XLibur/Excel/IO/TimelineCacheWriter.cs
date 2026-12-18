@@ -4,6 +4,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.IO.DrawingML;
 using XLibur.Extensions;
+using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
 using X15 = DocumentFormat.OpenXml.Office2013.Excel;
 
@@ -29,8 +30,6 @@ internal static class TimelineCacheWriter
 {
     /// <summary>The workbook extension registering timeline caches.</summary>
     private const string TimelineCachesExtensionUri = "{D0CA8CA8-9F24-4464-BF8E-62219DCF47F9}";
-
-    private const string X15Main2010SsNs = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/main";
 
     /// <summary>
     /// Allocates cache parts and defined names for timelines created since the last save, and takes
@@ -143,7 +142,6 @@ internal static class TimelineCacheWriter
             Name = cache.Name,
             SourceName = cache.SourceName,
         };
-        definition.AddNamespaceDeclaration("x15", X15Main2010SsNs);
 
         var pivotTables = new X15.TimelineCachePivotTables();
         foreach (var pivotTable in cache.PivotTables)

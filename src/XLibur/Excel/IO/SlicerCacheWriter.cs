@@ -47,8 +47,6 @@ internal static class SlicerCacheWriter
     /// <summary>The slicer cache extension carrying a table slicer's binding.</summary>
     private const string TableSlicerCacheExtensionUri = "{2F2917AC-EB37-4324-AD4E-5DD8C200BD13}";
 
-    private const string X15Main2010SsNs = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/main";
-
     /// <summary>
     /// Allocates cache parts and defined names for slicers created since the last save, and takes
     /// them away again for slicers removed since.

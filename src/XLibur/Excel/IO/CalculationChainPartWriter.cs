@@ -17,8 +17,6 @@ namespace XLibur.Excel.IO;
 /// </remarks>
 internal static class CalculationChainPartWriter
 {
-    private const string Prefix = "x";
-
     internal static void GenerateContent(WorkbookPart workbookPart, XLWorkbook workbook, SaveContext context)
     {
         var part = workbookPart.CalculationChainPart
@@ -32,7 +30,7 @@ internal static class CalculationChainPartWriter
         using (var xml = PartXmlWriter.Create(part))
         {
             xml.WriteStartDocument();
-            xml.WriteStartElement(Prefix, "calcChain", Main2006SsNs);
+            xml.WriteStartElement("calcChain", Main2006SsNs);
 
             var reference = new char[10];
             foreach (var worksheet in workbook.WorksheetsInternal)
@@ -92,7 +90,7 @@ internal static class CalculationChainPartWriter
 
     private static void WriteCell(XmlWriter xml, char[] reference, Point point, string sheetId, bool array)
     {
-        xml.WriteStartElement(Prefix, "c", Main2006SsNs);
+        xml.WriteStartElement("c", Main2006SsNs);
         xml.WriteStartAttribute("r");
         xml.WriteChars(reference, 0, point.Format(reference));
         xml.WriteEndAttribute();

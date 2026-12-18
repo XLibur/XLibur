@@ -23,8 +23,6 @@ internal static class TimelineWriter
     /// <summary>The worksheet extension holding the list of timelines on the sheet.</summary>
     private const string TimelineExtensionUri = "{7E03D99C-DC04-49d9-9315-930204A7B6E9}";
 
-    private const string X15Main2010SsNs = "http://schemas.microsoft.com/office/spreadsheetml/2010/11/main";
-
     internal static void WriteTimelines(
         Worksheet worksheet,
         XLWorksheetContentManager cm,

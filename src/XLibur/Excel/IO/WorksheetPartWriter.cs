@@ -224,6 +224,10 @@ internal static class WorksheetPartWriter
 
         var worksheet = partIsEmpty ? new Worksheet() : ReadWorksheetDomWithoutSheetData(worksheetPart, loadedMarkup);
 
+        // First, so the default namespace is the first declaration, as Excel writes it. A loaded root
+        // that binds the namespace to a prefix, such as x:, keeps it.
+        ExcelNamespaceConvention.Apply(worksheet);
+
         if (worksheet.NamespaceDeclarations.All(ns => ns.Value != RelationshipsNs))
             worksheet.AddNamespaceDeclaration("r", RelationshipsNs);
 
@@ -242,15 +246,6 @@ internal static class WorksheetPartWriter
 
             worksheet.SetAttribute(new OpenXmlAttribute("mc", "Ignorable", MarkupCompatibilityNs, "x14ac"));
         }
-
-        // Every prefix the root is written with is declared in the DOM, so StreamToPart writes the
-        // declarations ahead of the attributes. Left to the XmlWriter, a missing one is declared
-        // where it is first needed: mc after mc:Ignorable, and the root's own prefix after all the
-        // attributes. Loading that output puts them all in the DOM, so the next save wrote them in
-        // another order, and a sheet XLibur created did not save the same bytes twice.
-        if (!string.IsNullOrEmpty(worksheet.Prefix)
-            && worksheet.NamespaceDeclarations.All(ns => ns.Key != worksheet.Prefix))
-            worksheet.AddNamespaceDeclaration(worksheet.Prefix, worksheet.NamespaceUri);
 
         #endregion Worksheet
 
@@ -495,7 +490,11 @@ internal static class WorksheetPartWriter
     /// </remarks>
     private static void WriteRootStartTag(XmlWriter xml, Worksheet worksheet)
     {
-        xml.WriteStartElement(worksheet.Prefix, worksheet.LocalName, worksheet.NamespaceUri);
+        var prefix = ExcelNamespaceConvention.WritePrefix(worksheet);
+        xml.WriteStartElement(prefix, worksheet.LocalName, worksheet.NamespaceUri);
+        if (prefix.Length == 0)
+            xml.WriteAttributeString("xmlns", worksheet.NamespaceUri);
+
         foreach (var ns in worksheet.NamespaceDeclarations)
         {
             if (string.IsNullOrEmpty(ns.Key))

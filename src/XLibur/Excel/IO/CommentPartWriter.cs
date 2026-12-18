@@ -17,7 +17,7 @@ internal static class CommentPartWriter
         var entries = CommentWriteSource.Collect(xlWorksheet);
         var authorsDict = new Dictionary<string, int>();
         var hasThreads = false;
-        xml.WriteStartElement("x", "comments", Main2006SsNs);
+        xml.WriteStartElement("comments", Main2006SsNs);
 
         foreach (var entry in entries)
         {

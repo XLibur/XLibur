@@ -11,7 +11,7 @@ namespace XLibur.Excel.IO;
 
 internal static class SharedStringTableWriter
 {
-    private const string Prefix = "x";
+    private const string Prefix = "";
 
     internal static void GenerateSharedStringTablePartContent(XLWorkbook workbook, SharedStringTablePart sharedStringTablePart,
         SaveContext context)
@@ -67,12 +67,12 @@ internal static class SharedStringTableWriter
 
     private sealed class Utf8ItemWriter : IDisposable
     {
-        private static ReadOnlySpan<byte> TextItemStart => "<x:si><x:t"u8;
+        private static ReadOnlySpan<byte> TextItemStart => "<si><t"u8;
         private static ReadOnlySpan<byte> PreserveSpace => " xml:space=\"preserve\""u8;
-        private static ReadOnlySpan<byte> TextItemEnd => "</x:t></x:si>"u8;
-        private static ReadOnlySpan<byte> ItemStart => "<x:si>"u8;
-        private static ReadOnlySpan<byte> ItemEnd => "</x:si>"u8;
-        private static ReadOnlySpan<byte> EmptyItem => "<x:si />"u8;
+        private static ReadOnlySpan<byte> TextItemEnd => "</t></si>"u8;
+        private static ReadOnlySpan<byte> ItemStart => "<si>"u8;
+        private static ReadOnlySpan<byte> ItemEnd => "</si>"u8;
+        private static ReadOnlySpan<byte> EmptyItem => "<si />"u8;
 
         private readonly XmlWriter _xml;
         private readonly Stream _output;

@@ -250,7 +250,7 @@ public partial class XLWorkbook
             var zip = new XLZipPackage(stream, level);
             try
             {
-                return (zip, SpreadsheetDocument.Open(zip));
+                return (zip, SpreadsheetDocument.Open(zip, new OpenSettings { PreserveDefaultNamespace = true }));
             }
             catch
             {
@@ -491,6 +491,14 @@ public partial class XLWorkbook
         // written with.
         SlicerCacheWriter.WriteSlicerCaches(workbookPart, this, context);
         TimelineCacheWriter.WriteTimelineCaches(workbookPart, this, context);
+
+        // The SDK writes each loaded root when the package closes, with the namespace bindings the root
+        // declares. A part nothing loaded is not rewritten, so it keeps the bytes it had.
+        foreach (var part in document.GetAllParts())
+        {
+            if (part.IsRootElementLoaded && part.RootElement is { } root)
+                ExcelNamespaceConvention.Apply(root);
+        }
 
         // Clear list of deleted worksheets to prevent errors on multiple saves
         worksheets.Deleted.Clear();
