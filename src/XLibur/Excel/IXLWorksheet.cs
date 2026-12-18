@@ -31,6 +31,30 @@ public interface IXLWorksheet : IXLRangeBase, IXLProtectable<IXLSheetProtection,
     double RowHeight { get; set; }
 
     /// <summary>
+    /// Gets or sets whether rows are hidden unless shown one by one, as Excel's <c>zeroHeight</c>
+    /// does. When <c>true</c>, a row with a value or a formula is shown, and any other row is hidden;
+    /// either can be changed with <see cref="IXLRow.Hide"/> and <see cref="IXLRow.Unhide"/>. Hiding the rows below
+    /// the data this way costs one attribute in the file, where hiding them one by one writes a
+    /// record per row.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// A row hidden or shown one by one stays so when this changes. Every other row follows it, and
+    /// follows its own cells: giving a hidden empty row a value shows it.
+    /// </para>
+    /// <para>
+    /// <c>Rows(firstRow, XLHelper.MaxRowNumber).Hide()</c> sets this to <c>true</c> when
+    /// <c>firstRow</c> is in the top half of the sheet. It hides each row below
+    /// <c>firstRow</c> that has a value one by one, and the rows above keep how they look.
+    /// A value written below <c>firstRow</c> afterwards shows its row, as above; hide that
+    /// row with <see cref="IXLRow.Hide"/>. When <c>firstRow</c> is in the bottom half,
+    /// the rows are hidden one by one and this does not change. <c>Unhide()</c> on the same rows
+    /// works the other way round.
+    /// </para>
+    /// </remarks>
+    bool RowsHiddenByDefault { get; set; }
+
+    /// <summary>
     /// Gets or sets the name (caption) of this worksheet. The sheet rename also renames a sheet
     /// in formulas and defined names.
     /// </summary>

@@ -35,6 +35,8 @@ internal sealed class ValueSlice : ISlice
 
     public IEnumerable<int> UsedRows => _values.UsedRows;
 
+    internal bool IsRowUsed(int row) => _values.IsRowUsed(row);
+
     public void Clear(Area range)
     {
         DereferenceTextInRange(range);

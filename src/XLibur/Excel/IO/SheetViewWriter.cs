@@ -393,6 +393,8 @@ internal static class SheetViewWriter
         else
             worksheet.SheetFormatProperties.CustomHeight = null;
 
+        sheetFormat.ZeroHeight = SchemaDefault.Bool(sheetFormat.ZeroHeight, xlWorksheet.RowsHiddenByDefault, false);
+
         // ColumnWriter used to be handed this value; it now resolves the sheet default itself
         // through XLColumnSettings, so the width rule has two callers and no stored copy.
         if (xlWorksheet.ColumnWidthChanged)

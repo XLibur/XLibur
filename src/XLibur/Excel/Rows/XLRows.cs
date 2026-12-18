@@ -30,6 +30,21 @@ internal sealed class XLRows : XLStyleHolderBase, IXLRows, IXLStylized
         _lazyEnumerable = lazyEnumerable;
     }
 
+    /// <summary>
+    /// The rows from <see cref="ToLastRow"/>, while they are still those rows: the sheet and the first row.
+    /// </summary>
+    private (XLWorksheet Sheet, int FirstRow)? _toLastRow;
+
+    /// <summary>
+    /// The rows from <paramref name="firstRow"/> to the last row of the sheet, made on first use.
+    /// </summary>
+    internal static XLRows ToLastRow(XLWorksheet sheet, int firstRow) =>
+        new(null, sheet.StyleValue,
+            Enumerable.Range(firstRow, XLHelper.MaxRowNumber - firstRow + 1).Select(sheet.Row))
+        {
+            _toLastRow = (sheet, firstRow),
+        };
+
     #region IXLRows Members
 
     public IEnumerator<IXLRow> GetEnumerator()
@@ -121,14 +136,16 @@ internal sealed class XLRows : XLStyleHolderBase, IXLRows, IXLStylized
         return this;
     }
 
-    public void Hide()
-    {
-        Rows.ForEach(r => r.Hide());
-    }
+    public void Hide() => SetHidden(true);
 
-    public void Unhide()
+    public void Unhide() => SetHidden(false);
+
+    private void SetHidden(bool hidden)
     {
-        Rows.ForEach(r => r.Unhide());
+        if (_toLastRow is var (sheet, firstRow) && sheet.TrySetHiddenToLastRow(firstRow, hidden))
+            return;
+
+        Rows.ForEach(r => r.IsHidden = hidden);
     }
 
     public void Group()
@@ -239,5 +256,6 @@ internal sealed class XLRows : XLStyleHolderBase, IXLRows, IXLStylized
 
         _rowsCollection.AddRange(Rows);
         _lazyEnumerable = null;
+        _toLastRow = null;
     }
 }

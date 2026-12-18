@@ -505,16 +505,29 @@ internal sealed class XLRow : XLRangeBase, IXLRow
         return this;
     }
 
+    /// <summary>
+    /// A row that was neither hidden nor shown follows the sheet: see
+    /// <see cref="XLWorksheet.IsRowHiddenByDefault"/>.
+    /// </summary>
     public bool IsHidden
     {
-        get => _flags.HasFlag(XlRowFlags.IsHidden);
-        set
+        get => (_flags & (XlRowFlags.IsHidden | XlRowFlags.IsShown)) switch
         {
-            if (value)
-                _flags |= XlRowFlags.IsHidden;
-            else
-                _flags &= ~XlRowFlags.IsHidden;
-        }
+            XlRowFlags.IsHidden => true,
+            XlRowFlags.IsShown => false,
+            _ => _worksheet.IsRowHiddenByDefault(_rowNumber),
+        };
+        set => _flags = (_flags & ~(XlRowFlags.IsHidden | XlRowFlags.IsShown))
+                        | (value ? XlRowFlags.IsHidden : XlRowFlags.IsShown);
+    }
+
+    /// <summary>
+    /// Hides or shows the row as it is now, so it no longer follows the sheet's default.
+    /// </summary>
+    internal void KeepVisibility()
+    {
+        var hidden = IsHidden;
+        IsHidden = hidden;
     }
 
     public int OutlineLevel
@@ -797,7 +810,10 @@ internal sealed class XLRow : XLRangeBase, IXLRow
         ShowPhonetic = 4,
         HeightChanged = 8,
         HeightIsAuto = 16,
-        CustomFormat = 32
+        CustomFormat = 32,
+
+        /// <summary>Shown by <see cref="Unhide"/> or <see cref="IsHidden"/>, whatever the sheet's default.</summary>
+        IsShown = 64,
     }
 
     /// <summary>The flags a copy of the row's formatting carries.</summary>

@@ -53,7 +53,7 @@ internal static class SheetDataWriter
             var point = cell.Point;
             var currentRowNumber = point.Row;
 
-            WriteIntermediateRows(w, rows, currentRowNumber, maxColumn, context, ref rowState);
+            WriteIntermediateRows(w, xlWorksheet, rows, currentRowNumber, maxColumn, context, ref rowState);
 
             if (cell.Value.Type == XLDataType.Blank && IsEmpty(cellCtx.CellsCollection, point))
                 continue;
@@ -64,7 +64,7 @@ internal static class SheetDataWriter
                     w.EndElement(Element.Row);
 
                 var row = TakeRowProps(rows, currentRowNumber, ref rowState.RowPropIndex);
-                WriteStartRow(w, row, currentRowNumber, maxColumn, context);
+                WriteStartRow(w, xlWorksheet, row, currentRowNumber, maxColumn, context);
 
                 rowState.IsRowOpened = true;
                 rowState.OpenedRowNumber = currentRowNumber;
@@ -85,7 +85,7 @@ internal static class SheetDataWriter
         if (rowState.IsRowOpened)
             w.EndElement(Element.Row);
 
-        WriteTrailingRows(w, rows, rowState.RowPropIndex, context);
+        WriteTrailingRows(w, xlWorksheet, rows, rowState.RowPropIndex, context);
 
         w.End();
     }
@@ -204,7 +204,7 @@ internal static class SheetDataWriter
     }
 
     private static void WriteIntermediateRows(
-        Utf8SheetDataWriter w, List<RowToWrite> rows,
+        Utf8SheetDataWriter w, XLWorksheet sheet, List<RowToWrite> rows,
         int currentRowNumber, int maxColumn, SaveContext context,
         ref RowWriterState state)
     {
@@ -219,7 +219,7 @@ internal static class SheetDataWriter
             var row = rows[state.RowPropIndex];
             if (row.HasCustomProps)
             {
-                WriteStartRow(w, row, row.Number, maxColumn, context);
+                WriteStartRow(w, sheet, row, row.Number, maxColumn, context);
                 state.IsRowOpened = true;
                 state.OpenedRowNumber = row.Number;
             }
@@ -558,15 +558,15 @@ internal static class SheetDataWriter
         w.EndElement(Element.C);
     }
 
-    private static void WriteTrailingRows(Utf8SheetDataWriter w, List<RowToWrite> rows, int rowPropIndex,
-        SaveContext context)
+    private static void WriteTrailingRows(Utf8SheetDataWriter w, XLWorksheet sheet, List<RowToWrite> rows,
+        int rowPropIndex, SaveContext context)
     {
         while (rowPropIndex < rows.Count)
         {
             var row = rows[rowPropIndex];
             if (row.HasCustomProps)
             {
-                WriteStartRow(w, row, row.Number, 0, context);
+                WriteStartRow(w, sheet, row, row.Number, 0, context);
                 w.EndElement(Element.Row);
             }
 
@@ -574,16 +574,22 @@ internal static class SheetDataWriter
         }
     }
 
-    private static void WriteStartRow(Utf8SheetDataWriter w, RowToWrite? row, int rowNumber, int maxColumn,
-        SaveContext context)
+    /// <remarks>
+    /// A row the sheet has not made is hidden when the sheet hides rows by default and the row has
+    /// no value, as <see cref="XLRow.IsHidden"/> would report it.
+    /// </remarks>
+    private static void WriteStartRow(Utf8SheetDataWriter w, XLWorksheet sheet, RowToWrite? row, int rowNumber,
+        int maxColumn, SaveContext context)
     {
         w.StartRow(rowNumber, maxColumn);
 
+        if (row?.Row is { } xlRow)
+            WriteRowAttributes(w, xlRow, context);
+        else if (sheet.IsRowHiddenByDefault(rowNumber))
+            w.Attribute("hidden"u8, TrueValue);
+
         if (row is not { } props)
             return;
-
-        if (props.Row is { } xlRow)
-            WriteRowAttributes(w, xlRow, context);
 
         if (props.ThickTop)
             w.Attribute("thickTop"u8, TrueValue);
@@ -720,9 +726,14 @@ internal static class SheetDataWriter
     /// </summary>
     private readonly record struct RowToWrite(int Number, XLRow? Row, bool ThickTop, bool ThickBottom)
     {
-        /// <summary>Is the row written even when it has no cells?</summary>
+        /// <summary>
+        /// Is the row written even when it has no cells? A sheet that hides rows by default shows
+        /// a row only when it is written. A hidden row it holds is written too, so a file's own
+        /// hidden rows stay as the file had them.
+        /// </summary>
         public bool HasCustomProps => ThickTop || ThickBottom || Row is { } row
-            && (row.HeightChanged || row.IsHidden || WritesRowStyle(row) || row.Collapsed || row.OutlineLevel > 0);
+            && (row.HeightChanged || row.IsHidden || row.Worksheet.RowsHiddenByDefault || WritesRowStyle(row)
+                || row.Collapsed || row.OutlineLevel > 0);
     }
 
     /// <summary>

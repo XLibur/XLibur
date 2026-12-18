@@ -106,6 +106,7 @@ internal static class WorksheetElementReader
             ws.RowHeight = sfp.DefaultRowHeight;
 
         ws.RowHeightChanged = sfp.CustomHeight is not null && sfp.CustomHeight.Value;
+        ws.RowsHiddenByDefault = sfp.ZeroHeight?.Value == true;
 
         // Both are in digits of the first font, whatever font the sheet has (#786).
         if (sfp.DefaultColumnWidth is not null)

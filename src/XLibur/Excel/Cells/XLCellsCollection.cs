@@ -156,6 +156,11 @@ internal sealed class XLCellsCollection : IWorkbookListener
         }
     }
 
+    /// <summary>
+    /// Does the row have a cell with a value or a formula?
+    /// </summary>
+    internal bool HasContentInRow(int row) => ValueSlice.IsRowUsed(row) || FormulaSlice.IsRowUsed(row);
+
     internal HashSet<int> RowsUsedKeys
     {
         get

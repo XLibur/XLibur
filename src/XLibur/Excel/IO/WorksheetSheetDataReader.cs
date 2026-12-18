@@ -369,6 +369,10 @@ internal static class WorksheetSheetDataReader
         if (rowProps.HasCustomProps)
             ApplyRowCustomProps(in rowProps, in context, rowIndex);
 
+        // Where rows are hidden by default, a <row> is what shows a row, empty or not.
+        if (context.Worksheet.RowsHiddenByDefault)
+            GetOrAddRow(in context, rowIndex).IsHidden = rowProps.Hidden;
+
         var hasRow = context.Worksheet.Internals.RawRows.TryGetValue(rowIndex, out var r);
         state.CachedRowInheritedStyle = hasRow ? r!.StyleValue : context.Inherited.SheetStyle;
         state.CachedRowIsFormatted = hasRow && r!.IsFormattedIn(context.Inherited.SheetStyle);
