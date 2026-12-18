@@ -20,7 +20,7 @@ namespace XLibur.Tests.Excel.Saving;
 /// </remarks>
 public class KeepSheetDataTests
 {
-    private const string Kept = "<x:v>1.50</x:v>";
+    private const string Kept = "<v>1.50</v>";
 
     private static readonly XNamespace Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
@@ -125,7 +125,7 @@ public class KeepSheetDataTests
             wb.SaveAs(stream);
         }
 
-        stream.RewriteSheet1(xml => Regex.Replace(xml, "<x:c r=\"[AB]1\"[^>]*>.*?</x:c>", string.Empty));
+        stream.RewriteSheet1(xml => Regex.Replace(xml, "<c r=\"[AB]1\"[^>]*>.*?</c>", string.Empty));
         await Assert.That(stream.Sheet1Xml()).DoesNotContain("r=\"A1\"");
 
         using var saved = LoadAndSave(stream);
@@ -175,14 +175,14 @@ public class KeepSheetDataTests
         using var source = Source(_ => { });
         source.RewritePart("xl/sharedStrings.xml", xml =>
         {
-            var first = xml.IndexOf("<x:si>", StringComparison.Ordinal);
-            return xml[..first] + "<x:si><x:t>Unused</x:t></x:si>" + xml[first..];
+            var first = xml.IndexOf("<si>", StringComparison.Ordinal);
+            return xml[..first] + "<si><t>Unused</t></si>" + xml[first..];
         });
         source.RewriteSheet1(xml => xml
-            .Replace("t=\"s\"><x:v>1</x:v>", "t=\"s\"><x:v>2</x:v>", StringComparison.Ordinal)
-            .Replace("t=\"s\"><x:v>0</x:v>", "t=\"s\"><x:v>1</x:v>", StringComparison.Ordinal));
+            .Replace("t=\"s\"><v>1</v>", "t=\"s\"><v>2</v>", StringComparison.Ordinal)
+            .Replace("t=\"s\"><v>0</v>", "t=\"s\"><v>1</v>", StringComparison.Ordinal));
         source.RewritePart("xl/worksheets/sheet2.xml", xml =>
-            xml.Replace("t=\"s\"><x:v>1</x:v>", "t=\"s\"><x:v>2</x:v>", StringComparison.Ordinal));
+            xml.Replace("t=\"s\"><v>1</v>", "t=\"s\"><v>2</v>", StringComparison.Ordinal));
 
         using var saved = LoadAndSave(source);
 
@@ -198,13 +198,13 @@ public class KeepSheetDataTests
         using var source = Source(_ => { });
         source.RewritePart("xl/sharedStrings.xml", xml =>
         {
-            var end = xml.LastIndexOf("</x:si>", StringComparison.Ordinal) + "</x:si>".Length;
-            return xml[..end] + "<x:si><x:t>Header</x:t></x:si>" + xml[end..];
+            var end = xml.LastIndexOf("</si>", StringComparison.Ordinal) + "</si>".Length;
+            return xml[..end] + "<si><t>Header</t></si>" + xml[end..];
         });
         source.RewriteSheet1(xml =>
         {
-            var endOfFirstRow = xml.IndexOf("</x:row>", StringComparison.Ordinal);
-            return xml[..endOfFirstRow] + "<x:c r=\"C1\" t=\"s\"><x:v>2</x:v></x:c>" + xml[endOfFirstRow..];
+            var endOfFirstRow = xml.IndexOf("</row>", StringComparison.Ordinal);
+            return xml[..endOfFirstRow] + "<c r=\"C1\" t=\"s\"><v>2</v></c>" + xml[endOfFirstRow..];
         });
 
         using var saved = LoadAndSave(source);
@@ -293,7 +293,7 @@ public class KeepSheetDataTests
             wb.SaveAs(stream);
         }
 
-        return stream.RewriteSheet1(xml => xml.Replace("<x:v>1.5</x:v>", Kept, StringComparison.Ordinal));
+        return stream.RewriteSheet1(xml => xml.Replace("<v>1.5</v>", Kept, StringComparison.Ordinal));
     }
 
     private static MemoryStream LoadAndSave(MemoryStream source, Action<XLWorkbook>? edit = null,

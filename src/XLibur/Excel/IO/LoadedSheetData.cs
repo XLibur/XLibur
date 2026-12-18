@@ -282,7 +282,7 @@ internal sealed class LoadedSheetData : IDisposable
                 scope[declaration.Key] = declaration.Value;
         }
 
-        scope[worksheet.Prefix] = worksheet.NamespaceUri;
+        scope[ExcelNamespaceConvention.WritePrefix(worksheet)] = worksheet.NamespaceUri;
         return scope;
     }
 

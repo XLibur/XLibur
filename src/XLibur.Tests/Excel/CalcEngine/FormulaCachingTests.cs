@@ -802,9 +802,9 @@ public class FormulaCachingTests
     {
         string[][] replacements =
         [
-            ["<x:f>A1*10</x:f>", "<x:f t=\"shared\" ref=\"B1:B3\" si=\"0\">A1*10</x:f>"],
-            ["<x:f>A2*10</x:f>", "<x:f t=\"shared\" si=\"0\" />"],
-            ["<x:f>A3*10</x:f>", "<x:f t=\"shared\" si=\"0\" />"],
+            ["<f>A1*10</f>", "<f t=\"shared\" ref=\"B1:B3\" si=\"0\">A1*10</f>"],
+            ["<f>A2*10</f>", "<f t=\"shared\" si=\"0\" />"],
+            ["<f>A3*10</f>", "<f t=\"shared\" si=\"0\" />"],
         ];
 
         foreach (var replacement in replacements)

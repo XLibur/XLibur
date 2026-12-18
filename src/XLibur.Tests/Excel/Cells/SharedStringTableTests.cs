@@ -370,7 +370,7 @@ public class SharedStringTableTests
         var savedStrings = SharedStringItems(saved);
         await Assert.That(savedStrings.Length).IsEqualTo(fileStrings.Length + 1);
         await Assert.That(savedStrings[..fileStrings.Length]).IsEquivalentTo(fileStrings, CollectionOrdering.Matching);
-        await Assert.That(savedStrings[^1]).IsEqualTo("<x:si><x:t>added</x:t></x:si>");
+        await Assert.That(savedStrings[^1]).IsEqualTo("<si><t>added</t></si>");
 
         using var reloaded = new XLWorkbook(saved);
         await Assert.That(reloaded.Worksheet(1).Cell("A1").GetText()).IsEqualTo("plain");
@@ -413,8 +413,8 @@ public class SharedStringTableTests
 
         copy.RewritePart(SharedStringsPart, xml =>
         {
-            var start = xml.IndexOf("<x:si>", StringComparison.Ordinal);
-            var end = xml.LastIndexOf("</x:si>", StringComparison.Ordinal) + "</x:si>".Length;
+            var start = xml.IndexOf("<si>", StringComparison.Ordinal);
+            var end = xml.LastIndexOf("</si>", StringComparison.Ordinal) + "</si>".Length;
             return xml[..start] + string.Concat(newOrder.Select(i => items[i])) + xml[end..];
         });
 
@@ -431,10 +431,10 @@ public class SharedStringTableTests
 
     private const string SharedStringsPart = "xl/sharedStrings.xml";
 
-    private static readonly Regex SharedStringItem = new("<x:si>.*?</x:si>", RegexOptions.Singleline);
+    private static readonly Regex SharedStringItem = new("<si>.*?</si>", RegexOptions.Singleline);
 
     private static readonly Regex StringCellValue =
-        new("(?<open><x:c r=\"(?<ref>[A-Z]+[0-9]+)\"[^>]*t=\"s\"[^>]*><x:v>)(?<index>[0-9]+)(?<close></x:v>)");
+        new("(?<open><c r=\"(?<ref>[A-Z]+[0-9]+)\"[^>]*t=\"s\"[^>]*><v>)(?<index>[0-9]+)(?<close></v>)");
 
     private static string[] SharedStringItems(Stream package) =>
         SharedStringItem.Matches(package.ReadPart(SharedStringsPart)).Select(m => m.Value).ToArray();

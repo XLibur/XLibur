@@ -84,9 +84,9 @@ public class ExpressionCallTests
 
         const string call = "_xlfn.LAMBDA(_xlpm.x,_xlpm.x*A1)(B1)";
         return saved.RewritePart("xl/worksheets/sheet1.xml", xml => shared
-            ? xml.Replace("<x:f>A1*B1</x:f>", $"<x:f t=\"shared\" ref=\"C1:C2\" si=\"0\">{call}</x:f><x:v>6</x:v>")
-                .Replace("<x:f>A2*B2</x:f>", "<x:f t=\"shared\" si=\"0\"/><x:v>20</x:v>")
-            : xml.Replace("<x:f>A1*B1</x:f>", $"<x:f>{call}</x:f><x:v>6</x:v>"));
+            ? xml.Replace("<f>A1*B1</f>", $"<f t=\"shared\" ref=\"C1:C2\" si=\"0\">{call}</f><v>6</v>")
+                .Replace("<f>A2*B2</f>", "<f t=\"shared\" si=\"0\"/><v>20</v>")
+            : xml.Replace("<f>A1*B1</f>", $"<f>{call}</f><v>6</v>"));
     }
 
     [Test]

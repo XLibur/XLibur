@@ -102,14 +102,14 @@ public class KeepCellImageSheetTests
         // Before #960 XLibur wrote an image cell as the index of its rich value. The save gives it the
         // #VALUE! Excel writes, so a rewrite writes the cell otherwise than the file had it.
         using var source = Source();
-        source.RewritePart(Sheet2, xml => xml.Replace("t=\"e\" vm=\"2\"><x:v>#VALUE!</x:v>", "vm=\"2\"><x:v>1</x:v>",
+        source.RewritePart(Sheet2, xml => xml.Replace("t=\"e\" vm=\"2\"><v>#VALUE!</v>", "vm=\"2\"><v>1</v>",
             StringComparison.Ordinal));
         await Assert.That(source.ReadPart(Sheet2)).DoesNotContain("#VALUE!");
 
         using var saved = source.LoadAndSave();
 
         await Assert.That(saved.IsWrittenFromModel(Sheet2)).IsTrue();
-        await Assert.That(saved.ReadPart(Sheet2)).Contains("t=\"e\" vm=\"2\"><x:v>#VALUE!</x:v>");
+        await Assert.That(saved.ReadPart(Sheet2)).Contains("t=\"e\" vm=\"2\"><v>#VALUE!</v>");
         await AssertImage(saved, "Data", "C1", 2);
     }
 

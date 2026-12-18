@@ -58,7 +58,7 @@ public class ConditionalFormatOptionalElementTests
         var cf = wb.Worksheet("S").ConditionalFormats.Single();
         await Assert.That(cf.Operator).IsEqualTo(XLCFOperator.LessThan);
         using var saved = Resave(package);
-        await Assert.That(saved.Sheet1Xml()).Contains("<x:cfRule type=\"cellIs\"");
+        await Assert.That(saved.Sheet1Xml()).Contains("<cfRule type=\"cellIs\"");
     }
 
     [Test]
@@ -98,7 +98,7 @@ public class ConditionalFormatOptionalElementTests
     public async Task LoadedLegacyDataBarIsNotEqualToABarBuiltWithDefaults()
     {
         using var legacy = SaveDataBar().RewriteSheet1(xml =>
-            Edit(xml, "<x:extLst><x:ext [^>]*uri=\"\\{78C0D931.*?</x:ext></x:extLst>", ""));
+            Edit(xml, "<extLst><ext [^>]*uri=\"\\{78C0D931.*?</ext></extLst>", ""));
         using var loaded = Load(legacy);
         using var built = new XLWorkbook();
         var ws = built.AddWorksheet("S");

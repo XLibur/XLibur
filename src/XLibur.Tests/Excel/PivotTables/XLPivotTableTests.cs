@@ -1550,7 +1550,7 @@ public class XLPivotTableTests
         // The pivot occupies A3:B5 and Excel rendered it before the file was saved. "Grand Total"
         // is a shared string, so the row it sits on is the readable witness that the render is
         // still there.
-        await Assert.That(sheetXml).DoesNotContain("<x:sheetData />")
+        await Assert.That(sheetXml).DoesNotContain("<sheetData />")
             .Because("The pivot table's rendered cells are the only thing on this sheet.");
         await Assert.That(sheetXml).Contains("r=\"A5\"");
         await Assert.That(sheetXml).Contains("r=\"B5\"");

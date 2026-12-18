@@ -281,8 +281,8 @@ public class WorksheetSheetDataReaderTests
             wb.SaveAs(package);
         }
 
-        package.RewriteSheet1(xml => Regex.Replace(xml, "<x:row r=\"(\\d+)\"",
-            match => $"<x:row r=\"{new string('a', int.Parse(match.Groups[1].Value) - 1)}\U0001F600\U0001F600\""));
+        package.RewriteSheet1(xml => Regex.Replace(xml, "<row r=\"(\\d+)\"",
+            match => $"<row r=\"{new string('a', int.Parse(match.Groups[1].Value) - 1)}\U0001F600\U0001F600\""));
 
         package.Position = 0;
         using var loaded = new XLWorkbook(package);
@@ -318,9 +318,9 @@ public class WorksheetSheetDataReaderTests
 
         return package.RewriteSheet1(xml =>
         {
-            xml = ReplaceOnce(xml, "<x:f>A1*10</x:f>", $"<x:f {masterAttributes}>A1*10</x:f>");
-            xml = ReplaceOnce(xml, "<x:f>A2*999</x:f>", $"<x:f {memberAttributes} />");
-            return ReplaceOnce(xml, "<x:f>A3*999</x:f>", $"<x:f {memberAttributes} />");
+            xml = ReplaceOnce(xml, "<f>A1*10</f>", $"<f {masterAttributes}>A1*10</f>");
+            xml = ReplaceOnce(xml, "<f>A2*999</f>", $"<f {memberAttributes} />");
+            return ReplaceOnce(xml, "<f>A3*999</f>", $"<f {memberAttributes} />");
         });
     }
 

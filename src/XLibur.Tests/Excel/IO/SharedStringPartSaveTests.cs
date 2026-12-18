@@ -83,7 +83,7 @@ public class SharedStringPartSaveTests
     [Test]
     public async Task The_part_is_well_formed_with_one_item_per_distinct_text()
     {
-        var count = 4 * Utf8SheetDataWriter.BufferSize / "<x:si><x:t>Item 0</x:t></x:si>".Length;
+        var count = 4 * Utf8SheetDataWriter.BufferSize / "<si><t>Item 0</t></si>".Length;
         using var saved = Save(ws =>
         {
             for (var i = 0; i < count; i++)

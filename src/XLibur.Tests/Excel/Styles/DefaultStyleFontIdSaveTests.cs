@@ -16,15 +16,15 @@ namespace XLibur.Tests.Excel.Styles;
 public class DefaultStyleFontIdSaveTests
 {
     private const string Arial20 =
-        "<x:font><x:sz val=\"20\" /><x:color rgb=\"FF000000\" /><x:name val=\"Arial\" /><x:family val=\"2\" /></x:font>";
+        "<font><sz val=\"20\" /><color rgb=\"FF000000\" /><name val=\"Arial\" /><family val=\"2\" /></font>";
 
     private const string Calibri11 =
-        "<x:font><x:sz val=\"11\" /><x:color rgb=\"FF000000\" /><x:name val=\"Calibri\" /><x:family val=\"2\" /></x:font>";
+        "<font><sz val=\"11\" /><color rgb=\"FF000000\" /><name val=\"Calibri\" /><family val=\"2\" /></font>";
 
     private const string ThinLeft =
-        "<x:border><x:left style=\"thin\"><x:color indexed=\"64\" /></x:left><x:right /><x:top /><x:bottom /><x:diagonal /></x:border>";
+        "<border><left style=\"thin\"><color indexed=\"64\" /></left><right /><top /><bottom /><diagonal /></border>";
 
-    private const string NoBorder = "<x:border><x:left /><x:right /><x:top /><x:bottom /><x:diagonal /></x:border>";
+    private const string NoBorder = "<border><left /><right /><top /><bottom /><diagonal /></border>";
 
     private static readonly XNamespace Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
 
@@ -120,13 +120,13 @@ public class DefaultStyleFontIdSaveTests
         }
 
         return package.RewriteStyles(
-            ("fonts", $"<x:fonts count=\"2\">{Arial20}{Calibri11}</x:fonts>"),
-            ("borders", $"<x:borders count=\"2\">{ThinLeft}{NoBorder}</x:borders>"),
+            ("fonts", $"<fonts count=\"2\">{Arial20}{Calibri11}</fonts>"),
+            ("borders", $"<borders count=\"2\">{ThinLeft}{NoBorder}</borders>"),
             ("cellStyleXfs",
-                $"<x:cellStyleXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"{normalStyleFontId}\" fillId=\"0\" borderId=\"1\" /></x:cellStyleXfs>"),
+                $"<cellStyleXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"{normalStyleFontId}\" fillId=\"0\" borderId=\"1\" /></cellStyleXfs>"),
             ("cellXfs",
-                "<x:cellXfs count=\"1\"><x:xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" /></x:cellXfs>"),
+                "<cellXfs count=\"1\"><xf numFmtId=\"0\" fontId=\"1\" fillId=\"0\" borderId=\"1\" xfId=\"0\" applyFont=\"1\" /></cellXfs>"),
             ("cellStyles",
-                "<x:cellStyles count=\"1\"><x:cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></x:cellStyles>"));
+                "<cellStyles count=\"1\"><cellStyle name=\"Normal\" xfId=\"0\" builtinId=\"0\" /></cellStyles>"));
     }
 }

@@ -206,7 +206,7 @@ public class DeferredCellsTests
         ws.Cell("A1").Value = 1;
         ws.Cell("A3").Value = 3;
         var package = WithSheetXml(Save(source), xml =>
-            xml.Replace("<x:row r=\"3\"", "<x:row r=\"3\" customFormat=\"1\"", StringComparison.Ordinal));
+            xml.Replace("<row r=\"3\"", "<row r=\"3\" customFormat=\"1\"", StringComparison.Ordinal));
 
         var restyles = new Action<XLWorkbook>[]
         {
@@ -282,12 +282,12 @@ public class DeferredCellsTests
     }
 
     [Test]
-    [Arguments("<x:c r=\"A2\" t=\"zz\"><x:v>1</x:v></x:c>", typeof(FormatException))]
-    [Arguments("<x:c r=\"A2\"><x:v>1</x:c>", typeof(System.Xml.XmlException))]
+    [Arguments("<c r=\"A2\" t=\"zz\"><v>1</v></c>", typeof(FormatException))]
+    [Arguments("<c r=\"A2\"><v>1</c>", typeof(System.Xml.XmlException))]
     public async Task Cells_that_cannot_be_read_fail_the_first_read_and_every_read_after_it_with_the_same_exception(
         string badCell, Type exceptionType)
     {
-        var package = WithSheetXml(PlainWorkbook(), xml => xml.Replace("</x:row>", badCell + "</x:row>", StringComparison.Ordinal));
+        var package = WithSheetXml(PlainWorkbook(), xml => xml.Replace("</row>", badCell + "</row>", StringComparison.Ordinal));
 
         LoadBehaviour.DefersCells = false;
         var atLoad = Catch(() => _ = new XLWorkbook(new MemoryStream(package)).Worksheets.Count);

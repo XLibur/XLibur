@@ -58,11 +58,11 @@ public class DeepPartLoadingTests
 
     private static readonly Dictionary<string, Site> Sites = new()
     {
-        ["comments (#1080)"] = new("xl/comments", "</x:text>"),
-        ["conditional format (#1081)"] = new(Sheet1, "</x:cfRule>"),
-        ["data validation (#1082)"] = new(Sheet1, "</x:dataValidation>"),
-        ["worksheet extLst (#1083)"] = new(Sheet1, WrapOpen: "<x:extLst><x:ext uri=\"{DEEP}\">",
-            WrapClose: "</x:ext></x:extLst>"),
+        ["comments (#1080)"] = new("xl/comments", "</text>"),
+        ["conditional format (#1081)"] = new(Sheet1, "</cfRule>"),
+        ["data validation (#1082)"] = new(Sheet1, "</dataValidation>"),
+        ["worksheet extLst (#1083)"] = new(Sheet1, WrapOpen: "<extLst><ext uri=\"{DEEP}\">",
+            WrapClose: "</ext></extLst>"),
         ["unknown worksheet element (#1084)"] = new(Sheet1),
         ["drawing (#1085)"] = new("xl/drawings/drawing"),
         ["chart (#1086)"] = new("xl/drawings/charts/chart", "</c:chart>"),
@@ -315,10 +315,10 @@ public class DeepPartLoadingTests
     public async Task A_worksheet_read_whole_is_checked_whole(bool insideACell, OpenPath path)
     {
         var unsplit = WithSheet1(Base.Value,
-            xml => xml.Replace("<x:sheetData", "<!-- ahead of the cells --><x:sheetData", StringComparison.Ordinal));
+            xml => xml.Replace("<sheetData", "<!-- ahead of the cells --><sheetData", StringComparison.Ordinal));
         var package = OnPath(path, WithSheet1(unsplit, insideACell
             ? DeepInsideACell
-            : xml => InsertNest(xml, xml.LastIndexOf("</", StringComparison.Ordinal), "x:deep", 200)));
+            : xml => InsertNest(xml, xml.LastIndexOf("</", StringComparison.Ordinal), "deep", 200)));
 
         var (atOpen, atFirstUse) = OpenAndUse(package, path);
 
@@ -460,8 +460,8 @@ public class DeepPartLoadingTests
         from path in Enum.GetValues<OpenPath>()
         select (insideACell, path);
 
-    private static string DeepInsideACell(string sheet) => sheet.Replace("</x:sheetData>",
-        $"<x:row r=\"100\"><x:c r=\"A100\"><x:v>5</x:v>{Nest("x:deep", 200)}</x:c></x:row></x:sheetData>",
+    private static string DeepInsideACell(string sheet) => sheet.Replace("</sheetData>",
+        $"<row r=\"100\"><c r=\"A100\"><v>5</v>{Nest("deep", 200)}</c></row></sheetData>",
         StringComparison.Ordinal);
 
     /// <summary>The package as <paramref name="path"/> needs it: with a target that is no URI, or as it is.</summary>
@@ -471,8 +471,8 @@ public class DeepPartLoadingTests
     [Test]
     public async Task An_inline_string_nested_past_the_limit_of_a_part_is_refused_by_the_name_of_its_cell()
     {
-        var package = WithSheet1(Base.Value, xml => xml.Replace("</x:sheetData>",
-            $"<x:row r=\"100\"><x:c r=\"A100\" t=\"inlineStr\"><x:is><x:t>a{Nest("x:b", 200)}</x:t></x:is></x:c></x:row></x:sheetData>",
+        var package = WithSheet1(Base.Value, xml => xml.Replace("</sheetData>",
+            $"<row r=\"100\"><c r=\"A100\" t=\"inlineStr\"><is><t>a{Nest("b", 200)}</t></is></c></row></sheetData>",
             StringComparison.Ordinal));
 
         using var wb = new XLWorkbook(new MemoryStream(package));
@@ -487,12 +487,12 @@ public class DeepPartLoadingTests
         var filler = new string('x', 1_000);
         var rows = new StringBuilder();
         for (var row = 100; rows.Length <= WorksheetPartBuffer.MaxBufferedLength; row++)
-            rows.Append($"<x:row r=\"{row}\"><x:c r=\"A{row}\" t=\"str\"><x:v>{filler}</x:v></x:c></x:row>");
+            rows.Append($"<row r=\"{row}\"><c r=\"A{row}\" t=\"str\"><v>{filler}</v></c></row>");
 
         var large = WithSheet1(Base.Value,
-            xml => xml.Replace("</x:sheetData>", rows + "</x:sheetData>", StringComparison.Ordinal));
+            xml => xml.Replace("</sheetData>", rows + "</sheetData>", StringComparison.Ordinal));
         var package = WithSheet1(large, xml => InsertNest(xml, xml.LastIndexOf("</", StringComparison.Ordinal),
-            "x:deep", Limit + 1));
+            "deep", Limit + 1));
 
         var (atOpen, _) = OpenAndUse(package, OpenPath.Eager);
 

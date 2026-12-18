@@ -132,8 +132,8 @@ public class RowFormatRoundTripTests
             wb.SaveAs(stream);
         }
 
-        return stream.RewriteSheet1(xml => xml.Replace("</x:sheetData>",
-            """<x:row r="2" ht="20" customHeight="1" /></x:sheetData>""", StringComparison.Ordinal));
+        return stream.RewriteSheet1(xml => xml.Replace("</sheetData>",
+            """<row r="2" ht="20" customHeight="1" /></sheetData>""", StringComparison.Ordinal));
     }
 
     /// <summary>
@@ -154,9 +154,9 @@ public class RowFormatRoundTripTests
 
         return stream.RewriteSheet1(xml =>
         {
-            var boldStyle = System.Text.RegularExpressions.Regex.Match(xml, """<x:c r="A1" s="(\d+)" """).Groups[1].Value;
-            return xml.Replace("</x:sheetData>",
-                $"""<x:row r="2" s="{boldStyle}" customFormat="1" /></x:sheetData>""", StringComparison.Ordinal);
+            var boldStyle = System.Text.RegularExpressions.Regex.Match(xml, """<c r="A1" s="(\d+)" """).Groups[1].Value;
+            return xml.Replace("</sheetData>",
+                $"""<row r="2" s="{boldStyle}" customFormat="1" /></sheetData>""", StringComparison.Ordinal);
         });
     }
 
@@ -182,8 +182,8 @@ public class RowFormatRoundTripTests
             wb.SaveAs(stream);
         }
 
-        return stream.RewriteSheet1(xml => xml.Replace("</x:sheetData>",
-            """<x:row r="2" s="0" customFormat="1" /></x:sheetData>""", StringComparison.Ordinal));
+        return stream.RewriteSheet1(xml => xml.Replace("</sheetData>",
+            """<row r="2" s="0" customFormat="1" /></sheetData>""", StringComparison.Ordinal));
     }
 
     private static MemoryStream LoadAndSave(MemoryStream source, Action<IXLWorksheet> edit)

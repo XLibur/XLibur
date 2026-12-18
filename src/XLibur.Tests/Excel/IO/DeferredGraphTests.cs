@@ -289,9 +289,9 @@ public class DeferredGraphTests
     }
 
     [Test]
-    [Arguments("xl/workbook.xml", "<x:sheets>", "<x:sheets><x:sheet r:id=\"rId9\" sheetId=\"9\" />")]
-    [Arguments("xl/workbook.xml", "</x:sheets>", "</x:sheet>")]
-    [Arguments("xl/styles.xml", "</x:fonts>", "</x:font>")]
+    [Arguments("xl/workbook.xml", "<sheets>", "<sheets><sheet r:id=\"rId9\" sheetId=\"9\" />")]
+    [Arguments("xl/workbook.xml", "</sheets>", "</sheet>")]
+    [Arguments("xl/styles.xml", "</fonts>", "</font>")]
     public async Task A_part_that_cannot_be_read_fails_the_first_read_and_every_read_after_it_with_the_same_exception(
         string part, string find, string replacement)
     {
@@ -400,9 +400,9 @@ public class DeferredGraphTests
     }
 
     [Test]
-    [Arguments("xl/workbook.xml", "</x:sheets>", "</x:sheet>")]
-    [Arguments("xl/styles.xml", "</x:fonts>", "</x:font>")]
-    [Arguments("xl/worksheets/sheet1.xml", "</x:row>", "<x:c r=\"Z1\" t=\"zz\"><x:v>1</x:v></x:c></x:row>")]
+    [Arguments("xl/workbook.xml", "</sheets>", "</sheet>")]
+    [Arguments("xl/styles.xml", "</fonts>", "</font>")]
+    [Arguments("xl/worksheets/sheet1.xml", "</row>", "<c r=\"Z1\" t=\"zz\"><v>1</v></c></row>")]
     public async Task With_EagerLoad_a_part_or_a_cell_that_cannot_be_read_fails_the_constructor(
         string part, string find, string replacement)
     {

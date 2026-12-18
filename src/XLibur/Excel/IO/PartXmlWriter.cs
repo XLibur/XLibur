@@ -55,6 +55,7 @@ internal static class PartXmlWriter
         if (part.IsRootElementLoaded)
             part.UnloadRootElement();
 
+        ExcelNamespaceConvention.Apply(root);
         using var xml = Create(part);
         root.WriteTo(xml);
     }

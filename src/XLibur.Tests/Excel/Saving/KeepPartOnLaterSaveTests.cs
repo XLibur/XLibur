@@ -27,7 +27,7 @@ public class KeepPartOnLaterSaveTests
     private const string Declaration = "<?xml version='1.0' encoding='UTF-8' standalone='yes'?>";
 
     /// <summary>The number 1.5 as XLibur never writes it, in the cells of the source's Data sheet.</summary>
-    private const string KeptCells = "<x:v>1.50</x:v>";
+    private const string KeptCells = "<v>1.50</v>";
 
     [Test]
     public async Task A_second_save_with_no_change_leaves_every_part_the_first_left()
@@ -122,8 +122,8 @@ public class KeepPartOnLaterSaveTests
 
         var xml = second.ReadPart(Data);
         await Assert.That(xml).Contains(KeptCells);
-        await Assert.That(xml).Contains("<x:col min=\"3\" max=\"3\"");
-        await Assert.That(xml).Contains("<x:col min=\"4\" max=\"4\"");
+        await Assert.That(xml).Contains("<col min=\"3\" max=\"3\"");
+        await Assert.That(xml).Contains("<col min=\"4\" max=\"4\"");
         await AssertValues(second);
     }
 
@@ -138,14 +138,14 @@ public class KeepPartOnLaterSaveTests
         wb.Worksheet("Data").Cell("D4").Value = 7;
         wb.SaveAs(first);
 
-        // 2 respelled in the cells the first save wrote: the second save has it only if it copied them.
-        first.RewritePart(Data, xml => xml.Replace("<x:v>2</x:v>", "<x:v>2.0</x:v>", StringComparison.Ordinal));
+        // 2 rewritten as 2.0 in the cells the first save wrote: the second save has it only if it copied them.
+        first.RewritePart(Data, xml => xml.Replace("<v>2</v>", "<v>2.0</v>", StringComparison.Ordinal));
         wb.Worksheet("Data").Column("C").Width = 30;
         wb.SaveAs(second);
 
         var saved = second.ReadPart(Data);
-        await Assert.That(saved).Contains("<x:v>2.0</x:v>");
-        await Assert.That(saved).Contains("<x:col min=\"3\" max=\"3\"");
+        await Assert.That(saved).Contains("<v>2.0</v>");
+        await Assert.That(saved).Contains("<col min=\"3\" max=\"3\"");
         await AssertValues(second);
         using var reloaded = Reload(second);
         await Assert.That(reloaded.Worksheet("Data").Cell("D4").GetDouble()).IsEqualTo(7);
@@ -281,7 +281,7 @@ public class KeepPartOnLaterSaveTests
             wb.SaveAs(stream);
         }
 
-        stream.RewritePart(Data, xml => xml.Replace("<x:v>1.5</x:v>", KeptCells, StringComparison.Ordinal));
+        stream.RewritePart(Data, xml => xml.Replace("<v>1.5</v>", KeptCells, StringComparison.Ordinal));
         Mark(stream, Data);
         Mark(stream, Other);
         return stream;
