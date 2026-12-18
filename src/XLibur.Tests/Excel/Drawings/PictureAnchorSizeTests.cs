@@ -48,6 +48,9 @@ public class PictureAnchorSizeTests
     [Arguments("rounding", 300, 128)]
     // A from offset wider and taller than its cell ends at the cell's edge.
     [Arguments("clamp", 196, 120)]
+    // Rows are hidden by default (#1446): rows 8 and 10 are empty and add nothing, row 9 with a
+    // value is 50 px and row 11 is 30 px.
+    [Arguments("hiddenByDefault", 300, 80)]
     public async Task A_picture_reports_the_size_of_its_anchor_box(string fixture, int width, int height)
     {
         foreach (var editAs in EditAsValues)
@@ -65,6 +68,8 @@ public class PictureAnchorSizeTests
     [Arguments("offsets", 124, 215)]
     [Arguments("defaults", 282, 70)]
     [Arguments("clamp", 228, 240)]
+    // Rows 1 to 7 are empty, and hidden by default.
+    [Arguments("hiddenByDefault", 114, 0)]
     public async Task An_absolute_picture_reports_the_position_of_its_from_marker(string fixture, int left, int top)
     {
         var picture = Load(Case(fixture, "absolute"), AtExcelDpi);
@@ -183,6 +188,18 @@ public class PictureAnchorSizeTests
         var drawing = saved.ReadPart(Drawing1);
         await Assert.That(drawing).Contains("<xdr:absoluteAnchor>");
         await Assert.That(drawing).Contains($"<xdr:pos x=\"{64 * 9525}\" y=\"{140 * 9525}\" />");
+        await Assert.That(drawing).Contains($"<xdr:ext cx=\"{128 * 9525}\" cy=\"{80 * 9525}\" />");
+    }
+
+    [Test]
+    public async Task Hiding_rows_by_default_under_a_one_cell_picture_keeps_the_size_it_was_shown_at()
+    {
+        // Every row under the picture is empty, so hiding rows by default would collapse the kept
+        // markers to nothing (#1446). The anchor is written from the model, at the 128 x 80 px box.
+        using var saved = LoadAndSave(Case("issue", "oneCell"), ws => ws.RowsHiddenByDefault = true);
+
+        var drawing = saved.ReadPart(Drawing1);
+        await Assert.That(drawing).Contains("<xdr:oneCellAnchor>");
         await Assert.That(drawing).Contains($"<xdr:ext cx=\"{128 * 9525}\" cy=\"{80 * 9525}\" />");
     }
 
@@ -307,6 +324,17 @@ public class PictureAnchorSizeTests
             ws.Row(10).Height = 25;
         }, "B8", default, "D12", default),
         "clamp" => Fixture(editAs, Grid, "B8", new Point(200, 60), "D12", new Point(8, 8)),
+        "hiddenByDefault" => Fixture(editAs, ws =>
+        {
+            Grid(ws);
+            ws.RowsHiddenByDefault = true;
+            ws.Cell("A9").Value = "shown";
+            ws.Cell("A11").Value = "shown";
+
+            // A row with a value and no height of its own is drawn at its font's height, which
+            // XLibur does not work out, so this one states it.
+            ws.Row(11).Height = 18;
+        }, "B8", default, "D12", default),
         "allHidden" => Fixture(editAs, ws =>
         {
             Grid(ws);

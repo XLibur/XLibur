@@ -1465,6 +1465,30 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         RowsHiddenByDefault && !Internals.CellsCollection.HasContentInRow(rowNumber);
 
     /// <summary>
+    /// How tall the rows are drawn, in points: the height of a row not listed, and each row that
+    /// may differ from it, in no order. A hidden row is 0. Where rows are hidden by default, a row
+    /// not listed is hidden, and the rows with a value the sheet holds no row for are listed at
+    /// <see cref="RowHeight"/>.
+    /// </summary>
+    internal (double DefaultHeight, List<(int Row, double Height)> Rows) RowHeights()
+    {
+        var rows = new List<(int Row, double Height)>(Internals.RowsCollection.Count);
+        foreach (var (number, row) in Internals.RowsCollection)
+            rows.Add((number, row.IsHidden ? 0 : row.Height));
+
+        if (!RowsHiddenByDefault)
+            return (RowHeight, rows);
+
+        foreach (var number in Internals.CellsCollection.RowsWithContent())
+        {
+            if (!Internals.RowsCollection.ContainsKey(number))
+                rows.Add((number, RowHeight));
+        }
+
+        return (0, rows);
+    }
+
+    /// <summary>
     /// Hides or shows every row from <paramref name="firstRow"/> to the last row of the sheet without
     /// creating a row for each, by setting <see cref="RowsHiddenByDefault"/>. Rows above
     /// <paramref name="firstRow"/> keep how they look: a row that follows the default is set to how it

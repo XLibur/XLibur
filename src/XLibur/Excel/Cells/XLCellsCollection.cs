@@ -161,6 +161,16 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     internal bool HasContentInRow(int row) => ValueSlice.IsRowUsed(row) || FormulaSlice.IsRowUsed(row);
 
+    /// <summary>
+    /// The rows that have a cell with a value or a formula, in no order.
+    /// </summary>
+    internal HashSet<int> RowsWithContent()
+    {
+        var rows = new HashSet<int>(ValueSlice.UsedRows);
+        rows.UnionWith(FormulaSlice.UsedRows);
+        return rows;
+    }
+
     internal HashSet<int> RowsUsedKeys
     {
         get
