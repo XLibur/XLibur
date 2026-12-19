@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using BenchmarkDotNet.Attributes;
 using XLibur.Excel;
+using XLibur.Excel.Streaming;
 using XLibur.Fonts.PinataLabs;
 
 namespace XLibur.Benchmarks;
@@ -117,6 +119,37 @@ public class ReadAllBenchmarks
         return checksum;
     }
 
+    [Benchmark]
+    public long StreamingReadAll()
+    {
+        using var reader = XLStreamingReader.Open(new MemoryStream(_bytes, writable: false));
+        var checksum = ReadStreaming(reader);
+        var expected = StreamingChecksum(Formulas);
+        if (checksum != expected)
+            throw new InvalidOperationException($"The streaming reader read checksum {checksum:N0}, not {expected:N0}.");
+
+        return checksum;
+    }
+
+    private const long CachedFixtureChecksum = 8_737_707;
+    private const long UncachedFixtureStoredValuesChecksum = 8_135_795;
+
+    internal static long StreamingChecksum(FormulaValues formulas) =>
+        formulas == FormulaValues.Cached ? CachedFixtureChecksum : UncachedFixtureStoredValuesChecksum;
+
+    internal static long ReadStreaming(XLStreamingReader reader)
+    {
+        using var sheet = reader.OpenWorksheet(1);
+        long checksum = 0;
+        while (sheet.ReadRow())
+        {
+            foreach (var cell in sheet.Cells)
+                checksum += cell.Value.ToString(CultureInfo.CurrentCulture).Length;
+        }
+
+        return checksum;
+    }
+
     public enum FormulaValues
     {
         Uncached,
@@ -129,6 +162,7 @@ public class ReadAllBenchmarks
         LoadAndEnumerate,
         LoadEnumerateGetString,
         OpenAndReadAll,
+        StreamingReadAll,
     }
 
     internal static long Read(XLWorkbook wb, Rung rung)
@@ -254,14 +288,16 @@ public class ReadAllBenchmarks
         var pause0 = GC.GetTotalPauseDuration();
         var sw = Stopwatch.StartNew();
 
-        using var wb = new XLWorkbook(new MemoryStream(bytes));
-        var checksum = Read(wb, rung);
+        using IDisposable source = rung == Rung.StreamingReadAll
+            ? XLStreamingReader.Open(new MemoryStream(bytes, writable: false))
+            : new XLWorkbook(new MemoryStream(bytes));
+        var checksum = source is XLStreamingReader reader ? ReadStreaming(reader) : Read((XLWorkbook)source, rung);
 
         var ms = sw.Elapsed.TotalMilliseconds;
         var pauseMs = (GC.GetTotalPauseDuration() - pause0).TotalMilliseconds;
         var allocMb = (GC.GetAllocatedBytesForCurrentThread() - alloc0) / 1048576.0;
         var retainedMb = (GC.GetTotalMemory(forceFullCollection: true) - heap0) / 1048576.0;
-        GC.KeepAlive(wb);
+        GC.KeepAlive(source);
         return new Sample(ms, allocMb, retainedMb, pauseMs, checksum);
     }
 

@@ -150,6 +150,12 @@ public sealed class PartStructureException : Exception
             $"The cell value '{literal}' is outside the range of numbers a workbook can represent.");
     }
 
+    internal static PartStructureException InvalidCellReference(string sheetName, string reference)
+    {
+        return new PartStructureException(
+            $"The cell reference '{reference}' in sheet '{sheetName}' is malformed or outside the sheet.");
+    }
+
     /// <summary>
     /// Create a new exception for an inline string whose elements nest deeper than a load reads.
     /// </summary>
@@ -277,5 +283,15 @@ public sealed class PartStructureException : Exception
         return new PartStructureException(
             "The stream could not be opened as a spreadsheet package.",
             innerException);
+    }
+
+    internal static PartStructureException MalformedXml(string partName, long byteOffset, string problem)
+    {
+        return new PartStructureException($"The part '{partName}' is not well-formed XML at byte {byteOffset}. {problem}");
+    }
+
+    internal static PartStructureException UnreadablePart(string partName, long byteOffset, Exception innerException)
+    {
+        return new PartStructureException($"The part '{partName}' cannot be read past byte {byteOffset}.", innerException);
     }
 }
