@@ -242,33 +242,8 @@ public sealed class XLStreamingSheetReader : IDisposable
 
     private void ReadCell(Utf8XmlScanner scanner, int rowIndex)
     {
-        var styleIndex = 0;
-        var kind = CellKind.Number;
-        Point? reference = null;
-        var attributes = scanner.Attributes;
-        while (attributes.MoveNext())
-        {
-            if (attributes.Namespace != XmlNs.None)
-                continue;
-
-            var name = attributes.LocalName;
-            if (name.Length != 1)
-                continue;
-
-            switch (name[0])
-            {
-                case (byte)'r':
-                    reference = Point.Parse(AttributeChars(scanner, attributes.RawValue));
-                    break;
-                case (byte)'s':
-                    // A malformed s leaves the default style, as the model reads it.
-                    _ = CellValueDecoder.TryParseOoxmlNonNegativeInt(AttributeChars(scanner, attributes.RawValue), out styleIndex);
-                    break;
-                case (byte)'t':
-                    kind = CellValueDecoder.ParseKind(AttributeChars(scanner, attributes.RawValue));
-                    break;
-            }
-        }
+        if (!TryReadCanonicalAttributes(scanner.RawAttributes, out var reference, out var styleIndex, out var kind))
+            ReadAttributes(scanner, out reference, out styleIndex, out kind);
 
         var address = reference ?? new Point(rowIndex, _lastColumn + 1);
         _lastColumn = address.Column;
@@ -463,6 +438,174 @@ public sealed class XLStreamingSheetReader : IDisposable
             ? null
             : WorksheetSheetDataReader.DataTableFormula(reference, input1, input2, is2D, input1Deleted, input2Deleted,
                 isRow).A1;
+    }
+
+    /// <summary>The <c>r</c>, <c>s</c> and <c>t</c> of a <c>&lt;c&gt;</c>, each decoded and parsed as the model reads it.</summary>
+    private void ReadAttributes(Utf8XmlScanner scanner, out Point? reference, out int styleIndex, out CellKind kind)
+    {
+        reference = null;
+        styleIndex = 0;
+        kind = CellKind.Number;
+        var attributes = scanner.Attributes;
+        while (attributes.MoveNext())
+        {
+            if (attributes.Namespace != XmlNs.None)
+                continue;
+
+            var name = attributes.LocalName;
+            if (name.Length != 1)
+                continue;
+
+            switch (name[0])
+            {
+                case (byte)'r':
+                    reference = Point.Parse(AttributeChars(scanner, attributes.RawValue));
+                    break;
+                case (byte)'s':
+                    // A malformed s leaves the default style, as the model reads it.
+                    _ = CellValueDecoder.TryParseOoxmlNonNegativeInt(AttributeChars(scanner, attributes.RawValue), out styleIndex);
+                    break;
+                case (byte)'t':
+                    kind = CellValueDecoder.ParseKind(AttributeChars(scanner, attributes.RawValue));
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// <see cref="ReadAttributes"/> for the attributes as Excel writes them: unprefixed names of letters and
+    /// digits, each followed by <c>="</c>, separated by spaces, with an <c>r</c>, <c>s</c> and <c>t</c> in their
+    /// canonical spelling. False for anything else, which <see cref="ReadAttributes"/> then reads, so that the
+    /// two cannot read a cell differently.
+    /// </summary>
+    private static bool TryReadCanonicalAttributes(ReadOnlySpan<byte> raw, out Point? reference, out int styleIndex,
+        out CellKind kind)
+    {
+        reference = null;
+        styleIndex = 0;
+        kind = CellKind.Number;
+        var i = 0;
+        while (true)
+        {
+            while (i < raw.Length && raw[i] == (byte)' ')
+                i++;
+
+            if (i == raw.Length)
+                return true;
+
+            var nameStart = i;
+            while (i < raw.Length && char.IsAsciiLetterOrDigit((char)raw[i]))
+                i++;
+
+            var nameLength = i - nameStart;
+            if (nameLength == 0 || i + 1 >= raw.Length || raw[i] != (byte)'=' || raw[i + 1] != (byte)'"')
+                return false;
+
+            i += 2;
+            var valueStart = i;
+            while (i < raw.Length && raw[i] != (byte)'"')
+                i++;
+
+            if (i == raw.Length)
+                return false;
+
+            var value = raw[valueStart..i];
+            i++;
+            if (nameLength != 1)
+                continue;
+
+            switch (raw[nameStart])
+            {
+                case (byte)'r':
+                    if (!TryParseCanonicalReference(value, out var point))
+                        return false;
+                    reference = point;
+                    break;
+                case (byte)'s':
+                    if (!TryParseCanonicalIndex(value, out styleIndex))
+                        return false;
+                    break;
+                case (byte)'t':
+                    if (CanonicalKind(value) is not { } canonical)
+                        return false;
+                    kind = canonical;
+                    break;
+            }
+        }
+    }
+
+    /// <summary>
+    /// A reference of one to three capital letters and a row without a leading zero, inside the sheet: the
+    /// subset of what <see cref="Point.TryParse"/> accepts that Excel writes, read to the same point.
+    /// </summary>
+    private static bool TryParseCanonicalReference(ReadOnlySpan<byte> raw, out Point point)
+    {
+        point = default;
+        var i = 0;
+        var column = 0;
+        for (; i < raw.Length && i < 3 && (uint)(raw[i] - 'A') <= 'Z' - 'A'; i++)
+            column = column * 26 + raw[i] - 'A' + 1;
+
+        var digits = raw.Length - i;
+        if (i == 0 || digits is < 1 or > XLHelper.MaxRowDigits || raw[i] == (byte)'0')
+            return false;
+
+        var row = 0;
+        for (; i < raw.Length; i++)
+        {
+            var digit = (uint)(raw[i] - '0');
+            if (digit > 9)
+                return false;
+
+            row = row * 10 + (int)digit;
+        }
+
+        if (row > XLHelper.MaxRowNumber || column > XLHelper.MaxColumnNumber)
+            return false;
+
+        point = new Point(row, column);
+        return true;
+    }
+
+    /// <summary>One to nine ASCII digits, read as <see cref="CellValueDecoder.TryParseOoxmlNonNegativeInt"/> reads them.</summary>
+    private static bool TryParseCanonicalIndex(ReadOnlySpan<byte> raw, out int index)
+    {
+        index = 0;
+        if (raw.Length is < 1 or > 9)
+            return false;
+
+        foreach (var b in raw)
+        {
+            var digit = (uint)(b - '0');
+            if (digit > 9)
+                return false;
+
+            index = index * 10 + (int)digit;
+        }
+
+        return true;
+    }
+
+    /// <summary>The kind of the seven spellings of <c>t</c> that <see cref="CellValueDecoder.ParseKind"/> accepts, or null for any other.</summary>
+    private static CellKind? CanonicalKind(ReadOnlySpan<byte> raw)
+    {
+        if (raw.Length == 1)
+        {
+            return raw[0] switch
+            {
+                (byte)'s' => CellKind.SharedString,
+                (byte)'n' => CellKind.Number,
+                (byte)'b' => CellKind.Boolean,
+                (byte)'e' => CellKind.Error,
+                (byte)'d' => CellKind.Date,
+                _ => null,
+            };
+        }
+
+        if (raw.SequenceEqual("str"u8))
+            return CellKind.String;
+
+        return raw.SequenceEqual("inlineStr"u8) ? CellKind.InlineString : null;
     }
 
     /// <summary>

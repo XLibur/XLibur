@@ -186,8 +186,14 @@ internal sealed class Utf8XmlScanner : IDisposable
     /// The attributes of the current start tag, namespace declarations included. They are valid until the
     /// next call that moves the scanner.
     /// </summary>
-    internal AttributeEnumerator Attributes =>
-        new(this, _token == XmlToken.StartTag ? _buf.AsSpan(_attrStart, _attrEnd - _attrStart) : default);
+    internal AttributeEnumerator Attributes => new(this, RawAttributes);
+
+    /// <summary>
+    /// The bytes of the current start tag between its name and its end, as the file has them. Valid until the
+    /// next call that moves the scanner.
+    /// </summary>
+    internal ReadOnlySpan<byte> RawAttributes =>
+        _token == XmlToken.StartTag ? _buf.AsSpan(_attrStart, _attrEnd - _attrStart) : default;
 
     internal XmlToken Read()
     {

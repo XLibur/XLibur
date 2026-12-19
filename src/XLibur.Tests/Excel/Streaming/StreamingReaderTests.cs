@@ -235,6 +235,31 @@ public class StreamingReaderTests
     }
 
     [Test]
+    public async Task Cell_attributes_spelled_otherwise_than_Excel_writes_them_read_as_the_model_reads_them()
+    {
+        var package = Package(Workbook("A"), [Sheet(
+                """
+                <row r="1">
+                  <c r="&#65;1" t="&#115;"><v>0</v></c>
+                  <c r='B1' s='1'><v>2</v></c>
+                  <c r="C1"	t = "b" ><v>1</v></c>
+                  <c r="D1" s="01"><v>3</v></c>
+                  <c xmlns:q="urn:q" q:r="Z9" r="E1" q:t="s"><v>4</v></c>
+                </row>
+                """)],
+            sharedStrings: $"""<sst xmlns="{Main}"><si><t>zero</t></si></sst>""",
+            styles: Styles("", """<xf numFmtId="14"/>"""));
+
+        var rows = ReadAll(package);
+
+        await Assert.That(rows).IsEquivalentTo(new[]
+        {
+            "1:A=Text:zero|B=DateTime:1900-01-02T00:00:00|C=Boolean:TRUE|D=DateTime:1900-01-03T00:00:00|E=Number:4",
+        });
+        await Assert.That(rows).IsEquivalentTo(ReadModel(package));
+    }
+
+    [Test]
     public async Task A_malformed_value_faults_the_cursor()
     {
         var package = Package(Workbook("Bad"), [Sheet("""<row r="1"><c r="A1"><v>1<b/></v></c></row><row r="2"><c r="A2"><v>2</v></c></row>""")]);
