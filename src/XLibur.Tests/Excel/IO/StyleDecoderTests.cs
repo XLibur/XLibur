@@ -446,7 +446,7 @@ internal class StyleDecoderTests
             Fonts: null,
             DifferentialFormats: new Dictionary<int, DifferentialFormat>());
 
-        var key = StyleDecoder.NumberFormatKey(numberFormatId, styles,
+        var key = StyleDecoder.NumberFormatKey(numberFormatId, styles.CustomNumberFormats,
             XLNumberFormatValue.Default.Key);
 
         await Assert.That(key.NumberFormatId).IsEqualTo(expectedId);
@@ -468,7 +468,7 @@ internal class StyleDecoderTests
             new Dictionary<int, DifferentialFormat>());
         var inherited = XLNumberFormatKey.ForFormat("0.000");
 
-        var key = StyleDecoder.NumberFormatKey(14, styles, inherited);
+        var key = StyleDecoder.NumberFormatKey(14, styles.CustomNumberFormats, inherited);
 
         await Assert.That(key.NumberFormatId).IsEqualTo(14);
         await Assert.That(key.Format).IsEqualTo(string.Empty);
@@ -492,7 +492,7 @@ internal class StyleDecoderTests
             Fonts: null,
             DifferentialFormats: new Dictionary<int, DifferentialFormat>());
 
-        var key = StyleDecoder.NumberFormatKey(164, styles, XLNumberFormatValue.Default.Key);
+        var key = StyleDecoder.NumberFormatKey(164, styles.CustomNumberFormats, XLNumberFormatValue.Default.Key);
 
         await Assert.That(key.Format).IsEqualTo("first");
     }
@@ -513,7 +513,7 @@ internal class StyleDecoderTests
             Fonts: null,
             DifferentialFormats: new Dictionary<int, DifferentialFormat>());
 
-        var key = StyleDecoder.NumberFormatKey(200, styles, XLNumberFormatValue.Default.Key);
+        var key = StyleDecoder.NumberFormatKey(200, styles.CustomNumberFormats, XLNumberFormatValue.Default.Key);
 
         await Assert.That(key.NumberFormatId).IsEqualTo(200);
         await Assert.That(key.Format).IsEqualTo(string.Empty);

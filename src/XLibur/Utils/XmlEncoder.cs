@@ -1,3 +1,4 @@
+using System;
 using System.Text;
 using System.Xml;
 
@@ -127,13 +128,13 @@ internal static class XmlEncoder
     /// <see cref="XmlConvert.DecodeName"/> accepted for a character outside the BMP, and is read
     /// so that text from a producer using it keeps loading.
     /// </summary>
-    private static bool OpensEscape(string s, int index) => EscapeLengthAt(s, index) > 0;
+    private static bool OpensEscape(ReadOnlySpan<char> s, int index) => EscapeLengthAt(s, index) > 0;
 
     /// <summary>
     /// The length of the escape that starts at the underscore at <paramref name="index"/> (7 or 11),
     /// or 0 when none starts there.
     /// </summary>
-    private static int EscapeLengthAt(string s, int index)
+    private static int EscapeLengthAt(ReadOnlySpan<char> s, int index)
     {
         if (index + 1 >= s.Length || s[index + 1] != 'x')
             return 0;
@@ -144,7 +145,7 @@ internal static class XmlEncoder
         return HexRunEndsWithUnderscore(s, index + 2, 8) ? LongEscapeLength : 0;
     }
 
-    private static bool HexRunEndsWithUnderscore(string s, int start, int hexCount)
+    private static bool HexRunEndsWithUnderscore(ReadOnlySpan<char> s, int start, int hexCount)
     {
         if (start + hexCount >= s.Length || s[start + hexCount] != '_')
             return false;
@@ -186,7 +187,7 @@ internal static class XmlEncoder
     /// Appends the character an escape stands for. An 8-digit escape that is not a scalar value
     /// (beyond U+10FFFF, or a surrogate) is not one, and is left as the text it is.
     /// </summary>
-    private static bool TryDecodeEscape(string s, int index, int escapeLength, StringBuilder sb)
+    private static bool TryDecodeEscape(ReadOnlySpan<char> s, int index, int escapeLength, StringBuilder sb)
     {
         long code = 0;
         for (var k = index + 2; k < index + escapeLength - 1; k++)
@@ -217,15 +218,23 @@ internal static class XmlEncoder
         // Fast-path: if the string contains no underscore it cannot have any
         // _xHHHH_ escape sequences, so return as-is.
         // The vast majority of shared strings are plain text.
+        if (!decodeStr.Contains('_'))
+            return decodeStr;
+
+        return DecodeString(decodeStr.AsSpan());
+    }
+
+    public static string DecodeString(ReadOnlySpan<char> decodeStr)
+    {
         var first = decodeStr.IndexOf('_');
         if (first < 0)
-            return decodeStr;
+            return decodeStr.IsEmpty ? string.Empty : new string(decodeStr);
 
         // Strings "escaped" with _X (capital X) are not escapes.
         // Example: _Xceed_Something
         // https://github.com/XLibur/XLibur/issues/1154
         var sb = new StringBuilder(decodeStr.Length);
-        sb.Append(decodeStr, 0, first);
+        sb.Append(decodeStr[..first]);
         var i = first;
         while (i < decodeStr.Length)
         {
