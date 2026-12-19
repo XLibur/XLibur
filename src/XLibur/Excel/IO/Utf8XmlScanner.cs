@@ -41,7 +41,7 @@ internal sealed class Utf8XmlScanner : IDisposable
 
     private const int SniffBytes = 256;
     private const int ShortestReservedAttribute = 8;
-    private const string StrictRelationshipsNs = "http://purl.oclc.org/ooxml/officeDocument/relationships";
+    private const string StrictRelationshipsNs = "http://purl.oclc.org/ooxml/officeDocument/relationships"; // NOSONAR: a namespace name, never fetched
 
     private static readonly SearchValues<byte> TextStops = SearchValues.Create(StopBytes("<&\r"u8));
     private static readonly SearchValues<byte> CDataStops = SearchValues.Create(StopBytes("]\r"u8));
