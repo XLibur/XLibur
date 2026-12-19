@@ -835,6 +835,9 @@ internal static class MathTrig
         if (divisor == 0)
             return XLError.DivisionByZero;
 
+        if (double.IsSubnormal(divisor))
+            return ModBySubnormal(number, divisor);
+
         // Excel's limit, measured: 1125899999999.75 still has a result, 1125900000000 is #NUM!.
         var quotient = Math.Abs(number / divisor);
         if (quotient >= 1.1259e12)
@@ -869,6 +872,28 @@ internal static class MathTrig
 
         // Excel gives 0, not the divisor, when moving the sign rounds to the divisor.
         return result == divisor ? 0 : result;
+    }
+
+    /// <summary>
+    /// Excel's MOD when the divisor is a subnormal number, measured in Excel 16 to the bit (#1436).
+    /// </summary>
+    /// <remarks>
+    /// A positive divisor below 2^-1026 is #DIV/0! for every number: the top 16 bits of such a double
+    /// are zero, the same zero test #1369 found for the remainder. A negative one has its sign bit
+    /// set, so it passes. Otherwise a number of 0, or one the size of the divisor, is 0, and any other
+    /// number is #NUM!. Excel gives #DIV/0! instead for some normal numbers, both exact multiples and
+    /// not, and no rule has been found that tells them apart; the recorded cases are marked as known
+    /// differences in <c>ModNearSmallestNormal.tsv</c>.
+    /// </remarks>
+    private static ScalarValue ModBySubnormal(double number, double divisor)
+    {
+        if (divisor > 0 && divisor < SmallestWithTopSixteenBits)
+            return XLError.DivisionByZero;
+
+        if (number == 0 || Math.Abs(number) == Math.Abs(divisor))
+            return 0;
+
+        return XLError.NumberInvalid;
     }
 
     /// <summary>2^-1026, the smallest positive double with a bit set in its top 16 bits.</summary>
