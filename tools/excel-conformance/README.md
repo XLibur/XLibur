@@ -185,7 +185,8 @@ Some rules hold in every array formula (#1405, #1406):
   is TRUE, FALSE and `#VALUE!`. Where it is not reduced, as in `SUM`, `N` or `ROWS`, the call is lifted as
   before (#1417). The default of `SWITCH` is `#N/A` past its end, as a condition is:
   `{=ISNA(SWITCH({1;1;1},2,9,A3:A4))}` is TRUE, FALSE and TRUE. A missing branch is 0:
-  `{=ISNUMBER(IF({1;1},,A3:A4))}` is TRUE.
+  `{=ISNUMBER(IF({1;1},,A3:A4))}` is TRUE. Since 17 December 2026 Excel no longer gives `#VALUE!` past the
+  branch: it gives `#N/A` (#1456, see [Answers that changed](#answers-that-changed)).
 - Where `IF` with no third argument is evaluated for one element, a false condition gives the condition
   itself, not FALSE: `{=IF({0;1},7)}` is 0, `{=IF({FALSE},7)}` is FALSE, and over an empty A5:A6
   `{=ISBLANK(IF(A5:A6,7))}` is TRUE. Evaluated whole, as in `=IF({0;1},7)`, `{=ISLOGICAL(@IF({0;1},7))}` or
@@ -193,13 +194,17 @@ Some rules hold in every array formula (#1405, #1406):
 - Where `IF` or `CHOOSE` is evaluated for one element, a branch that is a reference of many areas makes the
   element `#VALUE!`, whichever branch the condition picks: `{=IF({0;0},(A1:A2,B1:B2),5)}` is `#VALUE!`, and
   over `K1:K3` `{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}` is FALSE, FALSE and TRUE, as a cell past the condition
-  stays `#N/A`. `IFS` and `SWITCH` pick the other branch, and a normal formula gives 5 (#1419).
+  stays `#N/A`. `IFS` and `SWITCH` pick the other branch, and a normal formula gives 5 (#1419). Since 17
+  December 2026 the formula over `K1:K3` gives TRUE in each cell, and `{=IF({TRUE},(B1,C1))}` gives `#N/A`
+  (#1456).
 - A `LAMBDA` called in place, `LAMBDA(x,x)(A1:A3)`, has its body evaluated as a formula of its own. Evaluated
   whole, nothing in the body has the formula evaluated for each cell: over `K1:K3`,
   `{=LAMBDA(y,ISNUMBER(y))(A4:A5)}` is TRUE, FALSE and `#N/A`. Evaluated for one cell, the body is a formula in
   that cell alone: `ROW()` there is the row of the cell, and where the formula reduces the result it takes the
   top-left element, so `{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}` is the value of A1 in each cell. A `LAMBDA` called
-  by a name, as in `LET(f,LAMBDA(x,x),f(A1:A3))`, keeps the position of the cell (#1420).
+  by a name, as in `LET(f,LAMBDA(x,x),f(A1:A3))`, keeps the position of the cell (#1420). Since 17 December
+  2026 the body evaluated for one cell keeps the position of the cell too: `{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}`
+  is 1, 2 and 3 (#1456).
 - `TAKE` and `DROP` lifted over an array where they are given a reference give the range of each element,
   as `OFFSET` and `INDIRECT` do: `INDEX(TAKE(A1:B3,N(IF(1,{1;2}))),2,1)` is A1:B2, whose `ROWS` is 2 and
   whose `TYPE` is 64 in an array formula (#1409). Where the formula reduces that array, the range is
@@ -249,7 +254,8 @@ Some rules hold in normal and array formulas alike (#1412):
   `=N(IFERROR({#N/A},A5:A6))` is `#VALUE!`, and `=ISBLANK(IFERROR({#N/A},IFERROR(A5,0)))` is FALSE (#1429).
 - An IS function evaluated for each cell reads the reference at the position of the cell:
   `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` over `K1:K3` is FALSE, FALSE and TRUE. `ABS`, `LEN`, `N` and the
-  other functions over the same array are evaluated whole.
+  other functions over the same array are evaluated whole. Since 17 December 2026 that formula is TRUE in
+  each cell (#1456).
 
 `ROW()` and `COLUMN()` with no argument give the rows and columns of the range of the formula. In an
 evaluation for one cell they give the rows from the first row of the range to the row of the cell, and the
@@ -296,7 +302,24 @@ answer changed, or when Excel's stored answer no longer matches the row.
   LAMBDA(x,IF(x=1,A1,x))))` gives `#N/A` on a never-used `A1` and 3 after a case wrote and cleared it (#1421). The
   recorder therefore gives each case a new worksheet in place of the last, named `Sheet1` and in position 1, and
   never clears cells. A full re-record (Excel 16.0.20625, 582 s for 25.7k cases, no slower than clearing) gives
-  the committed answers for every case.
+  the committed answers for every case. Excel can change an answer without a new build: see
+  [Answers that changed](#answers-that-changed).
+
+## Answers that changed
+
+On 19 December 2026 a full re-record of the corpus with Excel 16.0.20625.20232 changed 58 rows (#1435). Each
+new answer is the same in two recordings with multithreaded calculation on and one with it off. The corpus
+holds the new answers.
+
+- 46 array formulas evaluated for each cell or picking one element of `IF` or `CHOOSE`: 42 rows of
+  `formula-array.tsv` from #1412, #1417, #1419 and #1420, and `IF#45` to `IF#47` and `CHOOSE#10` in
+  `strict-numeric.tsv`. Recordings with the same build on 16 and 17 December gave the old answers, and the
+  rules above were written from them. Office was last updated on 16 December, before those recordings, so
+  the binary did not change. The cause is not known. XLibur still gives the old answers, and the cases are in
+  `known-diffs.tsv` against #1456.
+- `EDATE#79` now gives `#VALUE!`, as XLibur does, so its row in `known-diffs.tsv` is gone.
+- 11 `ACCRINT` rows of `accrint-amor.tsv`, which Excel 16.0.20527 recorded on 14 December. Excel 16.0.20625
+  gives a number where 16.0.20527 and XLibur give `#NUM!`. The cases are in `known-diffs.tsv` against #1457.
 
 ## Multithreaded calculation
 
@@ -317,6 +340,8 @@ corpus with it off, and three with it on (two in file order, one in reverse file
   #1420), the last seven rows of `formula-array.tsv`. With it off, a cell of such a formula gets the value of the
   first cell or `#VALUE!`: `{=LAMBDA(x,x)(A1:A3)}` is 1, x and 1. With it on, it is 1, x and `#N/A`, as XLibur
   gives, and the corpus holds that. Two runs of the seven with it on agree. Each row's note names the cell the
-  setting changes.
+  setting changes. On 19 December 2026 the setting changes only `{=N(IF({1;0},A3:A4,(A1:A2,B1:B2)))}` and
+  `{=N(LET(x,1,IF({1;1},A3:A4)))}` of the seven. The other five give the same answer with it off as with it on
+  (#1435).
 
 Every other case in the corpus gives the same answer with the setting on or off, and the runs with it on agree.
