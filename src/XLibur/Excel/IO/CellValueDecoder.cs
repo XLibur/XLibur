@@ -164,7 +164,7 @@ internal static class CellValueDecoder
 
     /// <returns>False when the text names no error, and the cell then has no value.</returns>
     internal static bool TryDecodeError(ReadOnlySpan<char> text, out XLError error) =>
-        XLErrorParser.TryParseError(text.ToString(), out error);
+        XLErrorParser.TryParseError(text, out error);
 
     /// <summary>The value of a date cell (<c>t="d"</c>).</summary>
     /// <exception cref="PartStructureException">The text is neither a date nor a time.</exception>

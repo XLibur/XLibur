@@ -79,6 +79,26 @@ internal static class XLErrorParser
         => ErrorMap.TryGetValue(input.Trim(), out error);
 
     /// <summary>
+    /// As <see cref="TryParseError(string, out XLError)"/>, without a string: a cell's error is read from
+    /// a buffer, once per error cell.
+    /// </summary>
+    public static bool TryParseError(ReadOnlySpan<char> input, out XLError error)
+    {
+        var trimmed = input.Trim();
+        foreach (var (name, value) in ErrorMap)
+        {
+            if (trimmed.SequenceEqual(name))
+            {
+                error = value;
+                return true;
+            }
+        }
+
+        error = default;
+        return false;
+    }
+
+    /// <summary>
     /// The <see cref="XLError"/> an error literal in a formula stands for. <see cref="XLError"/> has a
     /// member for every error value the parser reads. Should a later parser read one it lacks, a formula
     /// holding it is refused like unreadable text.
