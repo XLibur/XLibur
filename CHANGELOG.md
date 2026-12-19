@@ -31,6 +31,16 @@
 
 ## Unreleased
 
+### ✨ New Features
+
+- **`XLStreamingReader` reads the values of a workbook forward only, without building the workbook model** ([#1459](https://github.com/XLibur/XLibur/issues/1459)). It is for read-only work, such as importing a sheet, where `new XLWorkbook(stream)` builds styles, ranges and a formula engine that the caller never uses. On the XLBench fixture (50,000 rows by 15 columns, net10.0, Release), reading every value took about 240 to 260 ms and allocated 28 to 31 MB. A load of the same file with `XLWorkbook` took about 530 to 670 ms and allocated 97 MB.
+  - Open a file or a stream with `XLStreamingReader.Open`, then a sheet with `OpenWorksheet` (by position, name or `XLStreamingSheetInfo`). `ReadRow` moves to the next row that has cells, and `Cells` gives that row's cells in file order.
+  - `Worksheets` lists each sheet's name, position and visibility before any sheet is read. `Open` takes a password for an encrypted workbook through `XLStreamingReaderOptions.Password`.
+  - A cell gives its column, its value as an `XLCellValue`, its style index, and whether it has a formula. `GetValue(column)` reads one cell of the current row. `GetNumberFormat(styleIndex)` gives the number format of a style index.
+  - Values are those the file stores. A formula is not evaluated, and its cached value is returned. Set `XLStreamingReaderOptions.ReadFormulas` to also get each formula's A1 text, with shared formulas expanded.
+  - Dates, times and the 1904 date system come out as `XLWorkbook` reads them, from the cell's number format. A test reads 444 workbooks of the test suite both ways and compares every cell.
+  - One sheet can be open at a time. Rows are read once, in file order.
+
 ## v0.951.0 - 2026-12-19
 
 ### ✨ New Features
