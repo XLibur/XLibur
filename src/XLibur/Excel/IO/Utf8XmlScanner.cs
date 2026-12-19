@@ -118,7 +118,6 @@ internal sealed class Utf8XmlScanner : IDisposable
 
     private Utf8XmlScanner(Stream part, Stream? transcoder, string partName, int initialWindow, int maxTagBytes)
     {
-        ArgumentNullException.ThrowIfNull(part);
         ArgumentOutOfRangeException.ThrowIfLessThan(initialWindow, 1);
 
         _stream = part;
@@ -137,8 +136,6 @@ internal sealed class Utf8XmlScanner : IDisposable
     internal static Utf8XmlScanner Create(Stream part, string partName, int initialWindow = DefaultWindow,
         int maxTagBytes = DefaultMaxTagBytes)
     {
-        ArgumentNullException.ThrowIfNull(part);
-
         var head = new byte[SniffBytes];
         var count = 0;
         try
