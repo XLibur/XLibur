@@ -30,6 +30,26 @@
 
 ## Unreleased
 
+### ✨ New Features
+
+- **`IXLWorksheet.RowsHiddenByDefault` hides every row that has no value or formula, as Excel's "hide rows by default" setting does** ([#1444](https://github.com/XLibur/XLibur/issues/1444)). The setting is `zeroHeight` on the sheet's `sheetFormatPr`. Before, setting it took raw XML edits to the saved file. Now XLibur reads it on load and writes it on save, so a value kept by another program, such as LibreOffice's `zeroHeight="false"`, survives a round trip. On such a sheet:
+  - A row with a value or formula is shown. A row without one is hidden. A value written later shows its row.
+  - A row you hide or show yourself keeps that state.
+  - `IXLRow.IsHidden` gives what Excel shows, after a load too.
+  - SUBTOTAL, and AGGREGATE with an option that skips hidden rows, skip the rows hidden by default.
+- **`ws.Rows(n, XLHelper.MaxRowNumber).Hide()` is cheap.** It used to create and write one row for each of up to a million hidden rows. When `n` is in the top half of the sheet, it now sets `RowsHiddenByDefault`, and rows 1 to `n - 1` keep the visibility they had. A row from `n` down that has a value is hidden too. When `n` is in the bottom half, it still hides one row at a time. `Unhide()` works the same way, and `ws.Rows("n:1048576")` takes the same path.
+
+### 🐛 Bug Fixes
+
+- **Pictures and shapes are placed and sized correctly on a sheet that hides rows by default** ([#1446](https://github.com/XLibur/XLibur/issues/1446)). The anchor layout gave every row the sheet had not created the default height. On such a sheet, those rows are 0 px tall when they have no value. A picture below hidden rows was placed too low, and a picture over them was sized wrongly. The layout now uses the real height of each row. Turning the setting on or off rewrites a saved anchor whose rows changed.
+- **`MOD` with a subnormal divisor gives Excel's result** ([#1436](https://github.com/XLibur/XLibur/issues/1436), [#1450](https://github.com/XLibur/XLibur/issues/1450)). A subnormal divisor is a number below 2^-1022. It only reaches `MOD` from a formula like `=(A1-B1)` whose operands are almost equal. Before, `MOD` gave 0 for an exact multiple and `#NUM!` otherwise. Excel's rules:
+  - A positive divisor below 2^-1026 gives `#DIV/0!`.
+  - A number of 0, or the same size as the divisor, gives 0.
+  - A normal number gives `#DIV/0!` when it is a whole multiple of the divisor as Excel reads it, that is, the divisor's bits read with a leading 1 at the smallest exponent.
+  - Any other number gives `#NUM!`.
+
+  All 1,376 recorded Excel cases in `ModNearSmallestNormal.tsv` now match Excel to the bit.
+
 ## v0.950.0 - 2026-12-18
 
 ### ⚠️ Breaking Changes
