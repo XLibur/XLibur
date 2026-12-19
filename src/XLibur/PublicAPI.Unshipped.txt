@@ -802,3 +802,55 @@ XLibur.Excel.IXLWorksheet.Shapes.get -> XLibur.Excel.Drawings.IXLShapes!
 *REMOVED*XLibur.Excel.XLFontCharSet.Hangeul = 129 -> XLibur.Excel.XLFontCharSet
 *REMOVED*XLibur.Excel.XLWorkbook.NamedRange(string! name) -> XLibur.Excel.IXLDefinedName?
 *REMOVED*XLibur.Excel.XLWorkbook.NamedRanges.get -> XLibur.Excel.IXLDefinedNames!
+~override XLibur.Excel.Streaming.XLStreamingNumberFormat.Equals(object obj) -> bool
+~override XLibur.Excel.Streaming.XLStreamingNumberFormat.ToString() -> string
+override XLibur.Excel.Streaming.XLStreamingNumberFormat.GetHashCode() -> int
+static XLibur.Excel.Streaming.XLStreamingNumberFormat.operator !=(XLibur.Excel.Streaming.XLStreamingNumberFormat left, XLibur.Excel.Streaming.XLStreamingNumberFormat right) -> bool
+static XLibur.Excel.Streaming.XLStreamingNumberFormat.operator ==(XLibur.Excel.Streaming.XLStreamingNumberFormat left, XLibur.Excel.Streaming.XLStreamingNumberFormat right) -> bool
+static XLibur.Excel.Streaming.XLStreamingReader.Open(string! path) -> XLibur.Excel.Streaming.XLStreamingReader!
+static XLibur.Excel.Streaming.XLStreamingReader.Open(string! path, XLibur.Excel.Streaming.XLStreamingReaderOptions? options) -> XLibur.Excel.Streaming.XLStreamingReader!
+static XLibur.Excel.Streaming.XLStreamingReader.Open(System.IO.Stream! input) -> XLibur.Excel.Streaming.XLStreamingReader!
+static XLibur.Excel.Streaming.XLStreamingReader.Open(System.IO.Stream! input, XLibur.Excel.Streaming.XLStreamingReaderOptions? options) -> XLibur.Excel.Streaming.XLStreamingReader!
+XLibur.Excel.Streaming.XLStreamingCell
+XLibur.Excel.Streaming.XLStreamingCell.ColumnNumber.get -> int
+XLibur.Excel.Streaming.XLStreamingCell.FormulaA1.get -> string?
+XLibur.Excel.Streaming.XLStreamingCell.HasFormula.get -> bool
+XLibur.Excel.Streaming.XLStreamingCell.StyleIndex.get -> int
+XLibur.Excel.Streaming.XLStreamingCell.Value.get -> XLibur.Excel.XLCellValue
+XLibur.Excel.Streaming.XLStreamingCell.XLStreamingCell() -> void
+XLibur.Excel.Streaming.XLStreamingNumberFormat
+XLibur.Excel.Streaming.XLStreamingNumberFormat.Deconstruct(out int NumberFormatId, out string! Format) -> void
+XLibur.Excel.Streaming.XLStreamingNumberFormat.Equals(XLibur.Excel.Streaming.XLStreamingNumberFormat other) -> bool
+XLibur.Excel.Streaming.XLStreamingNumberFormat.Format.get -> string!
+XLibur.Excel.Streaming.XLStreamingNumberFormat.Format.init -> void
+XLibur.Excel.Streaming.XLStreamingNumberFormat.NumberFormatId.get -> int
+XLibur.Excel.Streaming.XLStreamingNumberFormat.NumberFormatId.init -> void
+XLibur.Excel.Streaming.XLStreamingNumberFormat.XLStreamingNumberFormat() -> void
+XLibur.Excel.Streaming.XLStreamingNumberFormat.XLStreamingNumberFormat(int NumberFormatId, string! Format) -> void
+XLibur.Excel.Streaming.XLStreamingReader
+XLibur.Excel.Streaming.XLStreamingReader.Dispose() -> void
+XLibur.Excel.Streaming.XLStreamingReader.GetNumberFormat(int styleIndex) -> XLibur.Excel.Streaming.XLStreamingNumberFormat
+XLibur.Excel.Streaming.XLStreamingReader.OpenWorksheet(int position) -> XLibur.Excel.Streaming.XLStreamingSheetReader!
+XLibur.Excel.Streaming.XLStreamingReader.OpenWorksheet(string! name) -> XLibur.Excel.Streaming.XLStreamingSheetReader!
+XLibur.Excel.Streaming.XLStreamingReader.OpenWorksheet(XLibur.Excel.Streaming.XLStreamingSheetInfo! sheet) -> XLibur.Excel.Streaming.XLStreamingSheetReader!
+XLibur.Excel.Streaming.XLStreamingReader.TryOpenWorksheet(string! name, out XLibur.Excel.Streaming.XLStreamingSheetReader? sheet) -> bool
+XLibur.Excel.Streaming.XLStreamingReader.Worksheets.get -> System.Collections.Generic.IReadOnlyList<XLibur.Excel.Streaming.XLStreamingSheetInfo!>!
+XLibur.Excel.Streaming.XLStreamingReaderOptions
+XLibur.Excel.Streaming.XLStreamingReaderOptions.MaxUncompressedSize.get -> long
+XLibur.Excel.Streaming.XLStreamingReaderOptions.MaxUncompressedSize.set -> void
+XLibur.Excel.Streaming.XLStreamingReaderOptions.Password.get -> string?
+XLibur.Excel.Streaming.XLStreamingReaderOptions.Password.set -> void
+XLibur.Excel.Streaming.XLStreamingReaderOptions.ReadFormulas.get -> bool
+XLibur.Excel.Streaming.XLStreamingReaderOptions.ReadFormulas.set -> void
+XLibur.Excel.Streaming.XLStreamingReaderOptions.XLStreamingReaderOptions() -> void
+XLibur.Excel.Streaming.XLStreamingSheetInfo
+XLibur.Excel.Streaming.XLStreamingSheetInfo.Name.get -> string!
+XLibur.Excel.Streaming.XLStreamingSheetInfo.Position.get -> int
+XLibur.Excel.Streaming.XLStreamingSheetInfo.Visibility.get -> XLibur.Excel.XLWorksheetVisibility
+XLibur.Excel.Streaming.XLStreamingSheetReader
+XLibur.Excel.Streaming.XLStreamingSheetReader.Cells.get -> System.ReadOnlySpan<XLibur.Excel.Streaming.XLStreamingCell>
+XLibur.Excel.Streaming.XLStreamingSheetReader.Dispose() -> void
+XLibur.Excel.Streaming.XLStreamingSheetReader.GetValue(int columnNumber) -> XLibur.Excel.XLCellValue
+XLibur.Excel.Streaming.XLStreamingSheetReader.Info.get -> XLibur.Excel.Streaming.XLStreamingSheetInfo!
+XLibur.Excel.Streaming.XLStreamingSheetReader.ReadRow() -> bool
+XLibur.Excel.Streaming.XLStreamingSheetReader.RowNumber.get -> int
