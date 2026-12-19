@@ -149,6 +149,17 @@ public class StreamingReaderTests
     }
 
     [Test]
+    public async Task A_sheet_with_an_external_relationship_is_skipped()
+    {
+        var package = Package(Workbook("Data", "Linked"), [Sheet("""<row r="1"><c r="A1"><v>1</v></c></row>""")],
+            extraRelationships: $"""<Relationship Id="rId2" Type="{Relationships}/worksheet" Target="worksheets/sheet1.xml" TargetMode="External"/>""");
+
+        using var reader = XLStreamingReader.Open(new MemoryStream(package));
+
+        await Assert.That(reader.Worksheets.Select(w => w.Name)).IsEquivalentTo(new[] { "Data" });
+    }
+
+    [Test]
     public async Task An_empty_sheet_has_no_rows()
     {
         var package = Package(Workbook("Empty", "NoData"), [Sheet(""), $"""<worksheet xmlns="{Main}"/>"""]);
@@ -394,12 +405,12 @@ public class StreamingReaderTests
         $"""<styleSheet xmlns="{Main}"><numFmts>{numberFormats}</numFmts><cellXfs><xf numFmtId="0"/>{cellFormats}</cellXfs></styleSheet>""";
 
     private static byte[] Package(string workbook, string[] sheets, string? sharedStrings = null, string? styles = null,
-        bool strict = false)
+        bool strict = false, string extraRelationships = "")
     {
         var typePrefix = strict
             ? "http://purl.oclc.org/ooxml/officeDocument/relationships/"
             : "http://schemas.openxmlformats.org/officeDocument/2006/relationships/";
-        var relationships = new StringBuilder();
+        var relationships = new StringBuilder(extraRelationships);
         var types = new StringBuilder();
         for (var i = 0; i < sheets.Length; i++)
         {
