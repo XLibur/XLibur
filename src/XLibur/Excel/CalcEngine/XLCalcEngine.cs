@@ -1100,7 +1100,10 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             for (var column = 0; column < range.Width; ++column)
             {
                 ctx.ElementPosition = (row, column);
-                values[row, column] = EvaluateArrayFormula(formula, ctx).Broadcast(range.Height, range.Width)[row, column];
+                var result = EvaluateArrayFormula(formula, ctx);
+                values[row, column] = result is IndexSlice slice
+                    ? slice.ElementAt(row, column)
+                    : result.Broadcast(range.Height, range.Width)[row, column];
             }
         }
 

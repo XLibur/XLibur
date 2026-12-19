@@ -500,6 +500,38 @@ internal sealed class SlicedArray : Array
 }
 
 /// <summary>
+/// What <c>INDEX</c> gives for a whole row or column of an array of values, or for the whole array.
+/// It is the array it wraps, except where an array formula evaluated for each cell reads one value of
+/// it (<see cref="ElementAt"/>). A function given it takes the array it wraps (<see cref="Unwrapped"/>):
+/// over K1:L3, <c>{=IF(1,INDEX({1;2;3},2))+SUM(INDEX(A1:A3,{1;2;3}))*0}</c> is 2 in every cell.
+/// </summary>
+internal sealed class IndexSlice(Array source, bool wholeRows, bool wholeColumns) : Array
+{
+    public override ScalarValue this[int y, int x] => source[y, x];
+
+    public override int Width => source.Width;
+
+    public override int Height => source.Height;
+
+    /// <summary>
+    /// The element at a position, as the cell there reads it. A dimension <c>INDEX</c> took whole does
+    /// not repeat, so past its end the element is <c>#N/A</c>, even where it is one long: over K1:L3,
+    /// <c>{=INDEX({1;2;3},2)+SUM(INDEX(A1:A3,{1;2;3}))*0}</c> is 2 and <c>#N/A</c> in every row.
+    /// </summary>
+    public ScalarValue ElementAt(int row, int column)
+    {
+        var y = source.Height == 1 && !wholeRows ? 0 : row;
+        var x = source.Width == 1 && !wholeColumns ? 0 : column;
+        return y < source.Height && x < source.Width ? source[y, x] : XLError.NoValueAvailable;
+    }
+
+    public static AnyValue Unwrapped(in AnyValue value)
+        => value.TryPickArray(out var array) && array is IndexSlice slice ? slice.Source : value;
+
+    private Array Source => source;
+}
+
+/// <summary>
 /// An array computed on demand, as an operator or a function gives one, that keeps each element once
 /// it has been computed. A <c>LET</c> binds its arrays this way (#847).
 /// </summary>
