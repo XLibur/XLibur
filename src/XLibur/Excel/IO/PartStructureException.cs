@@ -151,6 +151,17 @@ public sealed class PartStructureException : Exception
     }
 
     /// <summary>
+    /// Create a new exception for a cell whose reference, given or implied, is not a cell a sheet can hold.
+    /// </summary>
+    /// <param name="sheetName">The name of the sheet.</param>
+    /// <param name="reference">The reference as the file gives it, or the implied position in R1C1 form.</param>
+    internal static PartStructureException InvalidCellReference(string sheetName, string reference)
+    {
+        return new PartStructureException(
+            $"The cell reference '{reference}' in sheet '{sheetName}' is not a cell a sheet can hold.");
+    }
+
+    /// <summary>
     /// Create a new exception for an inline string whose elements nest deeper than a load reads.
     /// </summary>
     /// <param name="cell">The cell, as <c>'Sheet'!A1</c>.</param>

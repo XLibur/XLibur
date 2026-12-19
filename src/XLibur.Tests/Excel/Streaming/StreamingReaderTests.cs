@@ -270,6 +270,18 @@ public class StreamingReaderTests
         await Assert.That(() => sheet.ReadRow()).Throws<InvalidOperationException>();
     }
 
+    [Test]
+    [Arguments("""<c r="XFE1"><v>1</v></c>""")]
+    [Arguments("""<c r="XFD1"><v>1</v></c><c><v>2</v></c>""")]
+    public async Task A_cell_past_the_last_column_faults_the_cursor(string cells)
+    {
+        var package = Package(Workbook("Wide"), [Sheet($"""<row r="1">{cells}</row>""")]);
+        using var reader = XLStreamingReader.Open(new MemoryStream(package));
+        using var sheet = reader.OpenWorksheet(1);
+
+        await Assert.That(() => sheet.ReadRow()).Throws<PartStructureException>();
+    }
+
     private static List<string> ReadAll(byte[] package) => Read(package, (_, _, value) => value);
 
     private static List<string> Read(byte[] package, Func<int, int, XLCellValue, XLCellValue> valueAt)
