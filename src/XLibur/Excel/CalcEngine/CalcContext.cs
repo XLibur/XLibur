@@ -346,14 +346,19 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// The element of an array at <see cref="ElementPosition"/>, as the cell of an array formula
     /// shows it: an array of one row or one column gives each row or column the same, and a cell
     /// outside the array is <c>#N/A</c>. An element of an array of references is the reference. A
-    /// formula that <see cref="IsEvaluatedWhole"/> keeps the array.
+    /// formula that <see cref="IsEvaluatedWhole"/> keeps the array. A slice <c>INDEX</c> gives does not
+    /// repeat along a dimension it took whole (<see cref="IndexSlice.ElementAt"/>).
     /// </summary>
     internal AnyValue ElementOf(Array array)
     {
         ReducedArray = true;
-        return IsEvaluatedWhole
-            ? array
-            : ArrayOfReferences.GetBroadcastElement(array, ElementPosition.Row, ElementPosition.Column);
+        if (IsEvaluatedWhole)
+            return array;
+
+        var (row, column) = ElementPosition;
+        return array is IndexSlice slice
+            ? slice.ElementAt(row, column).ToAnyValue()
+            : ArrayOfReferences.GetBroadcastElement(array, row, column);
     }
 
     /// <summary>

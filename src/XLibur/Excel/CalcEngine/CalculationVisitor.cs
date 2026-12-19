@@ -848,6 +848,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             if (intersectsRanges)
                 args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], reducesConstants);
 
+            args[i] = IndexSlice.Unwrapped(args[i]);
+
             if (!isIf)
                 continue;
 
@@ -972,8 +974,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         if (!reduces)
             return value;
 
+        // The function takes the slice INDEX gives as the array it is, and repeats it:
+        // {=IFERROR(INDEX({1;2;3},2),9)} over K1:L3 is 2 in every cell.
         var reducesValues = function.ResultContext == CallResult.Operand;
-        if (value.TryPickArray(out var array) && (array is ArrayOfReferences || reducesValues))
+        if (IndexSlice.Unwrapped(value).TryPickArray(out var array) && (array is ArrayOfReferences || reducesValues))
             return context.ElementOf(array!);
 
         return reducesValues && value.IsReference ? value.ReduceReference(context) : value;

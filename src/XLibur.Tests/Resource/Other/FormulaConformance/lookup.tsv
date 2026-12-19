@@ -2158,3 +2158,15 @@ XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(11)&"b\z",A1:A1,3)	1	numb
 XMATCH	lookup	A1="a"	=XMATCH("(*NUL)(?x)\Aa#c"&UNICHAR(12)&"b\z",A1:A1,3)	1	number	issue 1381: (*NUL) FF ends an extended comment
 XMATCH	lookup	A1=="a"	=XMATCH("(*cr)a",A1:A1,3)	#VALUE!	error	issue 1381: lower case option
 XMATCH	lookup	A1=="a"	=XMATCH("a(*CR)",A1:A1,3)	#VALUE!	error	issue 1381: option not at start
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX({1,2;3,4;5,6},2))	7	number	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX({1,2;3,4;5,6},2))}	7	number	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=INDEX({1,2;3,4;5,6},2)	3	number	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=INDEX({1,2;3,4;5,6},2)}	3	number	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX({1,2;3,4;5,6},0))	21	number	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:B3,2))	#REF!	error	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	{=SUM(INDEX(A1:B3,2))}	#REF!	error	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX(A1:B3*1,2))	22	number	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=COLUMNS(INDEX({1,2;3,4;5,6},2))	2	number	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX({1,2;3,4;5,6},4))	#REF!	error	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUM(INDEX({1,2;3,4;5,6},2,))	7	number	issue 1453: one index into an array of several rows and columns
+INDEX	lookup	A1=1;A2=2;A3=3;B1=10;B2=20;B3=30	=SUMPRODUCT(INDEX({1,2;3,4;5,6},2))	7	number	issue 1453: one index into an array of several rows and columns

@@ -154,14 +154,16 @@ internal static class Lookup
         if (rowNumber > height || colNumber > width)
             return XLError.CellReference;
 
-        // One index picks a row or column only when the data is a single column or row.
-        // INDEX(A1:B3,2) is #REF!, even with an index of 0.
+        // One index into a range picks a row or column only when the range is a single column or
+        // row: INDEX(A1:B3,2) is #REF!, even with an index of 0. Into an array it picks a row:
+        // SUM(INDEX({1,2;3,4;5,6},2)) is 7 (#1453).
+        if (!data.TryPickT0(out var area, out var array))
+            return IndexArray(array, rowNumber, colNumber);
+
         if (p.Count == 1 && width > 1 && height > 1)
             return XLError.CellReference;
 
-        return data.TryPickT0(out var area, out var array)
-            ? IndexArea(area, rowNumber, colNumber)
-            : IndexArray(array, rowNumber, colNumber);
+        return IndexArea(area, rowNumber, colNumber);
     }
 
     /// <summary>
@@ -203,23 +205,21 @@ internal static class Lookup
     /// </summary>
     private static AnyValue IndexArray(Array array, int rowNumber, int colNumber)
     {
-        // Return whole array
-        if (rowNumber == 0 && colNumber == 0)
-            return array;
-
-        // Return one column at colNumber
-        if (rowNumber == 0)
-            return ArrayOfReferences.Slice(array, 0, array.Height, colNumber - 1, 1);
-
-        // Return one row at rowNumber
-        if (colNumber == 0)
-            return ArrayOfReferences.Slice(array, rowNumber - 1, 1, 0, array.Width);
-
         // Return a single value
-        if (array is ArrayOfReferences references)
-            return references.ElementAt(rowNumber - 1, colNumber - 1);
+        if (rowNumber != 0 && colNumber != 0)
+        {
+            return array is ArrayOfReferences references
+                ? references.ElementAt(rowNumber - 1, colNumber - 1)
+                : array[rowNumber - 1, colNumber - 1].ToAnyValue();
+        }
 
-        return array[rowNumber - 1, colNumber - 1].ToAnyValue();
+        // Return the whole array, one column at colNumber, or one row at rowNumber
+        var slice = rowNumber == 0 && colNumber == 0
+            ? array
+            : ArrayOfReferences.Slice(array,
+                rowNumber == 0 ? 0 : rowNumber - 1, rowNumber == 0 ? array.Height : 1,
+                colNumber == 0 ? 0 : colNumber - 1, colNumber == 0 ? array.Width : 1);
+        return array is ArrayOfReferences ? slice : new IndexSlice(slice, rowNumber == 0, colNumber == 0);
     }
 
     private static AnyValue Match(CalcContext ctx, Span<AnyValue> args)
