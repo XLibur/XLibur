@@ -116,7 +116,7 @@ internal sealed class ZipPackageIndex : IDisposable
         using (part)
         {
             var scanner = part.Scanner;
-            char[] scratch = new char[256];
+            var scratch = new char[256];
             XmlToken token;
             while ((token = scanner.Read()) != XmlToken.End)
             {
@@ -205,7 +205,7 @@ internal sealed class ZipPackageIndex : IDisposable
         using (part)
         {
             var scanner = part.Scanner;
-            char[] scratch = new char[128];
+            var scratch = new char[128];
             while (scanner.Read() != XmlToken.End)
             {
                 var attributes = scanner.Attributes;
@@ -266,7 +266,6 @@ internal sealed class ZipPackageIndex : IDisposable
 
         return string.Join('/', segments);
     }
-
 }
 
 /// <summary>A scanner over one part, and the inflate stream it reads, released together.</summary>

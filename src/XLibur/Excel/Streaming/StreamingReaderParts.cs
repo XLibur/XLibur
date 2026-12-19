@@ -89,7 +89,8 @@ internal static class StreamingReaderParts
 
                 continue;
             }
-            else if (IsMain(scanner, "workbookPr"u8) && !sawProperties)
+
+            if (IsMain(scanner, "workbookPr"u8) && !sawProperties)
             {
                 sawProperties = true;
                 var attributes = scanner.Attributes;

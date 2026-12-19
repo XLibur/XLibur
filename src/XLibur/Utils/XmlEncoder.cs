@@ -228,7 +228,7 @@ internal static class XmlEncoder
     {
         var first = decodeStr.IndexOf('_');
         if (first < 0)
-            return decodeStr.IsEmpty ? string.Empty : new string(decodeStr);
+            return new string(decodeStr);
 
         // Strings "escaped" with _X (capital X) are not escapes.
         // Example: _Xceed_Something
