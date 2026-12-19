@@ -41,16 +41,17 @@ internal sealed class ReaderStyles
 
 internal static class StreamingReaderParts
 {
-    internal static (List<WorkbookSheet> Sheets, bool Date1904, bool ShowsFirstWorksheet) ReadWorkbook(Utf8XmlScanner scanner)
+    internal static (List<WorkbookSheet> Sheets, bool Date1904, bool ShowsFirstWorksheet, bool RecalculationRequested) ReadWorkbook(Utf8XmlScanner scanner)
     {
         var sheets = new List<WorkbookSheet>();
         var date1904 = false;
         var showsFirstWorksheet = false;
+        var recalculationRequested = false;
         if (!MoveToRoot(scanner))
-            return (sheets, date1904, showsFirstWorksheet);
+            return (sheets, date1904, showsFirstWorksheet, recalculationRequested);
 
         var scratch = new char[64];
-        bool sawProperties = false, sawSheets = false, sawViews = false;
+        bool sawProperties = false, sawSheets = false, sawViews = false, sawCalculation = false;
         while (ReadChild(scanner))
         {
             if (IsMain(scanner, "bookViews"u8) && !sawViews)
@@ -82,6 +83,16 @@ internal static class StreamingReaderParts
                         date1904 = IsTrue(Decode(scanner, attributes.RawValue, ref scratch));
                 }
             }
+            else if (IsMain(scanner, "calcPr"u8) && !sawCalculation)
+            {
+                sawCalculation = true;
+                var attributes = scanner.Attributes;
+                while (attributes.MoveNext())
+                {
+                    if (attributes.Namespace == XmlNs.None && attributes.LocalName.SequenceEqual("fullCalcOnLoad"u8))
+                        recalculationRequested = IsTrue(Decode(scanner, attributes.RawValue, ref scratch));
+                }
+            }
             else if (IsMain(scanner, "sheets"u8) && !sawSheets)
             {
                 sawSheets = true;
@@ -92,7 +103,7 @@ internal static class StreamingReaderParts
             scanner.SkipElement();
         }
 
-        return (sheets, date1904, showsFirstWorksheet);
+        return (sheets, date1904, showsFirstWorksheet, recalculationRequested);
     }
 
     /// <summary>Whether a <c>&lt;workbookView&gt;</c> has an <c>activeTab</c> the SDK reads as a number.</summary>

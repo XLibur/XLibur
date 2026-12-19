@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.Linq;
 using System.Text;
 using System.Threading.Tasks;
 using XLibur.Excel;
@@ -182,6 +183,59 @@ public class StreamingReaderTests
         await Assert.That(formulas.ReadRow()).IsTrue();
         await Assert.That(formulas.Cells[0].FormulaA1).IsEqualTo("B2*2");
         await Assert.That(formulas.Cells[0].Value).IsEqualTo((XLCellValue)4);
+    }
+
+    [Test]
+    public async Task Only_a_formula_without_a_saved_result_is_uncalculated()
+    {
+        var package = Package(Workbook("F"), [Sheet(
+            """<row r="1"><c r="A1"><f>B1*2</f></c><c r="B1" t="str"><f>TRIM(" ")</f><v></v></c><c r="C1"><f>1+1</f><v>2</v></c><c r="D1"><v>3</v></c><c r="E1"/></row>""")]);
+
+        using var reader = XLStreamingReader.Open(new MemoryStream(package));
+        using var sheet = reader.OpenWorksheet(1);
+        await Assert.That(sheet.ReadRow()).IsTrue();
+
+        var cells = sheet.Cells.ToArray();
+        await Assert.That(cells.Select(c => c.IsUncalculated)).IsEquivalentTo(new[] { true, false, false, false, false });
+        await Assert.That(cells[0].Value.IsBlank).IsTrue();
+        await Assert.That(cells[1].Value).IsEqualTo((XLCellValue)string.Empty);
+        await Assert.That(reader.RecalculationRequested).IsFalse();
+    }
+
+    [Test]
+    [Arguments("""<calcPr calcId="191029" fullCalcOnLoad="1"/>""", true)]
+    [Arguments("""<calcPr fullCalcOnLoad="true"/>""", true)]
+    [Arguments("""<calcPr fullCalcOnLoad="0"/>""", false)]
+    [Arguments("""<calcPr calcId="191029"/>""", false)]
+    public async Task RecalculationRequested_reads_fullCalcOnLoad(string calculationProperties, bool expected)
+    {
+        var package = Package(
+            $"""<workbook xmlns="{Main}" xmlns:r="{Relationships}"><sheets><sheet name="C" sheetId="1" r:id="rId1"/></sheets>{calculationProperties}</workbook>""",
+            [Sheet("")]);
+
+        using var reader = XLStreamingReader.Open(new MemoryStream(package));
+
+        await Assert.That(reader.RecalculationRequested).IsEqualTo(expected);
+        await Assert.That(reader.Worksheets[0].Name).IsEqualTo("C");
+    }
+
+    [Test]
+    public async Task A_workbook_saved_with_an_uncalculated_formula_is_flagged_both_ways()
+    {
+        using var stream = new MemoryStream();
+        using (var workbook = new XLWorkbook())
+        {
+            workbook.AddWorksheet("S").Cell("A1").FormulaA1 = "1+1";
+            workbook.SaveAs(stream);
+        }
+
+        stream.Position = 0;
+        using var reader = XLStreamingReader.Open(stream);
+        using var sheet = reader.OpenWorksheet(1);
+        await Assert.That(sheet.ReadRow()).IsTrue();
+
+        await Assert.That(reader.RecalculationRequested).IsTrue();
+        await Assert.That(sheet.Cells[0].IsUncalculated).IsTrue();
     }
 
     [Test]
