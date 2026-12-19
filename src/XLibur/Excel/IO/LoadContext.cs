@@ -153,11 +153,12 @@ internal sealed record StylesheetData(
     internal OpenXmlElement FontAt(int index) => Child(Children(Fonts, ref _fonts), index);
 
     /// <summary>
-    /// Every child element of <paramref name="list"/>, as <c>ElementAt</c> counted them, taken the
-    /// first time they are asked for. A load decodes styles on one thread, so this needs no lock.
+    /// Every child element of <paramref name="list"/>, taken the first time they are asked for. A
+    /// comment or processing instruction is not one: Excel does not count it in a style index (#1460).
+    /// A load decodes styles on one thread, so this needs no lock.
     /// </summary>
     private static OpenXmlElement[] Children(OpenXmlElement? list, ref OpenXmlElement[]? children) =>
-        children ??= list is null ? [] : [.. list.ChildElements];
+        children ??= list is null ? [] : [.. list.ChildElements.Where(c => c is not OpenXmlMiscNode)];
 
     private static OpenXmlElement? ChildOrDefault(OpenXmlElement[] children, int index) =>
         (uint)index < (uint)children.Length ? children[index] : null;

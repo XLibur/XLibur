@@ -1477,7 +1477,7 @@ public partial class XLWorkbook
     private void LoadActiveTab(Workbook workbook)
     {
         var bookViews = workbook.BookViews;
-        if (bookViews?.FirstOrDefault() is WorkbookView workbookView)
+        if (bookViews?.FirstOrDefault(v => v is not OpenXmlMiscNode) is WorkbookView workbookView)
         {
             if (workbookView.ActiveTab == null || !workbookView.ActiveTab.HasValue)
             {
