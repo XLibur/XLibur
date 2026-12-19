@@ -231,7 +231,7 @@ public class MalformedPackageLoadingTests
     {
         using var package = BuildSheetPackage($"""<row r="1"><c r="{cellRef}"><v>1</v></c></row>""", cellFormatCount: 1);
 
-        await Assert.That(() => LoadAndReadCells(package)).Throws<FormatException>();
+        await Assert.That(() => LoadAndReadCells(package)).Throws<PartStructureException>();
     }
 
     /// <summary>

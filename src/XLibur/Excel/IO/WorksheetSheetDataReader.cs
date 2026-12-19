@@ -337,7 +337,9 @@ internal static class WorksheetSheetDataReader
         var rowProps = ReadRowAttributes(reader, context.ValueBuffer, out var rowIndex);
 
         if (rowIndex == 0)
-            rowIndex = ++state.LastRow;
+            rowIndex = state.LastRow + 1;
+        if (rowIndex is < 1 or > XLHelper.MaxRowNumber)
+            throw PartStructureException.InvalidCellReference(context.Worksheet.Name, $"R{rowIndex}");
         state.LastRow = rowIndex;
 
         if (rowProps.HasCustomProps)
@@ -378,9 +380,12 @@ internal static class WorksheetSheetDataReader
         Debug.Assert(reader is { NodeType: XmlNodeType.Element, LocalName: "c" });
 
         var isEmptyCell = reader.IsEmptyElement;
-        var cellProps = ReadCellAttributes(reader, context.ValueBuffer);
+        var cellProps = ReadCellAttributes(reader, context.ValueBuffer, context.Worksheet.Name);
         var dataType = cellProps.DataType;
         var cellMetaIndex = cellProps.CellMetaIndex;
+
+        if (cellProps.CellRef is null && state.LastColumnNumber == XLHelper.MaxColumnNumber)
+            throw PartStructureException.InvalidCellReference(context.Worksheet.Name, $"R{rowIndex}C{state.LastColumnNumber + 1}");
 
         var cellAddress = cellProps.CellRef ?? new Point(rowIndex, state.LastColumnNumber + 1);
         state.LastColumnNumber = cellAddress.Column;
@@ -432,7 +437,7 @@ internal static class WorksheetSheetDataReader
     /// A missing <c>r</c> leaves <see cref="CellProperties.CellRef"/> null, meaning the cell follows
     /// on from the previous one in the row.
     /// </summary>
-    private static CellProperties ReadCellAttributes(XmlReader reader, char[] buffer)
+    private static CellProperties ReadCellAttributes(XmlReader reader, char[] buffer, string sheetName)
     {
         int styleIndex = 0;
         Point? cellRef = null;
@@ -461,7 +466,9 @@ internal static class WorksheetSheetDataReader
             switch (localName)
             {
                 case "r":
-                    cellRef = Point.Parse(value);
+                    cellRef = Point.TryParse(value, out var point)
+                        ? point
+                        : throw PartStructureException.InvalidCellReference(sheetName, value.ToString());
                     break;
                 case "s":
                     // A malformed s leaves styleIndex at zero, the default style. Discarding the
