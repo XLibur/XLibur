@@ -278,4 +278,27 @@ public sealed class PartStructureException : Exception
             "The stream could not be opened as a spreadsheet package.",
             innerException);
     }
+
+    /// <summary>
+    /// Create a new exception for a part that is not well-formed XML.
+    /// </summary>
+    /// <param name="partName">The part as the package names it, such as <c>/xl/worksheets/sheet1.xml</c>.</param>
+    /// <param name="byteOffset">Where in the part the problem is, counted in UTF-8 bytes.</param>
+    /// <param name="problem">What is wrong, as a sentence.</param>
+    internal static PartStructureException MalformedXml(string partName, long byteOffset, string problem)
+    {
+        return new PartStructureException($"The part '{partName}' is not well-formed XML at byte {byteOffset}. {problem}");
+    }
+
+    /// <summary>
+    /// Create a new exception for a part whose bytes cannot be read: a damaged archive entry, or bytes
+    /// that are not text in the encoding of the part.
+    /// </summary>
+    /// <param name="partName">The part as the package names it, such as <c>/xl/worksheets/sheet1.xml</c>.</param>
+    /// <param name="byteOffset">How much of the part was read, counted in UTF-8 bytes.</param>
+    /// <param name="innerException">The exception raised by the stream.</param>
+    internal static PartStructureException UnreadablePart(string partName, long byteOffset, Exception innerException)
+    {
+        return new PartStructureException($"The part '{partName}' cannot be read past byte {byteOffset}.", innerException);
+    }
 }
