@@ -45,6 +45,18 @@ public class LoadOptions
     /// <c>Default*</c> values), and the cells of a sheet without formulas when one of them is first
     /// read. A part or a cell that cannot be read then fails that first use, not the constructor.
     /// <para>
+    /// The cells of a sheet are read with the rest of the workbook, not on first read, when:
+    /// </para>
+    /// <list type="bullet">
+    /// <item>the sheet's part is larger than 16 MiB uncompressed, so it is streamed instead of kept;</item>
+    /// <item>a cell has a formula, an inline string, or a <c>cm</c>, <c>vm</c> or <c>ph</c> attribute;</item>
+    /// <item>the sheet has comments, threaded comments, tables or pivot tables;</item>
+    /// <item>the workbook has a rich-text shared string, or a rich value part, which holds images in cells
+    /// and errors newer than Excel 2007;</item>
+    /// <item><see cref="RecalculateAllFormulas"/> is set;</item>
+    /// <item>the sheets already waiting keep more than 64 MiB of the file between them.</item>
+    /// </list>
+    /// <para>
     /// Set this to <c>true</c> to have every such failure thrown by the constructor, for example to
     /// validate an uploaded file, or to pay for the whole load at a time of your choosing. The load
     /// then takes longer, and a save always writes the workbook from the model: it does not keep
