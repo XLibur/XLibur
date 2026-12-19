@@ -11,14 +11,8 @@ using XLibur.Excel.Streaming;
 
 namespace XLibur.Tests.Excel.Streaming;
 
-/// <summary>
-/// The parity lever of <see cref="XLStreamingReader"/>: on every workbook of the test resources that
-/// <see cref="XLWorkbook"/> opens, each worksheet's cells read by the reader must equal the cells the model loads,
-/// by row, column, value type and value (<see cref="IXLCell.CachedValue"/>), and by formula text.
-/// </summary>
 public class StreamingReaderParityTests
 {
-    /// <summary>The ways the reader may differ from the model on purpose. Each is documented on the public type.</summary>
     internal enum Category
     {
         /// <summary>
@@ -35,7 +29,6 @@ public class StreamingReaderParityTests
         RichValueError,
     }
 
-    /// <summary>A file of the corpus where the reader differs from the model in a known way, and why.</summary>
     internal readonly record struct KnownDifference(string File, Category Category, string Reason);
 
     private static readonly KnownDifference[] KnownDifferences =
@@ -200,7 +193,6 @@ public class StreamingReaderParityTests
         await Assert.That(mismatches).IsEmpty();
     }
 
-    /// <summary>A number, two shared strings and a date in a 1904 workbook, in A1:D1.</summary>
     private static byte[] SeedWorkbook()
     {
         using var wb = new XLWorkbook();
@@ -242,7 +234,6 @@ public class StreamingReaderParityTests
         return ms.ToArray();
     }
 
-    /// <summary>The model's cells that have a value or a formula: those it reports used, and those at <paramref name="alsoAt"/>.</summary>
     internal static (List<ParityCell> Cells, List<(string Name, int Position, XLWorksheetVisibility Visibility)> Sheets)
         ReadModel(byte[] bytes, IReadOnlyCollection<ParityCell>? alsoAt = null)
     {
@@ -253,7 +244,6 @@ public class StreamingReaderParityTests
         {
             sheets.Add((ws.Name, ws.Position, ws.Visibility));
 
-            // CellsUsed passes over a cell of empty text, so each cell the reader has is looked up as well.
             var used = ws.CellsUsed(XLCellsUsedOptions.Contents).ToList();
             var addresses = new HashSet<(int, int)>(used.Select(c => (c.Address.RowNumber, c.Address.ColumnNumber)));
             foreach (var other in alsoAt?.Where(c => c.Sheet == ws.Name) ?? [])
@@ -279,10 +269,6 @@ public class StreamingReaderParityTests
         return (cells, sheets);
     }
 
-    /// <summary>
-    /// The reader's cells, read twice: once without formulas, for the values, and once with them, for the text,
-    /// so each pass is what a caller gets with that option.
-    /// </summary>
     internal static (List<ParityCell> Cells, List<(string Name, int Position, XLWorksheetVisibility Visibility)> Sheets)
         ReadStreaming(byte[] bytes)
     {
@@ -326,7 +312,6 @@ public class StreamingReaderParityTests
         return cells;
     }
 
-    /// <summary>The cells of one side that the other lacks or holds differently. The last cell at an address wins.</summary>
     internal static List<Mismatch> Compare(List<ParityCell> model, List<ParityCell> reader)
     {
         var modelCells = new Dictionary<(string, int, int), ParityCell>();
@@ -336,7 +321,6 @@ public class StreamingReaderParityTests
         var readerCells = new Dictionary<(string, int, int), ParityCell>();
         foreach (var cell in reader)
         {
-            // A blank cell the reader keeps only for its <f> is not a cell of the model's when that <f> is no formula.
             if (cell.Value == Describe(Blank.Value) && cell.Formula is null)
                 continue;
 
@@ -367,7 +351,6 @@ public class StreamingReaderParityTests
         return mismatches;
     }
 
-    /// <summary>The known category a mismatch falls in, or null when it falls in none.</summary>
     private static Category? Classify(Mismatch mismatch)
     {
         if (mismatch.ArrayMember
@@ -388,7 +371,6 @@ public class StreamingReaderParityTests
 
     private static string Show(ParityCell cell) => cell.Formula is null ? cell.Value : $"{cell.Value} ={cell.Formula}";
 
-    /// <summary>A value, exact to the bit: a number as its bits, a date or time as its serial's bits.</summary>
     private static string Describe(XLCellValue value) => value.Type switch
     {
         XLDataType.Blank => "Blank",

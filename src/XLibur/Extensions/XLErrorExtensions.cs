@@ -78,10 +78,6 @@ internal static class XLErrorParser
     public static bool TryParseError(string input, out XLError error)
         => ErrorMap.TryGetValue(input.Trim(), out error);
 
-    /// <summary>
-    /// As <see cref="TryParseError(string, out XLError)"/>, without a string: a cell's error is read from
-    /// a buffer, once per error cell.
-    /// </summary>
     public static bool TryParseError(ReadOnlySpan<char> input, out XLError error)
     {
         var trimmed = input.Trim();
