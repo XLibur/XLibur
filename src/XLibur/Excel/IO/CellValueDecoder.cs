@@ -7,7 +7,6 @@ using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
-/// <summary>The cell types of the <c>t</c> attribute of a <c>&lt;c&gt;</c>.</summary>
 internal enum CellKind : byte
 {
     Number,
@@ -19,10 +18,6 @@ internal enum CellKind : byte
     Date
 }
 
-/// <summary>
-/// The rules by which a cell's raw text becomes an <see cref="XLCellValue"/>. Every function is pure:
-/// none touches a slice or a worksheet, so a caller decides where the value goes.
-/// </summary>
 internal static class CellValueDecoder
 {
     /// <summary>
@@ -50,12 +45,6 @@ internal static class CellValueDecoder
     /// </summary>
     private static readonly DateTime MinCellDate = new(100, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
-    /// <summary>
-    /// Maps the <c>t</c> attribute to a cell kind. Dispatches on length first so the single-character
-    /// forms — which is all Excel writes for the bulk of a sheet — avoid any sequence comparison.
-    /// An absent attribute is <see cref="CellKind.Number"/>, and is handled by the caller's default.
-    /// </summary>
-    /// <exception cref="FormatException">The attribute names no cell type.</exception>
     internal static CellKind ParseKind(ReadOnlySpan<char> t)
     {
         switch (t.Length)
@@ -86,13 +75,6 @@ internal static class CellValueDecoder
         throw new FormatException("Unknown cell type.");
     }
 
-    /// <summary>
-    /// The value of a numeric cell (<c>t="n"</c> or no <c>t</c>), given the
-    /// <see cref="NumberFormatKind"/> of its format. The value counts from 1900, as the file's serial
-    /// does in that date system.
-    /// </summary>
-    /// <returns>False when the text is not a number, and the cell then has no value.</returns>
-    /// <exception cref="PartStructureException">The number is not finite.</exception>
     internal static bool TryDecodeNumber(ReadOnlySpan<char> text, XLDataType numberKind, out XLCellValue value)
     {
         if (!TryParseOoxmlDouble(text, out var number))
@@ -139,11 +121,6 @@ internal static class CellValueDecoder
     internal static bool CanCountFrom1904(double fileSerial) =>
         CellXmlWriter.FromFileSerialDateTime(fileSerial, use1904DateSystem: true).IsValidOADateNumber();
 
-    /// <summary>
-    /// The value of a numeric cell of a 1904 workbook, from the one <see cref="TryDecodeNumber"/>
-    /// gave: a date counted from 1900, or the plain number when <see cref="CanCountFrom1904"/> is
-    /// false. Any other value is returned as it is.
-    /// </summary>
     internal static XLCellValue ShiftFrom1904(XLCellValue loaded)
     {
         if (!loaded.IsDateTime)
@@ -155,19 +132,15 @@ internal static class CellValueDecoder
             : fileSerial;
     }
 
-    /// <summary>The index of a shared string, or false, and the cell then holds empty text.</summary>
     internal static bool TryParseSharedStringIndex(ReadOnlySpan<char> text, out int index) =>
         TryParseOoxmlNonNegativeInt(text, out index);
 
     internal static bool DecodeBoolean(ReadOnlySpan<char> text) =>
         text.SequenceEqual("1") || text.Equals("TRUE", StringComparison.OrdinalIgnoreCase);
 
-    /// <returns>False when the text names no error, and the cell then has no value.</returns>
     internal static bool TryDecodeError(ReadOnlySpan<char> text, out XLError error) =>
         XLErrorParser.TryParseError(text, out error);
 
-    /// <summary>The value of a date cell (<c>t="d"</c>).</summary>
-    /// <exception cref="PartStructureException">The text is neither a date nor a time.</exception>
     internal static XLCellValue DecodeDate(ReadOnlySpan<char> text, string sheetName, Point cell)
     {
         const DateTimeStyles styles = DateTimeStyles.AllowLeadingWhite | DateTimeStyles.AllowTrailingWhite;
@@ -184,7 +157,6 @@ internal static class CellValueDecoder
         throw PartStructureException.InvalidCellDate($"'{sheetName}'!{cell}", value);
     }
 
-    /// <summary>The text of a <c>t="str"</c> cell.</summary>
     internal static string DecodeText(ReadOnlySpan<char> text) => XmlEncoder.DecodeString(text);
 
     /// <summary>

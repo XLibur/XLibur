@@ -9,56 +9,34 @@ namespace XLibur.Excel.IO;
 
 internal enum XmlToken : byte { StartTag, EndTag, End }
 
-/// <summary>The namespace of a name. Main is SpreadsheetML and Relationships is the officeDocument relationships namespace, each Transitional or Strict.</summary>
 internal enum XmlNs : byte { None, Main, Relationships, Other }
 
-/// <summary>
-/// What <see cref="Utf8XmlScanner.ReadElementText"/> does with whitespace and child elements. Each mode
-/// is what the model load does with the same element.
-/// </summary>
 internal enum TextMode : byte
 {
-    /// <summary>
-    /// A <c>&lt;v&gt;</c>: text and CDATA joined, whitespace kept. A child element stops the read with
-    /// <see cref="Utf8XmlScanner.ChildElement"/>, so that the caller can name the cell (#1090).
-    /// </summary>
     CellValue,
-
-    /// <summary>A <c>&lt;t&gt;</c> of the shared strings: text and CDATA joined, whitespace kept. A child element is refused.</summary>
     SharedText,
 
     /// <summary>
     /// A <c>&lt;t&gt;</c> of an inline string. Text cut by a comment, a processing instruction, CDATA or an
     /// element is a run of pieces, and a piece of only whitespace is dropped unless
-    /// <c>xml:space="preserve"</c> is in scope. The result is the first node that is left and not empty:
-    /// the text up to the first CDATA or element, or the first CDATA when no text comes before it. Elements
-    /// are passed over. This is what the SDK makes of such a string once the model has rewritten it.
+    /// <c>xml:space="preserve"</c> is in scope. The result is the first node that is left and not empty.
+    /// This is what the Open XML SDK makes of such a string once the model has rewritten it.
     /// </summary>
     InlineText,
-
-    /// <summary>An <c>&lt;f&gt;</c>: as <see cref="SharedText"/>.</summary>
     FormulaText,
 }
 
-/// <summary>
-/// A pull tokenizer for UTF-8 XML over a stream, read in chunks. It reports start tags and end tags, and
-/// reads the text of an element on request. Comments, processing instructions and the XML declaration are
-/// skipped, and a DOCTYPE is refused. Only a tag must fit in the window. Text is decoded in pieces.
-/// </summary>
 /// <remarks>
-/// The scanner checks nesting, tag and reference syntax, and the UTF-8 of text it decodes. It does not
-/// check name characters, duplicate attributes, or text it skips, so it accepts some parts that
-/// <see cref="System.Xml.XmlReader"/> refuses.
+/// The scanner does not check name characters, duplicate attributes, or text it skips, so it accepts some
+/// parts that <see cref="System.Xml.XmlReader"/> refuses.
 /// </remarks>
 internal sealed class Utf8XmlScanner : IDisposable
 {
     internal const int DefaultWindow = 64 * 1024;
     internal const int DefaultMaxTagBytes = 16 << 20;
 
-    /// <summary>The result of <see cref="ReadElementText"/> in <see cref="TextMode.CellValue"/> for content that holds an element.</summary>
     internal const int ChildElement = -1;
 
-    /// <summary>The most elements that may be open at once. It bounds the memory of the open-element stack.</summary>
     internal const int MaxDepth = 4096;
 
     private const int SniffBytes = 256;
@@ -107,10 +85,6 @@ internal sealed class Utf8XmlScanner : IDisposable
     private XmlNs _defaultNs;
     private char[] _uriScratch = new char[96];
 
-    /// <param name="part">The inflated part, as UTF-8. <see cref="Create"/> takes a part in another encoding.</param>
-    /// <param name="partName">The part as the package names it, for errors.</param>
-    /// <param name="initialWindow">The starting window size. A test sets it to 1 so that every token crosses a refill.</param>
-    /// <param name="maxTagBytes">The largest single tag the window grows to hold before the part is refused.</param>
     internal Utf8XmlScanner(Stream part, string partName, int initialWindow = DefaultWindow, int maxTagBytes = DefaultMaxTagBytes)
         : this(part, null, partName, initialWindow, maxTagBytes)
     {
@@ -129,9 +103,8 @@ internal sealed class Utf8XmlScanner : IDisposable
     }
 
     /// <summary>
-    /// A scanner over a part in any encoding. The encoding comes from the byte order mark or the XML
-    /// declaration, as <see cref="System.Xml.XmlReader"/> finds it, and a part that is not UTF-8 is
-    /// transcoded on the way in. The part is left open.
+    /// The encoding comes from the byte order mark or the XML declaration, as <see cref="System.Xml.XmlReader"/>
+    /// finds it, and a part that is not UTF-8 is transcoded on the way in.
     /// </summary>
     internal static Utf8XmlScanner Create(Stream part, string partName, int initialWindow = DefaultWindow,
         int maxTagBytes = DefaultMaxTagBytes)
@@ -158,7 +131,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         return new Utf8XmlScanner(transcoder, transcoder, partName, initialWindow, maxTagBytes);
     }
 
-    /// <summary>The local name of the current tag. It stays valid until the next start tag is read.</summary>
     internal ReadOnlySpan<byte> LocalName
     {
         get
@@ -170,25 +142,14 @@ internal sealed class Utf8XmlScanner : IDisposable
 
     internal XmlNs Namespace => _ns;
 
-    /// <summary>Whether the current start tag closes itself. Such an element has no end tag token.</summary>
     internal bool IsEmptyElement => _isEmpty;
 
-    /// <summary>The number of elements open around the current tag. An end tag has the depth of its start tag.</summary>
     internal int Depth => _depth;
 
-    /// <summary>The offset of the current tag in the part, counted in UTF-8 bytes.</summary>
     internal long ByteOffset => _tokenOffset;
 
-    /// <summary>
-    /// The attributes of the current start tag, namespace declarations included. They are valid until the
-    /// next call that moves the scanner.
-    /// </summary>
     internal AttributeEnumerator Attributes => new(this, RawAttributes);
 
-    /// <summary>
-    /// The bytes of the current start tag between its name and its end, as the file has them. Valid until the
-    /// next call that moves the scanner.
-    /// </summary>
     internal ReadOnlySpan<byte> RawAttributes =>
         _token == XmlToken.StartTag ? _buf.AsSpan(_attrStart, _attrEnd - _attrStart) : default;
 
@@ -210,7 +171,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         return NextTag(resolve: true);
     }
 
-    /// <summary>Moves past the end tag of the current start tag without decoding its content. The current token becomes that end tag.</summary>
     internal void SkipElement()
     {
         RequireStartTag();
@@ -220,18 +180,6 @@ internal sealed class Utf8XmlScanner : IDisposable
             SkipToEndOfOpenElement();
     }
 
-    /// <summary>
-    /// Reads the content of the current start tag into <paramref name="scratch"/> as UTF-16 and moves past
-    /// its end tag, which becomes the current token. References are decoded, CR LF and a lone CR become LF,
-    /// and comments and processing instructions are passed over. <paramref name="mode"/> says what whitespace
-    /// and a child element do.
-    /// </summary>
-    /// <param name="scratch">Where the text goes. It is replaced by a larger array when the text does not fit.</param>
-    /// <param name="mode">Which element of the model load the content is read as.</param>
-    /// <returns>
-    /// The length of the text, or <see cref="ChildElement"/> in <see cref="TextMode.CellValue"/> when the
-    /// content holds an element. The scanner then stands before that element.
-    /// </returns>
     internal int ReadElementText(ref char[] scratch, TextMode mode)
     {
         RequireStartTag();
@@ -396,10 +344,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         }
     }
 
-    /// <summary>
-    /// The text of a number, an index or a short word: printable ASCII with no reference, ended by an end tag.
-    /// Returns its length with the scanner on that end tag, or -1 with nothing read when the content is anything else.
-    /// </summary>
     private int ReadShortAsciiText(ref char[] scratch)
     {
         const int Longest = 32;
@@ -432,9 +376,6 @@ internal sealed class Utf8XmlScanner : IDisposable
     /// Decodes a raw attribute value into <paramref name="scratch"/> as UTF-16: references are decoded, and
     /// a tab, a line feed, a carriage return and CR LF each become one space, as XML normalizes an attribute.
     /// </summary>
-    /// <param name="raw">The value between its quotes, as <see cref="AttributeEnumerator.RawValue"/> gives it.</param>
-    /// <param name="scratch">Where the value goes. It is replaced by a larger array when the value does not fit.</param>
-    /// <returns>The length of the value.</returns>
     internal int DecodeAttribute(ReadOnlySpan<byte> raw, ref char[] scratch)
     {
         EnsureScratch(ref scratch, raw.Length);
@@ -541,7 +482,6 @@ internal sealed class Utf8XmlScanner : IDisposable
 
     private void ReadStartTag(bool resolve)
     {
-        // A tag without attributes ends where its name does, and most tags of a sheet are such tags.
         var nameEnd = ScanName(_buf, _pos + 1, _end, out var colon);
         int length;
         var isEmpty = false;
@@ -551,7 +491,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         }
         else
         {
-            // LocateTagEnd can refill, which moves the tag in the window and completes a name the window cut.
             length = LocateTagEnd();
             nameEnd = ScanName(_buf, _pos + 1, _pos + length - 1, out colon);
 
@@ -594,7 +533,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         if (resolve)
         {
             var attributes = _buf.AsSpan(nameEnd, attributesEnd - nameEnd);
-            // The search for one byte is the cheaper one, and the attributes of a cell seldom hold an 'x'.
             if (attributes.Length >= ShortestReservedAttribute && attributes.Contains((byte)'x')
                 && attributes.IndexOf("xml"u8) >= 0)
             {
@@ -651,7 +589,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         _token = XmlToken.EndTag;
     }
 
-    /// <summary>The index of the byte that ends the name that starts at <paramref name="from"/>, or <paramref name="limit"/>.</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static int ScanName(byte[] buffer, int from, int limit, out int colon)
     {
@@ -742,7 +679,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         var gt = available.IndexOf((byte)'>');
         if (gt >= 0)
         {
-            // With no apostrophe, every quote is a double quote, so an even count means the '>' is outside a value.
             var tag = available[..gt];
             if (!tag.Contains((byte)'\'') && (tag.Count((byte)'"') & 1) == 0)
                 return gt + 1;
@@ -777,10 +713,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         }
     }
 
-    /// <summary>
-    /// Moves past the opener of the <c>&lt;!</c> construct at the read position. True for a CDATA section,
-    /// false for a comment. Anything else, a DOCTYPE included, is refused.
-    /// </summary>
     private bool OpensCData()
     {
         Ensure(9);
@@ -815,7 +747,6 @@ internal sealed class Utf8XmlScanner : IDisposable
                 return;
             }
 
-            // The terminator can straddle the refill, so its possible start stays in the window.
             _pos = _end - Math.Min(span.Length, terminator.Length - 1);
             if (!ReadMore())
                 throw Truncated();
@@ -833,10 +764,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         return true;
     }
 
-    /// <summary>
-    /// Reads more of the part after the bytes in the window. The bytes from the read position on are kept,
-    /// and they move to the front or the window grows when it is full. False at the end of the part.
-    /// </summary>
     private bool ReadMore()
     {
         if (_eof)
@@ -921,10 +848,6 @@ internal sealed class Utf8XmlScanner : IDisposable
             Array.Resize(ref scratch, (int)Math.Min(Math.Max(needed, 2L * scratch.Length), Array.MaxLength));
     }
 
-    /// <summary>
-    /// Decodes the reference that starts <paramref name="source"/> into <paramref name="destination"/>.
-    /// Returns the length of the reference, or -1 when it runs past the end of a source that is not final.
-    /// </summary>
     private int TryDecodeReference(ReadOnlySpan<byte> source, bool isFinal, Span<char> destination, out int written,
         long offset)
     {
@@ -950,7 +873,6 @@ internal sealed class Utf8XmlScanner : IDisposable
                 if (digit >= (isHex ? 16u : 10u))
                     throw Malformed("A character reference is malformed.", offset);
 
-                // Past the last code point the value only has to stay too large.
                 if (value <= 0x10FFFF)
                     value = value * (isHex ? 16u : 10u) + digit;
             }
@@ -1227,7 +1149,6 @@ internal sealed class Utf8XmlScanner : IDisposable
     private PartStructureException Malformed(string problem, long offset) =>
         PartStructureException.MalformedXml(_partName, offset, problem);
 
-    /// <summary>The attributes of one start tag, in the order of the file.</summary>
     internal ref struct AttributeEnumerator
     {
         private readonly Utf8XmlScanner _scanner;
@@ -1256,7 +1177,6 @@ internal sealed class Utf8XmlScanner : IDisposable
             }
         }
 
-        /// <summary>The value as the file has it, between its quotes. <see cref="DecodeAttribute"/> decodes it.</summary>
         internal ReadOnlySpan<byte> RawValue => _attributes.Slice(_current.ValueStart, _current.ValueLength);
 
         internal bool MoveNext()
@@ -1291,7 +1211,6 @@ internal sealed class Utf8XmlScanner : IDisposable
         public bool Preserve;
     }
 
-    /// <summary>The bytes read to find the encoding, then the rest of the part.</summary>
     private sealed class PrefixedStream(byte[] head, int headLength, Stream rest) : Stream
     {
         private int _position;

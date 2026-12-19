@@ -35,13 +35,6 @@ namespace XLibur.Benchmarks;
 /// <item><term><see cref="OpenAndReadAll"/></term><description><c>GetString()</c> on the 50,000 formula cells; XLBench's exact benchmark</description></item>
 /// </list>
 /// <para>
-/// <see cref="StreamingReadAll"/> stands beside the ladder, not on it: it reads the same cells through
-/// <see cref="XLStreamingReader"/>, which builds no workbook. It checks its own checksum, 8,737,707 on
-/// <c>Cached</c> and 8,135,795 on <c>Uncached</c>, where the formula cells hold no value and read blank.
-/// Of its allocation on <c>Cached</c>, 11.4 MB is the reader (mostly the shared strings) and the rest is the
-/// checksum's <c>ToString</c> of each value.
-/// </para>
-/// <para>
 /// Run the timed ladder with:
 /// dotnet run -c Release --framework net10.0 --project src/XLibur.Benchmarks -- --filter '*ReadAllBenchmarks*'
 /// </para>
@@ -126,10 +119,6 @@ public class ReadAllBenchmarks
         return checksum;
     }
 
-    /// <summary>
-    /// <see cref="OpenAndReadAll"/> through <see cref="XLStreamingReader"/>, which builds no cell model. It reads the
-    /// values the file holds, so on <c>Uncached</c> the formula cells are blank.
-    /// </summary>
     [Benchmark]
     public long StreamingReadAll()
     {
@@ -142,12 +131,11 @@ public class ReadAllBenchmarks
         return checksum;
     }
 
-    /// <summary>
-    /// The checksum <see cref="StreamingReadAll"/> must give: <see cref="OpenAndReadAll"/>'s on <c>Cached</c>, and
-    /// <see cref="LoadEnumerateGetString"/>'s on <c>Uncached</c>, whose formula cells hold no value.
-    /// </summary>
+    private const long CachedFixtureChecksum = 8_737_707;
+    private const long UncachedFixtureStoredValuesChecksum = 8_135_795;
+
     internal static long StreamingChecksum(FormulaValues formulas) =>
-        formulas == FormulaValues.Cached ? 8_737_707 : 8_135_795;
+        formulas == FormulaValues.Cached ? CachedFixtureChecksum : UncachedFixtureStoredValuesChecksum;
 
     internal static long ReadStreaming(XLStreamingReader reader)
     {

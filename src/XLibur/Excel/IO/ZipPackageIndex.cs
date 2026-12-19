@@ -8,16 +8,8 @@ using XLibur.Excel.IO.Packaging;
 
 namespace XLibur.Excel.IO;
 
-/// <summary>
-/// A relationship of a part, with its target resolved to a part name, or null for an external target. The type
-/// is without its Transitional or Strict prefix, such as <c>worksheet</c>.
-/// </summary>
 internal readonly record struct ZipRelationship(string Id, string Type, string? PartName);
 
-/// <summary>
-/// A package opened with <see cref="ZipArchive"/>, for a reader that needs a few relationships and one part
-/// at a time. It runs the checks <see cref="XLWorkbook"/> runs on a package it loads, in the same order.
-/// </summary>
 /// <remarks>
 /// Part names compare case-insensitively, as OPC part names do. Unlike System.IO.Packaging this reads
 /// nothing it is not asked for, so a malformed part that the reader never needs cannot stop it.
@@ -40,13 +32,6 @@ internal sealed class ZipPackageIndex : IDisposable
             _entries.TryAdd(entry.FullName, entry);
     }
 
-    /// <summary>
-    /// Opens a package: a stream that cannot seek is copied to memory, an encrypted workbook is decrypted,
-    /// the inflated size is checked, and a binary workbook is refused. <paramref name="input"/> is disposed with
-    /// the index when <paramref name="ownsInput"/> is set.
-    /// </summary>
-    /// <exception cref="PartStructureException">The package is too large, or is not a zip archive.</exception>
-    /// <exception cref="NotSupportedException">The package is a binary workbook.</exception>
     internal static ZipPackageIndex Open(Stream input, bool ownsInput, string? password, long maxUncompressedSize)
     {
         var owned = ownsInput ? input : null;
@@ -55,7 +40,6 @@ internal sealed class ZipPackageIndex : IDisposable
             var source = input;
             if (!source.CanSeek)
             {
-                // The zip's directory is at its end. XLWorkbook copies such a stream the same way.
                 var copy = new MemoryStream();
                 source.CopyTo(copy);
                 copy.Position = 0;
@@ -98,11 +82,6 @@ internal sealed class ZipPackageIndex : IDisposable
         }
     }
 
-    /// <summary>
-    /// The relationships of a part, or of the package when <paramref name="sourcePartName"/> is empty. A
-    /// part with no relationships part has none.
-    /// </summary>
-    /// <exception cref="PartStructureException">The relationships part is not well-formed XML.</exception>
     internal List<ZipRelationship> Relationships(string sourcePartName)
     {
         var slash = sourcePartName.LastIndexOf('/');
@@ -156,7 +135,6 @@ internal sealed class ZipPackageIndex : IDisposable
     internal bool HasPart(string partName) =>
         _entries.ContainsKey(partName) || _entries.ContainsKey(Uri.UnescapeDataString(partName));
 
-    /// <summary>Opens a part as a scanner, or returns false when the package has no such part.</summary>
     internal bool TryOpenScanner(string partName, [NotNullWhen(true)] out PartScanner? part)
     {
         part = null;
@@ -188,7 +166,6 @@ internal sealed class ZipPackageIndex : IDisposable
         }
     }
 
-    /// <summary>A part name as errors give it, with its leading slash.</summary>
     internal static string DisplayName(string partName) => "/" + partName;
 
     public void Dispose()
@@ -268,7 +245,6 @@ internal sealed class ZipPackageIndex : IDisposable
     }
 }
 
-/// <summary>A scanner over one part, and the inflate stream it reads, released together.</summary>
 internal sealed class PartScanner(Stream stream, Utf8XmlScanner scanner) : IDisposable
 {
     internal Utf8XmlScanner Scanner { get; } = scanner;

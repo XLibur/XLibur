@@ -11,10 +11,6 @@ using XLibur.Excel.IO;
 
 namespace XLibur.Tests.Excel.IO;
 
-/// <summary>
-/// Every case runs with a window of 1, 7 and the default size, over a stream that gives all it has and
-/// over one that gives a byte at a time, so each construct is cut by a refill at each of its bytes.
-/// </summary>
 public class Utf8XmlScannerTests
 {
     private const string Main = OpenXmlConst.Main2006SsNs;
@@ -191,10 +187,6 @@ public class Utf8XmlScannerTests
         }
     }
 
-    /// <summary>
-    /// The oracle is a workbook loaded by <see cref="XLWorkbook"/>, so each mode is held to what the model
-    /// load gives for the same markup, the inline strings the SDK parses included.
-    /// </summary>
     [Test]
     [Arguments("is", "<t> </t>")]
     [Arguments("is", "<t xml:space=\"preserve\"> </t>")]
@@ -647,7 +639,6 @@ public class Utf8XmlScannerTests
         _ => XmlNs.Other,
     };
 
-    /// <summary>The text of the first <c>t</c>, then a check that the scanner is still in step with the part.</summary>
     private static string ScannerText(byte[] xml, TextMode mode, int window, bool trickle)
     {
         try
@@ -726,10 +717,6 @@ public class Utf8XmlScannerTests
         }
     }
 
-    /// <summary>
-    /// What <c>WorksheetSheetDataReader.TryReadText</c> gives for a <c>t</c> that holds no CDATA and no
-    /// element: text nodes joined, with the nodes the reader calls insignificant whitespace left out.
-    /// </summary>
     private static string ModelInlineText(byte[] xml)
     {
         try
@@ -796,7 +783,6 @@ public class Utf8XmlScannerTests
         entry.Write(Encoding.UTF8.GetBytes(xml));
     }
 
-    /// <summary>Reads every tag, every attribute and the text of every <c>t</c>.</summary>
     private static string ScannerWalk(byte[] xml, int window, bool trickle, bool rethrow = false,
         int maxTagBytes = Utf8XmlScanner.DefaultMaxTagBytes)
     {

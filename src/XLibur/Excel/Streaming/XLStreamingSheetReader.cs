@@ -130,7 +130,6 @@ public sealed class XLStreamingSheetReader : IDisposable
             return Blank.Value;
         }
 
-        // As the model keeps it, the last cell written at a column wins.
         for (var i = cells.Length - 1; i >= 0; i--)
         {
             if (cells[i].ColumnNumber == columnNumber)
@@ -203,7 +202,6 @@ public sealed class XLStreamingSheetReader : IDisposable
         return false;
     }
 
-    /// <summary>Moves into the root's <c>&lt;sheetData&gt;</c>. False when the part has none, or an empty one.</summary>
     private static bool MoveToSheetData(Utf8XmlScanner scanner)
     {
         if (!StreamingReaderParts.MoveToRoot(scanner))
@@ -226,7 +224,6 @@ public sealed class XLStreamingSheetReader : IDisposable
         return false;
     }
 
-    /// <summary>The <c>r</c> of a <c>&lt;row&gt;</c>, or 0 when it has none or a malformed one, as the model reads it.</summary>
     private int ReadRowIndex(Utf8XmlScanner scanner)
     {
         var rowIndex = 0;
@@ -333,7 +330,6 @@ public sealed class XLStreamingSheetReader : IDisposable
             case CellKind.Date:
                 return CellValueDecoder.DecodeDate(text, Info.Name, address);
             default:
-                // An inline string's value is in its <is>.
                 return Blank.Value;
         }
     }
@@ -350,7 +346,6 @@ public sealed class XLStreamingSheetReader : IDisposable
             : entry.Text;
     }
 
-    /// <summary>The text of an <c>&lt;is&gt;</c>, as the model's <c>LoadInlineStringXml</c> makes it.</summary>
     private string ReadInlineString(Utf8XmlScanner scanner, Point address)
     {
         if (scanner.IsEmptyElement)
@@ -380,7 +375,7 @@ public sealed class XLStreamingSheetReader : IDisposable
         if (!rich.ReadChildren(scanner, TextMode.InlineText, maxDepth, ref _scratch, onFirstChild: true))
             throw PartStructureException.InlineStringTooDeep(CellName(address), WorksheetSheetDataReader.MaxInlineStringDepth);
 
-        // As the model reads the SDK's InlineString: its first <t> wins over runs, unless it has a phonetic run.
+        // The Open XML SDK's InlineString gives its first <t> over its runs, unless it has a phonetic run.
         if (rich.FirstText is { } first && !rich.HasPhonetics)
             return XmlEncoder.DecodeString(first);
 
@@ -388,7 +383,6 @@ public sealed class XLStreamingSheetReader : IDisposable
         return fault is null ? cellText : throw PartStructureException.MalformedCellText(CellName(address), fault);
     }
 
-    /// <summary>The A1 text of the cell's <c>&lt;f&gt;</c>, as the model's <c>SetCellFormulaXml</c> loads it.</summary>
     private string? ReadFormula(Utf8XmlScanner scanner, Point address)
     {
         var type = CellFormulaValues.Normal;
@@ -443,7 +437,6 @@ public sealed class XLStreamingSheetReader : IDisposable
                 isRow).A1;
     }
 
-    /// <summary>The <c>r</c>, <c>s</c> and <c>t</c> of a <c>&lt;c&gt;</c>, each decoded and parsed as the model reads it.</summary>
     private void ReadAttributes(Utf8XmlScanner scanner, out Point? reference, out int styleIndex, out CellKind kind)
     {
         reference = null;
@@ -468,7 +461,6 @@ public sealed class XLStreamingSheetReader : IDisposable
                         : throw PartStructureException.InvalidCellReference(Info.Name, chars.ToString());
                     break;
                 case (byte)'s':
-                    // A malformed s leaves the default style, as the model reads it.
                     _ = CellValueDecoder.TryParseOoxmlNonNegativeInt(AttributeChars(scanner, attributes.RawValue), out styleIndex);
                     break;
                 case (byte)'t':
@@ -540,10 +532,6 @@ public sealed class XLStreamingSheetReader : IDisposable
         }
     }
 
-    /// <summary>
-    /// A reference of one to three capital letters and a row without a leading zero, inside the sheet: the
-    /// subset of what <see cref="Point.TryParse"/> accepts that Excel writes, read to the same point.
-    /// </summary>
     private static bool TryParseCanonicalReference(ReadOnlySpan<byte> raw, out Point point)
     {
         point = default;
@@ -573,7 +561,6 @@ public sealed class XLStreamingSheetReader : IDisposable
         return true;
     }
 
-    /// <summary>One to nine ASCII digits, read as <see cref="CellValueDecoder.TryParseOoxmlNonNegativeInt"/> reads them.</summary>
     private static bool TryParseCanonicalIndex(ReadOnlySpan<byte> raw, out int index)
     {
         index = 0;
@@ -592,7 +579,6 @@ public sealed class XLStreamingSheetReader : IDisposable
         return true;
     }
 
-    /// <summary>The kind of the seven spellings of <c>t</c> that <see cref="CellValueDecoder.ParseKind"/> accepts, or null for any other.</summary>
     private static CellKind? CanonicalKind(ReadOnlySpan<byte> raw)
     {
         if (raw.Length == 1)
@@ -614,10 +600,6 @@ public sealed class XLStreamingSheetReader : IDisposable
         return raw.SequenceEqual("inlineStr"u8) ? CellKind.InlineString : null;
     }
 
-    /// <summary>
-    /// An attribute value as characters. A value of printable ASCII without a reference, which is every <c>r</c>,
-    /// <c>s</c> and <c>t</c> Excel writes, is widened as it is; anything else is decoded as XML.
-    /// </summary>
     private ReadOnlySpan<char> AttributeChars(Utf8XmlScanner scanner, ReadOnlySpan<byte> raw)
     {
         if (raw.Length <= _attributeScratch.Length)
@@ -641,6 +623,5 @@ public sealed class XLStreamingSheetReader : IDisposable
         return _attributeScratch.AsSpan(0, length);
     }
 
-    /// <summary>A cell as a load error names it: <c>'Sheet'!A1</c>.</summary>
     private string CellName(Point address) => $"'{Info.Name}'!{address}";
 }

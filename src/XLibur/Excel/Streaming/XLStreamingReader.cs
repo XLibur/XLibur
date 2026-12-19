@@ -80,9 +80,6 @@ public sealed class XLStreamingReader : IDisposable
         {
             var sheet = sheets[i];
 
-            // As XLWorkbook does: a sheet with no r:id is an empty worksheet, and a sheet whose relationship
-            // names no worksheet part (a chartsheet, a dialog sheet, a missing part) is not a worksheet, but
-            // still takes its position.
             string? partName = null;
             if (sheet.RelationshipId is { } id)
             {
@@ -95,7 +92,6 @@ public sealed class XLStreamingReader : IDisposable
                 partName = target;
             }
 
-            // XLWorkbook shows the first worksheet when no tab is active, so that the active one is visible.
             var visibility = showsFirstWorksheet && worksheets.Count == 0 ? XLWorksheetVisibility.Visible : sheet.Visibility;
             worksheets.Add(new XLStreamingSheetInfo(sheet.Name, i + 1, visibility, partName, this));
         }
@@ -178,7 +174,6 @@ public sealed class XLStreamingReader : IDisposable
 
     internal bool Date1904 { get; }
 
-    /// <summary>The number format of each cell format. Read when the first worksheet is opened.</summary>
     internal ReaderStyles Styles
     {
         get
@@ -194,7 +189,6 @@ public sealed class XLStreamingReader : IDisposable
         }
     }
 
-    /// <summary>The shared strings. Read when the first cell that uses one is read.</summary>
     internal List<ReaderSharedString> SharedStrings
     {
         get

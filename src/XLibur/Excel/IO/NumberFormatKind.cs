@@ -2,13 +2,8 @@ using static XLibur.Excel.XLPredefinedFormat.DateTime;
 
 namespace XLibur.Excel.IO;
 
-/// <summary>
-/// Classifies a number format as <see cref="XLDataType.Number"/>, <see cref="XLDataType.DateTime"/>
-/// or <see cref="XLDataType.TimeSpan"/>: the type a numeric cell in that format loads as.
-/// </summary>
 internal static class NumberFormatKind
 {
-    /// <summary>The kind of the format a cell states as a built-in id and a format code.</summary>
     internal static XLDataType Of(int numberFormatId, string? format)
     {
         var predefined = (XLPredefinedFormat.DateTime)numberFormatId;
@@ -38,7 +33,6 @@ internal static class NumberFormatKind
         return OfFormat(format) ?? XLDataType.Number;
     }
 
-    /// <summary>The kind of a format code, or <c>null</c> when nothing in it decides one.</summary>
     internal static XLDataType? OfFormat(string format)
     {
         var length = format.Length;

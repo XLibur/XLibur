@@ -7,16 +7,10 @@ using XLibur.Utils;
 
 namespace XLibur.Excel.Streaming;
 
-/// <summary>A <c>&lt;sheet&gt;</c> of workbook.xml. <c>RelationshipId</c> is its <c>r:id</c>, or null when it has none.</summary>
 internal readonly record struct WorkbookSheet(string Name, XLWorksheetVisibility Visibility, string? RelationshipId);
 
-/// <summary>
-/// An entry of the shared strings: its text, or the problem <see cref="XLWorkbook"/> reports when a cell uses
-/// it, because the entry is a rich text it cannot build.
-/// </summary>
 internal readonly record struct ReaderSharedString(string Text, string? Fault);
 
-/// <summary>The number format and its kind for each cell format (<c>s</c>) of a workbook.</summary>
 internal sealed class ReaderStyles
 {
     private static readonly XLNumberFormatKey DefaultFormat = XLStyle.Default.Key.NumberFormat;
@@ -25,7 +19,6 @@ internal sealed class ReaderStyles
     private readonly XLNumberFormatKey[] _formats;
     private readonly XLDataType[] _kinds;
 
-    /// <param name="formats">The number format of each child of <c>cellXfs</c>, in order.</param>
     internal ReaderStyles(XLNumberFormatKey[] formats)
     {
         _formats = formats;
@@ -34,7 +27,6 @@ internal sealed class ReaderStyles
             _kinds[i] = NumberFormatKind.Of(formats[i].NumberFormatId, formats[i].Format);
     }
 
-    /// <summary>The kind of a numeric cell in the format at <paramref name="styleIndex"/>. An index past the table takes the default format, as the model's does.</summary>
     internal XLDataType NumberKindOf(int styleIndex) =>
         (uint)styleIndex < (uint)_kinds.Length ? _kinds[styleIndex] : DefaultKind;
 
@@ -44,21 +36,11 @@ internal sealed class ReaderStyles
         return new XLStreamingNumberFormat(key.NumberFormatId, key.Format);
     }
 
-    /// <summary>The number formats of a cell format that states none: <see cref="XLStyle.Default"/>'s.</summary>
     internal static XLNumberFormatKey Default => DefaultFormat;
 }
 
-/// <summary>
-/// Parsers over <see cref="Utf8XmlScanner"/> for the parts the reader needs besides a sheet: the workbook,
-/// the styles and the shared strings. Each reads the elements the model load reads and passes over the rest.
-/// </summary>
 internal static class StreamingReaderParts
 {
-    /// <summary>
-    /// The sheets in workbook order, whether the workbook counts dates from 1904, and whether the model shows its
-    /// first worksheet: it does when the first book view names no active tab, so that the active tab is visible.
-    /// </summary>
-    /// <exception cref="PartStructureException">A <c>&lt;sheet&gt;</c> has no name.</exception>
     internal static (List<WorkbookSheet> Sheets, bool Date1904, bool ShowsFirstWorksheet) ReadWorkbook(Utf8XmlScanner scanner)
     {
         var sheets = new List<WorkbookSheet>();
@@ -126,7 +108,6 @@ internal static class StreamingReaderParts
         return false;
     }
 
-    /// <summary>The number format of each cell format of a styles part, or none when the workbook has no styles part.</summary>
     internal static ReaderStyles ReadStyles(Utf8XmlScanner? scanner)
     {
         if (scanner is null || !MoveToRoot(scanner))
@@ -168,10 +149,6 @@ internal static class StreamingReaderParts
         return new ReaderStyles(formats);
     }
 
-    /// <summary>
-    /// The entries of a shared strings part. A plain entry, a lone <c>&lt;t&gt;</c>, is its text. Any other entry
-    /// is read as <see cref="WorksheetSheetDataReader.SetCellText"/> reads it (see <see cref="RichText.CellText"/>).
-    /// </summary>
     internal static List<ReaderSharedString> ReadSharedStrings(Utf8XmlScanner scanner)
     {
         var entries = new List<ReaderSharedString>();
@@ -208,7 +185,6 @@ internal static class StreamingReaderParts
             return new ReaderSharedString(string.Empty, null);
         }
 
-        // The common entry, <si><t>text</t></si>, is decoded straight from the scratch.
         if (!ReadChild(scanner))
             return new ReaderSharedString(string.Empty, null);
 
@@ -309,10 +285,6 @@ internal static class StreamingReaderParts
         }
     }
 
-    /// <summary>
-    /// The <c>numFmtId</c> of each child of <c>cellXfs</c>, or null for a child that states none. Every child
-    /// counts, as an index into the model's list of them does.
-    /// </summary>
     private static List<uint?> ReadCellFormats(Utf8XmlScanner scanner, ref char[] scratch)
     {
         var formats = new List<uint?>();
@@ -342,7 +314,6 @@ internal static class StreamingReaderParts
         return formats;
     }
 
-    /// <summary>Moves to the root's start tag. False for a part with no root, or an empty one.</summary>
     internal static bool MoveToRoot(Utf8XmlScanner scanner)
     {
         if (scanner.Read() != XmlToken.StartTag)
@@ -355,10 +326,6 @@ internal static class StreamingReaderParts
         return false;
     }
 
-    /// <summary>
-    /// Moves to the next child of the element the scanner is in. False on that element's end tag. Each child
-    /// must be read to its end (see <see cref="Utf8XmlScanner.SkipElement"/>) before the next call.
-    /// </summary>
     internal static bool ReadChild(Utf8XmlScanner scanner) => scanner.Read() == XmlToken.StartTag;
 
     internal static bool IsMain(Utf8XmlScanner scanner, ReadOnlySpan<byte> localName) =>
@@ -380,10 +347,6 @@ internal static class StreamingReaderParts
             : null;
 }
 
-/// <summary>
-/// A shared or inline string that is not a lone <c>&lt;t&gt;</c>: what <see cref="WorksheetSheetDataReader.SetCellText"/>
-/// reads of it to make the cell's text, and nothing it reads only for formatting.
-/// </summary>
 internal sealed class RichText
 {
     private StringBuilder? _runs;
@@ -396,12 +359,6 @@ internal sealed class RichText
 
     internal bool HasPhonetics => _phonetics is not null;
 
-    /// <summary>
-    /// Reads the children of a <c>&lt;si&gt;</c> or <c>&lt;is&gt;</c> up to its end tag, each <c>&lt;t&gt;</c> in
-    /// <paramref name="mode"/>. With <paramref name="onFirstChild"/> the scanner is on a child already, which is
-    /// read first. Returns false when an element sits deeper than <paramref name="maxDepth"/>, where the model
-    /// refuses the string (<see cref="WorksheetSheetDataReader.MaxInlineStringDepth"/>).
-    /// </summary>
     internal bool ReadChildren(Utf8XmlScanner scanner, TextMode mode, int maxDepth, ref char[] scratch, bool onFirstChild)
     {
         var hasChild = onFirstChild || StreamingReaderParts.ReadChild(scanner);
@@ -442,18 +399,12 @@ internal sealed class RichText
         return true;
     }
 
-    /// <summary>The entry as <see cref="SharedStringReader"/> and <see cref="WorksheetSheetDataReader.SetCellText"/> make it.</summary>
     internal ReaderSharedString ToSharedString()
     {
         var text = CellText(out var fault);
         return new ReaderSharedString(text, fault);
     }
 
-    /// <summary>
-    /// The text of the cell, as <see cref="WorksheetSheetDataReader.SetCellText"/> makes it: the runs joined, or
-    /// the first <c>&lt;t&gt;</c> when there is no run. <paramref name="fault"/> is the problem the model reports
-    /// for a run without text, or a phonetic run it cannot place, and the text is then empty.
-    /// </summary>
     internal string CellText(out string? fault)
     {
         fault = null;
@@ -587,7 +538,6 @@ internal sealed class RichText
             : null;
     }
 
-    /// <summary>Moves past the element the scanner is on. False when an element in it sits deeper than <paramref name="maxDepth"/>.</summary>
     private static bool Skip(Utf8XmlScanner scanner, int maxDepth)
     {
         if (maxDepth == int.MaxValue || scanner.IsEmptyElement)

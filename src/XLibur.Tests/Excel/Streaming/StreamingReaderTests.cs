@@ -10,7 +10,6 @@ using XLibur.Excel.Streaming;
 
 namespace XLibur.Tests.Excel.Streaming;
 
-/// <summary>Edge cases of <see cref="XLStreamingReader"/>, each on a package written by hand.</summary>
 public class StreamingReaderTests
 {
     private const string Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
@@ -304,9 +303,6 @@ public class StreamingReaderTests
         return rows;
     }
 
-    /// <summary>
-    /// <see cref="ReadAll"/> with each value taken from <see cref="XLWorkbook"/> at the cell the reader found.
-    /// </summary>
     private static List<string> ReadModel(byte[] package)
     {
         using var wb = new XLWorkbook(new MemoryStream(package));
