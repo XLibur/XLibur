@@ -245,6 +245,9 @@ public sealed class XLStreamingSheetReader : IDisposable
         if (!TryReadCanonicalAttributes(scanner.RawAttributes, out var reference, out var styleIndex, out var kind))
             ReadAttributes(scanner, out reference, out styleIndex, out kind);
 
+        if (reference is null && _lastColumn == XLHelper.MaxColumnNumber)
+            throw PartStructureException.InvalidCellReference(Info.Name, $"R{rowIndex}C{_lastColumn + 1}");
+
         var address = reference ?? new Point(rowIndex, _lastColumn + 1);
         _lastColumn = address.Column;
 
@@ -459,7 +462,10 @@ public sealed class XLStreamingSheetReader : IDisposable
             switch (name[0])
             {
                 case (byte)'r':
-                    reference = Point.Parse(AttributeChars(scanner, attributes.RawValue));
+                    var chars = AttributeChars(scanner, attributes.RawValue);
+                    reference = Point.TryParse(chars, out var point)
+                        ? point
+                        : throw PartStructureException.InvalidCellReference(Info.Name, chars.ToString());
                     break;
                 case (byte)'s':
                     // A malformed s leaves the default style, as the model reads it.
