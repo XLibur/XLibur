@@ -1,10 +1,12 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using BenchmarkDotNet.Attributes;
 using XLibur.Excel;
+using XLibur.Excel.Streaming;
 using XLibur.Fonts.PinataLabs;
 
 namespace XLibur.Benchmarks;
@@ -32,6 +34,13 @@ namespace XLibur.Benchmarks;
 /// <item><term><see cref="LoadEnumerateGetString"/></term><description><c>GetString()</c> on the 700,000 value cells</description></item>
 /// <item><term><see cref="OpenAndReadAll"/></term><description><c>GetString()</c> on the 50,000 formula cells; XLBench's exact benchmark</description></item>
 /// </list>
+/// <para>
+/// <see cref="StreamingReadAll"/> stands beside the ladder, not on it: it reads the same cells through
+/// <see cref="XLStreamingReader"/>, which builds no workbook. It checks its own checksum, 8,737,707 on
+/// <c>Cached</c> and 8,135,795 on <c>Uncached</c>, where the formula cells hold no value and read blank.
+/// Of its allocation on <c>Cached</c>, 11.4 MB is the reader (mostly the shared strings) and the rest is the
+/// checksum's <c>ToString</c> of each value.
+/// </para>
 /// <para>
 /// Run the timed ladder with:
 /// dotnet run -c Release --framework net10.0 --project src/XLibur.Benchmarks -- --filter '*ReadAllBenchmarks*'
@@ -117,6 +126,42 @@ public class ReadAllBenchmarks
         return checksum;
     }
 
+    /// <summary>
+    /// <see cref="OpenAndReadAll"/> through <see cref="XLStreamingReader"/>, which builds no cell model. It reads the
+    /// values the file holds, so on <c>Uncached</c> the formula cells are blank.
+    /// </summary>
+    [Benchmark]
+    public long StreamingReadAll()
+    {
+        using var reader = XLStreamingReader.Open(new MemoryStream(_bytes, writable: false));
+        var checksum = ReadStreaming(reader);
+        var expected = StreamingChecksum(Formulas);
+        if (checksum != expected)
+            throw new InvalidOperationException($"The streaming reader read checksum {checksum:N0}, not {expected:N0}.");
+
+        return checksum;
+    }
+
+    /// <summary>
+    /// The checksum <see cref="StreamingReadAll"/> must give: <see cref="OpenAndReadAll"/>'s on <c>Cached</c>, and
+    /// <see cref="LoadEnumerateGetString"/>'s on <c>Uncached</c>, whose formula cells hold no value.
+    /// </summary>
+    internal static long StreamingChecksum(FormulaValues formulas) =>
+        formulas == FormulaValues.Cached ? 8_737_707 : 8_135_795;
+
+    internal static long ReadStreaming(XLStreamingReader reader)
+    {
+        using var sheet = reader.OpenWorksheet(1);
+        long checksum = 0;
+        while (sheet.ReadRow())
+        {
+            foreach (var cell in sheet.Cells)
+                checksum += cell.Value.ToString(CultureInfo.CurrentCulture).Length;
+        }
+
+        return checksum;
+    }
+
     public enum FormulaValues
     {
         Uncached,
@@ -129,6 +174,7 @@ public class ReadAllBenchmarks
         LoadAndEnumerate,
         LoadEnumerateGetString,
         OpenAndReadAll,
+        StreamingReadAll,
     }
 
     internal static long Read(XLWorkbook wb, Rung rung)
@@ -254,14 +300,16 @@ public class ReadAllBenchmarks
         var pause0 = GC.GetTotalPauseDuration();
         var sw = Stopwatch.StartNew();
 
-        using var wb = new XLWorkbook(new MemoryStream(bytes));
-        var checksum = Read(wb, rung);
+        using IDisposable source = rung == Rung.StreamingReadAll
+            ? XLStreamingReader.Open(new MemoryStream(bytes, writable: false))
+            : new XLWorkbook(new MemoryStream(bytes));
+        var checksum = source is XLStreamingReader reader ? ReadStreaming(reader) : Read((XLWorkbook)source, rung);
 
         var ms = sw.Elapsed.TotalMilliseconds;
         var pauseMs = (GC.GetTotalPauseDuration() - pause0).TotalMilliseconds;
         var allocMb = (GC.GetAllocatedBytesForCurrentThread() - alloc0) / 1048576.0;
         var retainedMb = (GC.GetTotalMemory(forceFullCollection: true) - heap0) / 1048576.0;
-        GC.KeepAlive(wb);
+        GC.KeepAlive(source);
         return new Sample(ms, allocMb, retainedMb, pauseMs, checksum);
     }
 
