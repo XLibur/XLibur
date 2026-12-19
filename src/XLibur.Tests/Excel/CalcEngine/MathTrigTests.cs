@@ -1874,7 +1874,6 @@ public class MathTrigTests
         var ws = wb.AddWorksheet();
         var differences = new List<string>();
         var cases = 0;
-        var knownDifferences = 0;
         while (reader.ReadLine() is { } line)
         {
             if (line.StartsWith("# ", StringComparison.Ordinal))
@@ -1888,25 +1887,13 @@ public class MathTrigTests
             var actual = result.IsError
                 ? result.GetError().ToDisplayString()
                 : BitConverter.DoubleToInt64Bits(result.GetNumber()).ToString("X16", CultureInfo.InvariantCulture);
-            cases++;
-
-            // Excel's #DIV/0! for some normal numbers with a subnormal divisor follows no rule found
-            // (#1436). Such a row must still differ, so that a fix shows up here.
-            if (f[5].Contains("known difference", StringComparison.Ordinal))
-            {
-                if (actual == f[4])
-                    differences.Add($"MOD({f[0]}-{f[1]}, {f[2]}-{f[3]}) now matches Excel; drop its known difference ({f[5]})");
-
-                knownDifferences++;
-                continue;
-            }
-
             if (actual != f[4])
                 differences.Add($"MOD({f[0]}-{f[1]}, {f[2]}-{f[3]}) is {actual}, Excel gives {f[4]} ({f[5]})");
+
+            cases++;
         }
 
-        await Assert.That(cases).IsGreaterThan(800);
-        await Assert.That(knownDifferences).IsEqualTo(46);
+        await Assert.That(cases).IsGreaterThan(1300);
         await Assert.That($"{differences.Count} of {cases} differ" + string.Concat(differences.Take(10).Select(x => Environment.NewLine + x)))
             .IsEqualTo($"0 of {cases} differ");
     }

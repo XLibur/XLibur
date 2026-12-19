@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using System.Numerics;
 using System.Text;
 using XLibur.Excel.CalcEngine.Exceptions;
 using XLibur.Excel.CalcEngine.Functions;
@@ -878,12 +879,19 @@ internal static class MathTrig
     /// Excel's MOD when the divisor is a subnormal number, measured in Excel 16 to the bit (#1436).
     /// </summary>
     /// <remarks>
+    /// <para>
     /// A positive divisor below 2^-1026 is #DIV/0! for every number: the top 16 bits of such a double
     /// are zero, the same zero test #1369 found for the remainder. A negative one has its sign bit
-    /// set, so it passes. Otherwise a number of 0, or one the size of the divisor, is 0, and any other
-    /// number is #NUM!. Excel gives #DIV/0! instead for some normal numbers, both exact multiples and
-    /// not, and no rule has been found that tells them apart; the recorded cases are marked as known
-    /// differences in <c>ModNearSmallestNormal.tsv</c>.
+    /// set, so it passes. Otherwise a number of 0, or one the size of the divisor, is 0, and a
+    /// subnormal number is #NUM!.
+    /// </para>
+    /// <para>
+    /// A normal number is #DIV/0! when it is a multiple of the divisor as Excel misreads it, and
+    /// #NUM! otherwise (#1450). Excel reads the subnormal's bits as a normal double's: its mantissa
+    /// with a leading 1, at the smallest exponent, which is (2^52 + mantissa) * 2^-1075. Any other
+    /// remainder by that is below 2^-1022, so subnormal. The signs do not matter, and neither does the
+    /// quotient limit of 1.1259e12: 2^41 times the misread divisor is still #DIV/0!.
+    /// </para>
     /// </remarks>
     private static ScalarValue ModBySubnormal(double number, double divisor)
     {
@@ -893,7 +901,26 @@ internal static class MathTrig
         if (number == 0 || Math.Abs(number) == Math.Abs(divisor))
             return 0;
 
-        return XLError.NumberInvalid;
+        if (double.IsSubnormal(number))
+            return XLError.NumberInvalid;
+
+        const long mantissaBits = (1L << 52) - 1;
+        var misread = (1L << 52) + (BitConverter.DoubleToInt64Bits(divisor) & mantissaBits);
+        return IsMultipleOf(number, misread) ? XLError.DivisionByZero : XLError.NumberInvalid;
+    }
+
+    /// <summary>
+    /// Whether the normal number <paramref name="number"/> is a whole multiple of
+    /// <paramref name="units"/> * 2^-1075, counted exactly.
+    /// </summary>
+    private static bool IsMultipleOf(double number, long units)
+    {
+        // A normal double is its 53-bit mantissa times 2^(exponent field - 1075), so in units of
+        // 2^-1075 it is the mantissa shifted left by the exponent field.
+        var bits = BitConverter.DoubleToInt64Bits(number);
+        var exponent = (int)((bits >> 52) & 0x7FF);
+        var mantissa = (bits & ((1L << 52) - 1)) | (1L << 52);
+        return BigInteger.ModPow(2, exponent, units) * (mantissa % units) % units == 0;
     }
 
     /// <summary>2^-1026, the smallest positive double with a bit set in its top 16 bits.</summary>
