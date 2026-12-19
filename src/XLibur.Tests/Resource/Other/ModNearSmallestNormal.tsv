@@ -560,3 +560,277 @@ C4D47CAB8D7E7F34	0000000000000000	44DA50BFD467FCD1	0000000000000000	44B750511BA5
 8027FFFFF8000000	0000000000000000	001FFFFFF8000000	0010000000000000	#NUM!	opposite signs; subnormal divisor; remainder below 2^-1026
 0010000000000000	0000000000000000	801FFFFFF8000000	8010000000000000	#NUM!	opposite signs; subnormal divisor; remainder below 2^-1026
 0027FFFFF8000000	0000000000000000	801FFFFFF8000000	8010000000000000	#NUM!	opposite signs; subnormal divisor; remainder below 2^-1026
+0000000000000000	0000000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1074; number zero
+0000000000000000	0000000000000000	8010000000000001	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1074; number zero
+0010000000000001	0010000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1074; number equal
+8010000000000001	8010000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1074; number equal
+0010000000000001	0010000000000000	8010000000000001	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1074; number equal
+8010000000000001	8010000000000000	8010000000000001	8010000000000000	0000000000000000	issue 1436; same signs; negative subnormal divisor 2^-1074; number equal
+0010000000000002	0010000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1074; number twice
+8010000000000002	8010000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1074; number twice
+0010000000000002	0010000000000000	8010000000000001	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1074; number twice
+8010000000000002	8010000000000000	8010000000000001	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1074; number twice
+0010000000000003	0010000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1074; number three times
+8010000000000003	8010000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1074; number three times
+0010000000000003	0010000000000000	8010000000000001	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1074; number three times
+8010000000000003	8010000000000000	8010000000000001	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1074; number three times
+0010000000000006	0010000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1074; number multiple plus one unit
+8010000000000006	8010000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1074; number multiple plus one unit
+0010000000000006	0010000000000000	8010000000000001	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1074; number multiple plus one unit
+8010000000000006	8010000000000000	8010000000000001	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1074; number multiple plus one unit
+0010000000000001	0000000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1074; number normal multiple
+8010000000000001	0000000000000000	0010000000000001	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1074; number normal multiple
+0010000000000001	0000000000000000	8010000000000001	8010000000000000	#DIV/0!	issue 1436; opposite signs; negative subnormal divisor 2^-1074; number normal multiple; known difference
+8010000000000001	0000000000000000	8010000000000001	8010000000000000	#DIV/0!	issue 1436; same signs; negative subnormal divisor 2^-1074; number normal multiple; known difference
+0000000000000000	0000000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 3*2^-1074; number zero
+0000000000000000	0000000000000000	8010000000000003	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 3*2^-1074; number zero
+0010000000000003	0010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 3*2^-1074; number equal
+8010000000000003	8010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 3*2^-1074; number equal
+0010000000000003	0010000000000000	8010000000000003	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 3*2^-1074; number equal
+8010000000000003	8010000000000000	8010000000000003	8010000000000000	0000000000000000	issue 1436; same signs; negative subnormal divisor 3*2^-1074; number equal
+0010000000000006	0010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 3*2^-1074; number twice
+8010000000000006	8010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 3*2^-1074; number twice
+0010000000000006	0010000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 3*2^-1074; number twice
+8010000000000006	8010000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 3*2^-1074; number twice
+0010000000000009	0010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 3*2^-1074; number three times
+8010000000000009	8010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 3*2^-1074; number three times
+0010000000000009	0010000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 3*2^-1074; number three times
+8010000000000009	8010000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 3*2^-1074; number three times
+0010000000000010	0010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 3*2^-1074; number multiple plus one unit
+8010000000000010	8010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 3*2^-1074; number multiple plus one unit
+0010000000000010	0010000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 3*2^-1074; number multiple plus one unit
+8010000000000010	8010000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 3*2^-1074; number multiple plus one unit
+0010000000000001	0010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 3*2^-1074; number below the divisor
+8010000000000001	8010000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 3*2^-1074; number below the divisor
+0010000000000001	0010000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 3*2^-1074; number below the divisor
+8010000000000001	8010000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 3*2^-1074; number below the divisor
+0010000000000002	0000000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 3*2^-1074; number normal multiple
+8010000000000002	0000000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 3*2^-1074; number normal multiple
+0010000000000002	0000000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 3*2^-1074; number normal multiple
+8010000000000002	0000000000000000	8010000000000003	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 3*2^-1074; number normal multiple
+0010000000000003	0000000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 3*2^-1074; number normal with remainder
+8010000000000003	0000000000000000	0010000000000003	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 3*2^-1074; number normal with remainder
+0010000000000003	0000000000000000	8010000000000003	8010000000000000	#DIV/0!	issue 1436; opposite signs; negative subnormal divisor 3*2^-1074; number normal with remainder; known difference
+8010000000000003	0000000000000000	8010000000000003	8010000000000000	#DIV/0!	issue 1436; same signs; negative subnormal divisor 3*2^-1074; number normal with remainder; known difference
+0000000000000000	0000000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1027; number zero
+0000000000000000	0000000000000000	8010800000000000	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1027; number zero
+0010800000000000	0010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1027; number equal
+8010800000000000	8010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1027; number equal
+0010800000000000	0010000000000000	8010800000000000	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1027; number equal
+8010800000000000	8010000000000000	8010800000000000	8010000000000000	0000000000000000	issue 1436; same signs; negative subnormal divisor 2^-1027; number equal
+0011000000000000	0010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1027; number twice
+8011000000000000	8010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1027; number twice
+0011000000000000	0010000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1027; number twice
+8011000000000000	8010000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1027; number twice
+0011800000000000	0010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1027; number three times
+8011800000000000	8010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1027; number three times
+0011800000000000	0010000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1027; number three times
+8011800000000000	8010000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1027; number three times
+0012800000000001	0010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1027; number multiple plus one unit
+8012800000000001	8010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1027; number multiple plus one unit
+0012800000000001	0010000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1027; number multiple plus one unit
+8012800000000001	8010000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1027; number multiple plus one unit
+0010400000000000	0010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1027; number below the divisor
+8010400000000000	8010000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1027; number below the divisor
+0010400000000000	0010000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1027; number below the divisor
+8010400000000000	8010000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1027; number below the divisor
+0010800000000000	0000000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1027; number normal multiple
+8010800000000000	0000000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1027; number normal multiple
+0010800000000000	0000000000000000	8010800000000000	8010000000000000	#DIV/0!	issue 1436; opposite signs; negative subnormal divisor 2^-1027; number normal multiple; known difference
+8010800000000000	0000000000000000	8010800000000000	8010000000000000	#DIV/0!	issue 1436; same signs; negative subnormal divisor 2^-1027; number normal multiple; known difference
+0010800000000001	0000000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1027; number normal with remainder
+8010800000000001	0000000000000000	0010800000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1027; number normal with remainder
+0010800000000001	0000000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1027; number normal with remainder
+8010800000000001	0000000000000000	8010800000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1027; number normal with remainder
+0000000000000000	0000000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor just below 2^-1026; number zero
+0000000000000000	0000000000000000	8010FFFFFFFFFFFF	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor just below 2^-1026; number zero
+0010FFFFFFFFFFFF	0010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor just below 2^-1026; number equal
+8010FFFFFFFFFFFF	8010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor just below 2^-1026; number equal
+0010FFFFFFFFFFFF	0010000000000000	8010FFFFFFFFFFFF	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor just below 2^-1026; number equal
+8010FFFFFFFFFFFF	8010000000000000	8010FFFFFFFFFFFF	8010000000000000	0000000000000000	issue 1436; same signs; negative subnormal divisor just below 2^-1026; number equal
+0011FFFFFFFFFFFE	0010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor just below 2^-1026; number twice
+8011FFFFFFFFFFFE	8010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor just below 2^-1026; number twice
+0011FFFFFFFFFFFE	0010000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor just below 2^-1026; number twice
+8011FFFFFFFFFFFE	8010000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor just below 2^-1026; number twice
+0012FFFFFFFFFFFD	0010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor just below 2^-1026; number three times
+8012FFFFFFFFFFFD	8010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor just below 2^-1026; number three times
+0012FFFFFFFFFFFD	0010000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor just below 2^-1026; number three times
+8012FFFFFFFFFFFD	8010000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor just below 2^-1026; number three times
+0014FFFFFFFFFFFC	0010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor just below 2^-1026; number multiple plus one unit
+8014FFFFFFFFFFFC	8010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor just below 2^-1026; number multiple plus one unit
+0014FFFFFFFFFFFC	0010000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor just below 2^-1026; number multiple plus one unit
+8014FFFFFFFFFFFC	8010000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor just below 2^-1026; number multiple plus one unit
+00107FFFFFFFFFFF	0010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor just below 2^-1026; number below the divisor
+80107FFFFFFFFFFF	8010000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor just below 2^-1026; number below the divisor
+00107FFFFFFFFFFF	0010000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor just below 2^-1026; number below the divisor
+80107FFFFFFFFFFF	8010000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor just below 2^-1026; number below the divisor
+0010FFFFFFFFFFEF	0000000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor just below 2^-1026; number normal multiple
+8010FFFFFFFFFFEF	0000000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor just below 2^-1026; number normal multiple
+0010FFFFFFFFFFEF	0000000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor just below 2^-1026; number normal multiple
+8010FFFFFFFFFFEF	0000000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor just below 2^-1026; number normal multiple
+0010FFFFFFFFFFF0	0000000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor just below 2^-1026; number normal with remainder
+8010FFFFFFFFFFF0	0000000000000000	0010FFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor just below 2^-1026; number normal with remainder
+0010FFFFFFFFFFF0	0000000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor just below 2^-1026; number normal with remainder
+8010FFFFFFFFFFF0	0000000000000000	8010FFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor just below 2^-1026; number normal with remainder
+0000000000000000	0000000000000000	0011000000000000	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor 2^-1026; number zero
+0000000000000000	0000000000000000	8011000000000000	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1026; number zero
+0011000000000000	0010000000000000	0011000000000000	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor 2^-1026; number equal
+8011000000000000	8010000000000000	0011000000000000	0010000000000000	0000000000000000	issue 1436; opposite signs; positive subnormal divisor 2^-1026; number equal
+0011000000000000	0010000000000000	8011000000000000	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1026; number equal
+8011000000000000	8010000000000000	8011000000000000	8010000000000000	0000000000000000	issue 1436; same signs; negative subnormal divisor 2^-1026; number equal
+0012000000000000	0010000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1026; number twice
+8012000000000000	8010000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1026; number twice
+0012000000000000	0010000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1026; number twice
+8012000000000000	8010000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1026; number twice
+0013000000000000	0010000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1026; number three times
+8013000000000000	8010000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1026; number three times
+0013000000000000	0010000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1026; number three times
+8013000000000000	8010000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1026; number three times
+0015000000000001	0010000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1026; number multiple plus one unit
+8015000000000001	8010000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1026; number multiple plus one unit
+0015000000000001	0010000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1026; number multiple plus one unit
+8015000000000001	8010000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1026; number multiple plus one unit
+0010800000000000	0010000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1026; number below the divisor
+8010800000000000	8010000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1026; number below the divisor
+0010800000000000	0010000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1026; number below the divisor
+8010800000000000	8010000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1026; number below the divisor
+0011000000000000	0000000000000000	0011000000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1026; number normal multiple; known difference
+8011000000000000	0000000000000000	0011000000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1026; number normal multiple; known difference
+0011000000000000	0000000000000000	8011000000000000	8010000000000000	#DIV/0!	issue 1436; opposite signs; negative subnormal divisor 2^-1026; number normal multiple; known difference
+8011000000000000	0000000000000000	8011000000000000	8010000000000000	#DIV/0!	issue 1436; same signs; negative subnormal divisor 2^-1026; number normal multiple; known difference
+0011000000000001	0000000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1026; number normal with remainder
+8011000000000001	0000000000000000	0011000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1026; number normal with remainder
+0011000000000001	0000000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1026; number normal with remainder
+8011000000000001	0000000000000000	8011000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1026; number normal with remainder
+0000000000000000	0000000000000000	0012000000000000	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor 2^-1025; number zero
+0000000000000000	0000000000000000	8012000000000000	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1025; number zero
+0012000000000000	0010000000000000	0012000000000000	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor 2^-1025; number equal
+8012000000000000	8010000000000000	0012000000000000	0010000000000000	0000000000000000	issue 1436; opposite signs; positive subnormal divisor 2^-1025; number equal
+0012000000000000	0010000000000000	8012000000000000	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1025; number equal
+8012000000000000	8010000000000000	8012000000000000	8010000000000000	0000000000000000	issue 1436; same signs; negative subnormal divisor 2^-1025; number equal
+0014000000000000	0010000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1025; number twice
+8014000000000000	8010000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1025; number twice
+0014000000000000	0010000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1025; number twice
+8014000000000000	8010000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1025; number twice
+0016000000000000	0010000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1025; number three times
+8016000000000000	8010000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1025; number three times
+0016000000000000	0010000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1025; number three times
+8016000000000000	8010000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1025; number three times
+001A000000000001	0010000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1025; number multiple plus one unit
+801A000000000001	8010000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1025; number multiple plus one unit
+001A000000000001	0010000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1025; number multiple plus one unit
+801A000000000001	8010000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1025; number multiple plus one unit
+0011000000000000	0010000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1025; number below the divisor
+8011000000000000	8010000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1025; number below the divisor
+0011000000000000	0010000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1025; number below the divisor
+8011000000000000	8010000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1025; number below the divisor
+0012000000000000	0000000000000000	0012000000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1025; number normal multiple; known difference
+8012000000000000	0000000000000000	0012000000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1025; number normal multiple; known difference
+0012000000000000	0000000000000000	8012000000000000	8010000000000000	#DIV/0!	issue 1436; opposite signs; negative subnormal divisor 2^-1025; number normal multiple; known difference
+8012000000000000	0000000000000000	8012000000000000	8010000000000000	#DIV/0!	issue 1436; same signs; negative subnormal divisor 2^-1025; number normal multiple; known difference
+0012000000000001	0000000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1025; number normal with remainder
+8012000000000001	0000000000000000	0012000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1025; number normal with remainder
+0012000000000001	0000000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1025; number normal with remainder
+8012000000000001	0000000000000000	8012000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1025; number normal with remainder
+0000000000000000	0000000000000000	0018000000000000	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor 2^-1023; number zero
+0000000000000000	0000000000000000	8018000000000000	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1023; number zero
+0018000000000000	0010000000000000	0018000000000000	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor 2^-1023; number equal
+8018000000000000	8010000000000000	0018000000000000	0010000000000000	0000000000000000	issue 1436; opposite signs; positive subnormal divisor 2^-1023; number equal
+0018000000000000	0010000000000000	8018000000000000	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor 2^-1023; number equal
+8018000000000000	8010000000000000	8018000000000000	8010000000000000	0000000000000000	issue 1436; same signs; negative subnormal divisor 2^-1023; number equal
+0010000000000000	0000000000000000	0018000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1023; number twice
+8010000000000000	0000000000000000	0018000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1023; number twice
+0010000000000000	0000000000000000	8018000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1023; number twice
+8010000000000000	0000000000000000	8018000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1023; number twice
+0018000000000000	0000000000000000	0018000000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1023; number three times; known difference
+8018000000000000	0000000000000000	0018000000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1023; number three times; known difference
+0018000000000000	0000000000000000	8018000000000000	8010000000000000	#DIV/0!	issue 1436; opposite signs; negative subnormal divisor 2^-1023; number three times; known difference
+8018000000000000	0000000000000000	8018000000000000	8010000000000000	#DIV/0!	issue 1436; same signs; negative subnormal divisor 2^-1023; number three times; known difference
+0014000000000000	0010000000000000	0018000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1023; number below the divisor
+8014000000000000	8010000000000000	0018000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1023; number below the divisor
+0014000000000000	0010000000000000	8018000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1023; number below the divisor
+8014000000000000	8010000000000000	8018000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1023; number below the divisor
+0018000000000000	0000000000000000	0018000000000000	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor 2^-1023; number normal multiple; known difference
+8018000000000000	0000000000000000	0018000000000000	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor 2^-1023; number normal multiple; known difference
+0018000000000000	0000000000000000	8018000000000000	8010000000000000	#DIV/0!	issue 1436; opposite signs; negative subnormal divisor 2^-1023; number normal multiple; known difference
+8018000000000000	0000000000000000	8018000000000000	8010000000000000	#DIV/0!	issue 1436; same signs; negative subnormal divisor 2^-1023; number normal multiple; known difference
+0018000000000001	0000000000000000	0018000000000000	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor 2^-1023; number normal with remainder
+8018000000000001	0000000000000000	0018000000000000	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor 2^-1023; number normal with remainder
+0018000000000001	0000000000000000	8018000000000000	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor 2^-1023; number normal with remainder
+8018000000000001	0000000000000000	8018000000000000	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor 2^-1023; number normal with remainder
+0000000000000000	0000000000000000	0013A5C1F00D1234	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor odd mantissa; number zero
+0000000000000000	0000000000000000	8013A5C1F00D1234	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor odd mantissa; number zero
+0013A5C1F00D1234	0010000000000000	0013A5C1F00D1234	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor odd mantissa; number equal
+8013A5C1F00D1234	8010000000000000	0013A5C1F00D1234	0010000000000000	0000000000000000	issue 1436; opposite signs; positive subnormal divisor odd mantissa; number equal
+0013A5C1F00D1234	0010000000000000	8013A5C1F00D1234	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor odd mantissa; number equal
+8013A5C1F00D1234	8010000000000000	8013A5C1F00D1234	8010000000000000	0000000000000000	issue 1436; same signs; negative subnormal divisor odd mantissa; number equal
+00174B83E01A2468	0010000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor odd mantissa; number twice
+80174B83E01A2468	8010000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor odd mantissa; number twice
+00174B83E01A2468	0010000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor odd mantissa; number twice
+80174B83E01A2468	8010000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor odd mantissa; number twice
+001AF145D027369C	0010000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor odd mantissa; number three times
+801AF145D027369C	8010000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor odd mantissa; number three times
+001AF145D027369C	0010000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor odd mantissa; number three times
+801AF145D027369C	8010000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor odd mantissa; number three times
+00123CC9B0415B05	0000000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor odd mantissa; number multiple plus one unit
+80123CC9B0415B05	0000000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor odd mantissa; number multiple plus one unit
+00123CC9B0415B05	0000000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor odd mantissa; number multiple plus one unit
+80123CC9B0415B05	0000000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor odd mantissa; number multiple plus one unit
+0011D2E0F806891A	0010000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor odd mantissa; number below the divisor
+8011D2E0F806891A	8010000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor odd mantissa; number below the divisor
+0011D2E0F806891A	0010000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor odd mantissa; number below the divisor
+8011D2E0F806891A	8010000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor odd mantissa; number below the divisor
+00123CC9B0415B04	0000000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor odd mantissa; number normal multiple
+80123CC9B0415B04	0000000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor odd mantissa; number normal multiple
+00123CC9B0415B04	0000000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor odd mantissa; number normal multiple
+80123CC9B0415B04	0000000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor odd mantissa; number normal multiple
+00123CC9B0415B05	0000000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor odd mantissa; number normal with remainder
+80123CC9B0415B05	0000000000000000	0013A5C1F00D1234	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor odd mantissa; number normal with remainder
+00123CC9B0415B05	0000000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor odd mantissa; number normal with remainder
+80123CC9B0415B05	0000000000000000	8013A5C1F00D1234	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor odd mantissa; number normal with remainder
+0000000000000000	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor largest subnormal; number zero
+0000000000000000	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor largest subnormal; number zero
+001FFFFFFFFFFFFF	0010000000000000	001FFFFFFFFFFFFF	0010000000000000	0000000000000000	issue 1436; same signs; positive subnormal divisor largest subnormal; number equal
+801FFFFFFFFFFFFF	8010000000000000	001FFFFFFFFFFFFF	0010000000000000	0000000000000000	issue 1436; opposite signs; positive subnormal divisor largest subnormal; number equal
+001FFFFFFFFFFFFF	0010000000000000	801FFFFFFFFFFFFF	8010000000000000	0000000000000000	issue 1436; opposite signs; negative subnormal divisor largest subnormal; number equal
+801FFFFFFFFFFFFF	8010000000000000	801FFFFFFFFFFFFF	8010000000000000	0000000000000000	issue 1436; same signs; negative subnormal divisor largest subnormal; number equal
+001FFFFFFFFFFFFE	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor largest subnormal; number twice
+801FFFFFFFFFFFFE	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor largest subnormal; number twice
+001FFFFFFFFFFFFE	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor largest subnormal; number twice
+801FFFFFFFFFFFFE	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor largest subnormal; number twice
+0033FFFFFFFFFFFF	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor largest subnormal; number multiple plus one unit
+8033FFFFFFFFFFFF	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor largest subnormal; number multiple plus one unit
+0033FFFFFFFFFFFF	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor largest subnormal; number multiple plus one unit
+8033FFFFFFFFFFFF	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor largest subnormal; number multiple plus one unit
+0017FFFFFFFFFFFF	0010000000000000	001FFFFFFFFFFFFF	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor largest subnormal; number below the divisor
+8017FFFFFFFFFFFF	8010000000000000	001FFFFFFFFFFFFF	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor largest subnormal; number below the divisor
+0017FFFFFFFFFFFF	0010000000000000	801FFFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor largest subnormal; number below the divisor
+8017FFFFFFFFFFFF	8010000000000000	801FFFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor largest subnormal; number below the divisor
+001FFFFFFFFFFFFE	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#NUM!	issue 1436; same signs; positive subnormal divisor largest subnormal; number normal multiple
+801FFFFFFFFFFFFE	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#NUM!	issue 1436; opposite signs; positive subnormal divisor largest subnormal; number normal multiple
+001FFFFFFFFFFFFE	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; opposite signs; negative subnormal divisor largest subnormal; number normal multiple
+801FFFFFFFFFFFFE	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#NUM!	issue 1436; same signs; negative subnormal divisor largest subnormal; number normal multiple
+001FFFFFFFFFFFFF	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; same signs; positive subnormal divisor largest subnormal; number normal with remainder; known difference
+801FFFFFFFFFFFFF	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436; opposite signs; positive subnormal divisor largest subnormal; number normal with remainder; known difference
+001FFFFFFFFFFFFF	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#DIV/0!	issue 1436; opposite signs; negative subnormal divisor largest subnormal; number normal with remainder; known difference
+801FFFFFFFFFFFFF	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#DIV/0!	issue 1436; same signs; negative subnormal divisor largest subnormal; number normal with remainder; known difference
+001FFFFFFFFFFFFF	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1022 - 2^-1074; number 2d + 2^-1074; known difference
+801FFFFFFFFFFFFF	0000000000000000	001FFFFFFFFFFFFF	0010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1022 - 2^-1074; number 2d + 2^-1074; known difference
+001FFFFFFFFFFFFF	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1022 - 2^-1074; number 2d + 2^-1074; known difference
+801FFFFFFFFFFFFF	0000000000000000	801FFFFFFFFFFFFF	8010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1022 - 2^-1074; number 2d + 2^-1074; known difference
+0018000000000000	0000000000000000	0018000000000000	0010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1023; number 3d; known difference
+8018000000000000	0000000000000000	0018000000000000	0010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1023; number 3d; known difference
+0018000000000000	0000000000000000	8018000000000000	8010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1023; number 3d; known difference
+8018000000000000	0000000000000000	8018000000000000	8010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1023; number 3d; known difference
+019FFFFFF8000000	0000000000000000	0018000000000000	0010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1023; number 67108863d; known difference
+819FFFFFF8000000	0000000000000000	0018000000000000	0010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1023; number 67108863d; known difference
+019FFFFFF8000000	0000000000000000	8018000000000000	8010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1023; number 67108863d; known difference
+819FFFFFF8000000	0000000000000000	8018000000000000	8010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1023; number 67108863d; known difference
+0120000080000000	0000000000000000	0012000000000000	0010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1025; number 1048576d + 2^-1026; known difference
+8120000080000000	0000000000000000	0012000000000000	0010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1025; number 1048576d + 2^-1026; known difference
+0120000080000000	0000000000000000	8012000000000000	8010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1025; number 1048576d + 2^-1026; known difference
+8120000080000000	0000000000000000	8012000000000000	8010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1025; number 1048576d + 2^-1026; known difference
+0180000002000000	0000000000000000	0012000000000000	0010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1025; number 67108864d + 2^-1026; known difference
+8180000002000000	0000000000000000	0012000000000000	0010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1025; number 67108864d + 2^-1026; known difference
+0180000002000000	0000000000000000	8012000000000000	8010000000000000	#DIV/0!	issue 1436 unexplained; opposite signs; divisor 2^-1025; number 67108864d + 2^-1026; known difference
+8180000002000000	0000000000000000	8012000000000000	8010000000000000	#DIV/0!	issue 1436 unexplained; same signs; divisor 2^-1025; number 67108864d + 2^-1026; known difference
