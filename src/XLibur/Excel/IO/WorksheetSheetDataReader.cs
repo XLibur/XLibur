@@ -15,7 +15,6 @@ using XLibur.Excel.RichText;
 using XLibur.Excel.Rows;
 using XLibur.Extensions;
 using XLibur.Utils;
-using static XLibur.Excel.XLPredefinedFormat.DateTime;
 
 namespace XLibur.Excel.IO;
 
@@ -52,7 +51,7 @@ internal static class WorksheetSheetDataReader
 
         /// <summary>
         /// Memoizes the <see cref="XLDataType"/> derived from a cell's number format
-        /// (see <see cref="GetNumberDataType"/>). Keyed by the interned
+        /// (see <see cref="NumberFormatKind.Of"/>). Keyed by the interned
         /// <see cref="XLNumberFormatValue"/>, so it holds one entry per distinct format
         /// rather than recomputing the format-string scan for every numeric cell.
         /// </summary>
@@ -126,7 +125,7 @@ internal static class WorksheetSheetDataReader
     private readonly record struct CellProperties(
         int StyleIndex,
         Point? CellRef,
-        CellValues DataType,
+        CellKind DataType,
         bool ShowPhonetic,
         uint? CellMetaIndex,
         uint? ValueMetaIndex,
@@ -143,31 +142,6 @@ internal static class WorksheetSheetDataReader
     /// </para>
     /// </summary>
     internal const int ValueBufferLength = 64;
-
-    /// <summary>
-    /// The ISO 8601 forms a date cell (<c>t="d"</c>) is read in. The seconds take an optional
-    /// fraction, and the time an optional <c>Z</c>; a date with neither seconds nor fraction failed
-    /// the load (#1097).
-    /// </summary>
-    private static readonly string[] DateCellFormats =
-    [
-        "yyyy'-'MM'-'dd'T'HH':'mm':'ss.FFFFFFF", "yyyy'-'MM'-'dd'T'HH':'mm':'ss.FFFFFFF'Z'",
-        "yyyy'-'MM'-'dd'T'HH':'mm", "yyyy'-'MM'-'dd'T'HH':'mm'Z'", "yyyy'-'MM'-'dd"
-    ];
-
-    /// <summary>
-    /// The time of day alone that ECMA-376 Part 1 §18.17.4 also allows in a date cell. Excel reads
-    /// it as the serial of that time on day zero, so <c>12:00</c> is 0.5 (#1154).
-    /// </summary>
-    private static readonly string[] TimeCellFormats = ["HH':'mm':'ss.FFFFFFF", "HH':'mm"];
-
-    /// <summary>The most fraction digits <see cref="DateCellFormats"/> can parse.</summary>
-    private const int MaxFractionDigits = 7;
-
-    /// <summary>
-    /// The earliest date a cell holds: <see cref="DateTime.ToOADate"/> refuses an earlier one.
-    /// </summary>
-    private static readonly DateTime MinCellDate = new(100, 1, 1, 0, 0, 0, DateTimeKind.Unspecified);
 
     // ---------------------------------------------------------------------------------------
     // Raw System.Xml.XmlReader sheet-data reading path.
@@ -306,7 +280,7 @@ internal static class WorksheetSheetDataReader
                 case "r":
                     // A malformed r leaves rowIndex at zero, which the caller reads as "no r" and
                     // resolves to the next sequential row. Discarding the result is the behaviour.
-                    _ = TryParseOoxmlNonNegativeInt(value, out rowIndex);
+                    _ = CellValueDecoder.TryParseOoxmlNonNegativeInt(value, out rowIndex);
                     break;
                 case "ht":
                     height = double.Parse(value, NumberStyles.Float, XLHelper.ParseCulture);
@@ -434,7 +408,7 @@ internal static class WorksheetSheetDataReader
         if (isEmptyCell)
         {
             // <c/> with no content. Only string-typed cells materialize an empty value.
-            if (dataType == CellValues.SharedString || dataType == CellValues.String)
+            if (dataType == CellKind.SharedString || dataType == CellKind.String)
                 slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, false);
 
             if (styleMatchesInherited)
@@ -462,7 +436,7 @@ internal static class WorksheetSheetDataReader
     {
         int styleIndex = 0;
         Point? cellRef = null;
-        var dataType = CellValues.Number; // Matches an absent t attribute.
+        var dataType = CellKind.Number; // Matches an absent t attribute.
         bool showPhonetic = false;
         uint? cellMetaIndex = null;
         uint? valueMetaIndex = null;
@@ -492,10 +466,10 @@ internal static class WorksheetSheetDataReader
                 case "s":
                     // A malformed s leaves styleIndex at zero, the default style. Discarding the
                     // result is the behaviour.
-                    _ = TryParseOoxmlNonNegativeInt(value, out styleIndex);
+                    _ = CellValueDecoder.TryParseOoxmlNonNegativeInt(value, out styleIndex);
                     break;
                 case "t":
-                    dataType = ParseCellDataType(value);
+                    dataType = CellValueDecoder.ParseKind(value);
                     break;
                 case "ph":
                     showPhonetic = ParseXmlBool(value);
@@ -518,7 +492,7 @@ internal static class WorksheetSheetDataReader
 
 #pragma warning disable S107 // One parameter per cell attribute read from sheetData
     private static void LoadCellContentXml(XmlReader reader, in SheetDataReadContext context,
-        CellValues dataType, Point cellAddress, XLStyleValue cellStyleValue,
+        CellKind dataType, Point cellAddress, XLStyleValue cellStyleValue,
         XLWorksheet ws, in CellSlices slices, uint? cellMetaIndex)
 #pragma warning restore S107
     {
@@ -538,7 +512,7 @@ internal static class WorksheetSheetDataReader
         // cells of a dynamic array and the non-master cells of an array formula have t="str" and no
         // <f>. Sharing their text would write them back as t="s" constants, which Excel reads as
         // content blocking the spill.
-        var formulaInline = formula is not null || dataType == CellValues.String;
+        var formulaInline = formula is not null || dataType == CellKind.String;
 
         var cellValueWasSet = LoadCellValueXml(reader, in context, dataType, cellAddress, cellStyleValue,
             slices, formulaInline);
@@ -550,7 +524,7 @@ internal static class WorksheetSheetDataReader
         if (IsMainElement(reader, "is"))
             LoadInlineStringXml(reader, dataType, slices, cellAddress, ws);
 
-        if (context.Use1904DateSystem && dataType == CellValues.Number)
+        if (context.Use1904DateSystem && dataType == CellKind.Number)
             Adjust1904DateSystem(slices, cellAddress);
 
         // Ensure we land on </c>: skip any unrecognized trailing child elements.
@@ -564,7 +538,7 @@ internal static class WorksheetSheetDataReader
     /// </summary>
     /// <returns>Whether the cell's value was set.</returns>
     private static bool LoadCellValueXml(XmlReader reader, in SheetDataReadContext context,
-        CellValues dataType, Point cellAddress, XLStyleValue cellStyleValue,
+        CellKind dataType, Point cellAddress, XLStyleValue cellStyleValue,
         in CellSlices slices, bool formulaInline)
     {
         if (IsMainElement(reader, "v"))
@@ -579,7 +553,7 @@ internal static class WorksheetSheetDataReader
             return true;
         }
 
-        if (dataType == CellValues.SharedString || dataType == CellValues.String)
+        if (dataType == CellKind.SharedString || dataType == CellKind.String)
         {
             slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, formulaInline);
             return true;
@@ -752,10 +726,10 @@ internal static class WorksheetSheetDataReader
     /// </summary>
     private const int MaxInlineStringDepth = 64;
 
-    private static void LoadInlineStringXml(XmlReader reader, CellValues dataType,
+    private static void LoadInlineStringXml(XmlReader reader, CellKind dataType,
         in CellSlices slices, Point cellAddress, XLWorksheet ws)
     {
-        if (dataType != CellValues.InlineString)
+        if (dataType != CellKind.InlineString)
         {
             reader.Skip(); // Moves past </is>.
             return;
@@ -1111,41 +1085,6 @@ internal static class WorksheetSheetDataReader
     }
 
     /// <summary>
-    /// Maps the <c>t</c> attribute to a data type. Dispatches on length first so the single-character
-    /// forms — which is all Excel writes for the bulk of a sheet — avoid any sequence comparison.
-    /// An absent attribute is handled by the caller's <see cref="CellValues.Number"/> default.
-    /// </summary>
-    private static CellValues ParseCellDataType(ReadOnlySpan<char> typeAttribute)
-    {
-        switch (typeAttribute.Length)
-        {
-            case 1:
-                switch (typeAttribute[0])
-                {
-                    case 's': return CellValues.SharedString;
-                    case 'n': return CellValues.Number;
-                    case 'b': return CellValues.Boolean;
-                    case 'e': return CellValues.Error;
-                    case 'd': return CellValues.Date;
-                }
-
-                break;
-
-            case 3:
-                if (typeAttribute.SequenceEqual("str"))
-                    return CellValues.String;
-                break;
-
-            case 9:
-                if (typeAttribute.SequenceEqual("inlineStr"))
-                    return CellValues.InlineString;
-                break;
-        }
-
-        throw new FormatException("Unknown cell type.");
-    }
-
-    /// <summary>
     /// Maps the <c>t</c> attribute of an <c>&lt;f&gt;</c> to a formula type. An absent attribute means
     /// <see cref="CellFormulaValues.Normal"/> and is handled by the caller's default. <c>shared</c>
     /// comes first because Excel writes it on every cell of a filled-down column.
@@ -1170,27 +1109,37 @@ internal static class WorksheetSheetDataReader
     /// An <see cref="XLCell"/> is only created for the rare rich-text shared-string path.
     /// </summary>
 #pragma warning disable S107 // One parameter per cell attribute needed to set the value
-    internal static void SetCellValue(CellValues dataType, ReadOnlySpan<char> cellValue,
+    internal static void SetCellValue(CellKind dataType, ReadOnlySpan<char> cellValue,
         in CellSlices slices, Point cellAddress, XLStyleValue cellStyleValue,
         XLWorksheet ws, SharedStringEntry[]? sharedStrings, bool inline,
         Dictionary<XLNumberFormatValue, XLDataType>? numberDataTypeCache = null)
 #pragma warning restore S107
     {
-        // Number and SharedString are the bulk of any sheet and parse straight from the characters.
-        // String keeps the text, so it materializes one either way. Error and Date are rare enough
-        // that materializing a string for them is not worth a span-based parser.
-        if (dataType == CellValues.Number)
-            SetNumberCellValue(cellValue, slices, cellAddress, cellStyleValue, inline, numberDataTypeCache);
-        else if (dataType == CellValues.SharedString)
-            SetSharedStringCellValue(cellValue, slices, cellAddress, cellStyleValue, ws, sharedStrings, inline);
-        else if (dataType == CellValues.String)
-            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, XmlEncoder.DecodeString(cellValue.ToString()), inline);
-        else if (dataType == CellValues.Boolean)
-            SetBooleanCellValue(cellValue, slices, cellAddress, inline);
-        else if (dataType == CellValues.Error)
-            SetErrorCellValue(cellValue.ToString(), slices, cellAddress, inline);
-        else if (dataType == CellValues.Date)
-            SetDateCellValue(cellValue.ToString(), slices, cellAddress, ws, inline);
+        switch (dataType)
+        {
+            case CellKind.Number:
+                var numberKind = GetCachedNumberDataType(cellStyleValue.NumberFormat, numberDataTypeCache);
+                if (CellValueDecoder.TryDecodeNumber(cellValue, numberKind, out var number))
+                    slices.ValueSlice.SetCellValueDuringLoad(cellAddress, number, inline);
+                break;
+            case CellKind.SharedString:
+                SetSharedStringCellValue(cellValue, slices, cellAddress, cellStyleValue, ws, sharedStrings, inline);
+                break;
+            case CellKind.String:
+                slices.ValueSlice.SetCellValueDuringLoad(cellAddress, CellValueDecoder.DecodeText(cellValue), inline);
+                break;
+            case CellKind.Boolean:
+                slices.ValueSlice.SetCellValueDuringLoad(cellAddress, CellValueDecoder.DecodeBoolean(cellValue), inline);
+                break;
+            case CellKind.Error:
+                if (CellValueDecoder.TryDecodeError(cellValue, out var error))
+                    slices.ValueSlice.SetCellValueDuringLoad(cellAddress, error, inline);
+                break;
+            case CellKind.Date:
+                slices.ValueSlice.SetCellValueDuringLoad(cellAddress,
+                    CellValueDecoder.DecodeDate(cellValue, ws.Name, cellAddress), inline);
+                break;
+        }
     }
 
     /// <summary>
@@ -1277,7 +1226,7 @@ internal static class WorksheetSheetDataReader
 
     /// <summary>
     /// Resolves the <see cref="XLDataType"/> for a numeric cell's number format, memoizing the
-    /// result per interned <see cref="XLNumberFormatValue"/>. <see cref="GetNumberDataType"/>
+    /// result per interned <see cref="XLNumberFormatValue"/>. <see cref="NumberFormatKind.Of"/>
     /// scans the format string, so caching avoids repeating that work for every numeric cell that
     /// shares a format (the common case for data sheets). A <c>null</c> cache falls back to a
     /// direct computation.
@@ -1286,119 +1235,15 @@ internal static class WorksheetSheetDataReader
         Dictionary<XLNumberFormatValue, XLDataType>? cache)
     {
         if (cache is null)
-            return GetNumberDataType(numberFormat);
+            return NumberFormatKind.Of(numberFormat.NumberFormatId, numberFormat.Format);
 
         if (!cache.TryGetValue(numberFormat, out var dataType))
         {
-            dataType = GetNumberDataType(numberFormat);
+            dataType = NumberFormatKind.Of(numberFormat.NumberFormatId, numberFormat.Format);
             cache[numberFormat] = dataType;
         }
 
         return dataType;
-    }
-
-    internal static XLDataType GetNumberDataType(XLNumberFormatValue numberFormat)
-    {
-        var numberFormatId = (XLPredefinedFormat.DateTime)numberFormat.NumberFormatId;
-        var isTimeOnlyFormat = numberFormatId is
-            Hour12MinutesAmPm or
-            Hour12MinutesSecondsAmPm or
-            Hour24Minutes or
-            Hour24MinutesSeconds or
-            MinutesSeconds or
-            Hour12MinutesSeconds or
-            MinutesSecondsMillis1;
-
-        if (isTimeOnlyFormat)
-            return XLDataType.TimeSpan;
-
-        var isDateTimeFormat = numberFormatId is
-            DayMonthYear4WithSlashes or
-            DayMonthAbbrYear2WithDashes or
-            DayMonthAbbrWithDash or
-            MonthDayYear4WithDashesHour24Minutes;
-
-        if (isDateTimeFormat)
-            return XLDataType.DateTime;
-
-        if (string.IsNullOrWhiteSpace(numberFormat.Format)) return XLDataType.Number;
-
-        var dataType = GetDataTypeFromFormat(numberFormat.Format);
-        return dataType ?? XLDataType.Number;
-    }
-
-    internal static XLDataType? GetDataTypeFromFormat(string format)
-    {
-        var length = format.Length;
-        var i = 0;
-        while (i < length)
-        {
-            var c = char.ToLowerInvariant(format[i]);
-            if (c == '[' && IsElapsedTime(format, i))
-                return XLDataType.TimeSpan;
-
-            if (c is '"' or '[')
-            {
-                i = IndexPastSection(format, i, c);
-                if (i == -1)
-                    return null;
-                continue;
-            }
-
-            var result = ClassifyFormatChar(c, format, i, length);
-            if (result.HasValue)
-                return result.Value;
-            i++;
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// The index just past the end of a quoted literal or a bracketed section that opens at
-    /// <paramref name="openIndex"/>, or -1 when the section is never closed.
-    /// </summary>
-    private static int IndexPastSection(string format, int openIndex, char open)
-    {
-        // #1742 We need to skip locale prefixes in DateTime formats [...]
-        var close = open == '[' ? ']' : '"';
-        var closeIndex = format.IndexOf(close, openIndex + 1);
-        return closeIndex == -1 ? -1 : closeIndex + 1;
-    }
-
-    /// <summary>
-    /// Is the bracketed section that opens at <paramref name="openIndex"/> an elapsed time, such as
-    /// <c>[h]</c>, <c>[mm]</c> or <c>[ss]</c>? It shows a duration with no date (#1266).
-    /// </summary>
-    private static bool IsElapsedTime(string format, int openIndex)
-    {
-        var closeIndex = format.IndexOf(']', openIndex + 1);
-        if (closeIndex <= openIndex + 1)
-            return false;
-
-        var unit = char.ToLowerInvariant(format[openIndex + 1]);
-        if (unit is not ('h' or 'm' or 's'))
-            return false;
-
-        for (var j = openIndex + 2; j < closeIndex; j++)
-        {
-            if (char.ToLowerInvariant(format[j]) != unit)
-                return false;
-        }
-
-        return true;
-    }
-
-    private static XLDataType? ClassifyFormatChar(char c, string format, int i, int length)
-    {
-        return c switch
-        {
-            '0' or '#' or '?' => XLDataType.Number,
-            'y' or 'd' => XLDataType.DateTime,
-            'h' or 's' => XLDataType.TimeSpan,
-            'm' => ResolveMonthOrMinute(format, i, length),
-            _ => null
-        };
     }
 
     private static Exception MissingRequiredAttr(string attributeName)
@@ -1513,10 +1358,8 @@ internal static class WorksheetSheetDataReader
         if (loaded.Type != XLDataType.DateTime)
             return;
 
-        // A file serial near the end of the date range is past it in the 1900 date system, the one
-        // XLCellValue counts in. Like any number no date can be made from, it stays a number (D39).
         var fileSerial = loaded.Value;
-        if (CellXmlWriter.FromFileSerialDateTime(fileSerial, use1904DateSystem: true).IsValidOADateNumber())
+        if (CellValueDecoder.CanCountFrom1904(fileSerial))
             slices.ValueSlice.CountDateFrom1904DuringLoad(cellAddress);
         else
             slices.ValueSlice.SetCellValue(cellAddress, fileSerial);
@@ -1612,47 +1455,12 @@ internal static class WorksheetSheetDataReader
         }
     }
 
-    private static void SetNumberCellValue(ReadOnlySpan<char> cellValue, in CellSlices slices,
-        Point cellAddress, XLStyleValue cellStyleValue, bool inline,
-        Dictionary<XLNumberFormatValue, XLDataType>? numberDataTypeCache = null)
-    {
-        if (!TryParseOoxmlDouble(cellValue, out var number)) return;
-
-        // A literal like 1e309 is well-formed and parses to infinity, which no cell can hold.
-        // Reject it deliberately: letting it through means XLCellValue's own precondition escapes
-        // the public constructor as an ArgumentException naming the internal parameter 'number',
-        // which tells a caller nothing about the file being at fault (D29).
-        if (!double.IsFinite(number))
-            throw PartStructureException.CellValueOutOfRange(cellValue.ToString());
-
-        var numberDataType = GetCachedNumberDataType(cellStyleValue.NumberFormat, numberDataTypeCache);
-
-        // The number format says "this is a date", but the number may be one no date can be made
-        // from — a cell holding 1e308 formatted as a date is well-formed OOXML, and Excel keeps it
-        // as a number and renders ####. Typing it DateTime anyway loaded without complaint and
-        // then threw ArgumentException("Not a legal OleAut date.") out of SaveAs, because
-        // CellXmlWriter asked for GetDateTime() on the way out and DateTime.FromOADate refuses.
-        // The writer now writes the serial itself, but GetDateTime() on such a cell would still
-        // throw, so the range is checked here, with the same predicate XLCellValue.TryConvert
-        // already uses (D39).
-        if (numberDataType is XLDataType.DateTime or XLDataType.TimeSpan && !number.IsValidOADateNumber())
-            numberDataType = XLDataType.Number;
-
-        var cellNumber = numberDataType switch
-        {
-            XLDataType.DateTime => XLCellValue.FromSerialDateTime(number),
-            XLDataType.TimeSpan => XLCellValue.FromSerialTimeSpan(number),
-            _ => number
-        };
-        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, cellNumber.ZeroIfSubnormal(), inline);
-    }
-
 #pragma warning disable S107 // One parameter per cell attribute needed to set the value
     private static void SetSharedStringCellValue(ReadOnlySpan<char> cellValue, in CellSlices slices,
         Point cellAddress, XLStyleValue cellStyleValue, XLWorksheet ws, SharedStringEntry[]? sharedStrings, bool inline)
 #pragma warning restore S107
     {
-        if (TryParseOoxmlNonNegativeInt(cellValue, out var sharedStringId)
+        if (CellValueDecoder.TryParseSharedStringIndex(cellValue, out var sharedStringId)
             && sharedStrings is not null && sharedStringId < sharedStrings.Length)
         {
             // The file index is recorded so a save writes each text back where the file had it.
@@ -1683,63 +1491,6 @@ internal static class WorksheetSheetDataReader
             slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, inline);
             ws.Workbook.SharedStringTable.MarkFileIndicesIncomplete();
         }
-    }
-
-    private static void SetBooleanCellValue(ReadOnlySpan<char> cellValue, in CellSlices slices,
-        Point cellAddress, bool inline)
-    {
-        var isTrue = cellValue.SequenceEqual("1") ||
-                     cellValue.Equals("TRUE", StringComparison.OrdinalIgnoreCase);
-        slices.ValueSlice.SetCellValueDuringLoad(cellAddress, isTrue, inline);
-    }
-
-    private static void SetErrorCellValue(string cellValue, in CellSlices slices,
-        Point cellAddress, bool inline)
-    {
-        if (XLErrorParser.TryParseError(cellValue, out var error))
-            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, error, inline);
-    }
-
-    private static void SetDateCellValue(string cellValue, in CellSlices slices,
-        Point cellAddress, XLWorksheet ws, bool inline)
-    {
-        const DateTimeStyles styles = DateTimeStyles.AllowLeadingWhite | DateTimeStyles.AllowTrailingWhite;
-        var text = TruncateFraction(cellValue);
-        if (DateTime.TryParseExact(text, DateCellFormats, XLHelper.ParseCulture, styles, out var date)
-            && date >= MinCellDate)
-        {
-            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, date, inline);
-            return;
-        }
-
-        if (DateTime.TryParseExact(text, TimeCellFormats, XLHelper.ParseCulture,
-                styles | DateTimeStyles.NoCurrentDateDefault, out var time))
-        {
-            slices.ValueSlice.SetCellValueDuringLoad(cellAddress,
-                XLCellValue.FromSerialDateTime(time.TimeOfDay.TotalDays), inline);
-            return;
-        }
-
-        throw PartStructureException.InvalidCellDate(CellName(ws, cellAddress), cellValue);
-    }
-
-    /// <summary>
-    /// Drops the fraction digits past the seventh, which .NET cannot parse. ECMA-376 says a fraction
-    /// should have at most three, and the cell's serial holds about a millisecond anyway (#1154).
-    /// </summary>
-    private static string TruncateFraction(string value)
-    {
-        var dot = value.IndexOf('.');
-        if (dot < 0)
-            return value;
-
-        var end = dot + 1;
-        while (end < value.Length && char.IsAsciiDigit(value[end]))
-            end++;
-
-        return end - dot - 1 <= MaxFractionDigits
-            ? value
-            : string.Concat(value.AsSpan(0, dot + 1 + MaxFractionDigits), value.AsSpan(end));
     }
 
     /// <summary>
@@ -1809,164 +1560,5 @@ internal static class WorksheetSheetDataReader
             xlCell.GetRichText().Phonetics.Add(phoneticText, (int)sb, (int)eb);
             previousEnd = eb;
         }
-    }
-
-    // Exact power-of-10 divisors for up to 18 fraction digits. Using these instead of
-    // Math.Pow(10, -n) ensures bit-exact results matching double.TryParse for simple decimals.
-    private static readonly double[] Pow10 =
-    [
-        1E0, 1E1, 1E2, 1E3, 1E4, 1E5, 1E6, 1E7, 1E8, 1E9,
-        1E10, 1E11, 1E12, 1E13, 1E14, 1E15, 1E16, 1E17, 1E18
-    ];
-
-    /// <summary>
-    /// The largest mantissa every integer up to which a double holds exactly (2^53). A mantissa no
-    /// larger, divided by an exact power of ten, is rounded once, so the result is the double
-    /// nearest the decimal, as <see cref="double.TryParse(string, out double)"/> gives.
-    /// </summary>
-    private const long MaxExactMantissa = 1L << 53;
-
-    /// <summary>
-    /// Fast-path double parser for OOXML numeric cell values. Handles the common forms
-    /// produced by Excel: optional minus, digits with optional decimal point.
-    /// Falls back to <see cref="double.TryParse(string, NumberStyles, IFormatProvider, out double)"/>
-    /// for exponents, leading whitespace, leading '+', overflow, or any non-standard format.
-    /// </summary>
-    private static bool TryParseOoxmlDouble(ReadOnlySpan<char> s, out double result)
-    {
-        var len = s.Length;
-        if (len == 0)
-        {
-            result = 0;
-            return false;
-        }
-
-        var i = 0;
-        var first = s[0];
-
-        // Leading whitespace, '+', or exponent numbers → fall back (rare in OOXML).
-        if (first == ' ' || first == '+')
-            return double.TryParse(s, XLHelper.NumberStyle, XLHelper.ParseCulture, out result);
-
-        // Optional leading minus.
-        bool negative = false;
-        if (first == '-')
-        {
-            negative = true;
-            i++;
-            if (i >= len) { result = 0; return false; }
-        }
-
-        // Integer part — accumulate in long for exact precision.
-        long mantissa = 0;
-        var integerDigits = ScanDigits(s, ref i, ref mantissa);
-        var fractionDigits = ScanFractionDigits(s, ref i, ref mantissa);
-        var totalDigits = integerDigits + fractionDigits;
-
-        // Must have consumed at least one digit and ALL characters.
-        // Any remaining chars (exponent, whitespace, etc.) → fall back.
-        // A mantissa above 2^53 is rounded once on its way to a double and again by the division,
-        // which can land one bit off the nearest double: Excel's 9420.1999999999989 loaded as
-        // 9420.199999999999 (#741). Excel writes up to 17 significant digits, so those fall back.
-        if (totalDigits == 0 || i != len || totalDigits > 18 || mantissa > MaxExactMantissa)
-            return double.TryParse(s, XLHelper.NumberStyle, XLHelper.ParseCulture, out result);
-
-        result = AssembleDouble(mantissa, fractionDigits, negative);
-        return true;
-    }
-
-    /// <summary>
-    /// Consume an optional fractional part - a '.' and the digits after it - starting at
-    /// <paramref name="i"/>, folding the digits into <paramref name="mantissa"/>. Returns the number
-    /// of fraction digits consumed, zero when there is no '.'.
-    /// </summary>
-    private static int ScanFractionDigits(ReadOnlySpan<char> s, ref int i, ref long mantissa)
-    {
-        if (i >= s.Length || s[i] != '.')
-            return 0;
-
-        i++;
-        return ScanDigits(s, ref i, ref mantissa);
-    }
-
-    /// <summary>
-    /// Assemble the double using exact division by a power of ten.
-    /// </summary>
-    private static double AssembleDouble(long mantissa, int fractionDigits, bool negative)
-    {
-        double d = fractionDigits == 0
-            ? mantissa
-            : mantissa / Pow10[fractionDigits];
-
-        return negative ? -d : d;
-    }
-
-    /// <summary>
-    /// Consume the run of ASCII digits starting at <paramref name="i"/>, folding them into
-    /// <paramref name="mantissa"/>. Advances <paramref name="i"/> past the digits and returns the
-    /// number of digits consumed.
-    /// </summary>
-    private static int ScanDigits(ReadOnlySpan<char> s, ref int i, ref long mantissa)
-    {
-        var start = i;
-        var len = s.Length;
-        while (i < len && (uint)(s[i] - '0') <= 9)
-        {
-            mantissa = mantissa * 10 + (s[i] - '0');
-            i++;
-        }
-
-        return i - start;
-    }
-
-    /// <summary>
-    /// Fast-path parser for non-negative integer strings as found in OOXML shared string
-    /// indices and similar attributes. Only accepts pure ASCII digit sequences with no
-    /// whitespace or signs.
-    /// </summary>
-    private static bool TryParseOoxmlNonNegativeInt(ReadOnlySpan<char> s, out int result)
-    {
-        result = 0;
-        var len = s.Length;
-        if (len == 0)
-            return false;
-
-        // Guard: strings with >9 digits cannot fit in a non-negative int (max 2,147,483,647 = 10 digits).
-        // Fall back to the full parser which handles overflow correctly.
-        if (len > 9)
-            return int.TryParse(s, XLHelper.NumberStyle, XLHelper.ParseCulture, out result);
-
-        for (var i = 0; i < len; i++)
-        {
-            var digit = (uint)(s[i] - '0');
-            if (digit > 9)
-            {
-                // Not a pure digit string — fall back to full parser.
-                return int.TryParse(s, XLHelper.NumberStyle, XLHelper.ParseCulture, out result);
-            }
-
-            result = result * 10 + (int)digit;
-        }
-
-        return true;
-    }
-
-    private static XLDataType ResolveMonthOrMinute(string format, int i, int length)
-    {
-        for (var j = i + 1; j < length; j++)
-        {
-            var cj = char.ToLowerInvariant(format[j]);
-            switch (cj)
-            {
-                case 'm':
-                    continue;
-                case 's':
-                    return XLDataType.TimeSpan;
-                case >= 'a' and <= 'z' or >= '0' and <= '9':
-                    return XLDataType.DateTime;
-            }
-        }
-
-        return XLDataType.DateTime;
     }
 }

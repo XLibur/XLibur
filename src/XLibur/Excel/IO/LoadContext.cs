@@ -166,6 +166,18 @@ internal sealed record StylesheetData(
         ChildOrDefault(children, index) ?? throw new ArgumentOutOfRangeException(nameof(index), index,
             "The style list has no element at that index.");
 
+    private static Dictionary<int, string> BuildCustomNumberFormats(NumberingFormats? numberingFormats)
+    {
+        var map = new Dictionary<int, string>();
+        if (numberingFormats is null)
+            return map;
+
+        foreach (var nf in numberingFormats.Elements<NumberingFormat>())
+            AddCustomNumberFormat(map, checked((int?)nf.NumberFormatId?.Value), nf.FormatCode?.Value);
+
+        return map;
+    }
+
     /// <summary>
     /// Admits an entry only when it has both an id and a non-empty format code, and keeps the
     /// first of any duplicated id.
@@ -179,23 +191,12 @@ internal sealed record StylesheetData(
     /// this uses <c>TryAdd</c>: the per-load dictionary this replaces used <c>Add</c>, so a file
     /// declaring the same <c>numFmtId</c> twice threw.
     /// </remarks>
-    private static Dictionary<int, string> BuildCustomNumberFormats(NumberingFormats? numberingFormats)
+    internal static void AddCustomNumberFormat(Dictionary<int, string> map, int? numberFormatId, string? formatCode)
     {
-        var map = new Dictionary<int, string>();
-        if (numberingFormats is null)
-            return map;
+        if (numberFormatId is null || string.IsNullOrEmpty(formatCode))
+            return;
 
-        foreach (var nf in numberingFormats.Elements<NumberingFormat>())
-        {
-            var numberFormatId = checked((int?)nf.NumberFormatId?.Value);
-            var formatCode = nf.FormatCode?.Value;
-            if (numberFormatId is null || string.IsNullOrEmpty(formatCode))
-                continue;
-
-            map.TryAdd(numberFormatId.Value, formatCode);
-        }
-
-        return map;
+        map.TryAdd(numberFormatId.Value, formatCode);
     }
 }
 
@@ -235,7 +236,7 @@ internal sealed class LoadContext
         if (numberFormatId is not { } id)
             return null;
 
-        var key = StyleDecoder.NumberFormatKey(id, Styles, XLNumberFormatValue.Default.Key);
+        var key = StyleDecoder.NumberFormatKey(id, Styles.CustomNumberFormats, XLNumberFormatValue.Default.Key);
         return XLNumberFormatValue.FromKey(ref key);
     }
 
