@@ -701,21 +701,22 @@ internal static class WorksheetSheetDataReader
         Point cellAddress, FormulaSlice formulaSlice)
 #pragma warning restore S107
     {
-        var dataTableArea = Area.Parse(refAttr);
-        var input1 = r1Attr is not null ? Point.Parse(r1Attr) : throw MissingRequiredAttr("r1");
-        XLCellFormula formula;
-        if (is2D)
-        {
-            var input2 = r2Attr is not null ? Point.Parse(r2Attr) : throw MissingRequiredAttr("r2");
-            formula = XLCellFormula.DataTable2D(dataTableArea, input1, input1Deleted, input2, input2Deleted);
-        }
-        else
-        {
-            formula = XLCellFormula.DataTable1D(dataTableArea, input1, input1Deleted, isRowDataTable);
-        }
-
+        var formula = DataTableFormula(refAttr, r1Attr, r2Attr, is2D, input1Deleted, input2Deleted, isRowDataTable);
         formulaSlice.SetDuringLoad(cellAddress, formula);
         return formula;
+    }
+
+    /// <summary>The formula of the master cell of a data table, from the attributes of its <c>&lt;f&gt;</c>.</summary>
+    internal static XLCellFormula DataTableFormula(string refAttr, string? r1Attr, string? r2Attr,
+        bool is2D, bool input1Deleted, bool input2Deleted, bool isRowDataTable)
+    {
+        var dataTableArea = Area.Parse(refAttr);
+        var input1 = r1Attr is not null ? Point.Parse(r1Attr) : throw MissingRequiredAttr("r1");
+        if (!is2D)
+            return XLCellFormula.DataTable1D(dataTableArea, input1, input1Deleted, isRowDataTable);
+
+        var input2 = r2Attr is not null ? Point.Parse(r2Attr) : throw MissingRequiredAttr("r2");
+        return XLCellFormula.DataTable2D(dataTableArea, input1, input1Deleted, input2, input2Deleted);
     }
 
     /// <summary>
@@ -724,7 +725,7 @@ internal static class WorksheetSheetDataReader
     /// process (#1073): about 2,000 levels on a 1 MB stack, 300 on a 256 KB one. Rich text nests
     /// four.
     /// </summary>
-    private const int MaxInlineStringDepth = 64;
+    internal const int MaxInlineStringDepth = 64;
 
     private static void LoadInlineStringXml(XmlReader reader, CellKind dataType,
         in CellSlices slices, Point cellAddress, XLWorksheet ws)
@@ -936,7 +937,7 @@ internal static class WorksheetSheetDataReader
 
     private readonly record struct TagAttribute(string Prefix, string LocalName, string NamespaceUri, string Value);
 
-    private static bool ParseXmlBool(ReadOnlySpan<char> value)
+    internal static bool ParseXmlBool(ReadOnlySpan<char> value)
         => value.SequenceEqual("1") || value.Equals("true", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
@@ -1089,7 +1090,7 @@ internal static class WorksheetSheetDataReader
     /// <see cref="CellFormulaValues.Normal"/> and is handled by the caller's default. <c>shared</c>
     /// comes first because Excel writes it on every cell of a filled-down column.
     /// </summary>
-    private static CellFormulaValues ParseFormulaType(ReadOnlySpan<char> typeAttribute)
+    internal static CellFormulaValues ParseFormulaType(ReadOnlySpan<char> typeAttribute)
     {
         if (typeAttribute.SequenceEqual("shared"))
             return CellFormulaValues.Shared;
@@ -1246,7 +1247,7 @@ internal static class WorksheetSheetDataReader
         return dataType;
     }
 
-    private static Exception MissingRequiredAttr(string attributeName)
+    internal static Exception MissingRequiredAttr(string attributeName)
     {
         throw new InvalidOperationException($"XML doesn't contain required attribute '{attributeName}'.");
     }
@@ -1379,33 +1380,38 @@ internal static class WorksheetSheetDataReader
     private static XLCellFormula LoadSharedFormula(string formulaText, Point cellAddress,
         uint sharedIndex, Dictionary<uint, SharedFormula> sharedFormulas, FormulaSlice formulaSlice)
     {
-        XLCellFormula formula;
-        if (!sharedFormulas.TryGetValue(sharedIndex, out var sharedFormula))
-        {
-            formula = XLCellFormula.NormalA1(formulaText);
-            formulaSlice.SetDuringLoad(cellAddress, formula);
+        var formula = XLCellFormula.NormalA1(SharedFormulaA1(formulaText, cellAddress, sharedIndex, sharedFormulas,
+            out var sharedFormula));
 
-            // Loading a shared formula is a public edge: a refused formula reaches the caller as
-            // ExpressionParseException.
-            if (!FormulaText.TryConvert(formulaText, cellAddress, FormulaNotation.R1C1, out var formulaR1C1,
-                    out var refusal))
-                throw refusal.ToException();
-
-            sharedFormula = new SharedFormula(formulaR1C1);
-            sharedFormulas.Add(sharedIndex, sharedFormula);
-
-            // Each cell keeps its group, so the dependency tree and evaluation parse the group once
-            // instead of the A1 text of each cell (#513, #686).
-            formula.SetShared(sharedFormula.Group, cellAddress);
-        }
-        else
-        {
-            formula = XLCellFormula.NormalA1(sharedFormula.ToA1(cellAddress));
-            formula.SetShared(sharedFormula.Group, cellAddress);
-            formulaSlice.SetDuringLoad(cellAddress, formula);
-        }
-
+        // Each cell keeps its group, so the dependency tree and evaluation parse the group once
+        // instead of the A1 text of each cell (#513, #686).
+        formula.SetShared(sharedFormula.Group, cellAddress);
+        formulaSlice.SetDuringLoad(cellAddress, formula);
         return formula;
+    }
+
+    /// <summary>
+    /// The A1 text of the cell at <paramref name="cellAddress"/> of shared formula <paramref name="sharedIndex"/>:
+    /// the text the file gives the first cell of the group, which starts the group, or the text the
+    /// group's template writes for each cell after it.
+    /// </summary>
+    /// <remarks>
+    /// Loading a shared formula is a public edge: a refused formula reaches the caller as
+    /// <see cref="ExpressionParseException"/>.
+    /// </remarks>
+    internal static string SharedFormulaA1(string formulaText, Point cellAddress, uint sharedIndex,
+        Dictionary<uint, SharedFormula> sharedFormulas, out SharedFormula sharedFormula)
+    {
+        if (sharedFormulas.TryGetValue(sharedIndex, out sharedFormula!))
+            return sharedFormula.ToA1(cellAddress);
+
+        if (!FormulaText.TryConvert(formulaText, cellAddress, FormulaNotation.R1C1, out var formulaR1C1,
+                out var refusal))
+            throw refusal.ToException();
+
+        sharedFormula = new SharedFormula(formulaR1C1);
+        sharedFormulas.Add(sharedIndex, sharedFormula);
+        return formulaText;
     }
 
     /// <summary>
