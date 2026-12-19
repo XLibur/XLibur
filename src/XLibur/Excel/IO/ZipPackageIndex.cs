@@ -121,11 +121,11 @@ internal sealed class ZipPackageIndex : IDisposable
                         external = Decode(scanner, attributes.RawValue, ref scratch) == "External";
                 }
 
-                if (id is null || type is null || target is null) // NOSONAR: true when the element lacks one of the attributes
+                if (id is null || type is null || target is null)
                     continue;
 
                 relationships.Add(new ZipRelationship(id, ShortType(type),
-                    external ? null : ResolveTarget(directory, target)));
+                    external ? null : ResolveTarget(directory, target))); // NOSONAR: TargetMode="External" sets it
             }
         }
 
