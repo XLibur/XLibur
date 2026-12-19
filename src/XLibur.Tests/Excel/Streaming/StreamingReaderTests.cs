@@ -189,14 +189,14 @@ public class StreamingReaderTests
     public async Task Only_a_formula_without_a_saved_result_is_uncalculated()
     {
         var package = Package(Workbook("F"), [Sheet(
-            """<row r="1"><c r="A1"><f>B1*2</f></c><c r="B1" t="str"><f>TRIM(" ")</f><v></v></c><c r="C1"><f>1+1</f><v>2</v></c><c r="D1"><v>3</v></c><c r="E1"/></row>""")]);
+            """<row r="1"><c r="A1"><f>B1*2</f></c><c r="B1" t="str"><f>TRIM(" ")</f><v></v></c><c r="C1"><f>1+1</f><v>2</v></c><c r="D1"><v>3</v></c><c r="E1"/><c r="F1"><f>A1*2</f><v></v></c><c r="G1"><f>""</f><v/></c><c r="H1" t="str"><f>A1&amp;"x"</f></c></row>""")]);
 
         using var reader = XLStreamingReader.Open(new MemoryStream(package));
         using var sheet = reader.OpenWorksheet(1);
         await Assert.That(sheet.ReadRow()).IsTrue();
 
         var cells = sheet.Cells.ToArray();
-        await Assert.That(cells.Select(c => c.IsUncalculated)).IsEquivalentTo(new[] { true, false, false, false, false });
+        await Assert.That(string.Concat(cells.Select(c => c.IsUncalculated ? "U" : "-"))).IsEqualTo("U----UUU");
         await Assert.That(cells[0].Value.IsBlank).IsTrue();
         await Assert.That(cells[1].Value).IsEqualTo((XLCellValue)string.Empty);
         await Assert.That(reader.RecalculationRequested).IsFalse();
@@ -284,6 +284,9 @@ public class StreamingReaderTests
 
         await Assert.That(() => sheet.ReadRow()).Throws<ObjectDisposedException>();
         await Assert.That(() => reader.OpenWorksheet(1)).Throws<ObjectDisposedException>();
+        await Assert.That(() => reader.OpenWorksheet(99)).Throws<ObjectDisposedException>();
+        await Assert.That(() => reader.OpenWorksheet("Missing")).Throws<ObjectDisposedException>();
+        await Assert.That(() => reader.TryOpenWorksheet("Missing", out _)).Throws<ObjectDisposedException>();
         await Assert.That(() => reader.GetNumberFormat(0)).Throws<ObjectDisposedException>();
     }
 
@@ -329,6 +332,7 @@ public class StreamingReaderTests
     [Arguments("""<row r="1"><c r="XFD1"><v>1</v></c><c><v>2</v></c></row>""")]
     [Arguments("""<row r="1048577"><c><v>1</v></c></row>""")]
     [Arguments("""<row r="1048576"/><row><c><v>2</v></c></row>""")]
+    [Arguments("""<row r="-3"><c><v>1</v></c></row>""")]
     public async Task A_cell_outside_the_sheet_faults_the_cursor(string rows)
     {
         var package = Package(Workbook("Wide"), [Sheet(rows)]);

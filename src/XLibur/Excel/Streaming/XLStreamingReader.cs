@@ -226,6 +226,7 @@ public sealed class XLStreamingReader : IDisposable
     public XLStreamingSheetReader OpenWorksheet(string name)
     {
         ArgumentNullException.ThrowIfNull(name);
+        ObjectDisposedException.ThrowIf(_disposed, this);
         return FindWorksheet(name) is { } info
             ? OpenWorksheet(info)
             : throw new ArgumentException($"There isn't a worksheet named '{name}'.", nameof(name));
@@ -236,6 +237,7 @@ public sealed class XLStreamingReader : IDisposable
     public bool TryOpenWorksheet(string name, [NotNullWhen(true)] out XLStreamingSheetReader? sheet)
     {
         ArgumentNullException.ThrowIfNull(name);
+        ObjectDisposedException.ThrowIf(_disposed, this);
         sheet = FindWorksheet(name) is { } info ? OpenWorksheet(info) : null;
         return sheet is not null;
     }
@@ -249,6 +251,7 @@ public sealed class XLStreamingReader : IDisposable
     /// <exception cref="ObjectDisposedException">The reader is disposed.</exception>
     public XLStreamingSheetReader OpenWorksheet(int position)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         foreach (var info in _worksheets)
         {
             if (info.Position == position)

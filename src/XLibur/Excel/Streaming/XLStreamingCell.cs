@@ -39,10 +39,10 @@ public readonly struct XLStreamingCell
     public bool HasFormula { get; }
 
     /// <summary>
-    /// Whether the cell has a formula the file holds no result for: an <c>&lt;f&gt;</c> without a <c>&lt;v&gt;</c>.
-    /// Its <see cref="Value"/> is then <see cref="Blank.Value"/>, not what the formula gives. Excel always saves a
-    /// result, an empty <c>&lt;v&gt;</c> for an empty text, so such a cell was saved by a program that did not
-    /// calculate it. The reader does not calculate formulas. Load the workbook with <see cref="XLWorkbook"/> and
+    /// Whether the cell has a formula the file holds no result for: an <c>&lt;f&gt;</c> without a <c>&lt;v&gt;</c>,
+    /// or with an empty <c>&lt;v&gt;</c> on a cell that is not text. Its <see cref="Value"/> is then not what the
+    /// formula gives: <see cref="Blank.Value"/>, or an empty text for a text cell. Test this flag, not the value.
+    /// Excel always saves a result, so such a cell was saved by a program that did not calculate it. The reader does not calculate formulas. Load the workbook with <see cref="XLWorkbook"/> and
     /// <see cref="LoadOptions.RecalculateAllFormulas"/> to calculate it. A result the file holds can still be out
     /// of date; see
     /// <see cref="XLStreamingReader.RecalculationRequested"/>.

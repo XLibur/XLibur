@@ -177,7 +177,7 @@ public sealed class XLStreamingSheetReader : IDisposable
             var rowIndex = ReadRowIndex(scanner);
             if (rowIndex == 0)
                 rowIndex = _lastRow + 1;
-            if (rowIndex > XLHelper.MaxRowNumber)
+            if (rowIndex is < 1 or > XLHelper.MaxRowNumber)
                 throw PartStructureException.InvalidCellReference(Info.Name, $"R{rowIndex}");
             _lastRow = rowIndex;
 
@@ -252,7 +252,7 @@ public sealed class XLStreamingSheetReader : IDisposable
 
         XLCellValue value = Blank.Value;
         var hasFormula = false;
-        var hasValue = false;
+        var hasResult = false;
         string? formula = null;
         if (scanner.IsEmptyElement)
         {
@@ -276,10 +276,12 @@ public sealed class XLStreamingSheetReader : IDisposable
 
             if (hasChild && StreamingReaderParts.IsMain(scanner, "v"u8))
             {
-                hasValue = true;
                 var length = scanner.ReadElementText(ref _scratch, TextMode.CellValue);
                 if (length == Utf8XmlScanner.ChildElement)
                     throw PartStructureException.ElementInCellValue(CellName(address));
+
+                // Excel writes an empty <v> only for a text result. openpyxl writes <f>..</f><v></v> for every formula.
+                hasResult = length > 0 || kind is CellKind.SharedString or CellKind.String;
 
                 value = Decode(kind, _scratch.AsSpan(0, length), styleIndex, address);
                 hasChild = StreamingReaderParts.ReadChild(scanner);
@@ -312,7 +314,7 @@ public sealed class XLStreamingSheetReader : IDisposable
         if (_count > 0 && address.Column <= _cells[_count - 1].ColumnNumber)
             _sorted = false;
 
-        _cells[_count++] = new XLStreamingCell(address.Column, value, styleIndex, hasFormula, hasFormula && !hasValue, formula);
+        _cells[_count++] = new XLStreamingCell(address.Column, value, styleIndex, hasFormula, hasFormula && !hasResult, formula);
     }
 
     private XLCellValue Decode(CellKind kind, ReadOnlySpan<char> text, int styleIndex, Point address)
