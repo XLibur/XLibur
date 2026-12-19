@@ -6,12 +6,13 @@ namespace XLibur.Excel.Streaming;
 /// </summary>
 public readonly struct XLStreamingCell
 {
-    internal XLStreamingCell(int columnNumber, XLCellValue value, int styleIndex, bool hasFormula, string? formulaA1)
+    internal XLStreamingCell(int columnNumber, XLCellValue value, int styleIndex, bool hasFormula, bool isUncalculated, string? formulaA1)
     {
         ColumnNumber = columnNumber;
         Value = value;
         StyleIndex = styleIndex;
         HasFormula = hasFormula;
+        IsUncalculated = isUncalculated;
         FormulaA1 = formulaA1;
     }
 
@@ -36,6 +37,17 @@ public readonly struct XLStreamingCell
     /// first have none, where <see cref="IXLCell.HasFormula"/> is true for them.
     /// </summary>
     public bool HasFormula { get; }
+
+    /// <summary>
+    /// Whether the cell has a formula the file holds no result for: an <c>&lt;f&gt;</c> without a <c>&lt;v&gt;</c>.
+    /// Its <see cref="Value"/> is then <see cref="Blank.Value"/>, not what the formula gives. Excel always saves a
+    /// result, an empty <c>&lt;v&gt;</c> for an empty text, so such a cell was saved by a program that did not
+    /// calculate it. The reader does not calculate formulas. Load the workbook with <see cref="XLWorkbook"/> and
+    /// <see cref="LoadOptions.RecalculateAllFormulas"/> to calculate it. A result the file holds can still be out
+    /// of date; see
+    /// <see cref="XLStreamingReader.RecalculationRequested"/>.
+    /// </summary>
+    public bool IsUncalculated { get; }
 
     /// <summary>
     /// The formula in A1 notation, without '=', when <see cref="XLStreamingReaderOptions.ReadFormulas"/> is set,

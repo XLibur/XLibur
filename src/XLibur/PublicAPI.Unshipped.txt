@@ -815,6 +815,7 @@ XLibur.Excel.Streaming.XLStreamingCell
 XLibur.Excel.Streaming.XLStreamingCell.ColumnNumber.get -> int
 XLibur.Excel.Streaming.XLStreamingCell.FormulaA1.get -> string?
 XLibur.Excel.Streaming.XLStreamingCell.HasFormula.get -> bool
+XLibur.Excel.Streaming.XLStreamingCell.IsUncalculated.get -> bool
 XLibur.Excel.Streaming.XLStreamingCell.StyleIndex.get -> int
 XLibur.Excel.Streaming.XLStreamingCell.Value.get -> XLibur.Excel.XLCellValue
 XLibur.Excel.Streaming.XLStreamingCell.XLStreamingCell() -> void
@@ -830,6 +831,7 @@ XLibur.Excel.Streaming.XLStreamingNumberFormat.XLStreamingNumberFormat(int Numbe
 XLibur.Excel.Streaming.XLStreamingReader
 XLibur.Excel.Streaming.XLStreamingReader.Dispose() -> void
 XLibur.Excel.Streaming.XLStreamingReader.GetNumberFormat(int styleIndex) -> XLibur.Excel.Streaming.XLStreamingNumberFormat
+XLibur.Excel.Streaming.XLStreamingReader.RecalculationRequested.get -> bool
 XLibur.Excel.Streaming.XLStreamingReader.OpenWorksheet(int position) -> XLibur.Excel.Streaming.XLStreamingSheetReader!
 XLibur.Excel.Streaming.XLStreamingReader.OpenWorksheet(string! name) -> XLibur.Excel.Streaming.XLStreamingSheetReader!
 XLibur.Excel.Streaming.XLStreamingReader.OpenWorksheet(XLibur.Excel.Streaming.XLStreamingSheetInfo! sheet) -> XLibur.Excel.Streaming.XLStreamingSheetReader!

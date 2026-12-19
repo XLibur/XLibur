@@ -60,7 +60,7 @@ public sealed class XLStreamingReader : IDisposable
         List<WorkbookSheet> sheets;
         bool showsFirstWorksheet;
         using (workbookScanner)
-            (sheets, Date1904, showsFirstWorksheet) = StreamingReaderParts.ReadWorkbook(workbookScanner.Scanner);
+            (sheets, Date1904, showsFirstWorksheet, RecalculationRequested) = StreamingReaderParts.ReadWorkbook(workbookScanner.Scanner);
 
         var relationships = new Dictionary<string, ZipRelationship>(StringComparer.Ordinal);
         foreach (var relationship in package.Relationships(workbookPart))
@@ -169,6 +169,17 @@ public sealed class XLStreamingReader : IDisposable
     /// <see cref="XLWorkbook.Worksheets"/> leaves them out.
     /// </summary>
     public IReadOnlyList<XLStreamingSheetInfo> Worksheets => _worksheets;
+
+    /// <summary>
+    /// Whether the workbook asks to be calculated when it is opened: <c>fullCalcOnLoad</c> on its
+    /// <c>&lt;calcPr&gt;</c>. A program sets it when the formula results it saved may be missing or out of date,
+    /// and <see cref="XLWorkbook"/> sets it when it saves a formula it has not calculated. The reader does not
+    /// calculate formulas, so when this is true a formula cell's <see cref="XLStreamingCell.Value"/> can be wrong.
+    /// Load the workbook with <see cref="XLWorkbook"/> and <see cref="LoadOptions.RecalculateAllFormulas"/> to
+    /// calculate them. See also
+    /// <see cref="XLStreamingCell.IsUncalculated"/>.
+    /// </summary>
+    public bool RecalculationRequested { get; }
 
     internal XLStreamingReaderOptions Options { get; }
 

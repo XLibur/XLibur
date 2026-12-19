@@ -252,6 +252,7 @@ public sealed class XLStreamingSheetReader : IDisposable
 
         XLCellValue value = Blank.Value;
         var hasFormula = false;
+        var hasValue = false;
         string? formula = null;
         if (scanner.IsEmptyElement)
         {
@@ -275,6 +276,7 @@ public sealed class XLStreamingSheetReader : IDisposable
 
             if (hasChild && StreamingReaderParts.IsMain(scanner, "v"u8))
             {
+                hasValue = true;
                 var length = scanner.ReadElementText(ref _scratch, TextMode.CellValue);
                 if (length == Utf8XmlScanner.ChildElement)
                     throw PartStructureException.ElementInCellValue(CellName(address));
@@ -310,7 +312,7 @@ public sealed class XLStreamingSheetReader : IDisposable
         if (_count > 0 && address.Column <= _cells[_count - 1].ColumnNumber)
             _sorted = false;
 
-        _cells[_count++] = new XLStreamingCell(address.Column, value, styleIndex, hasFormula, formula);
+        _cells[_count++] = new XLStreamingCell(address.Column, value, styleIndex, hasFormula, hasFormula && !hasValue, formula);
     }
 
     private XLCellValue Decode(CellKind kind, ReadOnlySpan<char> text, int styleIndex, Point address)
