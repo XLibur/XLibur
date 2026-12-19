@@ -153,7 +153,7 @@ public sealed class PartStructureException : Exception
     internal static PartStructureException InvalidCellReference(string sheetName, string reference)
     {
         return new PartStructureException(
-            $"The cell reference '{reference}' in sheet '{sheetName}' is not a cell a sheet can hold.");
+            $"The cell reference '{reference}' in sheet '{sheetName}' is malformed or outside the sheet.");
     }
 
     /// <summary>

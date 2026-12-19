@@ -270,11 +270,14 @@ public class StreamingReaderTests
     }
 
     [Test]
-    [Arguments("""<c r="XFE1"><v>1</v></c>""")]
-    [Arguments("""<c r="XFD1"><v>1</v></c><c><v>2</v></c>""")]
-    public async Task A_cell_past_the_last_column_faults_the_cursor(string cells)
+    [Arguments("""<row r="1"><c r="XFE1"><v>1</v></c></row>""")]
+    [Arguments("""<row r="1"><c r="a1"><v>1</v></c></row>""")]
+    [Arguments("""<row r="1"><c r="XFD1"><v>1</v></c><c><v>2</v></c></row>""")]
+    [Arguments("""<row r="1048577"><c><v>1</v></c></row>""")]
+    [Arguments("""<row r="1048576"/><row><c><v>2</v></c></row>""")]
+    public async Task A_cell_outside_the_sheet_faults_the_cursor(string rows)
     {
-        var package = Package(Workbook("Wide"), [Sheet($"""<row r="1">{cells}</row>""")]);
+        var package = Package(Workbook("Wide"), [Sheet(rows)]);
         using var reader = XLStreamingReader.Open(new MemoryStream(package));
         using var sheet = reader.OpenWorksheet(1);
 

@@ -71,10 +71,10 @@ public sealed class XLStreamingSheetReader : IDisposable
     /// <returns>False at the end of the sheet's cells.</returns>
     /// <exception cref="PartStructureException">
     /// The part is malformed, or a cell holds a value <see cref="XLWorkbook"/> also refuses: a number out of the
-    /// range of a double, a date it cannot read, an element inside a value, or a rich text it cannot build. The
-    /// cursor is then faulted.
+    /// range of a double, a date it cannot read, an element inside a value, or a rich text it cannot build. Also
+    /// a cell or row reference that is malformed or outside the sheet. The cursor is then faulted.
     /// </exception>
-    /// <exception cref="FormatException">A cell has a type or a reference that is not valid, as the model reports it.</exception>
+    /// <exception cref="FormatException">A cell has a type that is not valid, as the model reports it.</exception>
     /// <exception cref="InvalidOperationException">An earlier call faulted.</exception>
     /// <exception cref="ObjectDisposedException">The cursor or its reader is disposed.</exception>
     public bool ReadRow()
@@ -177,6 +177,8 @@ public sealed class XLStreamingSheetReader : IDisposable
             var rowIndex = ReadRowIndex(scanner);
             if (rowIndex == 0)
                 rowIndex = _lastRow + 1;
+            if (rowIndex > XLHelper.MaxRowNumber)
+                throw PartStructureException.InvalidCellReference(Info.Name, $"R{rowIndex}");
             _lastRow = rowIndex;
 
             if (scanner.IsEmptyElement)
