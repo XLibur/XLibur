@@ -29,9 +29,9 @@ public class WorksheetSheetDataReaderTests
     [Arguments("[]0.00", XLDataType.Number)]
     [Arguments("\"Date: \"yyyy-MM-dd", XLDataType.DateTime)]
     [Arguments("[$-409]MMMM D, YYYY", XLDataType.DateTime)]
-    public async Task GetDataTypeFromFormat_handles_mixed_case(string format, XLDataType expected)
+    public async Task NumberFormatKind_OfFormat_handles_mixed_case(string format, XLDataType expected)
     {
-        var result = WorksheetSheetDataReader.GetDataTypeFromFormat(format);
+        var result = NumberFormatKind.OfFormat(format);
         await Assert.That(result).IsEqualTo(expected);
     }
 
@@ -46,9 +46,9 @@ public class WorksheetSheetDataReaderTests
     [Arguments("[m]")]
     [Arguments("[ss]")]
     [Arguments("[Red][h]:mm")]
-    public async Task GetDataTypeFromFormat_reads_an_elapsed_time_as_a_duration(string format)
+    public async Task NumberFormatKind_OfFormat_reads_an_elapsed_time_as_a_duration(string format)
     {
-        var result = WorksheetSheetDataReader.GetDataTypeFromFormat(format);
+        var result = NumberFormatKind.OfFormat(format);
         await Assert.That(result).IsEqualTo(XLDataType.TimeSpan);
     }
 
@@ -56,9 +56,9 @@ public class WorksheetSheetDataReaderTests
     [Arguments("General")]
     [Arguments("@")]
     [Arguments("")]
-    public async Task GetDataTypeFromFormat_returns_null_for_non_numeric_date_formats(string format)
+    public async Task NumberFormatKind_OfFormat_returns_null_for_non_numeric_date_formats(string format)
     {
-        var result = WorksheetSheetDataReader.GetDataTypeFromFormat(format);
+        var result = NumberFormatKind.OfFormat(format);
         await Assert.That(result).IsNull();
     }
 
@@ -72,10 +72,10 @@ public class WorksheetSheetDataReaderTests
     [Arguments("\"abc\"x\"")]
     [Arguments("[Red")]
     [Arguments("x[")]
-    public async Task GetDataTypeFromFormat_returns_null_for_an_unclosed_quote_or_bracket(string format)
+    public async Task NumberFormatKind_OfFormat_returns_null_for_an_unclosed_quote_or_bracket(string format)
     {
         // On another thread so a regression fails the test instead of hanging the run.
-        var result = await Task.Run(() => WorksheetSheetDataReader.GetDataTypeFromFormat(format))
+        var result = await Task.Run(() => NumberFormatKind.OfFormat(format))
             .WaitAsync(TimeSpan.FromSeconds(30));
         await Assert.That(result).IsNull();
     }

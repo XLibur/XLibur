@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Spreadsheet;
@@ -154,8 +155,8 @@ internal static class StyleDecoder
         {
             key = key with
             {
-                NumberFormat = NumberFormatKey((int)cellFormat.NumberFormatId!.Value, styles,
-                    key.NumberFormat),
+                NumberFormat = NumberFormatKey((int)cellFormat.NumberFormatId!.Value,
+                    styles.CustomNumberFormats, key.NumberFormat),
             };
         }
 
@@ -481,10 +482,10 @@ internal static class StyleDecoder
     /// is <c>-1</c> exactly when the format is custom, so any other id says the format lives in
     /// <c>XLPredefinedFormat</c> and no literal belongs in the key beside it.
     /// </remarks>
-    internal static XLNumberFormatKey NumberFormatKey(int numberFormatId, StylesheetData styles,
-        XLNumberFormatKey defaults)
+    internal static XLNumberFormatKey NumberFormatKey(int numberFormatId,
+        IReadOnlyDictionary<int, string> customNumberFormats, XLNumberFormatKey defaults)
     {
-        if (styles.CustomNumberFormats.TryGetValue(numberFormatId, out var formatCode))
+        if (customNumberFormats.TryGetValue(numberFormatId, out var formatCode))
             return XLNumberFormatKey.ForFormat(formatCode);
 
         return defaults with { NumberFormatId = numberFormatId, Format = string.Empty };
