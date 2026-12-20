@@ -101,9 +101,15 @@ trimmed app it can lose members the same way. Use `XLibur.Report` in a normal (J
 ## Benchmarks
 
 Published results are available at
-[jafin.github.io/XLBench](https://jafin.github.io/XLBench/charts.html). Snapshot from 2026-08-02:
+[jafin.github.io/XLBench](https://jafin.github.io/XLBench/charts.html). Snapshots from 2026-12-20.
 
-[![XLibur benchmark results](docs/benchmark_snapshot.jpg)](https://jafin.github.io/XLBench/charts.html)
+### Performance
+
+[![XLibur benchmark results: time per operation](docs/benchmark_snapshot.jpg)](https://jafin.github.io/XLBench/charts.html)
+
+### Memory
+
+[![XLibur benchmark results: memory per operation](docs/benchmark_snapshot_memory.jpg)](https://jafin.github.io/XLBench/charts.html)
 
 How XLibur's own benchmarks change from release to release (allocations and indicative timings,
 measured on a GitHub runner) is in
