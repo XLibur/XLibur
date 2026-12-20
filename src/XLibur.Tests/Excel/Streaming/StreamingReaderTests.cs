@@ -351,6 +351,33 @@ public class StreamingReaderTests
         using var sheet = reader.OpenWorksheet(1);
 
         await Assert.That(() => sheet.ReadRow()).Throws<PartStructureException>();
+        await Assert.That(() => new XLWorkbook(new MemoryStream(package), new LoadOptions { EagerLoad = true }))
+            .Throws<PartStructureException>();
+    }
+
+    [Test]
+    public async Task A_comment_in_cellXfs_does_not_shift_the_cell_formats()
+    {
+        var package = Package(Workbook("Dates"), [Sheet("""<row r="1"><c r="A1" s="1"><v>43832</v></c></row>""")],
+            styles: $"""<styleSheet xmlns="{Main}"><cellXfs><!--c--><?pi?><xf numFmtId="0"/><xf numFmtId="14"/></cellXfs></styleSheet>""");
+
+        var rows = ReadAll(package);
+
+        await Assert.That(rows).IsEquivalentTo(new[] { "1:A=DateTime:2020-01-02T00:00:00" });
+        await Assert.That(rows).IsEquivalentTo(ReadModel(package));
+    }
+
+    [Test]
+    public async Task A_comment_in_bookViews_does_not_hide_the_first_view()
+    {
+        var package = Package(
+            $"""<workbook xmlns="{Main}" xmlns:r="{Relationships}"><bookViews><!--c--><workbookView/></bookViews><sheets><sheet name="Hidden" sheetId="1" state="hidden" r:id="rId1"/><sheet name="Shown" sheetId="2" r:id="rId2"/></sheets></workbook>""",
+            [Sheet(""), Sheet("")]);
+        using var reader = XLStreamingReader.Open(new MemoryStream(package));
+        using var wb = new XLWorkbook(new MemoryStream(package));
+
+        await Assert.That(reader.Worksheets[0].Visibility).IsEqualTo(XLWorksheetVisibility.Visible);
+        await Assert.That(wb.Worksheet(1).Visibility).IsEqualTo(XLWorksheetVisibility.Visible);
     }
 
     private static List<string> ReadAll(byte[] package) => Read(package, (_, _, value) => value);
