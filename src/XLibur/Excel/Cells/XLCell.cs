@@ -1239,7 +1239,9 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             return;
         }
 
-        if (extent.MaxRow >= shiftStart && !string.Equals(shiftedNormal, formula.A1, StringComparison.Ordinal))
+        var rewritten = !string.Equals(shiftedNormal, formula.A1, StringComparison.Ordinal);
+        Debug.Assert(!rewritten || extent.MaxRow >= shiftStart, "The shifter rewrote a reference its extent did not report.");
+        if (extent.MaxRow >= shiftStart && rewritten)
         {
             FormulaA1 = shiftedNormal;
             Formula?.SeedShiftedExtentFrom(formula, shiftStart, rowsShifted, shiftRows: true);
@@ -1300,7 +1302,9 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             return;
         }
 
-        if (extent.MaxColumn >= shiftStart && !string.Equals(shiftedNormal, formula.A1, StringComparison.Ordinal))
+        var rewritten = !string.Equals(shiftedNormal, formula.A1, StringComparison.Ordinal);
+        Debug.Assert(!rewritten || extent.MaxColumn >= shiftStart, "The shifter rewrote a reference its extent did not report.");
+        if (extent.MaxColumn >= shiftStart && rewritten)
         {
             FormulaA1 = shiftedNormal;
             Formula?.SeedShiftedExtentFrom(formula, shiftStart, columnsShifted, shiftRows: false);
