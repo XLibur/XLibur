@@ -1,4 +1,3 @@
-using System.Linq;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Spreadsheet;
 
@@ -22,21 +21,26 @@ internal static class PivotTableCacheRecordsPartReader
         var databaseFields = pivotCache.GetDatabaseFieldIndexes();
         foreach (var record in recordsPart.Elements<PivotCacheRecord>())
         {
-            var recordColumns = record.ChildElements.Count;
-            if (recordColumns != databaseFields.Length)
-                throw PartStructureException.IncorrectElementsCount();
-
-            // Record column i holds the value of the i-th database field.
-            for (var recordColIdx = 0; recordColIdx < databaseFields.Length; ++recordColIdx)
+            // Record column i holds the value of the i-th database field. A comment or processing
+            // instruction is not a column.
+            var recordColIdx = 0;
+            foreach (var recordItem in record.ChildElements)
             {
-                var fieldValues = pivotCache.GetFieldValues(databaseFields[recordColIdx]);
-                var recordItem = record.ElementAt(recordColIdx);
+                if (recordItem is OpenXmlMiscNode)
+                    continue;
+                if (recordColIdx == databaseFields.Length)
+                    throw PartStructureException.IncorrectElementsCount();
+
+                var fieldValues = pivotCache.GetFieldValues(databaseFields[recordColIdx++]);
 
                 // Don't add values to the shared items of a cache when record value is added, because we want 1:1
                 // read/write. Read them from definition. Whatever is in shared items now should be written out,
                 // unless there is a cache refresh. Basically trust the author of the workbook that it is valid.
                 AddRecordItem(fieldValues, recordItem);
             }
+
+            if (recordColIdx != databaseFields.Length)
+                throw PartStructureException.IncorrectElementsCount();
         }
     }
 
