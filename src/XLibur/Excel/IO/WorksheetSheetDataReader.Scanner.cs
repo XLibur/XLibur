@@ -138,8 +138,8 @@ internal static partial class WorksheetSheetDataReader
 
     /// <summary>
     /// Opens a scanner on a part <see cref="SheetDataLocator"/> did not place the element in, and moves it
-    /// to the first child of the root that is a <c>&lt;sheetData&gt;</c> in the main namespace. Returns
-    /// null when the root has none.
+    /// to the first <c>&lt;sheetData&gt;</c> in the main namespace, at any depth. Returns null when the
+    /// part has none.
     /// </summary>
     /// <param name="openPart">Opens the part, in any encoding, from its start.</param>
     /// <param name="partName">The name of the part, for an error.</param>
@@ -237,23 +237,33 @@ internal static partial class WorksheetSheetDataReader
 
     private static bool MoveToSheetData(Utf8XmlScanner scanner, int? sheetDataStart)
     {
+        if (sheetDataStart is not { } start)
+            return MoveToFirstSheetData(scanner);
+
         if (scanner.Read() != XmlToken.StartTag || scanner.IsEmptyElement)
             return false;
 
         while (scanner.Read() == XmlToken.StartTag)
         {
+            // The locator found the first start tag of that name in the part. Inside an element skipped
+            // here, it is not the one a later child of the root starts at.
             if (scanner.LocalName.SequenceEqual("sheetData"u8))
-            {
-                // The locator found the first start tag of that name in the part. Inside an element skipped
-                // here, it is not the one a later child of the root starts at.
-                if (sheetDataStart is { } start)
-                    return scanner.Namespace == XmlNs.Main && scanner.ByteOffset == start;
-
-                if (scanner.Namespace == XmlNs.Main)
-                    return true;
-            }
+                return scanner.Namespace == XmlNs.Main && scanner.ByteOffset == start;
 
             scanner.SkipElement();
+        }
+
+        return false;
+    }
+
+    /// <summary>Moves to the first <c>&lt;sheetData&gt;</c> in the main namespace, at any depth, as XmlReader found it.</summary>
+    private static bool MoveToFirstSheetData(Utf8XmlScanner scanner)
+    {
+        XmlToken token;
+        while ((token = scanner.Read()) != XmlToken.End)
+        {
+            if (token == XmlToken.StartTag && IsMainElement(scanner, "sheetData"u8))
+                return true;
         }
 
         return false;

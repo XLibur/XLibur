@@ -442,12 +442,17 @@ public class Utf8XmlScannerTests
         }
     }
 
+    /// <summary>Not read as U+FFFD, which a transcoder with the default fallback would make of it.</summary>
     [Test]
-    public async Task Invalid_UTF16_is_refused()
+    [Arguments(new byte[] { 0x00, 0xD8 }, "b</t></r>")]
+    [Arguments(new byte[] { 0x00, 0xDC }, "b</t></r>")]
+    [Arguments(new byte[] { 0x00, 0xD8 }, "")]
+    public async Task Invalid_UTF16_is_refused(byte[] invalid, string after)
     {
         var encoding = new UnicodeEncoding(bigEndian: false, byteOrderMark: true);
-        byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes("<r><t>a"), 0x00, 0xD8, .. encoding.GetBytes("b</t></r>")];
+        byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes("<r><t>a"), .. invalid, .. encoding.GetBytes(after)];
 
+        await Assert.That(ReaderText(bytes)).IsEqualTo(Failed);
         foreach (var (window, trickle) in Variants)
             await Assert.That(ScannerText(bytes, TextMode.SharedText, window, trickle)).IsEqualTo(Failed);
     }

@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using XLibur.Excel;
 using XLibur.Excel.Coordinates;
 using XLibur.Excel.IO;
+using XLibur.Excel.IO.Packaging;
 using XLibur.Excel.RichText;
 using XLibur.Tests.Utils;
 
@@ -23,6 +24,7 @@ public class SheetDataScanParityTests
 {
     private const string Main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
     private const string X14Ac = "http://schemas.microsoft.com/office/spreadsheetml/2009/9/ac";
+    private const string Mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
 
     private const string RichInline =
         "<is><r><rPr><b/><sz val=\"14\"/><color rgb=\"FFFF0000\"/><rFont val=\"Arial\"/></rPr><t>bold</t></r>"
@@ -390,7 +392,9 @@ public class SheetDataScanParityTests
 
     /// <summary>
     /// .NET reads Windows-1252 only when the application registers the code pages provider, which these
-    /// tests do not. Both loads then refuse the part the same way, and with the provider both read it.
+    /// tests do not. Both loads then refuse the part the same way, and with the provider both read it. The
+    /// scanner would refuse it with a <see cref="PartStructureException"/>, so an <see cref="System.Xml.XmlException"/>
+    /// under the scanner is the structural pass's, which reads the part with the SDK's reader before the cells.
     /// </summary>
     [Test]
     public async Task A_Windows_1252_part_loads_or_is_refused_the_same_through_the_scanner_and_through_XmlReader()
@@ -400,6 +404,32 @@ public class SheetDataScanParityTests
 
         var loads = Compare(PackageOfSheet(Encoding.Latin1.GetBytes(sheet)));
 
+        await Assert.That(loads.Difference).IsNull();
+        await Assert.That(loads.Failure)
+            .IsEqualTo("System.Xml.XmlException: System does not support 'windows-1252' encoding. Line 1, position 31.");
+    }
+
+    /// <summary>
+    /// A lone surrogate in the cells of a UTF-16 part, which the scanner must not read as U+FFFD. The structural
+    /// pass refuses it first, as it refused it before. An odd byte after the root both loads pass over.
+    /// </summary>
+    [Test]
+    [Arguments("<c r=\"A1\" t=\"str\"><v>a\uE000b</v></c>", 0, "System.Xml.XmlException: 'b', hexadecimal value 0x62, is an invalid character. Line 1, position 162.")]
+    [Arguments("<c r=\"A1\" t=\"inlineStr\"><is><t>a\uE000b</t></is></c>", 0, "System.Xml.XmlException: 'b', hexadecimal value 0x62, is an invalid character. Line 1, position 172.")]
+    [Arguments("<c r=\"A1\" t=\"str\"><v>ab</v></c>", 1, null)]
+    public async Task UTF16_that_does_not_decode_loads_or_is_refused_the_same_way(string cell, int trailingBytes, string? failure)
+    {
+        var encoding = new UnicodeEncoding(bigEndian: false, byteOrderMark: true);
+        var sheet = $"<?xml version=\"1.0\" encoding=\"utf-16\"?><worksheet xmlns=\"{Main}\"><sheetData>"
+                    + $"<row r=\"1\">{cell}</row></sheetData></worksheet>";
+        byte[] bytes = [.. encoding.GetPreamble(), .. encoding.GetBytes(sheet), .. new byte[trailingBytes]];
+        var marker = bytes.AsSpan().IndexOf(encoding.GetBytes("\uE000"));
+        if (marker >= 0)
+            bytes[marker + 1] = 0xD8;
+
+        var loads = Compare(PackageOfSheet(bytes));
+
+        await Assert.That(loads.Failure).IsEqualTo(failure);
         await Assert.That(loads.Difference).IsNull();
     }
 
@@ -438,8 +468,8 @@ public class SheetDataScanParityTests
 
     /// <summary>
     /// What stands ahead of <c>&lt;sheetData&gt;</c> can keep the locator from placing it, or have it place an
-    /// element that is not the sheet's. The cells are the first child of the root that is a
-    /// <c>&lt;sheetData&gt;</c> in the main namespace (#1494).
+    /// element that is not the sheet's. The cells are those of the first <c>&lt;sheetData&gt;</c> in the main
+    /// namespace, at any depth (#1494).
     /// </summary>
     [Test]
     [Arguments("<worksheet xmlns=\"" + Main + "\"><!--c--><sheetData>{0}</sheetData></worksheet>")]
@@ -449,6 +479,10 @@ public class SheetDataScanParityTests
     [Arguments("<x:worksheet xmlns:x=\"" + Main + "\"><x:sheetData><!--c-->{1}</x:sheetData><x:pageMargins left=\"1\" right=\"1\" top=\"1\" bottom=\"1\" header=\"1\" footer=\"1\"/></x:worksheet>")]
     [Arguments("<worksheet xmlns=\"" + Main + "\"><q:sheetData xmlns:q=\"urn:q\"><row r=\"9\"><c r=\"A9\"><v>9</v></c></row></q:sheetData>"
                + "<sheetData>{0}</sheetData></worksheet>")]
+    [Arguments("<worksheet xmlns=\"" + Main + "\" xmlns:mc=\"" + Mc + "\" xmlns:x14ac=\"" + X14Ac + "\"><mc:AlternateContent>"
+               + "<mc:Choice Requires=\"x14ac\"><sheetData>{0}</sheetData></mc:Choice></mc:AlternateContent></worksheet>")]
+    [Arguments("<worksheet xmlns=\"" + Main + "\"><q:wrap xmlns:q=\"urn:q\"><sheetData>{0}</sheetData></q:wrap></worksheet>")]
+    [Arguments("<worksheet xmlns=\"" + Main + "\"><sheetPr><sheetData>{0}</sheetData></sheetPr></worksheet>")]
     public async Task A_part_whose_sheet_data_is_not_placed_loads_the_same(string sheetFormat)
     {
         const string cells = "<{0}row r=\"1\"><{0}c r=\"A1\" t=\"s\"><{0}v>0</{0}v></{0}c><{0}c r=\"B1\"><{0}f>A2+1</{0}f><{0}v>2</{0}v></{0}c>"
@@ -510,6 +544,23 @@ public class SheetDataScanParityTests
         var loads = Compare(Package(sheetData));
 
         await Assert.That(loads.Failure).IsNotNull();
+        await Assert.That(loads.Difference).IsNull();
+    }
+
+    /// <summary>
+    /// Neither reader of the cells counts depth past what it reads. A part the locator cannot place is checked
+    /// whole before its structure is read, so elements nested too deep in a cell are refused by that check.
+    /// </summary>
+    [Test]
+    public async Task An_unplaced_part_nested_too_deep_in_a_cell_is_refused_the_same_way()
+    {
+        const int levels = PartDepthGuard.MaxDepth;
+        var deep = string.Concat(Enumerable.Repeat("<deep>", levels)) + string.Concat(Enumerable.Repeat("</deep>", levels));
+
+        var loads = Compare(Package($"<!--c--><row r=\"1\"><c r=\"A1\"><v>1</v>{deep}</c></row>"));
+
+        await Assert.That(loads.Failure)
+            .IsEqualTo($"{typeof(PartStructureException).FullName}: The part '/xl/worksheets/sheet1.xml' nests elements more than {PartDepthGuard.MaxDepth} levels deep.");
         await Assert.That(loads.Difference).IsNull();
     }
 
