@@ -20,7 +20,8 @@ namespace XLibur.Excel.IO;
 internal sealed class PendingSheetData
 {
     private readonly CellDeferral _deferral;
-    private readonly string _prefix;
+    private readonly string _partName;
+    private readonly SheetDataLocator.Location _sheetData;
     private readonly InheritedStyles _inherited;
 
     /// <summary>
@@ -33,11 +34,13 @@ internal sealed class PendingSheetData
     private Thread? _reader;
     private ExceptionDispatchInfo? _failure;
 
-    internal PendingSheetData(CellDeferral deferral, IKeptPart part, string prefix, InheritedStyles inherited)
+    internal PendingSheetData(CellDeferral deferral, IKeptPart part, string partName,
+        SheetDataLocator.Location sheetData, InheritedStyles inherited)
     {
         _deferral = deferral;
         _part = part;
-        _prefix = prefix;
+        _partName = partName;
+        _sheetData = sheetData;
         _inherited = inherited;
     }
 
@@ -109,9 +112,17 @@ internal sealed class PendingSheetData
 
     private void ReadRows(IKeptPart part, XLWorksheet worksheet)
     {
+        if (LoadBehaviour.ScansCells)
+        {
+            using var scan = WorksheetSheetDataReader.TryScanToSheetData(part.OpenRead, _partName, _sheetData.Start)
+                             ?? throw new UnreachableException("The kept part has no <sheetData> where the load found one.");
+            WorksheetSheetDataReader.ScanSheetDataRows(scan, _deferral.Cells, worksheet, _inherited);
+            return;
+        }
+
         using var stream = part.OpenRead();
         using var reader = WorksheetSheetDataReader.CreateReader(stream);
-        if (!WorksheetSheetDataReader.MoveToLocatedSheetData(reader, _prefix))
+        if (!WorksheetSheetDataReader.MoveToLocatedSheetData(reader, _sheetData.Prefix))
             throw new UnreachableException("The kept part has no <sheetData> where the load found one.");
 
         reader.Read(); // Move into <sheetData> (first <row> or </sheetData>).

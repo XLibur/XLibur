@@ -24,6 +24,13 @@ internal enum TextMode : byte
     /// </summary>
     InlineText,
     FormulaText,
+
+    /// <summary>
+    /// A <c>&lt;t&gt;</c> of an inline string that holds nothing but text. A piece of only whitespace is dropped
+    /// as <see cref="InlineText"/> drops it. Text that holds an element or a CDATA section is not read: the
+    /// result is <see cref="Utf8XmlScanner.ChildElement"/>, with the scanner in front of what it found.
+    /// </summary>
+    PlainInlineText,
 }
 
 /// <remarks>
@@ -84,6 +91,9 @@ internal sealed class Utf8XmlScanner : IDisposable
     private int _prefixTop;
     private XmlNs _defaultNs;
     private char[] _uriScratch = new char[96];
+
+    private ArrayBufferWriter<byte>? _capture;
+    private int _captureStart;
 
     internal Utf8XmlScanner(Stream part, string partName, int initialWindow = DefaultWindow, int maxTagBytes = DefaultMaxTagBytes)
         : this(part, null, partName, initialWindow, maxTagBytes)
@@ -153,6 +163,58 @@ internal sealed class Utf8XmlScanner : IDisposable
     internal ReadOnlySpan<byte> RawAttributes =>
         _token == XmlToken.StartTag ? _buf.AsSpan(_attrStart, _attrEnd - _attrStart) : default;
 
+    /// <summary>
+    /// Whether the scanner refused the part as XML that is not well formed. False for a part it refused for
+    /// another reason, such as its depth.
+    /// </summary>
+    internal bool FoundMalformedXml { get; private set; }
+
+    /// <summary>Whether <c>xml:space="preserve"</c> is in scope in the innermost element that is open.</summary>
+    internal bool PreservesSpace => _frameCount > 0 && _frames[_frameCount - 1].Preserve;
+
+    /// <summary>The number of namespace declarations in scope, outermost first. A later one hides an earlier one of its prefix.</summary>
+    internal int NamespaceDeclarationCount => _declarationCount;
+
+    internal (string Prefix, string Uri) NamespaceDeclaration(int index)
+    {
+        var declaration = _declarations[index];
+        return (Encoding.UTF8.GetString(_prefixes, declaration.PrefixStart, declaration.PrefixLength), declaration.Uri);
+    }
+
+    /// <summary>The namespace name a prefix is bound to where the scanner is, or null when it is bound to none.</summary>
+    internal string? NamespaceOf(ReadOnlySpan<byte> prefix)
+    {
+        for (var i = _declarationCount - 1; i >= 0; i--)
+        {
+            var declaration = _declarations[i];
+            if (prefix.SequenceEqual(_prefixes.AsSpan(declaration.PrefixStart, declaration.PrefixLength)))
+                return declaration.Uri;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// Starts a copy of the part's bytes into <paramref name="into"/>, from the start tag the scanner is on.
+    /// The bytes are the part's as UTF-8, whatever its encoding.
+    /// </summary>
+    internal void BeginCapture(ArrayBufferWriter<byte> into)
+    {
+        RequireStartTag();
+        _capture = into;
+        _captureStart = (int)(_tokenOffset - _base);
+    }
+
+    /// <summary>Ends the copy <see cref="BeginCapture"/> started, after the last byte the scanner read.</summary>
+    internal void EndCapture()
+    {
+        FlushCapture();
+        _capture = null;
+    }
+
+    /// <summary>Ends the copy <see cref="BeginCapture"/> started without copying what is left of it.</summary>
+    internal void CancelCapture() => _capture = null;
+
     internal XmlToken Read()
     {
         if (!_started)
@@ -190,7 +252,7 @@ internal sealed class Utf8XmlScanner : IDisposable
         }
 
         _attrStart = _attrEnd = 0;
-        var dropWhitespace = mode == TextMode.InlineText && !_frames[_frameCount - 1].Preserve;
+        var dropWhitespace = mode is TextMode.InlineText or TextMode.PlainInlineText && !_frames[_frameCount - 1].Preserve;
         var length = ReadShortAsciiText(ref scratch);
         if (length >= 0)
         {
@@ -303,6 +365,11 @@ internal sealed class Utf8XmlScanner : IDisposable
                             {
                                 SkipUntil("-->"u8);
                             }
+                            else if (mode == TextMode.PlainInlineText)
+                            {
+                                _pos -= "<![CDATA[".Length;
+                                return ChildElement;
+                            }
                             else if (mode == TextMode.InlineText && length > 0)
                             {
                                 SkipUntil("]]>"u8);
@@ -317,7 +384,7 @@ internal sealed class Utf8XmlScanner : IDisposable
                             break;
 
                         default:
-                            if (mode == TextMode.CellValue)
+                            if (mode is TextMode.CellValue or TextMode.PlainInlineText)
                                 return ChildElement;
                             if (mode != TextMode.InlineText)
                                 throw Malformed("An element that holds only text has a child element.");
@@ -430,6 +497,7 @@ internal sealed class Utf8XmlScanner : IDisposable
         _buf = [];
         _pos = _end = _limit = 0;
         _eof = true;
+        _capture = null;
         _transcoder?.Dispose();
     }
 
@@ -769,6 +837,10 @@ internal sealed class Utf8XmlScanner : IDisposable
         if (_eof)
             return false;
 
+        // The bytes ahead of the read position are about to be dropped or moved.
+        if (_capture is not null)
+            FlushCapture();
+
         if (_pos == _end)
         {
             _base += _pos;
@@ -789,6 +861,8 @@ internal sealed class Utf8XmlScanner : IDisposable
             }
         }
 
+        _captureStart = _pos;
+
         int read;
         try
         {
@@ -807,6 +881,12 @@ internal sealed class Utf8XmlScanner : IDisposable
 
         _end += read;
         return true;
+    }
+
+    private void FlushCapture()
+    {
+        _capture!.Write(_buf.AsSpan(_captureStart, _pos - _captureStart));
+        _captureStart = _pos;
     }
 
     private void Grow()
@@ -952,23 +1032,23 @@ internal sealed class Utf8XmlScanner : IDisposable
         var uriLength = DecodeAttribute(rawUri, ref _uriScratch);
         ReadOnlySpan<char> uri = _uriScratch.AsSpan(0, uriLength);
         XmlNs ns;
+        string name;
         if (uri.IsEmpty)
         {
             if (!prefix.IsEmpty)
                 throw Malformed("A namespace prefix is bound to an empty name.", _tokenOffset);
             ns = XmlNs.None;
+            name = string.Empty;
         }
-        else if (uri.SequenceEqual(OpenXmlConst.Main2006SsNs) || uri.SequenceEqual(OpenXmlConst.StrictMainSsNs))
+        else if (KnownNamespace(uri) is { } known)
         {
-            ns = XmlNs.Main;
-        }
-        else if (uri.SequenceEqual(OpenXmlConst.RelationshipsNs) || uri.SequenceEqual(StrictRelationshipsNs))
-        {
-            ns = XmlNs.Relationships;
+            ns = known is OpenXmlConst.Main2006SsNs or OpenXmlConst.StrictMainSsNs ? XmlNs.Main : XmlNs.Relationships;
+            name = known;
         }
         else
         {
             ns = XmlNs.Other;
+            name = uri.ToString();
         }
 
         if (_declarationCount == _declarations.Length)
@@ -977,8 +1057,21 @@ internal sealed class Utf8XmlScanner : IDisposable
             Array.Resize(ref _prefixes, Math.Max(_prefixes.Length * 2, _prefixTop + prefix.Length));
 
         prefix.CopyTo(_prefixes.AsSpan(_prefixTop));
-        _declarations[_declarationCount++] = new NsDeclaration(_prefixTop, prefix.Length, ns);
+        _declarations[_declarationCount++] = new NsDeclaration(_prefixTop, prefix.Length, ns, name);
         _prefixTop += prefix.Length;
+    }
+
+    /// <summary>The namespace name itself when it is one <see cref="XmlNs"/> names, so that it costs no string.</summary>
+    private static string? KnownNamespace(ReadOnlySpan<char> uri)
+    {
+        if (uri.SequenceEqual(OpenXmlConst.Main2006SsNs))
+            return OpenXmlConst.Main2006SsNs;
+        if (uri.SequenceEqual(OpenXmlConst.StrictMainSsNs))
+            return OpenXmlConst.StrictMainSsNs;
+        if (uri.SequenceEqual(OpenXmlConst.RelationshipsNs))
+            return OpenXmlConst.RelationshipsNs;
+
+        return uri.SequenceEqual(StrictRelationshipsNs) ? StrictRelationshipsNs : null;
     }
 
     private bool ReadXmlSpace(ReadOnlySpan<byte> raw)
@@ -1147,13 +1240,15 @@ internal sealed class Utf8XmlScanner : IDisposable
         return stops;
     }
 
-    private PartStructureException Truncated() =>
-        PartStructureException.MalformedXml(_partName, _base + _end, "The part ends before its markup does.");
+    private PartStructureException Truncated() => Malformed("The part ends before its markup does.", _base + _end);
 
     private PartStructureException Malformed(string problem) => Malformed(problem, _base + _pos);
 
-    private PartStructureException Malformed(string problem, long offset) =>
-        PartStructureException.MalformedXml(_partName, offset, problem);
+    private PartStructureException Malformed(string problem, long offset)
+    {
+        FoundMalformedXml = true;
+        return PartStructureException.MalformedXml(_partName, offset, problem);
+    }
 
     internal ref struct AttributeEnumerator
     {
@@ -1183,6 +1278,9 @@ internal sealed class Utf8XmlScanner : IDisposable
             }
         }
 
+        /// <summary>The prefix of the attribute's name, empty when it has none.</summary>
+        internal ReadOnlySpan<byte> Prefix => _attributes.Slice(_current.NameStart, _current.PrefixLength);
+
         internal ReadOnlySpan<byte> RawValue => _attributes.Slice(_current.ValueStart, _current.ValueLength);
 
         internal bool MoveNext()
@@ -1204,7 +1302,7 @@ internal sealed class Utf8XmlScanner : IDisposable
 
     private readonly record struct AttributeParts(int NameStart, int NameLength, int PrefixLength, int ValueStart, int ValueLength);
 
-    private readonly record struct NsDeclaration(int PrefixStart, int PrefixLength, XmlNs Ns);
+    private readonly record struct NsDeclaration(int PrefixStart, int PrefixLength, XmlNs Ns, string Uri);
 
     private struct Frame
     {

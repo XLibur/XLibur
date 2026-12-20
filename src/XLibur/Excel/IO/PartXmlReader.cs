@@ -42,6 +42,24 @@ internal static class PartXmlReader
         });
 
     /// <summary>
+    /// A reader over one element cut out of a part, for the same parse paths as <see cref="Create"/>.
+    /// It keeps whitespace.
+    /// </summary>
+    /// <param name="stream">The element, in UTF-8. Left open when the reader is disposed.</param>
+    /// <param name="context">The namespaces and the <c>xml:space</c> in scope where the element was.</param>
+    internal static XmlReader CreateForElement(Stream stream, XmlParserContext context) =>
+        XmlReader.Create(stream, new XmlReaderSettings
+        {
+            DtdProcessing = DtdProcessing.Prohibit,
+            XmlResolver = null,
+            IgnoreWhitespace = false,
+            IgnoreComments = true,
+            IgnoreProcessingInstructions = true,
+            CloseInput = false,
+            ConformanceLevel = ConformanceLevel.Fragment,
+        }, context);
+
+    /// <summary>
     /// A reader that preserves comments, processing instructions and whitespace, for callers that
     /// build a document model from the part rather than scanning it.
     /// </summary>
