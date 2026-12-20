@@ -104,11 +104,29 @@ public class FormulaAstLifetimeTests
         var cell = (XLCell)ws.Cell("B1");
         cell.FormulaA1 = "A1*2";
 
+        DependencyTree.CreateFrom(wb, forRecalculation: true);
+
+        await Assert.That(cell.Formula!.TryGetAst(wb.CalcEngine, out var kept)).IsTrue();
+        await Assert.That(cell.Formula!.GetAst(wb.CalcEngine, cell.SheetPoint)).IsSameReferenceAs(kept);
+        await Assert.That(cell.Value.GetNumber()).IsEqualTo(10d);
+    }
+
+    /// <summary>
+    /// A tree that an edit builds keeps no AST of a dirty formula, because nothing may ever evaluate
+    /// it (#513).
+    /// </summary>
+    [Test]
+    public async Task BuildingTheDependencyTreeForAnEdit_KeepsNoTreeOfADirtyFormula()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = 5;
+        var cell = (XLCell)ws.Cell("B1");
+        cell.FormulaA1 = "A1*2";
+
         DependencyTree.CreateFrom(wb);
 
-        await Assert.That(cell.Formula!.HasAst).IsTrue();
-        wb.RecalculateAllFormulas();
-        await Assert.That(cell.Value.GetNumber()).IsEqualTo(10d);
+        await Assert.That(cell.Formula!.HasAst).IsFalse();
     }
 
     /// <summary>
@@ -150,7 +168,7 @@ public class FormulaAstLifetimeTests
         var cell = (XLCell)ws.Cell("B1");
         cell.FormulaA1 = "'[Book2.xlsx]Sheet1'!A1";
 
-        DependencyTree.CreateFrom(wb);
+        DependencyTree.CreateFrom(wb, forRecalculation: true);
 
         await Assert.That(cell.Formula!.HasAst).IsFalse();
         await Assert.That(cell.Formula!.TryGetAst(wb.CalcEngine, out _)).IsFalse();
@@ -169,7 +187,7 @@ public class FormulaAstLifetimeTests
         data.Cell("A1").Value = 5;
         var cell = (XLCell)wb.AddWorksheet("Calc").Cell("A1");
         cell.FormulaA1 = "Data!A1*2";
-        DependencyTree.CreateFrom(wb);
+        DependencyTree.CreateFrom(wb, forRecalculation: true);
         await Assert.That(cell.Formula!.TryGetAst(wb.CalcEngine, out var kept)).IsTrue();
 
         data.Name = "Source";
