@@ -181,6 +181,46 @@ public class SheetDataScanParityTests
         await Assert.That(cell.GetRichText().Last().Bold).IsFalse();
     }
 
+    /// <summary>
+    /// A rich inline string is read in the namespaces in scope where it lies. Here those change from cell to
+    /// cell: a cell, a row or the string itself declares a prefix that the cells around it do not have.
+    /// </summary>
+    [Test]
+    public async Task Rich_inline_strings_load_the_same_in_the_namespaces_of_their_own_cell()
+    {
+        const string plainRich = "<is><r><rPr><b x14ac:x=\"1\"/></rPr><t>x</t></r><r><t>y</t></r></is>";
+        const string usesE = "<r><rPr><b e:x=\"1\"/></rPr><t>e</t></r><r><t>f</t></r>";
+        var package = Package(
+            $"<row r=\"1\"><c r=\"A1\" t=\"inlineStr\">{plainRich}</c><c r=\"B1\" t=\"inlineStr\" xmlns:e=\"urn:e\"><is>{usesE}</is></c>"
+            + $"<c r=\"C1\" t=\"inlineStr\">{plainRich}</c><c r=\"D1\" t=\"inlineStr\"><is xmlns:e=\"urn:e\">{usesE}</is></c>"
+            + $"<c r=\"E1\" t=\"inlineStr\">{plainRich}</c></row>"
+            + $"<row r=\"2\" xmlns:e=\"urn:f\"><c r=\"A2\" t=\"inlineStr\"><is>{usesE}</is></c><c r=\"B2\" t=\"inlineStr\">{plainRich}</c></row>"
+            + $"<row r=\"3\"><c r=\"A3\" t=\"inlineStr\">{plainRich}</c></row>");
+
+        var loads = Compare(package);
+
+        await Assert.That(loads.Failure).IsNull();
+        await Assert.That(loads.Cells).IsEqualTo(8);
+        await Assert.That(loads.Difference).IsNull();
+    }
+
+    /// <summary>A prefix that one cell's inline string declares is not declared in the next cell's.</summary>
+    [Test]
+    [Arguments("<c r=\"A1\" t=\"inlineStr\" xmlns:q=\"urn:q\"><is>", "</is></c>")]
+    [Arguments("<c r=\"A1\" t=\"inlineStr\"><is xmlns:q=\"urn:q\">", "</is></c>")]
+    [Arguments("<c r=\"A1\" t=\"inlineStr\"><is><r xmlns:q=\"urn:q\"><rPr><b q:x=\"1\"/></rPr><t>a</t></r>", "</is></c>")]
+    public async Task A_prefix_declared_for_one_inline_string_is_undeclared_in_the_next(string start, string end)
+    {
+        const string usesQ = "<r><rPr><b q:x=\"1\"/></rPr><t>b</t></r>";
+        var package = Package($"<row r=\"1\">{start}{usesQ}{end}<c r=\"B1\" t=\"inlineStr\"><is>{usesQ}</is></c></row>");
+
+        using var scanned = Open(package, scansCells: true, defersCells: false);
+        using var read = Open(package, scansCells: false, defersCells: false);
+
+        await Assert.That(scanned.Failure).StartsWith("System.Xml.XmlException: 'q' is an undeclared prefix.");
+        await Assert.That(read.Failure).StartsWith("System.Xml.XmlException: 'q' is an undeclared prefix.");
+    }
+
     /// <summary>Text longer than the buffers the scanner starts with, as a value, a formula and an inline string.</summary>
     [Test]
     public async Task Long_text_loads_the_same_through_the_scanner_and_through_XmlReader()

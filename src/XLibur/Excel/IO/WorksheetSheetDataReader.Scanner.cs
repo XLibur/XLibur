@@ -2,6 +2,7 @@ using System;
 using System.Buffers;
 using System.Globalization;
 using System.IO;
+using System.Runtime.InteropServices;
 using System.Xml;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.Coordinates;
@@ -49,6 +50,19 @@ internal static partial class WorksheetSheetDataReader
         /// <summary>The bytes of an inline string that is more than plain text. Most sheets have none.</summary>
         internal ArrayBufferWriter<byte>? InlineString;
 
+        /// <summary>The number of namespace declarations in scope in <c>&lt;sheetData&gt;</c>, its own with them.</summary>
+        internal int SheetDataDeclarationCount;
+
+        /// <summary>The names the readers of those inline strings share.</summary>
+        internal NameTable? InlineStringNames;
+
+        /// <summary>
+        /// The declarations in scope in <c>&lt;sheetData&gt;</c>, for an inline string whose row and cell
+        /// declare no more. Most do not, and each of the others gets a manager of its own. A reader that
+        /// has read its string leaves the manager as it found it.
+        /// </summary>
+        internal XmlNamespaceManager? SheetDataNamespaces;
+
         public void Dispose()
         {
             Scanner.Dispose();
@@ -72,7 +86,10 @@ internal static partial class WorksheetSheetDataReader
         try
         {
             if (MoveToSheetData(scan.Scanner, sheetDataStart))
+            {
+                scan.SheetDataDeclarationCount = scan.Scanner.NamespaceDeclarationCount;
                 return scan;
+            }
         }
         catch (PartStructureException) when (scan.Scanner.FoundMalformedXml)
         {
@@ -482,7 +499,23 @@ internal static partial class WorksheetSheetDataReader
 
         scanner.EndCapture();
 
-        var namespaces = new XmlNamespaceManager(new NameTable());
+        // The scanner is past </is>, so what the <is> declares is no longer in scope here. It is in the copy.
+        var namespaces = scanner.NamespaceDeclarationCount == scan.SheetDataDeclarationCount
+            ? scan.SheetDataNamespaces ??= NamespacesInScope(scan)
+            : NamespacesInScope(scan);
+
+        var space = scanner.PreservesSpace ? XmlSpace.Preserve : XmlSpace.None;
+        MemoryMarshal.TryGetArray(markup.WrittenMemory, out var bytes);
+        using var element = new MemoryStream(bytes.Array!, bytes.Offset, bytes.Count, writable: false);
+        using var reader = PartXmlReader.CreateForElement(element, new XmlParserContext(null, namespaces, null, space));
+        reader.Read();
+        LoadInlineStringXml(reader, dataType, slices, cellAddress, ws);
+    }
+
+    private static XmlNamespaceManager NamespacesInScope(SheetDataScan scan)
+    {
+        var scanner = scan.Scanner;
+        var namespaces = new XmlNamespaceManager(scan.InlineStringNames ??= new NameTable());
         for (var i = 0; i < scanner.NamespaceDeclarationCount; i++)
         {
             var (prefix, uri) = scanner.NamespaceDeclaration(i);
@@ -492,10 +525,6 @@ internal static partial class WorksheetSheetDataReader
                 namespaces.AddNamespace(prefix, uri);
         }
 
-        var space = scanner.PreservesSpace ? XmlSpace.Preserve : XmlSpace.None;
-        using var element = new MemoryStream(markup.WrittenSpan.ToArray(), writable: false);
-        using var reader = PartXmlReader.CreateForElement(element, new XmlParserContext(null, namespaces, null, space));
-        reader.Read();
-        LoadInlineStringXml(reader, dataType, slices, cellAddress, ws);
+        return namespaces;
     }
 }
