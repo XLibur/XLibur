@@ -1,5 +1,7 @@
 using System;
+using System.Collections.Concurrent;
 using System.Globalization;
+using System.Runtime.CompilerServices;
 using XLibur.Extensions;
 
 #pragma warning disable S1244 // Intentional exact float comparison for Excel formula compatibility
@@ -400,7 +402,39 @@ internal readonly struct ScalarValue
                string.CompareOrdinal(text, index, value, 0, value.Length) == 0;
     }
 
+    private const int MaxParsedDatesPerCulture = 4096;
+
+    private const double NotADate = double.NaN;
+
+    /// <summary>
+    /// The serial each text parsed to, or <see cref="NotADate"/>. Even text that is no date goes
+    /// through dozens of date patterns, a few microseconds, and criteria functions parse the same
+    /// texts over and over: a MATCH on every row looks up one of a few hundred IDs (#1483). Kept per
+    /// culture instance, so, as with <see cref="DateTimeParser.WithExcelTwoDigitYears"/>, a culture
+    /// changed after its first parse keeps its old results. The year is part of the key, because a
+    /// date without one, such as <c>jan-5</c>, is in the current year.
+    /// </summary>
+    private static readonly ConditionalWeakTable<CultureInfo, ConcurrentDictionary<(string Text, bool Is1904, int Year), double>> ParsedDates = new();
+
     public static bool ToSerialDateTime(string text, CultureInfo culture, DateSystem dateSystem, out double serialDateTime)
+    {
+        var parsed = ParsedDates.GetValue(culture, static _ => new());
+        var key = (text, dateSystem.Is1904, DateTime.Now.Year);
+        if (!parsed.TryGetValue(key, out var serial))
+        {
+            serial = ParseSerialDateTime(text, culture, dateSystem, out var parsedSerial) ? parsedSerial : NotADate;
+            if (parsed.Count >= MaxParsedDatesPerCulture)
+                parsed.Clear();
+
+            parsed[key] = serial;
+        }
+
+        var isDate = !double.IsNaN(serial);
+        serialDateTime = isDate ? serial : default;
+        return isDate;
+    }
+
+    private static bool ParseSerialDateTime(string text, CultureInfo culture, DateSystem dateSystem, out double serialDateTime)
     {
         if (TryParseDatePatterns(text, culture, dateSystem, out serialDateTime))
             return true;
