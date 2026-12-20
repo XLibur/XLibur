@@ -144,6 +144,10 @@ internal enum CallResult : byte
 /// <c>tools/excel-conformance/Record-ImplicitIntersection.ps1</c> records them, and
 /// <c>ArgumentContextTests</c> compares these tables with the recording.
 /// </remarks>
+// S1192 counts each function name across the recorded tables below and each recorded signature
+// within one. Every entry is a row of Excel's measured behaviour, keyed by the name Excel uses; a
+// constant for BYCOL or IIIAII would make a reader look elsewhere to read one row of the table.
+#pragma warning disable S1192
 internal static class ArgumentContexts
 {
     /// <summary>
