@@ -58,11 +58,12 @@ internal sealed class DependencyTree
     private DependenciesContext? _context;
 
     /// <summary>
-    /// Set during <see cref="CreateFrom"/>, which reads a cell of a shared formula through the one
-    /// AST of its group (<see cref="SharedFormulaGroup"/>). A formula added later reads its own A1
-    /// text, which is what a test compares the shared AST against.
+    /// Set during <see cref="CreateFrom"/>. It reads a cell of a shared formula through the one AST of
+    /// its group (<see cref="SharedFormulaGroup"/>), and a dirty formula through the AST it keeps for
+    /// evaluation (see <see cref="CollectPrecedents"/>). A formula added later reads its own A1 text,
+    /// which is what a test compares the shared AST against.
     /// </summary>
-    private bool _useSharedAsts;
+    private bool _creating;
 
     /// <summary>
     /// Visitor to extract precedents of formulas.
@@ -112,7 +113,7 @@ internal sealed class DependencyTree
 
         // A formula filled down a column is one shared formula in a file that Excel saved. Its cells
         // share one parse of the R1C1 text, instead of one parse of each cell's A1 text (#513).
-        tree._useSharedAsts = true;
+        tree._creating = true;
 
         foreach (var sheet in workbook.WorksheetsInternal)
             tree.AddSheetFormulas(sheet, workbook);
@@ -120,7 +121,7 @@ internal sealed class DependencyTree
         foreach (var sheetTree in tree._sheetTrees.Values)
             sheetTree.EndBulkLoad();
 
-        tree._useSharedAsts = false;
+        tree._creating = false;
         return tree;
     }
 
@@ -458,9 +459,20 @@ internal sealed class DependencyTree
             return;
         }
 
+        // A formula that keeps an AST is read through it. So is a dirty formula while the whole tree is
+        // built: a recalculation builds it and then evaluates every dirty formula, which needs the AST
+        // anyway. Building it here and keeping it means the formula is parsed once, not twice (#1482).
+        if (formula.HasAst || (_creating && formula.IsDirty()))
+        {
+            if (formula.TryGetAst(workbook.CalcEngine, out var kept))
+            {
+                VisitAst(context, kept);
+                return;
+            }
+        }
         // Any other formula: the precedents are collected while the parser reads the text, and no
         // AST is built (#513).
-        if (_factory.TryCollect(formula.A1, context))
+        else if (_factory.TryCollect(formula.A1, context))
         {
             if (!context.NeedsAst)
                 return;
@@ -510,7 +522,7 @@ internal sealed class DependencyTree
     private bool TryGetSharedAst(SheetArea formulaArea, XLCellFormula formula, XLWorkbook workbook,
         [NotNullWhen(true)] out Formula? ast)
     {
-        if (_useSharedAsts && formula.TryGetShared(formulaArea.Area.FirstPoint, out var group))
+        if (_creating && formula.TryGetShared(formulaArea.Area.FirstPoint, out var group))
             return group.TryGetAst(workbook.CalcEngine, out ast);
 
         ast = null;
