@@ -179,7 +179,7 @@ internal static class Logical
     /// </summary>
     private static AnyValue If(CalcContext ctx, Span<AnyValue> args)
     {
-        var valueIfFalse = args.Length > 2 ? args[2] : false;
+        var valueIfFalse = args.Length > 2 ? args[2] : AnyValue.From(false);
         ScalarValue condition;
         if (!ctx.IsArrayCalculation && !args[0].IsArray)
             condition = args[0].ReduceToScalar(ctx);

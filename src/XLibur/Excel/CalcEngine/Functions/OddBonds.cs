@@ -56,13 +56,6 @@ internal static class OddBonds
         };
     }
 
-    /// <summary>
-    /// Days in a period that ends on a coupon date. With US 30/360 a coupon date on the 31st or on
-    /// the last day of February is the 30th, as it is for COUPDAYS.
-    /// </summary>
-    private static int DaysToCouponDate(DayCountBasis basis, DateParts start, DateParts couponDate)
-        => basis == DayCountBasis.Us30360 ? UsDaysInPeriod(start, couponDate) : Days(basis, start, couponDate);
-
     private static DateParts Earlier(DateParts date, DateParts other) => IsAfter(date, other) ? other : date;
 
     private static DateParts Later(DateParts date, DateParts other) => IsAfter(date, other) ? date : other;
@@ -211,31 +204,31 @@ internal static class OddBonds
                 slope -= periods * presentValue / (discount * frequency);
             }
         }
-    }
 
-    /// <summary>
-    /// The whole quasi-coupon periods from settlement to the first coupon, as Excel counts them. It
-    /// steps forward from settlement, so the count is not always the quasi-coupon dates between the
-    /// two. When the first coupon is on the last day of a month, the steps start from the end of
-    /// settlement's month and the rest of that month counts as a period: from 30 August to a first
-    /// coupon on 30 April, with four coupons a year, Excel counts 3 periods where 2 quasi-coupon
-    /// dates lie between. A first coupon on the 29th or 30th does the same when settlement is on the
-    /// last day of its month.
-    /// </summary>
-    private static int WholeQuasiCoupons(DateParts settlement, DateParts first, int months)
-    {
-        var atMonthEnd = first.IsLastDayOfMonth() || (first.Day > 28 && settlement.IsLastDayOfMonth());
-        var date = atMonthEnd ? settlement.EndOfMonth() : settlement;
-        var count = IsAfter(date, settlement) ? 1 : 0;
-        for (date = Step(date); IsAfter(first, date); date = Step(date))
-            count++;
-
-        return count;
-
-        DateParts Step(DateParts from)
+        /// <summary>
+        /// The whole quasi-coupon periods from settlement to the first coupon, as Excel counts them. It
+        /// steps forward from settlement, so the count is not always the quasi-coupon dates between the
+        /// two. When the first coupon is on the last day of a month, the steps start from the end of
+        /// settlement's month and the rest of that month counts as a period: from 30 August to a first
+        /// coupon on 30 April, with four coupons a year, Excel counts 3 periods where 2 quasi-coupon
+        /// dates lie between. A first coupon on the 29th or 30th does the same when settlement is on the
+        /// last day of its month.
+        /// </summary>
+        private static int WholeQuasiCoupons(DateParts settlement, DateParts first, int months)
         {
-            var next = from.AddMonths(months);
-            return atMonthEnd ? next.EndOfMonth() : next;
+            var atMonthEnd = first.IsLastDayOfMonth() || (first.Day > 28 && settlement.IsLastDayOfMonth());
+            var date = atMonthEnd ? settlement.EndOfMonth() : settlement;
+            var count = IsAfter(date, settlement) ? 1 : 0;
+            for (date = Step(date); IsAfter(first, date); date = Step(date))
+                count++;
+
+            return count;
+
+            DateParts Step(DateParts from)
+            {
+                var next = from.AddMonths(months);
+                return atMonthEnd ? next.EndOfMonth() : next;
+            }
         }
     }
 
@@ -332,5 +325,12 @@ internal static class OddBonds
             period = new OddLastPeriod(frequency, coupon, accrued, toMaturity);
             return true;
         }
+
+        /// <summary>
+        /// Days in a period that ends on a coupon date. With US 30/360 a coupon date on the 31st or on
+        /// the last day of February is the 30th, as it is for COUPDAYS.
+        /// </summary>
+        private static int DaysToCouponDate(DayCountBasis basis, DateParts start, DateParts couponDate)
+            => basis == DayCountBasis.Us30360 ? UsDaysInPeriod(start, couponDate) : Days(basis, start, couponDate);
     }
 }

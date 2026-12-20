@@ -117,3 +117,15 @@ dotnet_diagnostic.S1192.severity = none
 # SonarCloud UI instead; those marks are keyed to a line and did not survive the code moving,
 # which is why the same idiom reappeared as new findings in the newer profiles.
 dotnet_diagnostic.S1215.severity = none
+
+# The byte scanner and the worksheet row reader: the per-byte and per-cell paths of XLStreamingReader.
+[src/XLibur/Excel/{IO/Utf8XmlScanner.cs,Streaming/XLStreamingSheetReader.cs}]
+
+# S3776: cognitive complexity. The flagged methods are the tokenizer (ReadElementText, NextTag,
+# ReadStartTag, LocateTagEnd, TryDecodeReference, NextAttribute) and the row and cell readers
+# (ReadNextRow, ReadCell, ReadFormula, TryReadCanonicalAttributes). Each walks its input once in
+# schema or byte order and keeps the position, buffer and pending state in locals for the whole
+# walk. The cut the rule asks for hands that state to helpers through ref parameters or fields,
+# once per byte or per cell, and the order of the checks is what a reader has to follow anyway.
+# The cold-path parts of the reader (workbook, styles, relationships, encoding) were split instead.
+dotnet_diagnostic.S3776.severity = none

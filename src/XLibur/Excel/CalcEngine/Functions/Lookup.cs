@@ -214,12 +214,11 @@ internal static class Lookup
         }
 
         // Return the whole array, one column at colNumber, or one row at rowNumber
-        var slice = rowNumber == 0 && colNumber == 0
-            ? array
-            : ArrayOfReferences.Slice(array,
-                rowNumber == 0 ? 0 : rowNumber - 1, rowNumber == 0 ? array.Height : 1,
-                colNumber == 0 ? 0 : colNumber - 1, colNumber == 0 ? array.Width : 1);
-        return array is ArrayOfReferences ? slice : new IndexSlice(slice, rowNumber == 0, colNumber == 0);
+        var (allRows, allColumns) = (rowNumber == 0, colNumber == 0);
+        var (rowStart, rowCount) = allRows ? (0, array.Height) : (rowNumber - 1, 1);
+        var (colStart, colCount) = allColumns ? (0, array.Width) : (colNumber - 1, 1);
+        var slice = allRows && allColumns ? array : ArrayOfReferences.Slice(array, rowStart, rowCount, colStart, colCount);
+        return array is ArrayOfReferences ? slice : new IndexSlice(slice, allRows, allColumns);
     }
 
     private static AnyValue Match(CalcContext ctx, Span<AnyValue> args)

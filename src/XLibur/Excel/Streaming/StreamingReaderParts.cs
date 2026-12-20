@@ -57,41 +57,19 @@ internal static class StreamingReaderParts
             if (IsMain(scanner, "bookViews"u8) && !sawViews)
             {
                 sawViews = true;
-                if (scanner.IsEmptyElement)
-                {
-                    scanner.SkipElement();
-                    continue;
-                }
-
-                for (var first = true; ReadChild(scanner); first = false)
-                {
-                    if (first)
-                        showsFirstWorksheet = IsMain(scanner, "workbookView"u8) && !HasActiveTab(scanner, ref scratch);
-                    scanner.SkipElement();
-                }
-
+                showsFirstWorksheet = ReadShowsFirstWorksheet(scanner, ref scratch);
                 continue;
             }
 
             if (IsMain(scanner, "workbookPr"u8) && !sawProperties)
             {
                 sawProperties = true;
-                var attributes = scanner.Attributes;
-                while (attributes.MoveNext())
-                {
-                    if (attributes.Namespace == XmlNs.None && attributes.LocalName.SequenceEqual("date1904"u8))
-                        date1904 = IsTrue(Decode(scanner, attributes.RawValue, ref scratch));
-                }
+                date1904 = IsTrueAttribute(scanner, "date1904"u8, ref scratch);
             }
             else if (IsMain(scanner, "calcPr"u8) && !sawCalculation)
             {
                 sawCalculation = true;
-                var attributes = scanner.Attributes;
-                while (attributes.MoveNext())
-                {
-                    if (attributes.Namespace == XmlNs.None && attributes.LocalName.SequenceEqual("fullCalcOnLoad"u8))
-                        recalculationRequested = IsTrue(Decode(scanner, attributes.RawValue, ref scratch));
-                }
+                recalculationRequested = IsTrueAttribute(scanner, "fullCalcOnLoad"u8, ref scratch);
             }
             else if (IsMain(scanner, "sheets"u8) && !sawSheets)
             {
@@ -104,6 +82,40 @@ internal static class StreamingReaderParts
         }
 
         return (sheets, date1904, showsFirstWorksheet, recalculationRequested);
+    }
+
+    /// <summary>Reads <c>&lt;bookViews&gt;</c>: whether its first child is a <c>&lt;workbookView&gt;</c> with no <c>activeTab</c>.</summary>
+    private static bool ReadShowsFirstWorksheet(Utf8XmlScanner scanner, ref char[] scratch)
+    {
+        if (scanner.IsEmptyElement)
+        {
+            scanner.SkipElement();
+            return false;
+        }
+
+        if (!ReadChild(scanner))
+            return false;
+
+        var shows = IsMain(scanner, "workbookView"u8) && !HasActiveTab(scanner, ref scratch);
+        scanner.SkipElement();
+        while (ReadChild(scanner))
+            scanner.SkipElement();
+
+        return shows;
+    }
+
+    /// <summary>Whether the last unqualified attribute with this name is true. False when there is none.</summary>
+    private static bool IsTrueAttribute(Utf8XmlScanner scanner, ReadOnlySpan<byte> name, ref char[] scratch)
+    {
+        var value = false;
+        var attributes = scanner.Attributes;
+        while (attributes.MoveNext())
+        {
+            if (attributes.Namespace == XmlNs.None && attributes.LocalName.SequenceEqual(name))
+                value = IsTrue(Decode(scanner, attributes.RawValue, ref scratch));
+        }
+
+        return value;
     }
 
     /// <summary>Whether a <c>&lt;workbookView&gt;</c> has an <c>activeTab</c> the SDK reads as a number.</summary>
@@ -225,42 +237,43 @@ internal static class StreamingReaderParts
 
         while (ReadChild(scanner))
         {
-            if (!IsMain(scanner, "sheet"u8))
-            {
-                scanner.SkipElement();
-                continue;
-            }
+            if (IsMain(scanner, "sheet"u8))
+                sheets.Add(ReadSheet(scanner, sheets.Count + 1, ref scratch));
 
-            string? name = null, relationshipId = null;
-            var visibility = XLWorksheetVisibility.Visible;
-            var attributes = scanner.Attributes;
-            while (attributes.MoveNext())
-            {
-                var localName = attributes.LocalName;
-                if (attributes.Namespace == XmlNs.Relationships && localName.SequenceEqual("id"u8))
-                {
-                    relationshipId = Decode(scanner, attributes.RawValue, ref scratch);
-                }
-                else if (attributes.Namespace == XmlNs.None)
-                {
-                    if (localName.SequenceEqual("name"u8))
-                        name = Decode(scanner, attributes.RawValue, ref scratch);
-                    else if (localName.SequenceEqual("state"u8))
-                        visibility = Decode(scanner, attributes.RawValue, ref scratch) switch
-                        {
-                            "hidden" => XLWorksheetVisibility.Hidden,
-                            "veryHidden" => XLWorksheetVisibility.VeryHidden,
-                            _ => XLWorksheetVisibility.Visible,
-                        };
-                }
-            }
-
-            if (name is null)
-                throw PartStructureException.MissingAttribute("<sheet>", "name", sheets.Count + 1);
-
-            sheets.Add(new WorkbookSheet(name, visibility, string.IsNullOrEmpty(relationshipId) ? null : relationshipId));
             scanner.SkipElement();
         }
+    }
+
+    private static WorkbookSheet ReadSheet(Utf8XmlScanner scanner, int sheetNumber, ref char[] scratch)
+    {
+        string? name = null, relationshipId = null;
+        var visibility = XLWorksheetVisibility.Visible;
+        var attributes = scanner.Attributes;
+        while (attributes.MoveNext())
+        {
+            var localName = attributes.LocalName;
+            if (attributes.Namespace == XmlNs.Relationships && localName.SequenceEqual("id"u8))
+            {
+                relationshipId = Decode(scanner, attributes.RawValue, ref scratch);
+            }
+            else if (attributes.Namespace == XmlNs.None)
+            {
+                if (localName.SequenceEqual("name"u8))
+                    name = Decode(scanner, attributes.RawValue, ref scratch);
+                else if (localName.SequenceEqual("state"u8))
+                    visibility = Decode(scanner, attributes.RawValue, ref scratch) switch
+                    {
+                        "hidden" => XLWorksheetVisibility.Hidden,
+                        "veryHidden" => XLWorksheetVisibility.VeryHidden,
+                        _ => XLWorksheetVisibility.Visible,
+                    };
+            }
+        }
+
+        if (name is null)
+            throw PartStructureException.MissingAttribute("<sheet>", "name", sheetNumber);
+
+        return new WorkbookSheet(name, visibility, string.IsNullOrEmpty(relationshipId) ? null : relationshipId);
     }
 
     private static void ReadNumberFormats(Utf8XmlScanner scanner, Dictionary<int, string> customFormats, ref char[] scratch)
@@ -274,26 +287,29 @@ internal static class StreamingReaderParts
         while (ReadChild(scanner))
         {
             if (IsMain(scanner, "numFmt"u8))
-            {
-                uint? id = null;
-                string? code = null;
-                var attributes = scanner.Attributes;
-                while (attributes.MoveNext())
-                {
-                    if (attributes.Namespace != XmlNs.None)
-                        continue;
-
-                    if (attributes.LocalName.SequenceEqual("numFmtId"u8))
-                        id = ParseUInt(Decode(scanner, attributes.RawValue, ref scratch));
-                    else if (attributes.LocalName.SequenceEqual("formatCode"u8))
-                        code = Decode(scanner, attributes.RawValue, ref scratch);
-                }
-
-                StylesheetData.AddCustomNumberFormat(customFormats, checked((int?)id), code);
-            }
+                ReadNumberFormat(scanner, customFormats, ref scratch);
 
             scanner.SkipElement();
         }
+    }
+
+    private static void ReadNumberFormat(Utf8XmlScanner scanner, Dictionary<int, string> customFormats, ref char[] scratch)
+    {
+        uint? id = null;
+        string? code = null;
+        var attributes = scanner.Attributes;
+        while (attributes.MoveNext())
+        {
+            if (attributes.Namespace != XmlNs.None)
+                continue;
+
+            if (attributes.LocalName.SequenceEqual("numFmtId"u8))
+                id = ParseUInt(Decode(scanner, attributes.RawValue, ref scratch));
+            else if (attributes.LocalName.SequenceEqual("formatCode"u8))
+                code = Decode(scanner, attributes.RawValue, ref scratch);
+        }
+
+        StylesheetData.AddCustomNumberFormat(customFormats, checked((int?)id), code);
     }
 
     private static List<uint?> ReadCellFormats(Utf8XmlScanner scanner, ref char[] scratch)
@@ -375,39 +391,33 @@ internal sealed class RichText
         var hasChild = onFirstChild || StreamingReaderParts.ReadChild(scanner);
         for (; hasChild; hasChild = StreamingReaderParts.ReadChild(scanner))
         {
-            if (scanner.Depth > maxDepth)
+            if (scanner.Depth > maxDepth || !ReadElement(scanner, mode, maxDepth, ref scratch))
                 return false;
-
-            if (scanner.Namespace != XmlNs.Main)
-            {
-                if (!Skip(scanner, maxDepth))
-                    return false;
-                continue;
-            }
-
-            var name = scanner.LocalName;
-            if (name.SequenceEqual("t"u8))
-            {
-                var length = scanner.ReadElementText(ref scratch, mode);
-                FirstText ??= new string(scratch, 0, length);
-            }
-            else if (name.SequenceEqual("r"u8))
-            {
-                if (!ReadRun(scanner, mode, maxDepth, ref scratch))
-                    return false;
-            }
-            else if (name.SequenceEqual("rPh"u8))
-            {
-                if (!ReadPhoneticRun(scanner, mode, maxDepth, ref scratch))
-                    return false;
-            }
-            else if (!Skip(scanner, maxDepth))
-            {
-                return false;
-            }
         }
 
         return true;
+    }
+
+    private bool ReadElement(Utf8XmlScanner scanner, TextMode mode, int maxDepth, ref char[] scratch)
+    {
+        if (scanner.Namespace != XmlNs.Main)
+            return Skip(scanner, maxDepth);
+
+        var name = scanner.LocalName;
+        if (name.SequenceEqual("t"u8))
+        {
+            var length = scanner.ReadElementText(ref scratch, mode);
+            FirstText ??= new string(scratch, 0, length);
+            return true;
+        }
+
+        if (name.SequenceEqual("r"u8))
+            return ReadRun(scanner, mode, maxDepth, ref scratch);
+
+        if (name.SequenceEqual("rPh"u8))
+            return ReadPhoneticRun(scanner, mode, maxDepth, ref scratch);
+
+        return Skip(scanner, maxDepth);
     }
 
     internal ReaderSharedString ToSharedString()
@@ -465,34 +475,13 @@ internal sealed class RichText
     private bool ReadRun(Utf8XmlScanner scanner, TextMode mode, int maxDepth, ref char[] scratch)
     {
         _hasRuns = true;
-        string? runText = null;
-        if (!scanner.IsEmptyElement)
-        {
-            while (StreamingReaderParts.ReadChild(scanner))
-            {
-                if (scanner.Depth > maxDepth)
-                    return false;
+        if (!ReadFirstText(scanner, mode, maxDepth, ref scratch, out var length))
+            return false;
 
-                if (runText is null && StreamingReaderParts.IsMain(scanner, "t"u8))
-                {
-                    var length = scanner.ReadElementText(ref scratch, mode);
-                    runText = XmlEncoder.DecodeString(scratch.AsSpan(0, length));
-                }
-                else if (!Skip(scanner, maxDepth))
-                {
-                    return false;
-                }
-            }
-        }
-        else
-        {
-            scanner.SkipElement();
-        }
-
-        if (runText is null)
+        if (length < 0)
             _runWithoutText = true;
         else
-            (_runs ??= new StringBuilder()).Append(runText);
+            (_runs ??= new StringBuilder()).Append(XmlEncoder.DecodeString(scratch.AsSpan(0, length)));
 
         return true;
     }
@@ -512,31 +501,38 @@ internal sealed class RichText
                 end = ParseIndex(scanner, attributes.RawValue, ref scratch);
         }
 
-        string? text = null;
-        if (!scanner.IsEmptyElement)
-        {
-            while (StreamingReaderParts.ReadChild(scanner))
-            {
-                if (scanner.Depth > maxDepth)
-                    return false;
+        if (!ReadFirstText(scanner, mode, maxDepth, ref scratch, out var length))
+            return false;
 
-                if (text is null && StreamingReaderParts.IsMain(scanner, "t"u8))
-                {
-                    var length = scanner.ReadElementText(ref scratch, mode);
-                    text = new string(scratch, 0, length);
-                }
-                else if (!Skip(scanner, maxDepth))
-                {
-                    return false;
-                }
-            }
-        }
-        else
+        (_phonetics ??= []).Add((start, end, length < 0 ? null : new string(scratch, 0, length)));
+        return true;
+    }
+
+    /// <summary>
+    /// Reads the children of a run and leaves the text of its first <c>&lt;t&gt;</c> in <paramref name="scratch"/>,
+    /// <paramref name="length"/> chars long, or -1 when it has none. False for an element deeper than
+    /// <paramref name="maxDepth"/>.
+    /// </summary>
+    private static bool ReadFirstText(Utf8XmlScanner scanner, TextMode mode, int maxDepth, ref char[] scratch, out int length)
+    {
+        length = -1;
+        if (scanner.IsEmptyElement)
         {
             scanner.SkipElement();
+            return true;
         }
 
-        (_phonetics ??= []).Add((start, end, text));
+        while (StreamingReaderParts.ReadChild(scanner))
+        {
+            if (scanner.Depth > maxDepth)
+                return false;
+
+            if (length < 0 && StreamingReaderParts.IsMain(scanner, "t"u8))
+                length = scanner.ReadElementText(ref scratch, mode);
+            else if (!Skip(scanner, maxDepth))
+                return false;
+        }
+
         return true;
     }
 
