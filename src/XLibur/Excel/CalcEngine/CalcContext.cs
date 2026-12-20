@@ -384,12 +384,13 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// <summary>
     /// The element at <see cref="ElementPosition"/> of a range or an array, as the evaluation for one cell
     /// of an array formula intersects it: one that does not reach the position is <paramref name="outside"/>.
-    /// A reference of many areas is <c>#VALUE!</c>. A missing value is 0, as Excel reads a missing branch
-    /// there: <c>{=ISNUMBER(IF({1;1},,A3:A4))}</c> is TRUE. Any other value is itself.
+    /// A reference of many areas is <c>#VALUE!</c>. A missing or blank value is 0, as an array holds no
+    /// blank: <c>{=ISNUMBER(IF({1;1},,A3:A4))}</c> is TRUE, and <c>{=ISBLANK(IF({1},IFERROR(A5,0)))}</c> is
+    /// FALSE for an empty A5. Any other value is itself.
     /// </summary>
     internal AnyValue IntersectionOf(AnyValue value, XLError outside)
     {
-        if (value.IsMissing)
+        if (value.IsBlank)
             return 0;
 
         if (value.TryPickArray(out var array))

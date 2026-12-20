@@ -842,7 +842,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                                                   IntersectsConstants(context, parameter.References, constantsAsRange, intersectsResult);
             var reducesReferences = ReducesReferencesFirst(context, function, i, parameter, reducesConstants, intersectsResult);
             var value = parameters[i].Accept(context, this);
-            takesElement |= TakesElementOfValues(context, reducesReferences, value, parameters[i]);
+            takesElement |= TakesElementOfValues(reducesReferences, value, parameters[i]);
             args[i] = ElementFirst(context, function, value, reducesReferences);
 
             if (intersectsRanges)
@@ -938,17 +938,18 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
            && context.Reduction != ArrayReduction.None && !reducesConstants && LiftsOverReferences(function, index, parameter);
 
     /// <summary>
-    /// Whether a normal formula evaluates a call for the top-left element of an array of values that no
-    /// call that can give a reference gave (<see cref="BlankArgumentsAsZero"/>).
+    /// Whether a formula evaluates a call for one element of an array it is lifted over
+    /// (<see cref="BlankArgumentsAsZero"/>), of an array of values that no call that can give a reference gave.
     /// </summary>
-    private static bool TakesElementOfValues(CalcContext context, bool reduces, in AnyValue value, ValueNode node)
-        => reduces && context.Reduction == ArrayReduction.Intersection && value.IsArray && !CanReturnReference(node);
+    private static bool TakesElementOfValues(bool reduces, in AnyValue value, ValueNode node)
+        => reduces && value.IsArray && !CanReturnReference(node);
 
     /// <summary>
-    /// The arguments of a call a normal formula evaluates for the top-left element of an array it is
-    /// lifted over (<see cref="ElementFirst"/>), as an element of the array the call gives, which holds
-    /// no blank: a blank value is 0, and a reference stays one. <c>=ISBLANK(IFERROR({#N/A},A5))</c> is
-    /// TRUE for an empty A5, and <c>=ISBLANK(IFERROR({#N/A},IFERROR(A5,0)))</c> is FALSE.
+    /// The arguments of a call a formula evaluates for one element of an array it is lifted over
+    /// (<see cref="ElementFirst"/>), as an element of the array the call gives, which holds no blank: a
+    /// blank value is 0, and a reference stays one. For an empty A5, <c>=ISBLANK(IFERROR({#N/A},A5))</c>
+    /// and <c>{=ISBLANK(IFERROR({#N/A},A5))}</c> are TRUE, and <c>{=ISBLANK(IFERROR({#N/A},IFERROR(A5,0)))}</c>
+    /// is FALSE.
     /// </summary>
     private static void BlankArgumentsAsZero(Span<AnyValue> args)
     {
