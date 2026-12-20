@@ -37,6 +37,27 @@ public class ExactLookupTests
     }
 
     [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_date_cell_matches_its_serial_in_the_workbook_date_system(bool use1904)
+    {
+        using var wb = new XLWorkbook();
+        wb.Use1904DateSystem = use1904;
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").Value = new DateTime(2024, 1, 1);
+        ws.Cell("A2").Value = new DateTime(2024, 1, 2);
+        ws.Cell("A3").FormulaA1 = "DATE(2024,1,3)";
+        ws.Cell("B1").Value = "first";
+        ws.Cell("B2").Value = "second";
+        ws.Cell("B3").Value = "third";
+
+        await Assert.That(ws.Evaluate("MATCH(DATE(2024,1,2),A1:A3,0)")).IsEqualTo(2);
+        await Assert.That(ws.Evaluate("VLOOKUP(DATE(2024,1,2),A1:B3,2,FALSE)")).IsEqualTo("second");
+        await Assert.That(ws.Evaluate("MATCH(DATE(2024,1,3),A1:A3,0)")).IsEqualTo(3);
+        await Assert.That(ws.Evaluate("MATCH(A2,A1:A3,0)")).IsEqualTo(2);
+    }
+
+    [Test]
     [Arguments("MATCH(\"p2\",A1:A4,0)", 2)]
     [Arguments("VLOOKUP(\"p2\",A1:B4,2,FALSE)", 20)]
     [Arguments("MATCH(\"P3\",A1:A4,0)", 3)]
