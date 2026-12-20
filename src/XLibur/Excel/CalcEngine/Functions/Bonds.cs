@@ -612,16 +612,8 @@ internal static class Bonds
             return error;
 
         Span<int> dates = stackalloc int[3];
-        for (var i = 0; i < dates.Length; i++)
-        {
-            if (!TryGetRequiredNumber(ctx, args, i, out var date, out error))
-                return error;
-
-            if (date < 0 || date >= ctx.DateSystemUpperLimit)
-                return XLError.NumberInvalid;
-
-            dates[i] = (int)date;
-        }
+        if (!TryGetDates(ctx, args, dates, out error))
+            return error;
 
         if (!TryGetRequiredNumber(ctx, args, 3, out var rate, out error))
             return error;
@@ -650,6 +642,27 @@ internal static class Bonds
             return XLError.NumberInvalid;
 
         return ZeroIfOverflow(par * rate / coupons * periods);
+    }
+
+    /// <summary>The first <c>dates.Length</c> arguments, each a date in the date system.</summary>
+    private static bool TryGetDates(CalcContext ctx, Span<AnyValue> args, Span<int> dates, out XLError error)
+    {
+        for (var i = 0; i < dates.Length; i++)
+        {
+            if (!TryGetRequiredNumber(ctx, args, i, out var date, out error))
+                return false;
+
+            if (date < 0 || date >= ctx.DateSystemUpperLimit)
+            {
+                error = XLError.NumberInvalid;
+                return false;
+            }
+
+            dates[i] = (int)date;
+        }
+
+        error = default;
+        return true;
     }
 
     /// <summary>

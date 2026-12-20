@@ -1419,7 +1419,7 @@ internal static class MathTrig
     /// in order, a range row by row, and the last addition is 0 when it cancels, as a <c>+</c> at the
     /// root of a formula is (see <see cref="XLMath.ZeroIfCancelled"/>). SUMIF and SUMIFS keep the residue.
     /// </summary>
-    private static AnyValue Sum(CalcContext ctx, Span<AnyValue> args, ITally tally)
+    private static AnyValue Sum(CalcContext ctx, Span<AnyValue> args, TallyNumbers tally)
     {
         var result = tally.Tally(ctx, args, new SumState(0, 0));
         if (!result.TryPickT0(out var state, out var error))
@@ -1428,7 +1428,7 @@ internal static class MathTrig
         return XLMath.ZeroIfCancelled(state.PreviousTotal, state.Total);
     }
 
-    private static AnyValue SumOfMatches(CalcContext ctx, AnyValue sumRange, ITally tally)
+    private static AnyValue SumOfMatches(CalcContext ctx, AnyValue sumRange, TallyCriteria tally)
     {
         var result = tally.Tally(ctx, [sumRange], new SumState(0, 0));
         if (!result.TryPickT0(out var state, out var error))
