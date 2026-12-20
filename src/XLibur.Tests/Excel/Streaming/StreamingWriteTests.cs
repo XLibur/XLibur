@@ -149,6 +149,43 @@ public class StreamingWriteTests
     }
 
     [Test]
+    public async Task SharedStringsThatNeedEscapingOrEncodingRoundTrip()
+    {
+        string[] texts =
+        [
+            "  leading", "trailing  ", "tab\there", "control\u0001char", "_x0000_", "_x0041_ literal",
+            "<&>\"'", "line\nbreak", "astral \U0001F600", "plain"
+        ];
+
+        using var ms = new MemoryStream();
+        using (var wb = XLStreamingWorkbook.Create(ms))
+        {
+            var sheet = wb.AddWorksheet("Escapes");
+            foreach (var text in texts)
+                sheet.AppendRow(text);
+
+            wb.Finish();
+        }
+
+        ms.Position = 0;
+        using (var doc = SpreadsheetDocument.Open(ms, false))
+        {
+            var items = doc.WorkbookPart!.SharedStringTablePart!.SharedStringTable!
+                .Elements<DocumentFormat.OpenXml.Spreadsheet.SharedStringItem>().ToArray();
+            await Assert.That(items.Length).IsEqualTo(texts.Length);
+            await Assert.That(items[0].Text!.Space?.Value).IsEqualTo(DocumentFormat.OpenXml.SpaceProcessingModeValues.Preserve);
+            await Assert.That(items[1].Text!.Space?.Value).IsEqualTo(DocumentFormat.OpenXml.SpaceProcessingModeValues.Preserve);
+            await Assert.That(items[^1].Text!.Space).IsNull();
+        }
+
+        ms.Position = 0;
+        using var loaded = new XLWorkbook(ms);
+        var ws = loaded.Worksheet("Escapes");
+        for (var i = 0; i < texts.Length; i++)
+            await Assert.That(ws.Cell(i + 1, 1).GetText()).IsEqualTo(texts[i]);
+    }
+
+    [Test]
     public async Task RoundTripsRowAndCellStyles()
     {
         using var ms = new MemoryStream();
@@ -179,6 +216,62 @@ public class StreamingWriteTests
         await Assert.That(ws.Cell("B1").Style.Font.Bold).IsTrue();
         await Assert.That(ws.Cell("A2").Style.Font.Bold).IsFalse();
         await Assert.That(ws.Cell("B2").Style.NumberFormat.Format).IsEqualTo("#,##0.00");
+    }
+
+    [Test]
+    public async Task DatesKeepTheirRowOrCellStyleWhenThatStyleChanges()
+    {
+        var date = new DateTime(2026, 7, 27);
+        var dateTime = new DateTime(2026, 7, 27, 13, 45, 0);
+        var duration = new TimeSpan(3, 30, 0);
+
+        using var ms = new MemoryStream();
+        using (var wb = XLStreamingWorkbook.Create(ms))
+        {
+            var bold = wb.CreateStyle();
+            bold.Font.Bold = true;
+            var italic = wb.CreateStyle();
+            italic.Font.Italic = true;
+
+            var sheet = wb.AddWorksheet("Dates");
+            sheet.AppendRow([date, dateTime, duration], bold);
+            sheet.AppendRow([date, dateTime, duration], italic);
+            sheet.AppendRow([date, dateTime, duration]);
+
+            var cellStyle = wb.CreateStyle();
+            using (var row = sheet.AddRow())
+            {
+                cellStyle.Font.FontSize = 20;
+                row.Cell(date, cellStyle);
+                cellStyle.Font.FontSize = 30;
+                row.Cell(date, cellStyle);
+            }
+
+            wb.Finish();
+        }
+
+        ms.Position = 0;
+        using var loaded = new XLWorkbook(ms);
+        var ws = loaded.Worksheet("Dates");
+
+        for (var rowNumber = 1; rowNumber <= 3; rowNumber++)
+        {
+            await Assert.That(ws.Cell(rowNumber, 1).GetDateTime()).IsEqualTo(date);
+            await Assert.That(ws.Cell(rowNumber, 2).GetDateTime()).IsEqualTo(dateTime);
+            await Assert.That(ws.Cell(rowNumber, 3).GetTimeSpan()).IsEqualTo(duration);
+            await Assert.That(ws.Cell(rowNumber, 1).Style.NumberFormat.NumberFormatId).IsEqualTo(14);
+            await Assert.That(ws.Cell(rowNumber, 2).Style.NumberFormat.NumberFormatId).IsEqualTo(22);
+            await Assert.That(ws.Cell(rowNumber, 3).Style.NumberFormat.NumberFormatId).IsEqualTo(46);
+            for (var column = 1; column <= 3; column++)
+            {
+                await Assert.That(ws.Cell(rowNumber, column).Style.Font.Bold).IsEqualTo(rowNumber == 1);
+                await Assert.That(ws.Cell(rowNumber, column).Style.Font.Italic).IsEqualTo(rowNumber == 2);
+            }
+        }
+
+        await Assert.That(ws.Cell("A4").Style.Font.FontSize).IsEqualTo(20);
+        await Assert.That(ws.Cell("B4").Style.Font.FontSize).IsEqualTo(30);
+        await Assert.That(ws.Cell("B4").Style.NumberFormat.NumberFormatId).IsEqualTo(14);
     }
 
     [Test]
@@ -833,6 +926,22 @@ public class StreamingWriteTests
         ms.Position = 0;
         using var loaded = new XLWorkbook(ms);
         await Assert.That(loaded.Worksheet("Data").Cell("A1").GetString()).IsEqualTo("a");
+    }
+
+    [Test]
+    public async Task DisposingAnUnfinishedWorkbookInTheMiddleOfASheetAbandonsIt()
+    {
+        using var ms = new MemoryStream();
+
+        await Assert.That(() =>
+        {
+            using var wb = XLStreamingWorkbook.Create(ms);
+            var sheet = wb.AddWorksheet("Data");
+            for (var r = 0; r < 20_000; r++)
+                sheet.AppendRow($"row {r}", r);
+        }).ThrowsNothing();
+
+        await Assert.That(ms.CanWrite).IsTrue();
     }
 
     [Test]

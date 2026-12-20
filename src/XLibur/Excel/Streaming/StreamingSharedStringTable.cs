@@ -1,6 +1,6 @@
 using System.Collections.Generic;
 using System.Globalization;
-using System.Xml;
+using System.IO;
 using XLibur.Excel.IO;
 using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
@@ -47,22 +47,23 @@ internal sealed class StreamingSharedStringTable
         return id;
     }
 
-    internal void Write(XmlWriter xml)
+    internal void Write(Stream part)
     {
+        using var xml = PartXmlWriter.Create(part, closeOutput: true);
         xml.WriteStartDocument();
         xml.WriteStartElement("sst", Main2006SsNs);
         // count is how many cells point at the table; uniqueCount is how many entries it holds.
         xml.WriteAttributeString("count", _referenceCount.ToString(CultureInfo.InvariantCulture));
         xml.WriteAttributeString("uniqueCount", _texts.Count.ToString(CultureInfo.InvariantCulture));
 
-        foreach (var text in _texts)
+        using (var items = new SharedStringItemWriter(xml, part))
         {
-            xml.WriteStartElement("si", Main2006SsNs);
-            CellXmlWriter.WriteTextElement(xml, text);
-            xml.WriteEndElement(); // si
+            foreach (var text in _texts)
+                items.Text(text);
+
+            items.End();
         }
 
-        xml.WriteEndElement(); // sst
         xml.WriteEndDocument();
     }
 }

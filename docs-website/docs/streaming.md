@@ -307,6 +307,13 @@ buffered equivalent.
 `Create(string)` overload owns the file it opens and closes it for you.
 :::
 
+:::note Writes come from a pool thread
+The workbook compresses on a thread-pool thread while you append rows, and that thread writes the
+compressed bytes to your stream. Writes never overlap and all of them finish before `Finish` or
+`Dispose` returns, but a stream that must be written from the thread that created it is not
+supported. A failed write is reported by a later `AppendRow`, by `Finish` or by `Dispose`.
+:::
+
 ## Compression
 
 `CompressionLevel` trades file size against write time. It defaults to `Fastest`. Set `Optimal` for a
@@ -319,8 +326,8 @@ using var workbook = XLStreamingWorkbook.Create("Small.xlsx", new XLStreamingOpt
 });
 ```
 
-On 50,000 rows of a string, a number and a date, `Optimal` makes a file 38% smaller (1.33 MB against
-2.15 MB) and the write takes 131 ms against 57 ms for `Fastest`. Choose `Optimal` for an export
+On 50,000 rows of a string, a number and a date, `Optimal` makes a file 38% smaller (1.32 MB against
+2.14 MB) and the write takes 107 ms against 52 ms for `Fastest`. Choose `Optimal` for an export
 that is stored or sent many times. `SaveOptions.CompressionLevel` is the equivalent for an ordinary
 save.
 

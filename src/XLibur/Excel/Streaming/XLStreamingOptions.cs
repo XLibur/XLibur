@@ -46,7 +46,7 @@ public sealed class XLStreamingOptions
     /// <see cref="System.IO.Compression.CompressionLevel.Fastest"/>.
     /// <see cref="System.IO.Compression.CompressionLevel.Optimal"/> makes a smaller file and takes
     /// longer to write. On 50,000 rows of a string, a number and a date it makes a file 38% smaller
-    /// (1.33 MB against 2.15 MB) and the write takes 131 ms against 57 ms (medians of 5 alternated
+    /// (1.32 MB against 2.14 MB) and the write takes 107 ms against 52 ms (medians of 5 alternated
     /// runs, Ryzen 9 5950X, net10.0). Set it for an export that is stored or sent many times.
     /// </summary>
     /// <remarks>

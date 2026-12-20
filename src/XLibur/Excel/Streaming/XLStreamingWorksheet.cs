@@ -42,6 +42,10 @@ public sealed class XLStreamingWorksheet
     private XLStyleValue _openRowStyleValue = XLStyleValue.Default;
     private int _nextColumnNumber = 1;
 
+    private AdjustedStyle _dateOnlyStyle;
+    private AdjustedStyle _dateTimeStyle;
+    private AdjustedStyle _durationStyle;
+
     private int _freezeRows;
     private int _freezeColumns;
 
@@ -279,10 +283,9 @@ public sealed class XLStreamingWorksheet
         // format distinguishes them on the way back in; likewise a leading apostrophe and a line
         // break are carried by the style, not the value. Same rules the cell setter applies.
         var styleValue = ResolveStyleValue(style);
-        var adjusted = AdjustStyleForValue(styleValue, ref value);
-        var styleId = ReferenceEquals(adjusted, styleValue) && style is null
-            ? _openRowStyleId
-            : _workbook.Styles.GetOrAdd(adjusted);
+        var adjusted = AdjustStyleForText(styleValue, ref value);
+        var styleId = NumberFormatStyleId(styleValue, value)
+                      ?? StyleId(adjusted, inheritsRowStyle: style is null && ReferenceEquals(adjusted, styleValue));
 
         if (value.Type == XLDataType.Blank)
         {
@@ -328,10 +331,7 @@ public sealed class XLStreamingWorksheet
         // about how a user typed a literal, and stripping a leading apostrophe from a formula's
         // computed result would corrupt the cached value.
         var styleValue = ResolveStyleValue(style);
-        var adjusted = AdjustStyleForNumberFormat(styleValue, cachedValue);
-        var styleId = ReferenceEquals(adjusted, styleValue) && style is null
-            ? _openRowStyleId
-            : _workbook.Styles.GetOrAdd(adjusted);
+        var styleId = NumberFormatStyleId(styleValue, cachedValue) ?? StyleId(styleValue, inheritsRowStyle: style is null);
 
         // Formulas are stored without the leading '=' that a user typically writes.
         if (formula[0] == '=')
@@ -406,51 +406,48 @@ public sealed class XLStreamingWorksheet
         return XLStyleValue.FromKey(ref key);
     }
 
-    /// <summary>
-    /// Apply the value-driven style adjustments, and strip the quote prefix from text once it
-    /// has been captured in the style. Returns <paramref name="styleValue"/> unchanged when the
-    /// value needs nothing.
-    /// </summary>
-    private static XLStyleValue AdjustStyleForValue(XLStyleValue styleValue, ref XLCellValue value)
+    private uint StyleId(XLStyleValue styleValue, bool inheritsRowStyle) =>
+        inheritsRowStyle ? _openRowStyleId : _workbook.Styles.GetOrAdd(styleValue);
+
+    private static XLStyleValue AdjustStyleForText(XLStyleValue styleValue, ref XLCellValue value)
     {
-        switch (value.Type)
-        {
-            case XLDataType.DateTime:
-            case XLDataType.TimeSpan:
-                return AdjustStyleForNumberFormat(styleValue, value);
-
-            case XLDataType.Text:
-                {
-                    var text = value.GetText();
-                    var adjusted = XLValueStyleRules.AdjustForText(styleValue, text);
-                    if (text.Length > 0 && text[0] == '\'')
-                        value = text[1..];
-
-                    return adjusted ?? styleValue;
-                }
-
-            default:
-                return styleValue;
-        }
-    }
-
-    /// <summary>
-    /// Give a date or duration the number format that identifies it as one, when the style
-    /// leaves the format at General. Everything else is returned untouched.
-    /// </summary>
-    private static XLStyleValue AdjustStyleForNumberFormat(XLStyleValue styleValue, XLCellValue value)
-    {
-        if (!XLValueStyleRules.HasGeneralNumberFormat(styleValue))
+        if (value.Type != XLDataType.Text)
             return styleValue;
 
-        return value.Type switch
-        {
-            XLDataType.DateTime => XLValueStyleRules.WithDateTimeFormat(
-                styleValue, value.GetUnifiedNumber() % 1 == 0),
-            XLDataType.TimeSpan => XLValueStyleRules.WithDurationFormat(styleValue),
-            _ => styleValue
-        };
+        var text = value.GetText();
+        var adjusted = XLValueStyleRules.AdjustForText(styleValue, text);
+        if (text.Length > 0 && text[0] == '\'')
+            value = text[1..];
+
+        return adjusted ?? styleValue;
     }
+
+    private uint? NumberFormatStyleId(XLStyleValue styleValue, XLCellValue value)
+    {
+        if (value.Type is not (XLDataType.DateTime or XLDataType.TimeSpan) ||
+            !XLValueStyleRules.HasGeneralNumberFormat(styleValue))
+        {
+            return null;
+        }
+
+        var isDuration = value.Type == XLDataType.TimeSpan;
+        var onlyDatePart = !isDuration && value.GetUnifiedNumber() % 1 == 0;
+        ref var memo = ref isDuration
+            ? ref _durationStyle
+            : ref (onlyDatePart ? ref _dateOnlyStyle : ref _dateTimeStyle);
+
+        if (!ReferenceEquals(memo.Source, styleValue))
+        {
+            var adjusted = isDuration
+                ? XLValueStyleRules.WithDurationFormat(styleValue)
+                : XLValueStyleRules.WithDateTimeFormat(styleValue, onlyDatePart);
+            memo = new AdjustedStyle(styleValue, _workbook.Styles.GetOrAdd(adjusted));
+        }
+
+        return memo.StyleId;
+    }
+
+    private readonly record struct AdjustedStyle(XLStyleValue? Source, uint StyleId);
 
     private void WriteCellStart(Utf8SheetDataWriter cells, int rowNumber, int columnNumber, string? dataType,
         uint styleId)
