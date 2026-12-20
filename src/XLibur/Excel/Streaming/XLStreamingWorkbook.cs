@@ -110,6 +110,12 @@ public sealed class XLStreamingWorkbook : IDisposable
     /// read back or seeked - so a workbook can be written straight to a network stream. It is
     /// left open when this workbook is disposed.
     /// </summary>
+    /// <remarks>
+    /// The workbook compresses on a thread-pool thread, which writes to <paramref name="output"/>.
+    /// Writes never overlap and all of them finish before <see cref="Finish"/> or
+    /// <see cref="Dispose"/> returns. A failed write is reported by a later call that appends
+    /// rows, by <see cref="Finish"/> or by <see cref="Dispose"/>.
+    /// </remarks>
     public static XLStreamingWorkbook Create(Stream output) => Create(output, null);
 
     /// <inheritdoc cref="Create(Stream)"/>
@@ -360,7 +366,13 @@ public sealed class XLStreamingWorkbook : IDisposable
             return;
 
         _disposed = true;
-        _package.Dispose();
-        _ownedStream?.Dispose();
+        try
+        {
+            _package.Dispose();
+        }
+        finally
+        {
+            _ownedStream?.Dispose();
+        }
     }
 }
