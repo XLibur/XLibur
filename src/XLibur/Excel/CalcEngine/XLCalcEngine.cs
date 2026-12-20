@@ -707,7 +707,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         if (_chain is null || _dependencyTree is null)
         {
             _chain = XLCalculationChain.CreateFrom(wb);
-            _dependencyTree = DependencyTree.CreateFrom(wb);
+            _dependencyTree = DependencyTree.CreateFrom(wb, forRecalculation: true);
             RebuildSpillOwners(wb);
         }
 

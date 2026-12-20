@@ -560,20 +560,25 @@ internal sealed class XLCellFormula
     }
 
     /// <summary>
-    /// Get the AST for the formula.
+    /// The tree of <see cref="A1"/>, kept as <see cref="GetAst"/> keeps it, so that the dependency tree
+    /// and evaluation parse the formula once between them (#1482).
     /// </summary>
-    /// <param name="engine">Engine to parse the formula into AST.</param>
+    /// <param name="engine">The engine of the workbook this formula is in.</param>
     /// <param name="ast">The tree, when the parser accepted the formula.</param>
-    /// <returns><c>false</c> when the parser refused the formula.</returns>
+    /// <returns><c>false</c> when the parser refused the formula. A refusal keeps nothing.</returns>
     public bool TryGetAst(XLCalcEngine engine, [NotNullWhen(true)] out Formula? ast)
     {
-        return engine.TryParse(A1, out ast);
+        if (_ast is null && engine.TryParse(A1, out var parsed))
+            _ast = parsed;
+
+        ast = _ast;
+        return ast is not null;
     }
 
     /// <summary>
     /// The tree that evaluation walks for this formula in the cell at <paramref name="point"/>. The
-    /// first call parses it, and later calls return the same tree, so a recalculation does not parse
-    /// the formula again.
+    /// first call parses it, unless <see cref="TryGetAst"/> has already, and later calls return the
+    /// same tree, so a recalculation does not parse the formula again.
     /// </summary>
     /// <remarks>
     /// <para>
@@ -608,7 +613,8 @@ internal sealed class XLCellFormula
     }
 
     /// <summary>
-    /// Whether <see cref="GetAst"/> has kept a tree of <see cref="A1"/> that is still current. For tests.
+    /// Whether <see cref="GetAst"/> or <see cref="TryGetAst"/> has kept a tree of <see cref="A1"/> that
+    /// is still current.
     /// </summary>
     internal bool HasAst => _ast is not null;
 
