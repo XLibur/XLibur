@@ -27,7 +27,7 @@ internal static class PivotTableCacheDefinitionPartWriter
 
         if (pivotCacheDefinition == null)
         {
-            pivotCacheDefinition = new PivotCacheDefinition { Id = "rId1" };
+            pivotCacheDefinition = new PivotCacheDefinition();
 
             pivotCacheDefinition.AddNamespaceDeclaration("r", OpenXmlConst.RelationshipsNs);
             pivotTableCacheDefinitionPart.PivotCacheDefinition = pivotCacheDefinition;
