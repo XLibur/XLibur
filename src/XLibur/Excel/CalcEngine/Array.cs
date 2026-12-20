@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using XLibur.Excel.Coordinates;
 
@@ -310,6 +311,25 @@ internal sealed class ReferenceArray : Array
     public override int Width => _area.ColumnSpan;
 
     public override int Height => _area.RowSpan;
+
+    internal DateSystem DateSystem => _context.DateSystem;
+
+    /// <summary>
+    /// The cells of the area's sheet, when the value slice holds the value a formula reads in each
+    /// cell of the area that has no formula, as <see cref="CalcContext.GetCellValue"/> reads it: no
+    /// spill can write into such a cell. A reader can then take a formula-less cell from the value
+    /// slice in place, and needs the indexer only for a cell with a formula.
+    /// </summary>
+    /// <param name="cells">The cells of the area's sheet.</param>
+    /// <param name="origin">The point of element [0, 0].</param>
+    internal bool TryGetStoredCells([NotNullWhen(true)] out XLCellsCollection? cells, out Point origin)
+    {
+        origin = new Point(_offsetRow, _offsetColumn);
+        var engine = _context.CalcEngine;
+        engine.EnsureSpillOwners();
+        cells = engine.HasSpillOwners ? null : (_area.Sheet ?? _context.Worksheet).Internals.CellsCollection;
+        return cells is not null;
+    }
 }
 
 internal sealed class RepeatedColumnArray : Array

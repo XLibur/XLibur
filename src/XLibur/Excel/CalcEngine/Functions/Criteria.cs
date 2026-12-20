@@ -72,6 +72,15 @@ internal sealed class Criteria
     internal static Criteria CreateLookup(ScalarValue target, CalcContext ctx)
         => Create(target, ctx.Culture, ctx.DateSystem, isLookup: true);
 
+    /// <summary>
+    /// The operand of a criteria with no comparison operator.
+    /// </summary>
+    internal bool TryGetPlainOperand(out ScalarValue operand)
+    {
+        operand = _value;
+        return _comparison == Comparison.None;
+    }
+
     private static Criteria Create(ScalarValue criteria, CultureInfo culture, DateSystem dateSystem, bool isLookup)
     {
         if (criteria.IsText)
