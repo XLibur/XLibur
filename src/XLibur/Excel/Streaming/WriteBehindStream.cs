@@ -188,6 +188,7 @@ internal sealed class WriteBehindStream : Stream
 
         while (TryWriteNext())
         {
+            // Each call writes one chunk. Stop when TryWriteNext has none it may write.
         }
     }
 

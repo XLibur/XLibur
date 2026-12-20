@@ -432,9 +432,9 @@ public sealed class XLStreamingWorksheet
 
         var isDuration = value.Type == XLDataType.TimeSpan;
         var onlyDatePart = !isDuration && value.GetUnifiedNumber() % 1 == 0;
-        ref var memo = ref isDuration
-            ? ref _durationStyle
-            : ref (onlyDatePart ? ref _dateOnlyStyle : ref _dateTimeStyle);
+        ref var memo = ref _durationStyle;
+        if (!isDuration)
+            memo = ref onlyDatePart ? ref _dateOnlyStyle : ref _dateTimeStyle;
 
         if (!ReferenceEquals(memo.Source, styleValue))
         {
