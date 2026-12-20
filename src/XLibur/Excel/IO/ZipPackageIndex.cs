@@ -99,37 +99,44 @@ internal sealed class ZipPackageIndex : IDisposable
             XmlToken token;
             while ((token = scanner.Read()) != XmlToken.End)
             {
-                if (token != XmlToken.StartTag || scanner.Depth != 1 || !scanner.LocalName.SequenceEqual("Relationship"u8))
-                    continue;
-
-                string? id = null, type = null, target = null;
-                var external = false;
-                var attributes = scanner.Attributes;
-                while (attributes.MoveNext())
+                if (token == XmlToken.StartTag && scanner.Depth == 1 && scanner.LocalName.SequenceEqual("Relationship"u8)
+                    && ReadRelationship(scanner, directory, ref scratch) is { } relationship)
                 {
-                    if (attributes.Namespace != XmlNs.None)
-                        continue;
-
-                    var name = attributes.LocalName;
-                    if (name.SequenceEqual("Id"u8))
-                        id = Decode(scanner, attributes.RawValue, ref scratch);
-                    else if (name.SequenceEqual("Type"u8))
-                        type = Decode(scanner, attributes.RawValue, ref scratch);
-                    else if (name.SequenceEqual("Target"u8))
-                        target = Decode(scanner, attributes.RawValue, ref scratch);
-                    else if (name.SequenceEqual("TargetMode"u8))
-                        external = Decode(scanner, attributes.RawValue, ref scratch) == "External";
+                    relationships.Add(relationship);
                 }
-
-                if (id is null || type is null || target is null)
-                    continue;
-
-                relationships.Add(new ZipRelationship(id, ShortType(type),
-                    external ? null : ResolveTarget(directory, target))); // NOSONAR: TargetMode="External" sets it
             }
         }
 
         return relationships;
+    }
+
+    /// <summary>A <c>&lt;Relationship&gt;</c>, or null when it lacks an <c>Id</c>, a <c>Type</c> or a <c>Target</c>.</summary>
+    private static ZipRelationship? ReadRelationship(Utf8XmlScanner scanner, string directory, ref char[] scratch)
+    {
+        string? id = null, type = null, target = null;
+        var external = false;
+        var attributes = scanner.Attributes;
+        while (attributes.MoveNext())
+        {
+            if (attributes.Namespace != XmlNs.None)
+                continue;
+
+            var name = attributes.LocalName;
+            if (name.SequenceEqual("Id"u8))
+                id = Decode(scanner, attributes.RawValue, ref scratch);
+            else if (name.SequenceEqual("Type"u8))
+                type = Decode(scanner, attributes.RawValue, ref scratch);
+            else if (name.SequenceEqual("Target"u8))
+                target = Decode(scanner, attributes.RawValue, ref scratch);
+            else if (name.SequenceEqual("TargetMode"u8))
+                external = Decode(scanner, attributes.RawValue, ref scratch) == "External";
+        }
+
+        if (id is null || type is null || target is null)
+            return null;
+
+        return new ZipRelationship(id, ShortType(type),
+            external ? null : ResolveTarget(directory, target)); // NOSONAR: TargetMode="External" sets it
     }
 
     internal bool HasPart(string partName) =>

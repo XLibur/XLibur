@@ -79,24 +79,35 @@ public sealed class XLStreamingReader : IDisposable
         for (var i = 0; i < sheets.Count; i++)
         {
             var sheet = sheets[i];
-
-            string? partName = null;
-            if (sheet.RelationshipId is { } id)
-            {
-                if (!relationships.TryGetValue(id, out var relationship) || relationship.Type != "worksheet"
-                    || relationship.PartName is not { } target || !package.HasPart(target))
-                {
-                    continue;
-                }
-
-                partName = target;
-            }
+            if (!TryFindWorksheetPart(package, relationships, sheet, out var partName))
+                continue;
 
             var visibility = showsFirstWorksheet && worksheets.Count == 0 ? XLWorksheetVisibility.Visible : sheet.Visibility;
             worksheets.Add(new XLStreamingSheetInfo(sheet.Name, i + 1, visibility, partName, this));
         }
 
         _worksheets = worksheets.ToArray();
+    }
+
+    /// <summary>
+    /// The part of a sheet, or null for a sheet with no relationship. False for a relationship that does not
+    /// lead to a worksheet part in the package: such a sheet is left out.
+    /// </summary>
+    private static bool TryFindWorksheetPart(ZipPackageIndex package, Dictionary<string, ZipRelationship> relationships,
+        WorkbookSheet sheet, out string? partName)
+    {
+        partName = null;
+        if (sheet.RelationshipId is not { } id)
+            return true;
+
+        if (!relationships.TryGetValue(id, out var relationship) || relationship.Type != "worksheet"
+            || relationship.PartName is not { } target || !package.HasPart(target))
+        {
+            return false;
+        }
+
+        partName = target;
+        return true;
     }
 
     /// <summary>
@@ -232,16 +243,6 @@ public sealed class XLStreamingReader : IDisposable
             : throw new ArgumentException($"There isn't a worksheet named '{name}'.", nameof(name));
     }
 
-    /// <summary>Opens the worksheet with this name, or returns false when there is none.</summary>
-    /// <inheritdoc cref="OpenWorksheet(string)"/>
-    public bool TryOpenWorksheet(string name, [NotNullWhen(true)] out XLStreamingSheetReader? sheet)
-    {
-        ArgumentNullException.ThrowIfNull(name);
-        ObjectDisposedException.ThrowIf(_disposed, this);
-        sheet = FindWorksheet(name) is { } info ? OpenWorksheet(info) : null;
-        return sheet is not null;
-    }
-
     /// <summary>
     /// Opens the worksheet at a 1-based position, as <see cref="XLWorkbook.Worksheet(int)"/> finds it: the
     /// position of <see cref="XLStreamingSheetInfo.Position"/>.
@@ -284,6 +285,16 @@ public sealed class XLStreamingReader : IDisposable
             throw PartStructureException.MissingPart(ZipPackageIndex.DisplayName(partName));
 
         return _openSheet = new XLStreamingSheetReader(this, sheet, styles, part);
+    }
+
+    /// <summary>Opens the worksheet with this name, or returns false when there is none.</summary>
+    /// <inheritdoc cref="OpenWorksheet(string)"/>
+    public bool TryOpenWorksheet(string name, [NotNullWhen(true)] out XLStreamingSheetReader? sheet)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        ObjectDisposedException.ThrowIf(_disposed, this);
+        sheet = FindWorksheet(name) is { } info ? OpenWorksheet(info) : null;
+        return sheet is not null;
     }
 
     /// <summary>

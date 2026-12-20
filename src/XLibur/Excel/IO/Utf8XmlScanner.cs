@@ -1086,6 +1086,12 @@ internal sealed class Utf8XmlScanner : IDisposable
         else if (head.StartsWith<byte>([0xFE, 0xFF]) || head.StartsWith<byte>([0x00, 0x3C, 0x00, 0x3F]))
             return new UnicodeEncoding(bigEndian: true, byteOrderMark: false, throwOnInvalidBytes: true);
 
+        return DeclaredEncoding(head, partName);
+    }
+
+    /// <summary>The encoding an XML declaration names, or null for none or UTF-8.</summary>
+    private static Encoding? DeclaredEncoding(ReadOnlySpan<byte> head, string partName)
+    {
         if (!head.StartsWith("<?xml"u8))
             return null;
 
