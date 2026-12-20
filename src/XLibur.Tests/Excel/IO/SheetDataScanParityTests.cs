@@ -288,12 +288,15 @@ public class SheetDataScanParityTests
 
     /// <summary>
     /// The one refusal that changed. An element inside an <c>&lt;f&gt;</c> is well-formed XML that the format
-    /// does not allow, and the scanner reports it as it reports one inside a <c>&lt;v&gt;</c>.
+    /// does not allow, and the scanner reports it as it reports one inside a <c>&lt;v&gt;</c>. So it does in a
+    /// part too large to buffer, which shows the scanner read its cells.
     /// </summary>
     [Test]
-    public async Task An_element_inside_a_formula_is_refused_as_a_malformed_part()
+    [Arguments(0)]
+    [Arguments(WorksheetPartBuffer.MaxBufferedLength)]
+    public async Task An_element_inside_a_formula_is_refused_as_a_malformed_part(int padding)
     {
-        var package = Package("<row r=\"1\"><c r=\"A1\"><f>A2<x/></f><v>1</v></c></row>");
+        var package = Package("<row r=\"1\"><c r=\"A1\"><f>A2<x/></f><v>1</v></c></row>" + new string(' ', padding));
 
         using var scanned = Open(package, scansCells: true, defersCells: false);
         using var read = Open(package, scansCells: false, defersCells: false);
@@ -321,6 +324,31 @@ public class SheetDataScanParityTests
         await Assert.That(atLoad.Difference).IsNull();
         await Assert.That(later.Failure).IsEqualTo(atLoad.Failure);
         await Assert.That(later.Cells).IsEqualTo(atLoad.Cells);
+    }
+
+    /// <summary>
+    /// A part too large to buffer is read as it streams past (#723), with the scanner too (#1494). Spaces
+    /// after the rows make it that large without adding cells.
+    /// </summary>
+    [Test]
+    [Arguments("<row r=\"1\" ht=\"30\" customHeight=\"1\"><c r=\"A1\" t=\"s\"><v>0</v></c><c r=\"B1\" t=\"s\" s=\"1\"><v>1</v></c>"
+               + "<c r=\"C1\" s=\"2\"><v>45000.5</v></c><c r=\"D1\"><f>A3+1</f><v>2</v></c>"
+               + "<c r=\"E1\"><f t=\"shared\" ref=\"E1:E2\" si=\"0\">D1*2</f><v>4</v></c>"
+               + "<c r=\"F1\" t=\"inlineStr\"><is><t>plain</t></is></c><c r=\"G1\" t=\"inlineStr\">" + RichInline + "</c></row>"
+               + "<row r=\"2\"><c r=\"E2\"><f t=\"shared\" si=\"0\"/><v>0</v></c><c r=\"F2\" t=\"str\"><v>a &amp; b</v></c></row>", false)]
+    [Arguments("<row r=\"1\"><c r=\"A1\"><v>1</c></row>", true)]
+    [Arguments("<row r=\"1\"><c r=\"A1\" t=\"str\"><v>a &bogus; b</v></c></row>", true)]
+    [Arguments("<row r=\"1\"><c r=\"A1\" t=\"zz\"><v>1</v></c></row>", true)]
+    public async Task A_part_too_large_to_buffer_loads_the_same_through_the_scanner_and_through_XmlReader(
+        string sheetData, bool refused)
+    {
+        var package = Package(sheetData + new string(' ', WorksheetPartBuffer.MaxBufferedLength));
+        await Assert.That(SheetXmlLength(package)).IsGreaterThan(WorksheetPartBuffer.MaxBufferedLength);
+
+        var loads = Compare(package);
+
+        await Assert.That(loads.Failure is not null).IsEqualTo(refused);
+        await Assert.That(loads.Difference).IsNull();
     }
 
     private sealed record CellState(Point Point, XLDataType Type, string Value, string? Formula, bool Dirty, bool Shared,

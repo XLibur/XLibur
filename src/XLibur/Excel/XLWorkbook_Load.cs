@@ -857,21 +857,39 @@ public partial class XLWorkbook
         if (!IsTooLargeToBuffer(stream))
             return false;
 
-        using var part = PartWithoutSheetDataReader.TryOpen(stream, out var prefix);
+        using var part = PartWithoutSheetDataReader.TryOpen(stream, out var sheetData);
         if (part is null)
             return false;
 
+        var partName = PartName(in elementContext);
+        if (LoadBehaviour.ScansCells)
+        {
+            var worksheetPart = elementContext.Part;
+            using var scan = WorksheetSheetDataReader.TryScanToSheetData(part,
+                () => PartDepthGuard.OpenUnchecked(worksheetPart), partName, sheetData.Start);
+            if (scan is null)
+                return false;
+
+            LoadLargeWorksheet(part, !scan.IsEmptyElement,
+                (ws, inherited) => WorksheetSheetDataReader.ScanSheetDataRows(scan, cells, ws, inherited),
+                partName, in elementContext);
+            return true;
+        }
+
         using var cellReader = WorksheetSheetDataReader.CreateReader(part);
-        if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, prefix))
+        if (!WorksheetSheetDataReader.MoveToLocatedSheetData(cellReader, sheetData.Prefix))
             return false;
 
-        var partName = PartName(in elementContext);
-        LoadWorksheetFromSplitPart(!cellReader.IsEmptyElement, ReadCellsFrom(cellReader, cells),
-            CheckedMarkup.Check(part.MarkupBeforeCells, partName),
-            () => part.ReadToEndAndTakeCopy() is { } copy ? CheckedMarkup.Check(copy, partName) : null,
-            in elementContext, buffered: null);
+        LoadLargeWorksheet(part, !cellReader.IsEmptyElement, ReadCellsFrom(cellReader, cells), partName,
+            in elementContext);
         return true;
     }
+
+    private static void LoadLargeWorksheet(PartWithoutSheetDataReader part, bool hasCells,
+        Action<XLWorksheet, InheritedStyles> readCells, string partName, in WorksheetElementContext elementContext) =>
+        LoadWorksheetFromSplitPart(hasCells, readCells, CheckedMarkup.Check(part.MarkupBeforeCells, partName),
+            () => part.ReadToEndAndTakeCopy() is { } copy ? CheckedMarkup.Check(copy, partName) : null,
+            in elementContext, buffered: null);
 
     private static string PartName(in WorksheetElementContext elementContext) => elementContext.Part.Uri.OriginalString;
 
