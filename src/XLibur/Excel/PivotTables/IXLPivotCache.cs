@@ -47,9 +47,8 @@ public interface IXLPivotCache
     /// </summary>
     /// <remarks>
     /// When <c>false</c>, the save writes no records part, and removes one a loaded file had.
-    /// Excel then has no data to change the pivot table with, and asks the user to refresh the
-    /// cache first. Set <see cref="RefreshDataOnOpen"/> too to make Excel refresh it when it
-    /// opens the workbook.
+    /// The user must then refresh the cache in Excel, unless <see cref="RefreshDataOnOpen"/> is
+    /// also set so that Excel refreshes it when it opens the workbook.
     /// </remarks>
     /// <value>Default value is <c>true</c>.</value>
     bool SaveSourceData { get; set; }
