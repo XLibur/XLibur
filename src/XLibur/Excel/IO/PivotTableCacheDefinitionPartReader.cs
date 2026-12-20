@@ -146,10 +146,10 @@ internal static class PivotTableCacheDefinitionPartReader
         if (consolidation.Pages is { } pages)
         {
             // There is 1..4 pages
-            foreach (var page in pages.Cast<Page>())
+            foreach (var page in pages.Elements<Page>())
             {
                 var xlPageItems = new List<string>();
-                foreach (var pageItem in page.Cast<PageItem>())
+                foreach (var pageItem in page.Elements<PageItem>())
                 {
                     var pageItemName = pageItem.Name?.Value ?? throw PartStructureException.MissingAttribute();
                     xlPageItems.Add(pageItemName);
@@ -163,7 +163,7 @@ internal static class PivotTableCacheDefinitionPartReader
             throw PartStructureException.RequiredElementIsMissing();
 
         var xlRangeSets = new List<XLPivotCacheSourceConsolidationRangeSet>();
-        foreach (var rangeSet in rangeSets.Cast<RangeSet>())
+        foreach (var rangeSet in rangeSets.Elements<RangeSet>())
             xlRangeSets.Add(GetRangeSet(rangeSet, xlPages));
 
         if (xlRangeSets.Count < 1)
@@ -325,7 +325,7 @@ internal static class PivotTableCacheDefinitionPartReader
         if (cacheField.SharedItems is not { } fieldSharedItems)
             return sharedItems;
 
-        foreach (var item in fieldSharedItems.Elements())
+        foreach (var item in fieldSharedItems.Elements().Where(e => e is not OpenXmlMiscNode))
         {
             // Shared items can't contain element of type index (`x`),
             // because index references shared items.

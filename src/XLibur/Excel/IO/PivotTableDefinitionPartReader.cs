@@ -91,7 +91,7 @@ internal static class PivotTableDefinitionPartReader
         var pivotFields = pivotTable.PivotFields;
         if (pivotFields is not null)
         {
-            foreach (var pivotField in pivotFields.Cast<PivotField>())
+            foreach (var pivotField in pivotFields.Elements<PivotField>())
                 xlPivotTable.AddField(LoadPivotField(pivotField, xlPivotTable, context));
         }
 
@@ -107,7 +107,7 @@ internal static class PivotTableDefinitionPartReader
         var pageFields = pivotTable.PageFields;
         if (pageFields is not null)
         {
-            foreach (var pageField in pageFields.Cast<PageField>())
+            foreach (var pageField in pageFields.Elements<PageField>())
             {
                 var field = pageField.Field?.Value ?? throw PartStructureException.MissingAttribute();
                 var itemIndex = checked((int?)pageField.Item?.Value);
@@ -153,7 +153,7 @@ internal static class PivotTableDefinitionPartReader
         if (dataFields is null)
             return;
 
-        foreach (var dataField in dataFields.Cast<DataField>())
+        foreach (var dataField in dataFields.Elements<DataField>())
         {
             var name = dataField.Name?.Value;
             var field = dataField.Field?.Value ?? throw PartStructureException.MissingAttribute();
@@ -181,7 +181,7 @@ internal static class PivotTableDefinitionPartReader
         if (formats is null)
             return;
 
-        foreach (var format in formats.Cast<Format>())
+        foreach (var format in formats.Elements<Format>())
         {
             var action = format.Action?.Value.ToXLibur() ?? XLPivotFormatAction.Formatting;
             var dxfStyleValue = XLStyleValue.Default;
@@ -222,7 +222,7 @@ internal static class PivotTableDefinitionPartReader
         if (chartFormats is null)
             return;
 
-        foreach (var chartFormat in chartFormats.Cast<ChartFormat>())
+        foreach (var chartFormat in chartFormats.Elements<ChartFormat>())
         {
             var chart = chartFormat.Chart?.Value ?? throw PartStructureException.MissingAttribute();
             var format = chartFormat.Format?.Value ?? throw PartStructureException.MissingAttribute();
@@ -248,7 +248,7 @@ internal static class PivotTableDefinitionPartReader
         if (pivotFilters is null)
             return;
 
-        foreach (var pivotFilter in pivotFilters.Cast<PivotFilter>())
+        foreach (var pivotFilter in pivotFilters.Elements<PivotFilter>())
         {
             var field = pivotFilter.Field?.Value ?? throw PartStructureException.MissingAttribute();
             var id = pivotFilter.Id?.Value ?? throw PartStructureException.MissingAttribute();
@@ -298,7 +298,7 @@ internal static class PivotTableDefinitionPartReader
         if (conditionalFormats is null)
             return;
 
-        foreach (var conditionalFormat in conditionalFormats.Cast<ConditionalFormat>())
+        foreach (var conditionalFormat in conditionalFormats.Elements<ConditionalFormat>())
         {
             var scope = conditionalFormat.Scope?.Value.ToXLibur() ?? XLPivotCfScope.SelectedCells;
             var type = conditionalFormat.Type?.Value.ToXLibur() ?? XLPivotCfRuleType.None;
@@ -312,7 +312,7 @@ internal static class PivotTableDefinitionPartReader
             var pivotAreas = conditionalFormat.PivotAreas;
             if (pivotAreas is not null)
             {
-                foreach (var pivotArea in pivotAreas.Cast<PivotArea>())
+                foreach (var pivotArea in pivotAreas.Elements<PivotArea>())
                 {
                     var xlPivotArea = LoadPivotArea(pivotArea);
                     xlConditionalFormat.AddArea(xlPivotArea);
@@ -430,7 +430,7 @@ internal static class PivotTableDefinitionPartReader
         var items = pivotField.Items;
         if (items is not null)
         {
-            foreach (var item in items.Cast<Item>())
+            foreach (var item in items.Elements<Item>())
             {
                 // Attributes `sd` and `d` were swapped in spec.
                 var approximatelyHasChildren = item.ChildItems?.Value ?? false;
@@ -484,7 +484,7 @@ internal static class PivotTableDefinitionPartReader
     {
         if (fields is not null)
         {
-            foreach (var field in fields.Cast<Field>())
+            foreach (var field in fields.Elements<Field>())
             {
                 // Axis can contain 'data' field.
                 var fieldIndex = field.Index?.Value ?? throw PartStructureException.MissingAttribute();
@@ -502,13 +502,13 @@ internal static class PivotTableDefinitionPartReader
         {
             // Both row and column use the RowItem type for the axis item.
             var previous = new List<int>();
-            foreach (var axisItem in axisItems.Cast<RowItem>())
+            foreach (var axisItem in axisItems.Elements<RowItem>())
             {
                 var xlItemType = axisItem.ItemType?.Value.ToXLibur() ?? XLPivotItemType.Data;
                 var dataFieldIndex = checked((int)(axisItem.Index?.Value ?? 0)); // This is used by the 'data' field
                 var repeatedCount = axisItem.RepeatedItemCount?.Value ?? 0;
                 var fieldIndexes = new List<int>();
-                foreach (var dataIndex in axisItem.ChildElements.Cast<MemberPropertyIndex>())
+                foreach (var dataIndex in axisItem.Elements<MemberPropertyIndex>())
                     fieldIndexes.Add(dataIndex.Val?.Value ?? 0);
 
                 var allFieldIndexes = previous.Take((int)repeatedCount).Concat(fieldIndexes).ToList();
@@ -554,7 +554,7 @@ internal static class PivotTableDefinitionPartReader
         var references = pivotArea.PivotAreaReferences;
         if (references is not null)
         {
-            foreach (var reference in references.Cast<PivotAreaReference>())
+            foreach (var reference in references.Elements<PivotAreaReference>())
                 xlPivotArea.AddReference(LoadPivotReference(reference));
         }
 

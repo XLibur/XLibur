@@ -1,11 +1,14 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using TUnit.Assertions.Enums;
 using XLibur.Excel;
+using XLibur.Excel.IO;
 using XLibur.Tests.Utils;
 
 namespace XLibur.Tests.Excel.PivotTables;
@@ -143,5 +146,58 @@ public class PivotCacheValueCodecTests
 
         using var reloaded = new XLWorkbook(second);
         await Assert.That(reloaded.PivotCaches.Single().ItemsToRetainPerField).IsEqualTo(XLItemsToRetain.Automatic);
+    }
+
+    [Test]
+    [Arguments("pivotCacheDefinition", "(<sharedItems[^>]*>)", "$1<!--c-->")]
+    [Arguments("pivotCacheRecords", "<r>", "<r><!--c-->")]
+    [Arguments("pivotCacheRecords", "(<r>.*?)</r>", "$1<?pi?></r>")]
+    [Arguments("pivotTable", "</rowFields>", """</rowFields><rowItems count="1"><!--c--><i><x/></i></rowItems>""")]
+    [Arguments("pivotTable", "</rowFields>", """</rowFields><rowItems count="1"><i><!--c--><x/></i></rowItems>""")]
+    [Arguments("pivotTable", "(<pivotFields[^>]*>)", "$1<!--c-->")]
+    public async Task A_comment_in_a_pivot_list_is_ignored(string part, string pattern, string replacement)
+    {
+        XLCellValue[] values = ["b", "a", "b"];
+        using var saved = SavePivotOver(values);
+        using var commented = Rewrite(saved, part, pattern, replacement);
+
+        using var reloaded = new XLWorkbook(commented);
+        var fieldValues = ((XLPivotCache)reloaded.PivotCaches.Single()).GetFieldValues(0);
+
+        await Assert.That(fieldValues.GetCellValues().ToArray()).IsEquivalentTo(values, CollectionOrdering.Matching);
+    }
+
+    [Test]
+    [Arguments("<r>", "<r><n v=\"1\"/>")]
+    [Arguments("<r><[^>]+/>", "<r><!--c-->")]
+    public async Task A_record_with_one_column_too_many_or_too_few_is_refused(string pattern, string replacement)
+    {
+        using var saved = SavePivotOver(["b", "a", "b"]);
+        using var changed = Rewrite(saved, "pivotCacheRecords", pattern, replacement);
+
+        await Assert.That(() => new XLWorkbook(changed).PivotCaches.Count()).Throws<PartStructureException>();
+    }
+
+    private static MemoryStream Rewrite(MemoryStream package, string part, string pattern, string replacement)
+    {
+        var output = new MemoryStream();
+        package.Position = 0;
+        package.CopyTo(output);
+        using (var zip = new ZipArchive(output, ZipArchiveMode.Update, leaveOpen: true))
+        {
+            var entry = zip.Entries.Single(e => e.FullName.Contains($"/{part}") && e.FullName.EndsWith(".xml"));
+            string xml;
+            using (var reader = new StreamReader(entry.Open()))
+                xml = reader.ReadToEnd();
+            var rewritten = new Regex(pattern).Replace(xml, replacement, 1);
+            if (rewritten == xml)
+                throw new InvalidOperationException($"No '{pattern}' in {entry.FullName}.");
+            entry.Delete();
+            using var writer = new StreamWriter(zip.CreateEntry(entry.FullName).Open());
+            writer.Write(rewritten);
+        }
+
+        output.Position = 0;
+        return output;
     }
 }
