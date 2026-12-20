@@ -8,7 +8,7 @@
 [![SonarCloud Quality Gate](https://sonarcloud.io/api/project_badges/measure?project=XLibur_XLibur&metric=alert_status)](https://sonarcloud.io/dashboard?id=XLibur_XLibur)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-XLibur is a high-performance, memory-efficient .NET library for reading, manipulating, and writing Microsoft Excel files (.xlsx, .xlsm). 
+XLibur is a [high-performance, memory-efficient](https://jafin.github.io/XLBench/charts.html) .NET library for reading, manipulating, and writing Microsoft Excel files (.xlsx, .xlsm). 
 Designed for speed and reduced memory consumption, it offers significant performance advantages over comparable libraries.
 
 📖 **[Documentation](https://xlibur.github.io/XLibur/)** ·
