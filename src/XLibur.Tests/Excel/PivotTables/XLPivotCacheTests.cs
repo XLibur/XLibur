@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.IO;
+using System.IO.Compression;
 using System.Linq;
 using System.Threading.Tasks;
 using DocumentFormat.OpenXml.Packaging;
@@ -233,6 +234,112 @@ public class XLPivotCacheTests
         await Assert.That(referenced.Distinct().Count()).IsEqualTo(2);
         foreach (var cacheId in referenced)
             await Assert.That(declared).Contains(cacheId);
+    }
+
+    [Test]
+    public async Task SaveSourceData_false_writes_no_records_part_and_no_relationship_to_one()
+    {
+        using var wb = BuildWorkbookWithOneCache(rows: 1000);
+        wb.PivotCaches.Single().SaveSourceData = false;
+        using var saved = new MemoryStream();
+        wb.SaveAs(saved);
+
+        await AssertCacheHasNoRecords(saved);
+    }
+
+    [Test]
+    public async Task SaveSourceData_true_writes_records_that_the_definition_points_at()
+    {
+        using var wb = BuildWorkbookWithOneCache(rows: 1000);
+        using var saved = new MemoryStream();
+        wb.SaveAs(saved);
+
+        saved.Position = 0;
+        using var doc = SpreadsheetDocument.Open(saved, false);
+        var definitionPart = doc.WorkbookPart!.PivotTableCacheDefinitionParts.Single();
+        var recordsPart = definitionPart.PivotTableCacheRecordsPart;
+
+        await Assert.That(recordsPart).IsNotNull();
+        await Assert.That(definitionPart.PivotCacheDefinition!.Id?.Value).IsEqualTo(definitionPart.GetIdOfPart(recordsPart!));
+        await Assert.That(recordsPart!.PivotCacheRecords!.Elements<PivotCacheRecord>().Count()).IsEqualTo(1000);
+    }
+
+    [Test]
+    public async Task SaveSourceData_false_removes_the_records_part_a_loaded_file_had()
+    {
+        using var stream = TestHelper.GetStreamFromResource(
+            TestHelper.GetResourcePath(@"Other\PivotTable\pivottable_customfield.xlsx"));
+        using (var input = SpreadsheetDocument.Open(stream, false))
+            await Assert.That(input.WorkbookPart!.PivotTableCacheDefinitionParts.Single().PivotTableCacheRecordsPart).IsNotNull();
+
+        stream.Position = 0;
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook(stream))
+        {
+            wb.PivotCaches.Single().SaveSourceData = false;
+            wb.SaveAs(saved);
+        }
+
+        await AssertCacheHasNoRecords(saved);
+
+        saved.Position = 0;
+        using var reloaded = new XLWorkbook(saved);
+        await Assert.That(reloaded.PivotCaches.Single().SaveSourceData).IsFalse();
+    }
+
+    /// <summary>
+    /// Excel wrote this file with <c>saveData="0"</c> and no records part. The save used to add an
+    /// empty records part the definition did not name.
+    /// </summary>
+    [Test]
+    public async Task A_loaded_cache_without_records_saves_without_records()
+    {
+        using var stream = TestHelper.GetStreamFromResource(
+            TestHelper.GetResourcePath(@"Other\PivotTableReferenceFiles\PivotCacheWithoutSourceData-input.xlsx"));
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook(stream))
+            wb.SaveAs(saved);
+
+        await AssertCacheHasNoRecords(saved);
+    }
+
+    private static XLWorkbook BuildWorkbookWithOneCache(int rows)
+    {
+        var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Data");
+        ws.Cell(1, 1).Value = "Group";
+        ws.Cell(1, 2).Value = "Amount";
+        for (var r = 2; r <= rows + 1; r++)
+        {
+            ws.Cell(r, 1).Value = $"G{r % 7}";
+            ws.Cell(r, 2).Value = r;
+        }
+
+        var table = ws.Range(1, 1, rows + 1, 2).CreateTable("Data");
+        var pivotSheet = wb.AddWorksheet("Pivot");
+        var pivot = pivotSheet.PivotTables.Add("Pivot", pivotSheet.Cell(1, 1), table);
+        pivot.RowLabels.Add("Group");
+        pivot.Values.Add("Amount");
+        return wb;
+    }
+
+    private static async Task AssertCacheHasNoRecords(MemoryStream saved)
+    {
+        saved.Position = 0;
+        using (var zip = new ZipArchive(saved, ZipArchiveMode.Read, leaveOpen: true))
+        {
+            var recordEntries = zip.Entries.Where(e => e.FullName.Contains("pivotCacheRecords")).Select(e => e.FullName).ToList();
+            await Assert.That(recordEntries).IsEmpty();
+        }
+
+        saved.Position = 0;
+        using var doc = SpreadsheetDocument.Open(saved, false);
+        var definitionPart = doc.WorkbookPart!.PivotTableCacheDefinitionParts.Single();
+        var definition = definitionPart.PivotCacheDefinition!;
+
+        await Assert.That(definitionPart.PivotTableCacheRecordsPart).IsNull();
+        await Assert.That(definition.Id?.Value).IsNull();
+        await Assert.That(definition.SaveData?.Value).IsFalse();
     }
 
     [Test]

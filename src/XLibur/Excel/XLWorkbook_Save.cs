@@ -1486,13 +1486,26 @@ public partial class XLWorkbook
                     (PivotTableCacheDefinitionPart)workbookPart.GetPartById(xlPivotCache.WorkbookCacheRelId);
 
                 PivotTableCacheDefinitionPartWriter.GenerateContent(pivotTableCacheDefinitionPart, xlPivotCache, context);
-
-                var pivotTableCacheRecordsPart =
-                    pivotTableCacheDefinitionPart.GetPartsOfType<PivotTableCacheRecordsPart>().SingleOrDefault()
-                    ?? pivotTableCacheDefinitionPart.AddNewPart<PivotTableCacheRecordsPart>("rId1");
-
-                PivotTableCacheRecordsPartWriter.WriteContent(pivotTableCacheRecordsPart, xlPivotCache);
+                GeneratePivotCacheRecords(pivotTableCacheDefinitionPart, xlPivotCache);
             }
+    }
+
+    private static void GeneratePivotCacheRecords(PivotTableCacheDefinitionPart definitionPart, XLPivotCache pivotCache)
+    {
+        var recordsPart = definitionPart.GetPartsOfType<PivotTableCacheRecordsPart>().SingleOrDefault();
+        var definition = definitionPart.PivotCacheDefinition!;
+        if (!pivotCache.SaveSourceData)
+        {
+            if (recordsPart is not null)
+                definitionPart.DeletePart(recordsPart);
+
+            definition.Id = null;
+            return;
+        }
+
+        recordsPart ??= definitionPart.AddNewPart<PivotTableCacheRecordsPart>("rId1");
+        PivotTableCacheRecordsPartWriter.WriteContent(recordsPart, pivotCache);
+        definition.Id = definitionPart.GetIdOfPart(recordsPart);
     }
 
     private static void GeneratePivotTables(
