@@ -929,9 +929,10 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
 
             // The array from formula can be smaller or larger than the
             // range of cells it should fit into. Broadcast it to the size.
-            var result = EvaluateArrayFormula(ast, ctx).Broadcast(range.Height, range.Width);
-            if (ctx.KeepsReferencePerCell)
-                result = EvaluateForEachCell(ast, ctx, range);
+            var array = EvaluateArrayFormula(ast, ctx);
+            var result = ctx.KeepsReferencePerCell
+                ? EvaluateForEachCell(ast, ctx, range)
+                : ValuesShown(array, range, ctx);
 
             // Copy value to the value slice
             for (var rowIdx = 0; rowIdx < result.Height; ++rowIdx)
@@ -1100,14 +1101,48 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             for (var column = 0; column < range.Width; ++column)
             {
                 ctx.ElementPosition = (row, column);
-                var result = EvaluateArrayFormula(formula, ctx);
-                values[row, column] = result is IndexSlice slice
-                    ? slice.ElementAt(row, column)
-                    : result.Broadcast(range.Height, range.Width)[row, column];
+                values[row, column] = ValueShownAt(EvaluateArrayFormula(formula, ctx), row, column, range, ctx);
             }
         }
 
         return new ConstArray(values);
+    }
+
+    /// <summary>
+    /// The values an array formula shows of the array it gives: the array broadcast to the range, as
+    /// <c>{=INDEX({1;2;3},2)}</c> over K1:L3 is 2 in every cell. A slice of references <c>INDEX</c>
+    /// gives is no array a cell can hold, and each cell shows <see cref="ValueShownAt"/> of it.
+    /// </summary>
+    private static Array ValuesShown(Array result, Area range, CalcContext ctx)
+    {
+        if (result is not IndexSlice || !ArrayOfReferences.HoldsReference(IndexSlice.Unwrapped(result)))
+            return result.Broadcast(range.Height, range.Width);
+
+        var values = new ScalarValue[range.Height, range.Width];
+        for (var row = 0; row < range.Height; ++row)
+        {
+            for (var column = 0; column < range.Width; ++column)
+                values[row, column] = ValueShownAt(result, row, column, range, ctx);
+        }
+
+        return new ConstArray(values);
+    }
+
+    /// <summary>
+    /// The value the cell of an array formula at a position shows of the array the formula gives. Of a
+    /// slice <c>INDEX</c> gives, it is the cell at that position of the element at that position
+    /// (<see cref="IndexSlice.ElementAt"/>), and a range of one row or one column repeats: over K1:M4,
+    /// <c>{=INDEX(TAKE(A1:B3,N(IF(1,{1;2}))),0,1)}</c> is the slice <c>{A1:B1;A1:B2}</c>, and shows
+    /// 1, 10 and <c>#N/A</c> in K1:M1 and 2, 20 and <c>#N/A</c> in K2:M2.
+    /// </summary>
+    private static ScalarValue ValueShownAt(Array result, int row, int column, Area range, CalcContext ctx)
+    {
+        if (result is not IndexSlice slice)
+            return result.Broadcast(range.Height, range.Width)[row, column];
+
+        return slice.ElementAt(row, column).TryPickSingleOrMultiValue(out var value, out var cells, ctx)
+            ? value
+            : cells!.Broadcast(row + 1, column + 1)[row, column];
     }
 
     /// <summary>

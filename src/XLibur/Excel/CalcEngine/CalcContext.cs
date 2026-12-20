@@ -357,7 +357,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
         var (row, column) = ElementPosition;
         return array is IndexSlice slice
-            ? slice.ElementAt(row, column).ToAnyValue()
+            ? slice.ElementAt(row, column)
             : ArrayOfReferences.GetBroadcastElement(array, row, column);
     }
 
