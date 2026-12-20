@@ -75,17 +75,19 @@ internal static class DynamicArray
     /// <summary>
     /// Read an argument the function takes as an array. Excel reads a single value there as an
     /// array of one, so TAKE(5,1) is 5, but a single error is the result: VSTACK(1,NA()) is #N/A
-    /// where VSTACK(1,{#N/A}) stacks it. A missing value is #VALUE!, as in TAKE(,1), unless
-    /// <paramref name="missingIsBlank"/>: SORT, SORTBY, UNIQUE and EXPAND read it as a blank (#1319).
+    /// where VSTACK(1,{#N/A}) stacks it. A blank value is 0, as an array holds no blank:
+    /// ISBLANK(HSTACK(IFERROR(A5,0),{1})) is FALSE for an empty A5. A missing value is #VALUE!, as in
+    /// TAKE(,1). SORT, SORTBY, UNIQUE and EXPAND <paramref name="keepBlank"/>: they read a missing value
+    /// as a blank (#1319), and ISBLANK(SORT(IFERROR(A5,0),{1})) is TRUE.
     /// A reference of several areas is <paramref name="multiAreaError"/>, which is #REF! for
     /// CHOOSECOLS, CHOOSEROWS and FILTER (#1335).
     /// </summary>
     private static bool TryPickArrayArg(this in AnyValue value, CalcContext ctx, [NotNullWhen(true)] out Array? array, out XLError error,
-        bool missingIsBlank = false, XLError multiAreaError = XLError.IncompatibleValue)
+        bool keepBlank = false, XLError multiAreaError = XLError.IncompatibleValue)
     {
         array = null;
         error = XLError.IncompatibleValue;
-        if (value.IsMissing && !missingIsBlank)
+        if (value.IsMissing && !keepBlank)
             return false;
 
         if (value.TryPickScalar(out var scalar, out _))
@@ -93,7 +95,7 @@ internal static class DynamicArray
             if (scalar.TryPickError(out error))
                 return false;
 
-            array = new ScalarArray(scalar, 1, 1);
+            array = new ScalarArray(scalar.IsBlank && !keepBlank ? 0 : scalar, 1, 1);
             return true;
         }
 
@@ -506,7 +508,7 @@ internal static class DynamicArray
     /// </summary>
     private static AnyValue Expand(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, keepBlank: true))
             return arrayError;
 
         if (!TryExpandSizeArg(ctx, args, 1, array.Height, out var height, out var rowsError))
@@ -690,7 +692,7 @@ internal static class DynamicArray
 
     private static AnyValue Unique(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, keepBlank: true))
             return arrayError;
 
         var byColumn = false;
@@ -758,7 +760,7 @@ internal static class DynamicArray
 
     private static AnyValue Sort(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, keepBlank: true))
             return arrayError;
 
         if (!TryGetSortOptions(ctx, args, out var sortIndexes, out var sortOrders, out var byColumn, out var optionError))
@@ -906,7 +908,7 @@ internal static class DynamicArray
 
     private static AnyValue SortBy(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, missingIsBlank: true))
+        if (!args[0].TryPickArrayArg(ctx, out var array, out var arrayError, keepBlank: true))
             return arrayError;
 
         var height = array.Height;
@@ -933,7 +935,7 @@ internal static class DynamicArray
         error = default;
         for (var i = 1; i < args.Length; i += 2)
         {
-            if (!args[i].TryPickArrayArg(ctx, out var by, out error, missingIsBlank: true))
+            if (!args[i].TryPickArrayArg(ctx, out var by, out error, keepBlank: true))
                 return false;
 
             if (by.Width != 1 || by.Height != height)

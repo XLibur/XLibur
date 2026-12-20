@@ -860,7 +860,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         }
 
         if (takesElement)
-            BlankArgumentsAsZero(args);
+            BlankArgumentsAsZero(context, args);
 
         return null;
     }
@@ -938,25 +938,37 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
            && context.Reduction != ArrayReduction.None && !reducesConstants && LiftsOverReferences(function, index, parameter);
 
     /// <summary>
-    /// Whether a normal formula evaluates a call for the top-left element of an array of values that no
-    /// call that can give a reference gave (<see cref="BlankArgumentsAsZero"/>).
+    /// Whether a formula evaluates a call for one element of an array it is lifted over
+    /// (<see cref="BlankArgumentsAsZero"/>). A normal formula does it for an array of values that no call
+    /// that can give a reference gave, as it writes the <c>@</c> before that call.
     /// </summary>
     private static bool TakesElementOfValues(CalcContext context, bool reduces, in AnyValue value, ValueNode node)
-        => reduces && context.Reduction == ArrayReduction.Intersection && value.IsArray && !CanReturnReference(node);
+        => reduces && value.IsArray && (context.Reduction == ArrayReduction.Element || !CanReturnReference(node));
 
     /// <summary>
-    /// The arguments of a call a normal formula evaluates for the top-left element of an array it is
-    /// lifted over (<see cref="ElementFirst"/>), as an element of the array the call gives, which holds
-    /// no blank: a blank value is 0, and a reference stays one. <c>=ISBLANK(IFERROR({#N/A},A5))</c> is
-    /// TRUE for an empty A5, and <c>=ISBLANK(IFERROR({#N/A},IFERROR(A5,0)))</c> is FALSE.
+    /// The arguments of a call a formula evaluates for one element of an array it is lifted over
+    /// (<see cref="ElementFirst"/>), as an element of the array the call gives, which holds no blank: a
+    /// blank value is 0. A normal formula keeps a reference, as Excel writes the <c>@</c> before the call,
+    /// and an array formula reads an empty cell as 0 too. For an empty A5,
+    /// <c>=ISBLANK(IFERROR({#N/A},A5))</c> is TRUE, and <c>=ISBLANK(IFERROR({#N/A},IFERROR(A5,0)))</c> and
+    /// <c>{=ISBLANK(IFERROR(INDIRECT({"A3";"A1"}),A5))}</c> are FALSE.
     /// </summary>
-    private static void BlankArgumentsAsZero(Span<AnyValue> args)
+    private static void BlankArgumentsAsZero(CalcContext context, Span<AnyValue> args)
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            if (args[i].TryPickScalar(out var scalar, out _) && scalar.IsBlank)
+            if (IsBlankValue(context, args[i]))
                 args[i] = 0;
         }
+    }
+
+    private static bool IsBlankValue(CalcContext context, in AnyValue value)
+    {
+        if (value.TryPickScalar(out var scalar, out _))
+            return scalar.IsBlank;
+
+        return context.Reduction == ArrayReduction.Element && value.TryPickReference(out var reference, out _)
+               && reference!.TryGetSingleCellValue(out var cell, context) && cell.IsBlank;
     }
 
     /// <summary>
