@@ -274,6 +274,43 @@ public class Utf8XmlScannerTests
         }
     }
 
+    /// <summary>
+    /// A plain inline text read steps back in front of a CDATA section it meets. The copy of the string
+    /// must stay whole wherever the section's opening lies against the scanner's window.
+    /// </summary>
+    [Test]
+    [Arguments("<t>aaaaaaa<![CDATA[b<c]]>d</t>")]
+    [Arguments("<t><![CDATA[b]]></t><t>e</t>")]
+    [Arguments("<t>a\u00E9<!--c--> <![CDATA[]]><?pi?><![CDATA[b]]></t>")]
+    public async Task A_captured_inline_string_is_whole_wherever_its_CDATA_lies_in_the_window(string content)
+    {
+        var element = $"<is xmlns=\"{Main}\">{content}</is>";
+        var bytes = Encoding.UTF8.GetBytes($"<c>{new string(' ', 5)}{element}<after/></c>");
+
+        foreach (var trickle in new[] { false, true })
+        {
+            for (var window = 1; window <= bytes.Length + 1; window++)
+            {
+                using var scanner = Open(bytes, window, trickle);
+                var captured = new System.Buffers.ArrayBufferWriter<byte>();
+                char[] scratch = [];
+                MoveToStart(scanner, "is");
+                var depth = scanner.Depth;
+                scanner.BeginCapture(captured);
+
+                await Assert.That(scanner.Read()).IsEqualTo(XmlToken.StartTag);
+                await Assert.That(scanner.ReadElementText(ref scratch, TextMode.PlainInlineText))
+                    .IsEqualTo(Utf8XmlScanner.ChildElement);
+                while (scanner.Read() != XmlToken.EndTag || scanner.Depth != depth)
+                {
+                }
+
+                scanner.EndCapture();
+                await Assert.That(Encoding.UTF8.GetString(captured.WrittenSpan)).IsEqualTo(element);
+            }
+        }
+    }
+
     [Test]
     public async Task Long_text_is_read_across_refills()
     {

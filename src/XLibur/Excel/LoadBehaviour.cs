@@ -17,9 +17,8 @@ internal static class LoadBehaviour
     internal static bool DefersCells { get; set; }
 
     /// <summary>
-    /// Whether a load reads the cells of a sheet whose <c>&lt;sheetData&gt;</c> it placed in the part's
-    /// bytes with <see cref="IO.Utf8XmlScanner"/>. Off, it reads them with <see cref="System.Xml.XmlReader"/>,
-    /// as it reads the cells of every other sheet. The tests turn it off to compare the two.
+    /// Whether a load reads the cells of a sheet with <see cref="IO.Utf8XmlScanner"/>. Off, it reads them
+    /// with <see cref="System.Xml.XmlReader"/>. The tests turn it off to compare the two.
     /// </summary>
     internal static bool ScansCells { get; set; }
 
