@@ -26,13 +26,29 @@ internal static partial class WorksheetSheetDataReader
     /// </summary>
     internal sealed class SheetDataScan : IDisposable
     {
-        private readonly Stream _part;
+        /// <summary>The stream the scanner reads, when the scan opened it, or null when the caller owns it.</summary>
+        private readonly Stream? _ownedPart;
 
-        internal SheetDataScan(Func<Stream> openPart, string partName)
+        private SheetDataScan(Stream part, bool ownsPart, Func<Stream> openPart, string partName)
         {
             OpenPart = openPart;
-            _part = openPart();
-            Scanner = new Utf8XmlScanner(_part, partName);
+            _ownedPart = ownsPart ? part : null;
+            Scanner = new Utf8XmlScanner(part, partName);
+        }
+
+        /// <summary>A scan of a part it opens with <paramref name="openPart"/>, and disposes.</summary>
+        internal SheetDataScan(Func<Stream> openPart, string partName)
+            : this(openPart(), ownsPart: true, openPart, partName)
+        {
+        }
+
+        /// <summary>
+        /// A scan of <paramref name="part"/>, which the caller owns and can read on from where the scan
+        /// leaves it. <paramref name="reopenPart"/> opens the part again only to report malformed XML.
+        /// </summary>
+        internal SheetDataScan(Stream part, Func<Stream> reopenPart, string partName)
+            : this(part, ownsPart: false, reopenPart, partName)
+        {
         }
 
         internal Utf8XmlScanner Scanner { get; }
@@ -66,7 +82,7 @@ internal static partial class WorksheetSheetDataReader
         public void Dispose()
         {
             Scanner.Dispose();
-            _part.Dispose();
+            _ownedPart?.Dispose();
         }
     }
 
@@ -80,9 +96,25 @@ internal static partial class WorksheetSheetDataReader
     /// <param name="partName">The name of the part, for an error.</param>
     /// <param name="sheetDataStart">The index of the <c>&lt;</c> of the start tag.</param>
     /// <exception cref="XmlException">The part is not well-formed XML.</exception>
-    internal static SheetDataScan? TryScanToSheetData(Func<Stream> openPart, string partName, int sheetDataStart)
+    internal static SheetDataScan? TryScanToSheetData(Func<Stream> openPart, string partName, int sheetDataStart) =>
+        TryScanToSheetData(new SheetDataScan(openPart, partName), sheetDataStart);
+
+    /// <summary>
+    /// As <see cref="TryScanToSheetData(Func{Stream}, string, int)"/>, on a stream the caller owns, read from
+    /// the start of the part. The scanner reads ahead of what it returns, so the caller reads on from
+    /// wherever the scan leaves the stream, not from the end of <c>&lt;sheetData&gt;</c>.
+    /// </summary>
+    /// <param name="part">The part, which is UTF-8, read from its start.</param>
+    /// <param name="reopenPart">Opens the part again from its start, only to report malformed XML.</param>
+    /// <param name="partName">The name of the part, for an error.</param>
+    /// <param name="sheetDataStart">The index of the <c>&lt;</c> of the start tag.</param>
+    /// <exception cref="XmlException">The part is not well-formed XML.</exception>
+    internal static SheetDataScan? TryScanToSheetData(Stream part, Func<Stream> reopenPart, string partName,
+        int sheetDataStart) =>
+        TryScanToSheetData(new SheetDataScan(part, reopenPart, partName), sheetDataStart);
+
+    private static SheetDataScan? TryScanToSheetData(SheetDataScan scan, int sheetDataStart)
     {
-        var scan = new SheetDataScan(openPart, partName);
         try
         {
             if (MoveToSheetData(scan.Scanner, sheetDataStart))
@@ -94,7 +126,7 @@ internal static partial class WorksheetSheetDataReader
         catch (PartStructureException) when (scan.Scanner.FoundMalformedXml)
         {
             scan.Dispose();
-            ThrowWhatXmlReaderRefuses(openPart);
+            ThrowWhatXmlReaderRefuses(scan.OpenPart);
             throw;
         }
         catch
