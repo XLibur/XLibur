@@ -247,17 +247,16 @@ internal static class Lookup
 
         // Match only supports arrays with one row or one column.
         // Normalize to an array with one column in both cases.
-        if (array!.Height == 1 && array.Width > 1)
-            array = new TransposedArray(array);
-
-        if (array.Width != 1)
+        var horizontal = array!.Height == 1 && array.Width > 1;
+        var column = horizontal ? new TransposedArray(array) : array;
+        if (column.Width != 1)
             return XLError.NoValueAvailable;
 
         var index = matchType switch
         {
-            < 0 => MatchDescending(target, array, ScalarValueComparer.SortIgnoreCase),
-            0 => MatchUnsorted(target, array, ctx),
-            > 0 => MatchAscending(target, array, ScalarValueComparer.SortIgnoreCase),
+            < 0 => MatchDescending(target, column, ScalarValueComparer.SortIgnoreCase),
+            0 => MatchUnsorted(target, array, horizontal, ctx),
+            > 0 => MatchAscending(target, column, ScalarValueComparer.SortIgnoreCase),
         };
 
         if (index < 0)
@@ -301,13 +300,20 @@ internal static class Lookup
         return index;
     }
 
-    /// <summary>MATCH with match type 0: the first element that satisfies the target as a criteria.</summary>
-    private static int MatchUnsorted(ScalarValue target, Array data, CalcContext ctx)
+    /// <summary>
+    /// MATCH with match type 0: the first element of the row (<paramref name="horizontal"/>) or the
+    /// column <paramref name="data"/> that has the type of the target and satisfies it as a criteria.
+    /// </summary>
+    private static int MatchUnsorted(ScalarValue target, Array data, bool horizontal, CalcContext ctx)
     {
         var criteria = Criteria.CreateLookup(target, ctx);
-        for (var i = 0; i < data.Height; ++i)
+        if (ExactMatch.TryForMatch(target, criteria, out var exact))
+            return exact.FindFirst(data, horizontal);
+
+        var length = horizontal ? data.Width : data.Height;
+        for (var i = 0; i < length; ++i)
         {
-            var value = data[i, 0];
+            var value = horizontal ? data[0, i] : data[i, 0];
             if (target.HaveSameType(value) && criteria.Match(value))
                 return i;
         }
@@ -533,36 +539,8 @@ internal static class Lookup
     /// </summary>
     private static int ExactSearchFirstLine(Array array, ScalarValue lookupValue, bool horizontal)
     {
-        var length = horizontal ? array.Width : array.Height;
-        if (lookupValue.TryPickText(out var lookupText, out _) && ContainsWildcardChars(lookupText!))
-            return WildcardSearchFirstLine(array, new Wildcard(lookupText!), length, horizontal);
-
-        for (var index = 0; index < length; index++)
-        {
-            var currentValue = FirstLineValue(array, index, horizontal);
-            var comparison = ScalarValueComparer.SortIgnoreCase.Compare(currentValue, lookupValue);
-            if (comparison == 0)
-                return index;
-        }
-
-        return -1;
-    }
-
-    private static int WildcardSearchFirstLine(Array array, in Wildcard wildcard, int length, bool horizontal)
-    {
-        for (var index = 0; index < length; index++)
-        {
-            var currentValue = FirstLineValue(array, index, horizontal);
-            if (currentValue.TryPickText(out var cellText, out _) && wildcard.Matches(cellText!.AsSpan()))
-                return index;
-        }
-
-        return -1;
-    }
-
-    private static ScalarValue FirstLineValue(Array array, int index, bool horizontal)
-    {
-        return horizontal ? array[0, index] : array[index, 0];
+        var isWildcard = lookupValue.TryPickText(out var lookupText, out _) && ContainsWildcardChars(lookupText!);
+        return ExactMatch.ForTable(lookupValue, isWildcard).FindFirst(array, horizontal);
     }
 
     /// <summary>

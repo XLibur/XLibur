@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using XLibur.Excel.CalcEngine;
 using XLibur.Excel.Coordinates;
@@ -131,6 +132,37 @@ internal sealed class ValueSlice : ISlice
         return entry.Type == XLDataType.DateTime
             ? entry.DateSerial(dateSystem.Is1904)
             : ScalarValue.FromCell(ToCellValue(in entry), dateSystem);
+    }
+
+    /// <summary>
+    /// The text <see cref="GetFormulaValue"/> reads in a text cell, without building the value.
+    /// </summary>
+    internal bool TryGetFormulaText(Point point, [NotNullWhen(true)] out string? text)
+    {
+        ref readonly var entry = ref _values[point];
+        text = entry.Type == XLDataType.Text ? _sst[(int)entry.Value] : null;
+        return text is not null;
+    }
+
+    /// <summary>
+    /// The number <see cref="GetFormulaValue"/> reads in a cell with a number, a date or a time,
+    /// without building the value.
+    /// </summary>
+    internal bool TryGetFormulaNumber(Point point, DateSystem dateSystem, out double number)
+    {
+        ref readonly var entry = ref _values[point];
+        switch (entry.Type)
+        {
+            case XLDataType.Number or XLDataType.TimeSpan:
+                number = entry.Value;
+                return true;
+            case XLDataType.DateTime:
+                number = entry.DateSerial(dateSystem.Is1904);
+                return true;
+            default:
+                number = 0;
+                return false;
+        }
     }
 
     /// <param name="point">Cell address.</param>
