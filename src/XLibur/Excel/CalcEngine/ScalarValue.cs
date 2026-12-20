@@ -404,6 +404,8 @@ internal readonly struct ScalarValue
 
     private const int MaxParsedDatesPerCulture = 4096;
 
+    private const int MaxCachedDateTextLength = 64;
+
     private const double NotADate = double.NaN;
 
     /// <summary>
@@ -418,6 +420,10 @@ internal readonly struct ScalarValue
 
     public static bool ToSerialDateTime(string text, CultureInfo culture, DateSystem dateSystem, out double serialDateTime)
     {
+        // No date text is this long, and a long one would only pin memory in the cache.
+        if (text.Length > MaxCachedDateTextLength)
+            return ParseSerialDateTime(text, culture, dateSystem, out serialDateTime);
+
         var parsed = ParsedDates.GetValue(culture, static _ => new());
         var key = (text, dateSystem.Is1904, DateTime.Now.Year);
         if (!parsed.TryGetValue(key, out var serial))
