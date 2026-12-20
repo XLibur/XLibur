@@ -39,6 +39,7 @@ internal sealed class StreamingPackageWriter : IDisposable
 
     private readonly ZipArchive _archive;
     private readonly CompressionLevel _compressionLevel;
+    private Stream? _openPart;
     private bool _disposed;
 
     internal StreamingPackageWriter(Stream output, bool leaveOpen, CompressionLevel compressionLevel)
@@ -55,12 +56,14 @@ internal sealed class StreamingPackageWriter : IDisposable
 
     /// <summary>
     /// Disposing the stream closes the entry, and no other part may be started until it has been.
+    /// The entry compresses on a pool thread while the caller writes.
     /// </summary>
     internal Stream OpenPart(string entryName)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
 
-        return _archive.CreateEntry(entryName, _compressionLevel).Open();
+        _openPart = new WriteBehindStream(_archive.CreateEntry(entryName, _compressionLevel).Open());
+        return _openPart;
     }
 
     public void Dispose()
@@ -69,6 +72,15 @@ internal sealed class StreamingPackageWriter : IDisposable
             return;
 
         _disposed = true;
-        _archive.Dispose();
+        try
+        {
+            // A worksheet abandoned mid-write still has its part open, and a pool thread may be
+            // writing to the archive.
+            _openPart?.Dispose();
+        }
+        finally
+        {
+            _archive.Dispose();
+        }
     }
 }

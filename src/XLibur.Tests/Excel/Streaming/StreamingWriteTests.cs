@@ -929,6 +929,22 @@ public class StreamingWriteTests
     }
 
     [Test]
+    public async Task DisposingAnUnfinishedWorkbookInTheMiddleOfASheetAbandonsIt()
+    {
+        using var ms = new MemoryStream();
+
+        await Assert.That(() =>
+        {
+            using var wb = XLStreamingWorkbook.Create(ms);
+            var sheet = wb.AddWorksheet("Data");
+            for (var r = 0; r < 20_000; r++)
+                sheet.AppendRow($"row {r}", r);
+        }).ThrowsNothing();
+
+        await Assert.That(ms.CanWrite).IsTrue();
+    }
+
+    [Test]
     public async Task RejectsWritingCellsToTheLeftOfThePosition()
     {
         using var ms = new MemoryStream();
