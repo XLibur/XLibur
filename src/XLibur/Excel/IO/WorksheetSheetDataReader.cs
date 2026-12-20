@@ -26,7 +26,7 @@ namespace XLibur.Excel.IO;
 /// <see cref="WorksheetColumnReader"/>; neither is sheet data. What remains here uses a resolved
 /// style rather than decoding one.
 /// </remarks>
-internal static class WorksheetSheetDataReader
+internal static partial class WorksheetSheetDataReader
 {
     /// <summary>
     /// Loop-invariant parameters for sheet data reading. The read writes the sheet's rows and cells
@@ -335,24 +335,7 @@ internal static class WorksheetSheetDataReader
 
         var isEmptyRow = reader.IsEmptyElement;
         var rowProps = ReadRowAttributes(reader, context.ValueBuffer, out var rowIndex);
-
-        if (rowIndex == 0)
-            rowIndex = state.LastRow + 1;
-        if (rowIndex is < 1 or > XLHelper.MaxRowNumber)
-            throw PartStructureException.InvalidCellReference(context.Worksheet.Name, $"R{rowIndex}");
-        state.LastRow = rowIndex;
-
-        if (rowProps.HasCustomProps)
-            ApplyRowCustomProps(in rowProps, in context, rowIndex);
-
-        // Where rows are hidden by default, a <row> is what shows a row, empty or not.
-        if (context.Worksheet.RowsHiddenByDefault)
-            GetOrAddRow(in context, rowIndex).IsHidden = rowProps.Hidden;
-
-        var hasRow = context.Worksheet.Internals.RawRows.TryGetValue(rowIndex, out var r);
-        state.CachedRowInheritedStyle = hasRow ? r!.StyleValue : context.Inherited.SheetStyle;
-        state.CachedRowIsFormatted = hasRow && r!.IsFormattedIn(context.Inherited.SheetStyle);
-        state.LastColumnNumber = 0;
+        rowIndex = StartRow(in rowProps, rowIndex, in context, ref state);
 
         if (isEmptyRow)
         {
@@ -374,6 +357,38 @@ internal static class WorksheetSheetDataReader
         reader.Read(); // Move past </row>.
     }
 
+    /// <summary>
+    /// Starts the row a <c>&lt;row&gt;</c> states: gives it its number and what the element says of it, and
+    /// takes the style its cells inherit.
+    /// </summary>
+    /// <param name="rowProps">The attributes of the element.</param>
+    /// <param name="rowIndex">Its <c>r</c>, or zero when it has none.</param>
+    /// <param name="context">What the sheet is read with.</param>
+    /// <param name="state">The row and column the read is at.</param>
+    /// <returns>The number of the row.</returns>
+    private static int StartRow(in RowProperties rowProps, int rowIndex, in SheetDataReadContext context,
+        ref SheetDataReadState state)
+    {
+        if (rowIndex == 0)
+            rowIndex = state.LastRow + 1;
+        if (rowIndex is < 1 or > XLHelper.MaxRowNumber)
+            throw PartStructureException.InvalidCellReference(context.Worksheet.Name, $"R{rowIndex}");
+        state.LastRow = rowIndex;
+
+        if (rowProps.HasCustomProps)
+            ApplyRowCustomProps(in rowProps, in context, rowIndex);
+
+        // Where rows are hidden by default, a <row> is what shows a row, empty or not.
+        if (context.Worksheet.RowsHiddenByDefault)
+            GetOrAddRow(in context, rowIndex).IsHidden = rowProps.Hidden;
+
+        var hasRow = context.Worksheet.Internals.RawRows.TryGetValue(rowIndex, out var r);
+        state.CachedRowInheritedStyle = hasRow ? r!.StyleValue : context.Inherited.SheetStyle;
+        state.CachedRowIsFormatted = hasRow && r!.IsFormattedIn(context.Inherited.SheetStyle);
+        state.LastColumnNumber = 0;
+        return rowIndex;
+    }
+
     private static void LoadCellXml(XmlReader reader, in SheetDataReadContext context, int rowIndex,
         ref SheetDataReadState state)
     {
@@ -381,9 +396,36 @@ internal static class WorksheetSheetDataReader
 
         var isEmptyCell = reader.IsEmptyElement;
         var cellProps = ReadCellAttributes(reader, context.ValueBuffer, context.Worksheet.Name);
-        var dataType = cellProps.DataType;
-        var cellMetaIndex = cellProps.CellMetaIndex;
+        var ws = context.Worksheet;
+        ref readonly var slices = ref ws.Internals.CellsCollection.RawSlices;
+        var cell = StartCell(in cellProps, in context, slices, rowIndex, ref state);
+        if (isEmptyCell)
+        {
+            LoadEmptyCell(slices, cellProps.DataType, in cell);
+            reader.Read(); // Move past <c/>.
+            return;
+        }
 
+        reader.Read(); // Move into the cell's children (first <f>/<v>/<is> or </c>).
+        LoadCellContentXml(reader, in context, cellProps.DataType, cell.Address, cell.Style, ws, slices,
+            cellProps.CellMetaIndex);
+
+        if (cell.StyleMatchesInherited)
+            EnsureStyleForBlankCell(slices, cell.Address, cell.Style);
+
+        reader.Read(); // Move past </c>.
+    }
+
+    /// <summary>A cell whose start tag is read: where it is, and its style against the one it inherits.</summary>
+    private readonly record struct StartedCell(Point Address, XLStyleValue Style, bool StyleMatchesInherited);
+
+    /// <summary>
+    /// Places the cell a <c>&lt;c&gt;</c> states and writes what its attributes say of it: its style, where
+    /// that is not the style it inherits, and its phonetic flag and metadata indexes.
+    /// </summary>
+    private static StartedCell StartCell(in CellProperties cellProps, in SheetDataReadContext context,
+        in CellSlices slices, int rowIndex, ref SheetDataReadState state)
+    {
         if (cellProps.CellRef is null && state.LastColumnNumber == XLHelper.MaxColumnNumber)
             throw PartStructureException.InvalidCellReference(context.Worksheet.Name, $"R{rowIndex}C{state.LastColumnNumber + 1}");
 
@@ -392,8 +434,6 @@ internal static class WorksheetSheetDataReader
 
         var cellStyleValue = context.StyleCache.Resolve(cellProps.StyleIndex);
 
-        var ws = context.Worksheet;
-        ref readonly var slices = ref ws.Internals.CellsCollection.RawSlices;
         var inherited = GetInheritedStyleFast(context.Inherited, state.CachedRowInheritedStyle!, state.CachedRowIsFormatted, cellAddress.Column);
         var styleMatchesInherited = ReferenceEquals(cellStyleValue, inherited);
         if (!styleMatchesInherited)
@@ -404,32 +444,23 @@ internal static class WorksheetSheetDataReader
             var misc = new XLMiscSliceContent
             {
                 HasPhonetic = cellProps.ShowPhonetic,
-                CellMetaIndex = cellMetaIndex,
+                CellMetaIndex = cellProps.CellMetaIndex,
                 ValueMetaIndex = cellProps.ValueMetaIndex
             };
             slices.MiscSlice.Set(cellAddress, in misc);
         }
 
-        if (isEmptyCell)
-        {
-            // <c/> with no content. Only string-typed cells materialize an empty value.
-            if (dataType == CellKind.SharedString || dataType == CellKind.String)
-                slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, false);
+        return new StartedCell(cellAddress, cellStyleValue, styleMatchesInherited);
+    }
 
-            if (styleMatchesInherited)
-                EnsureStyleForBlankCell(slices, cellAddress, cellStyleValue);
+    /// <summary>Loads a <c>&lt;c/&gt;</c>, which has no content. Only a string-typed cell materializes an empty value.</summary>
+    private static void LoadEmptyCell(in CellSlices slices, CellKind dataType, in StartedCell cell)
+    {
+        if (dataType == CellKind.SharedString || dataType == CellKind.String)
+            slices.ValueSlice.SetCellValueDuringLoad(cell.Address, string.Empty, false);
 
-            reader.Read(); // Move past <c/>.
-            return;
-        }
-
-        reader.Read(); // Move into the cell's children (first <f>/<v>/<is> or </c>).
-        LoadCellContentXml(reader, in context, dataType, cellAddress, cellStyleValue, ws, slices, cellMetaIndex);
-
-        if (styleMatchesInherited)
-            EnsureStyleForBlankCell(slices, cellAddress, cellStyleValue);
-
-        reader.Read(); // Move past </c>.
+        if (cell.StyleMatchesInherited)
+            EnsureStyleForBlankCell(slices, cell.Address, cell.Style);
     }
 
     /// <summary>
@@ -575,7 +606,17 @@ internal static class WorksheetSheetDataReader
         var attrs = ReadFormulaAttributes(reader, buffer);
 
         var formulaText = reader.ReadElementContentAsString(); // Reads <f> text and moves past </f>.
+        return SetCellFormula(in attrs, formulaText, ws, cellAddress, sharedFormulas, cellMetaIndex, dynamicArrayCmIndexes);
+    }
 
+    /// <summary>
+    /// Gives the cell the formula its <c>&lt;f&gt;</c> states, or none when the element states none: a cell
+    /// of an array or a data table other than the first, or a shared formula without an index.
+    /// </summary>
+    private static XLCellFormula? SetCellFormula(in FormulaAttributes attrs, string formulaText, XLWorksheet ws,
+        Point cellAddress, Dictionary<uint, SharedFormula> sharedFormulas, uint? cellMetaIndex,
+        HashSet<uint>? dynamicArrayCmIndexes)
+    {
         var formulaSlice = ws.Internals.CellsCollection.RawSlices.FormulaSlice;
         XLCellFormula? formula = null;
         if (attrs.Type == CellFormulaValues.Normal)

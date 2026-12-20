@@ -38,6 +38,7 @@ public class CellsGateTests
         "Excel/IO/WorksheetSheetDataReader.cs: var rows = context.Worksheet.Internals.RawRows;",
         "Excel/IO/WorksheetSheetDataReader.cs: ref readonly var slices = ref ws.Internals.CellsCollection.RawSlices;",
         "Excel/IO/WorksheetSheetDataReader.cs: var formulaSlice = ws.Internals.CellsCollection.RawSlices.FormulaSlice;",
+        "Excel/IO/WorksheetSheetDataReader.Scanner.cs: ref readonly var slices = ref context.Worksheet.Internals.CellsCollection.RawSlices;",
         "Excel/XLWorksheetInternals.cs: _rawRows = rowsCollection;",
         "Excel/XLWorksheetInternals.cs: private readonly XLRowsCollection _rawRows;",
         "Excel/XLWorksheetInternals.cs: return _rawRows;",

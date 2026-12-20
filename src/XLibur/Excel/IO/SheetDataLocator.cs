@@ -16,9 +16,9 @@ namespace XLibur.Excel.IO;
 /// CDATA formula — is refused rather than handled approximately, and the caller reads the part the
 /// slow way instead.
 /// <para>
-/// The loader also confirms the result against an <see cref="System.Xml.XmlReader"/> before using
-/// it: the first element named <c>sheetData</c> has to be in the main namespace, a child of the
-/// root and written with the prefix found here.
+/// The loader also confirms the result against a tokeniser before using it: the first element
+/// named <c>sheetData</c> has to be in the main namespace, a child of the root and the element
+/// found here.
 /// </para>
 /// </remarks>
 internal static class SheetDataLocator

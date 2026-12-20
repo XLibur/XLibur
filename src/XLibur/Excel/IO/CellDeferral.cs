@@ -98,7 +98,7 @@ internal sealed class CellDeferral
         }
 
         _retainedBytes += kept.HeldBytes;
-        return new PendingSheetData(this, kept, sheetData.Prefix, inherited);
+        return new PendingSheetData(this, kept, worksheetPart.Uri.OriginalString, sheetData, inherited);
     }
 
     /// <summary>A waiting sheet was read or dropped, and no longer keeps its bytes.</summary>
