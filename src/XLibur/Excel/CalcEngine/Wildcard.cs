@@ -12,10 +12,12 @@ internal readonly struct Wildcard
 {
     private readonly string _pattern;
     private readonly bool _unpairedTilda;
+    private readonly bool _hasWildcards;
 
     public Wildcard(string pattern)
     {
         _pattern = pattern;
+        _hasWildcards = pattern.AsSpan().IndexOfAny('*', '?') >= 0;
         var tildes = 0;
         while (tildes < _pattern.Length && _pattern[_pattern.Length - tildes - 1] == '~')
             tildes++;
@@ -70,7 +72,7 @@ internal readonly struct Wildcard
     /// </summary>
     public bool MatchesCriteria(ReadOnlySpan<char> input)
     {
-        if (_pattern.AsSpan().IndexOfAny('*', '?') >= 0)
+        if (_hasWildcards)
             return Matches(input);
 
         return _pattern.Length <= 255 && input.Equals(_pattern, StringComparison.OrdinalIgnoreCase);

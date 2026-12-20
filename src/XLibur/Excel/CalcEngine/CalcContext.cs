@@ -704,22 +704,37 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// recursive evaluations to each <see cref="MoveNext"/>; a change since the last point is
     /// what triggers the restart.
     /// <para>
-    /// An area of at most <see cref="PointByPointMaxCells"/> cells is walked point by point
-    /// instead, checking each cell as it is reached (#686). The slice enumerators cost about 216
-    /// bytes to build, which for <c>SUM(D1:H1)</c> is paid to visit five cells. Because each cell
+    /// Every walk starts point by point, checking each cell as it is reached. Because each cell
     /// is checked only when the walk reaches it, a cell a spill wrote a moment ago is seen without
-    /// a restart. The points and their order are the same as the sparse walk's.
+    /// a restart. An area of at most <see cref="PointByPointMaxCells"/> cells is walked point by
+    /// point to its end (#686): the slice enumerators cost about 216 bytes to build, which for
+    /// <c>SUM(D1:H1)</c> is paid to visit five cells. A larger area stays point by point while its
+    /// cells are used, because a point check is cheaper than a step of the slice enumerators
+    /// (#1484). After <see cref="MaxEmptyRun"/> empty cells in a row, the rest of the area is
+    /// walked sparse, so <c>SUM(A:A)</c> still scales with the used cells. The points and their
+    /// order are the same either way.
     /// </para>
     /// </remarks>
     private struct UsedPointsWalk
     {
         /// <summary>
-        /// The largest area, in cells, that is walked point by point.
+        /// The largest area, in cells, that is walked point by point to its end.
         /// </summary>
         private const int PointByPointMaxCells = 64;
 
+        /// <summary>
+        /// The empty cells in a row after which a larger area is walked sparse. It bounds the point
+        /// checks wasted on a sparse area to a few per used cell.
+        /// </summary>
+        private const int MaxEmptyRun = 16;
+
         private readonly XLCellsCollection _cells;
-        private readonly bool _pointByPoint;
+        private readonly bool _wholeAreaByPoint;
+        private bool _pointByPoint;
+        private int _emptyRun;
+
+        // The last point walked point by point. The sparse walk after it skips up to it.
+        private Point _skipThrough;
 
         // What is left to read after a restart, the next piece on top. Only a restart allocates it.
         private Stack<Area>? _pending;
@@ -734,16 +749,11 @@ internal sealed class CalcContext : IStructuredReferenceScope
             _current = area;
 
             // The product of a whole sheet's sides does not fit in an int.
-            _pointByPoint = (long)area.Width * area.Height <= PointByPointMaxCells;
-            if (_pointByPoint)
-            {
-                // Not yet checked: _hasPoint is false.
-                Current = area.FirstPoint;
-                return;
-            }
+            _wholeAreaByPoint = (long)area.Width * area.Height <= PointByPointMaxCells;
+            _pointByPoint = true;
 
-            // A value can be either in a non-empty value slice or an empty cell with a formula.
-            _enumerator = _cells.ForValuesAndFormulas(area);
+            // Not yet checked: _hasPoint is false.
+            Current = area.FirstPoint;
         }
 
         public Point Current { get; private set; }
@@ -751,7 +761,15 @@ internal sealed class CalcContext : IStructuredReferenceScope
         public bool MoveNext(int recursiveEvaluations)
         {
             if (_pointByPoint)
-                return MoveNextPoint();
+            {
+                if (MoveNextPoint())
+                    return true;
+
+                if (_pointByPoint)
+                    return false;
+
+                GoSparseAfter(Current);
+            }
 
             var restart = _hasPoint && recursiveEvaluations != _evaluationsBefore;
             if (restart)
@@ -769,6 +787,9 @@ internal sealed class CalcContext : IStructuredReferenceScope
             {
                 if (!restart && _enumerator.MoveNext())
                 {
+                    if (_enumerator.Current <= _skipThrough)
+                        continue;
+
                     Current = _enumerator.Current;
                     _evaluationsBefore = recursiveEvaluations;
                     _hasPoint = true;
@@ -791,7 +812,9 @@ internal sealed class CalcContext : IStructuredReferenceScope
         /// The next point, in row-major order, whose cell holds a value or a formula, the same
         /// cells <see cref="XLCellsCollection.ForValuesAndFormulas"/> enumerates.
         /// <see cref="Current"/> is the cursor: the point last returned, or before the first
-        /// call, the area's first point, not checked yet.
+        /// call, the area's first point, not checked yet. It returns false with
+        /// <see cref="_pointByPoint"/> cleared when a run of empty cells ends at
+        /// <see cref="Current"/>, which is checked and empty, and the rest of the area is left.
         /// </summary>
         private bool MoveNextPoint()
         {
@@ -799,11 +822,22 @@ internal sealed class CalcContext : IStructuredReferenceScope
             var check = !_hasPoint;
             while (true)
             {
-                if (check && (_cells.ValueSlice.IsUsed(point) || _cells.FormulaSlice.IsUsed(point)))
+                if (check)
                 {
-                    Current = point;
-                    _hasPoint = true;
-                    return true;
+                    if (_cells.ValueSlice.IsUsed(point) || _cells.FormulaSlice.IsUsed(point))
+                    {
+                        Current = point;
+                        _hasPoint = true;
+                        _emptyRun = 0;
+                        return true;
+                    }
+
+                    if (++_emptyRun >= MaxEmptyRun && !_wholeAreaByPoint && point != _current.LastPoint)
+                    {
+                        Current = point;
+                        _pointByPoint = false;
+                        return false;
+                    }
                 }
 
                 if (point == _current.LastPoint)
@@ -820,53 +854,123 @@ internal sealed class CalcContext : IStructuredReferenceScope
                 check = true;
             }
         }
-    }
 
-    /// <summary>
-    /// Return all points in the <paramref name="areaReference" /> that satisfy the <paramref name="criteria" />.
-    /// </summary>
-    internal IEnumerable<Point> GetCriteriaPoints(XLRangeAddress areaReference, Criteria criteria)
-    {
-        // This is a performance optimization when a user specifies a whole column
-        // in the tally function (e.g. SUMIF(A:B, "5", C:D)).
-        return criteria.CanBlankValueMatch
-            ? GetCriteriaPointsOfEveryCell(areaReference, criteria)
-            : GetCriteriaPointsOfUsedCells(areaReference, criteria);
-    }
-
-    /// <summary>
-    /// Criteria can match blank cells, thus it's not possible to use optimized
-    /// used enumerators, and we have to check value of each cell.
-    /// </summary>
-    private IEnumerable<Point> GetCriteriaPointsOfEveryCell(XLRangeAddress areaReference, Criteria criteria)
-    {
-        var sheet = areaReference.Sheet ?? Worksheet;
-        var area = Area.FromRangeAddress(areaReference);
-
-        foreach (var point in area)
+        /// <summary>
+        /// Walks the rest of the area after <paramref name="point"/> sparse. The enumerator starts
+        /// at the beginning of the point's row and skips the points up to it, so the rest of the
+        /// row and the rows below take one enumerator and no stack.
+        /// </summary>
+        private void GoSparseAfter(Point point)
         {
-            var scalarValue = GetCellValue(sheet, point.Row, point.Column);
-            if (criteria.Match(scalarValue))
-                yield return point;
+            _current = new Area(new Point(point.Row, _current.LeftColumn), _current.LastPoint);
+            _skipThrough = point;
+            _hasPoint = false;
+            _enumerator = _cells.ForValuesAndFormulas(_current);
         }
     }
 
     /// <summary>
-    /// The criteria can never match blank cells. That means we can skip all blank
-    /// cells entirely and use optimized used enumerators.
+    /// The points of <paramref name="areaReference"/> whose values satisfy <paramref name="criteria"/>,
+    /// in row-major order, as a struct enumerator that allocates nothing.
     /// </summary>
-    private IEnumerable<Point> GetCriteriaPointsOfUsedCells(XLRangeAddress areaReference, Criteria criteria)
-    {
-        var sheet = areaReference.Sheet ?? Worksheet;
-        var area = Area.FromRangeAddress(areaReference);
+    internal CriteriaPointEnumerator EnumerateCriteriaPoints(XLRangeAddress areaReference, Criteria criteria)
+        => new(this, areaReference, criteria);
 
-        var walk = new UsedPointsWalk(sheet, area);
-        while (walk.MoveNext(_recursiveEvaluations))
+    /// <summary>
+    /// See <see cref="EnumerateCriteriaPoints"/>. It is a mutable struct: keep it in a local or an
+    /// array element and call <see cref="MoveNext"/> on that, not on a copy.
+    /// </summary>
+    internal struct CriteriaPointEnumerator
+    {
+        private readonly CalcContext _ctx;
+        private readonly XLWorksheet _sheet;
+        private readonly Criteria _criteria;
+        private readonly Area _area;
+
+        // A criterion that can match a blank cell checks every cell of the area. One that can't
+        // walks only the used cells, which is what keeps SUMIF(A:A, "5", B:B) cheap.
+        private readonly bool _everyCell;
+        private UsedPointsWalk _walk;
+        private bool _started;
+
+        internal CriteriaPointEnumerator(CalcContext ctx, XLRangeAddress areaReference, Criteria criteria)
         {
-            var point = walk.Current;
-            var scalarValue = GetCellValue(sheet, point.Row, point.Column);
-            if (criteria.Match(scalarValue))
-                yield return point;
+            _ctx = ctx;
+            _sheet = areaReference.Sheet ?? ctx.Worksheet;
+            _criteria = criteria;
+            _area = Area.FromRangeAddress(areaReference);
+            _everyCell = criteria.CanBlankValueMatch;
+            if (!_everyCell)
+                _walk = new UsedPointsWalk(_sheet, _area);
+        }
+
+        /// <summary>The first point of the area, the origin of the offsets of its points.</summary>
+        internal readonly Point Origin => _area.FirstPoint;
+
+        public Point Current { get; private set; }
+
+        public bool MoveNext()
+            => _everyCell ? MoveNextOfEveryCell() : MoveNextOfUsedCells();
+
+        private bool MoveNextOfEveryCell()
+        {
+            var point = Current;
+            if (!_started)
+            {
+                _started = true;
+                point = _area.FirstPoint;
+            }
+            else if (!TryAdvance(ref point))
+            {
+                return false;
+            }
+
+            while (true)
+            {
+                if (_criteria.Match(_ctx.GetCellValue(_sheet, point.Row, point.Column)))
+                {
+                    Current = point;
+                    return true;
+                }
+
+                if (!TryAdvance(ref point))
+                {
+                    Current = point;
+                    return false;
+                }
+            }
+        }
+
+        private readonly bool TryAdvance(ref Point point)
+        {
+            if (point.Column < _area.RightColumn)
+            {
+                point = new Point(point.Row, point.Column + 1);
+                return true;
+            }
+
+            if (point.Row < _area.BottomRow)
+            {
+                point = new Point(point.Row + 1, _area.LeftColumn);
+                return true;
+            }
+
+            return false;
+        }
+
+        private bool MoveNextOfUsedCells()
+        {
+            while (_walk.MoveNext(_ctx._recursiveEvaluations))
+            {
+                var point = _walk.Current;
+                if (_criteria.Match(_ctx.GetCellValue(_sheet, point.Row, point.Column)))
+                {
+                    Current = point;
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 
