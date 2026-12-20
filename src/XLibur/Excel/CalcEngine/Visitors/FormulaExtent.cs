@@ -12,100 +12,54 @@ namespace XLibur.Excel.CalcEngine.Visitors;
 /// </para>
 /// </summary>
 /// <remarks>
-/// Only the reference kinds the shifter rewrites are measured — plain <c>A1</c> and single-sheet
-/// <c>Sheet1!A1</c> — matching <c>XLCellFormulaShifter</c>'s collector exactly. 3D, bang, external,
+/// <c>XLCellFormulaShifter</c> measures it in the same walk that collects its edits, so a shift never
+/// parses a formula a second time to learn its extent (#1487). Only the reference kinds the shifter
+/// rewrites are measured: plain <c>A1</c> and single-sheet <c>Sheet1!A1</c>. 3D, bang, external,
 /// defined-name and structured references are never rewritten, so they widen nothing.
 /// <para>
 /// The extent deliberately ignores which sheet a reference names. A formula on one sheet can refer to
 /// the sheet being shifted, and resolving that here would mean caching a per-sheet answer that a sheet
 /// rename invalidates. Taking the maximum across all sheets over-approximates, which only ever costs a
-/// parse that turns out to be unnecessary — it can never skip a formula that needed shifting.
+/// parse that turns out to be unnecessary. It can never skip a formula that needed shifting.
+/// </para>
+/// <para>
+/// A formula with no shiftable reference, and a formula the shifter did not walk, measure
+/// <c>(0, 0)</c>. A formula the parser rejects measures <see cref="Unbounded"/>, so it always reaches
+/// the shifter and its legacy fallback.
 /// </para>
 /// </remarks>
-internal readonly struct FormulaExtent
+/// <param name="MaxRow">The largest row any shiftable reference reaches.</param>
+/// <param name="MaxColumn">The largest column any shiftable reference reaches.</param>
+internal readonly record struct FormulaExtent(int MaxRow, int MaxColumn)
 {
-    /// <summary>The largest row any shiftable reference reaches.</summary>
-    internal int MaxRow { get; private init; }
-
-    /// <summary>The largest column any shiftable reference reaches.</summary>
-    internal int MaxColumn { get; private init; }
+    internal static FormulaExtent Unbounded => new(XLHelper.MaxRowNumber, XLHelper.MaxColumnNumber);
 
     /// <summary>
-    /// Measures <paramref name="formulaA1"/>. A formula the parser rejects — an external workbook
-    /// reference, say — reports the whole sheet, so it always reaches the shifter and its legacy
-    /// fallback rather than being filtered out on a failed parse.
+    /// This extent, widened to cover <paramref name="reference"/>.
     /// </summary>
-    internal static FormulaExtent Of(string formulaA1)
+    internal FormulaExtent Widen(ReferenceArea reference)
     {
-        if (string.IsNullOrWhiteSpace(formulaA1))
-            return new FormulaExtent { MaxRow = 0, MaxColumn = 0 };
+        var first = reference.First;
+        var second = reference.Second;
 
-        var collector = new ExtentCollector();
+        // An axis the reference does not name spans the whole sheet: the rows of B:D are every
+        // row, which is exactly why a whole-row shift reaches it.
+        var maxRow = first.RowType == ReferenceAxisType.None
+            ? XLHelper.MaxRowNumber
+            : Max(MaxRow, first.RowValue, second.RowValue);
 
-        // Only a refusal reports the whole sheet, just as only a refusal sends the shifter to its
-        // fallback: the shifter parses the same text next, and the fallback is what a refused formula
-        // needs.
-        if (!FormulaText.TryWalk(formulaA1, collector, ExtentVisitor.Instance, FormulaNotation.A1, out _, out _))
-            return Unbounded;
+        var maxColumn = first.ColumnType == ReferenceAxisType.None
+            ? XLHelper.MaxColumnNumber
+            : Max(MaxColumn, first.ColumnValue, second.ColumnValue);
 
-        return new FormulaExtent { MaxRow = collector.MaxRow, MaxColumn = collector.MaxColumn };
+        return new FormulaExtent(maxRow, maxColumn);
     }
 
-    private static FormulaExtent Unbounded => new()
+    private static int Max(int current, int a, int b)
     {
-        MaxRow = XLHelper.MaxRowNumber,
-        MaxColumn = XLHelper.MaxColumnNumber,
-    };
+        if (a > current)
+            current = a;
 
-    /// <summary>
-    /// Mutable accumulator threaded through the parse as the visitor's context.
-    /// </summary>
-    private sealed class ExtentCollector
-    {
-        internal int MaxRow { get; private set; }
-
-        internal int MaxColumn { get; private set; }
-
-        internal void Widen(ReferenceArea reference)
-        {
-            var first = reference.First;
-            var second = reference.Second;
-
-            // An axis the reference does not name spans the whole sheet: the rows of B:D are every
-            // row, which is exactly why a whole-row shift reaches it.
-            MaxRow = first.RowType == ReferenceAxisType.None
-                ? XLHelper.MaxRowNumber
-                : Max(MaxRow, first.RowValue, second.RowValue);
-
-            MaxColumn = first.ColumnType == ReferenceAxisType.None
-                ? XLHelper.MaxColumnNumber
-                : Max(MaxColumn, first.ColumnValue, second.ColumnValue);
-        }
-
-        private static int Max(int current, int a, int b)
-        {
-            if (a > current)
-                current = a;
-
-            return b > current ? b : current;
-        }
-    }
-
-    private sealed class ExtentVisitor : CollectVisitor<ExtentCollector>
-    {
-        internal static readonly ExtentVisitor Instance = new();
-
-        public override object? Reference(ExtentCollector context, SymbolRange range, ReferenceArea reference)
-        {
-            context.Widen(reference);
-            return null;
-        }
-
-        public override object? SheetReference(ExtentCollector context, SymbolRange range, string sheet,
-            ReferenceArea reference)
-        {
-            context.Widen(reference);
-            return null;
-        }
+        return b > current ? b : current;
     }
 }
