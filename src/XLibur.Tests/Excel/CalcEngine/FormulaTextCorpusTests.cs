@@ -86,7 +86,11 @@ public class FormulaTextCorpusTests
                 }
             case "extent":
                 {
-                    var extent = FormulaExtent.Of(text);
+                    // The extent the shifter measures in the walk that collects its edits.
+                    using var wb = Fixture();
+                    var sheet = (XLWorksheet)wb.Worksheet("Sheet1");
+                    var inserted = (XLRange)sheet.Range(2, 1, 3, XLHelper.MaxColumnNumber);
+                    XLCellFormulaShifter.ShiftFormulaRows(text, sheet, inserted, 2, out var extent);
                     return string.Create(CultureInfo.InvariantCulture, $"{extent.MaxRow},{extent.MaxColumn}");
                 }
             case "shift":

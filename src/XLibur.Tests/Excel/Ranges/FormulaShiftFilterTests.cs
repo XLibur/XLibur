@@ -6,7 +6,7 @@ namespace XLibur.Tests.Excel.Ranges;
 /// <summary>
 /// Pins the pre-filter that lets the shift pass skip a formula without parsing it: a formula whose
 /// furthest shiftable reference stops above (or left of) the shifted region cannot be rewritten by
-/// that shift, so <c>XLCellFormula.MaxShiftableRow</c>/<c>MaxShiftableColumn</c> is consulted before
+/// that shift, so the extent the formula cached from an earlier shift is consulted before
 /// <c>XLCellFormulaShifter</c> is asked to do the work.
 /// <para>
 /// Note which direction of error each test can catch. A bound that is too <em>large</em> costs a parse
@@ -210,6 +210,57 @@ public class FormulaShiftFilterTests
         ws.Column(20).Delete();
 
         await Assert.That(ws.Cell("A1").FormulaA1).IsEqualTo("SUM(B5:C5)");
+    }
+
+    /// <summary>
+    /// The first shift measures the formula and leaves it alone, so the second shift reads a bound the
+    /// formula kept from a shift that did not move it.
+    /// </summary>
+    [Test]
+    public async Task FormulaLeftAloneByOneShiftIsShiftedByTheNext()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").FormulaA1 = "SUM(D5:E5)";
+
+        ws.Column(20).Delete();
+        ws.Column(2).Delete();
+
+        await Assert.That(ws.Cell("A1").FormulaA1).IsEqualTo("SUM(C5:D5)");
+    }
+
+    /// <summary>
+    /// A column shift measures the rows as well, and a later row shift reads that bound.
+    /// </summary>
+    [Test]
+    public async Task RowShiftAfterAColumnShiftReadsTheRowsTheColumnShiftMeasured()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").FormulaA1 = "D50";
+
+        ws.Column(20).Delete();
+        ws.Row(60).Delete();
+        ws.Row(10).Delete();
+
+        await Assert.That(ws.Cell("A1").FormulaA1).IsEqualTo("D49");
+    }
+
+    /// <summary>
+    /// A deletion of scattered rows takes a path of its own, with the same filter.
+    /// </summary>
+    [Test]
+    public async Task ScatteredRowDeletionsShiftAFormulaTwice()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("D1").FormulaA1 = "A100+A5";
+
+        ws.Rows("10,20").Delete();
+        ws.Rows("110,30").Delete();
+        ws.Rows("40,50").Delete();
+
+        await Assert.That(ws.Cell("D1").FormulaA1).IsEqualTo("A95+A5");
     }
 
     [Test]

@@ -32,11 +32,26 @@ internal static partial class XLCellFormulaShifter
 {
     internal static string ShiftFormulaRows(string formulaA1, XLWorksheet worksheetInAction, XLRange shiftedRange,
         int rowsShifted)
-        => Shift(formulaA1, worksheetInAction, shiftedRange, rowsShifted, ShiftAxis.Row);
+        => Shift(formulaA1, worksheetInAction, shiftedRange, rowsShifted, ShiftAxis.Row, out _);
+
+    /// <summary>
+    /// Also reports the extent of the formula, measured by the same walk, or <c>(0, 0)</c> when the
+    /// shift had no need to walk the formula. A caller that filters on the extent parses once (#1487).
+    /// </summary>
+    internal static string ShiftFormulaRows(string formulaA1, XLWorksheet worksheetInAction, XLRange shiftedRange,
+        int rowsShifted, out FormulaExtent extent)
+        => Shift(formulaA1, worksheetInAction, shiftedRange, rowsShifted, ShiftAxis.Row, out extent);
 
     internal static string ShiftFormulaColumns(string formulaA1, XLWorksheet worksheetInAction, XLRange shiftedRange,
         int columnsShifted)
-        => Shift(formulaA1, worksheetInAction, shiftedRange, columnsShifted, ShiftAxis.Column);
+        => Shift(formulaA1, worksheetInAction, shiftedRange, columnsShifted, ShiftAxis.Column, out _);
+
+    /// <summary>
+    /// Also reports the extent, as <see cref="ShiftFormulaRows(string,XLWorksheet,XLRange,int,out FormulaExtent)"/> does.
+    /// </summary>
+    internal static string ShiftFormulaColumns(string formulaA1, XLWorksheet worksheetInAction, XLRange shiftedRange,
+        int columnsShifted, out FormulaExtent extent)
+        => Shift(formulaA1, worksheetInAction, shiftedRange, columnsShifted, ShiftAxis.Column, out extent);
 
     /// <summary>
     /// Re-points a formula for the deletion of a whole set of rows at once, rather than one contiguous
@@ -53,7 +68,15 @@ internal static partial class XLCellFormulaShifter
     /// </remarks>
     internal static string ShiftFormulaRows(string formulaA1, XLWorksheet worksheetInAction, string shiftedSheetName,
         XLRowDeletionMap map)
+        => ShiftFormulaRows(formulaA1, worksheetInAction, shiftedSheetName, map, out _);
+
+    /// <summary>
+    /// Also reports the extent, as <see cref="ShiftFormulaRows(string,XLWorksheet,XLRange,int,out FormulaExtent)"/> does.
+    /// </summary>
+    internal static string ShiftFormulaRows(string formulaA1, XLWorksheet worksheetInAction, string shiftedSheetName,
+        XLRowDeletionMap map, out FormulaExtent extent)
     {
+        extent = default;
         if (string.IsNullOrWhiteSpace(formulaA1))
             return string.Empty;
 
@@ -64,6 +87,8 @@ internal static partial class XLCellFormulaShifter
         // result from the other implementation instead of surfacing.
         if (!FormulaText.TryWalk(formulaA1, plan, ShiftCollector.Instance, FormulaNotation.A1, out _, out _))
         {
+            extent = FormulaExtent.Unbounded;
+
             // Not ShiftUnparseable: there is no batch regex shifter, so the map is decomposed into runs
             // and the single-block fallback is applied once per run. That is a different operation, and
             // folding the two together would lose the decomposition.
@@ -82,6 +107,7 @@ internal static partial class XLCellFormulaShifter
             return shiftedByRuns;
         }
 
+        extent = plan.Reach;
         if (!plan.HasEdits)
             return formulaA1;
 
@@ -91,8 +117,9 @@ internal static partial class XLCellFormulaShifter
     }
 
     private static string Shift(string formulaA1, XLWorksheet worksheetInAction, XLRange shiftedRange, int shift,
-        ShiftAxis axis)
+        ShiftAxis axis, out FormulaExtent extent)
     {
+        extent = default;
         if (string.IsNullOrWhiteSpace(formulaA1))
             return string.Empty;
 
@@ -116,7 +143,12 @@ internal static partial class XLCellFormulaShifter
         // nothing else. A bug in ShiftPlan used to be caught here and answered with a plausible-looking
         // result from the other implementation instead of surfacing.
         if (!FormulaText.TryWalk(formulaA1, plan, ShiftCollector.Instance, FormulaNotation.A1, out _, out _))
+        {
+            extent = FormulaExtent.Unbounded;
             return ShiftUnparseable(formulaA1, worksheetInAction, shiftedRange, shift, axis);
+        }
+
+        extent = plan.Reach;
 
         // The common case by a wide margin: the shift cannot reach anything this formula refers to.
         // Returning the original instance means an unaffected formula costs a parse and nothing else.
@@ -241,8 +273,15 @@ internal static partial class XLCellFormulaShifter
 
         internal bool HasEdits => _edits is { Count: > 0 };
 
+        /// <summary>
+        /// The extent of every reference visited, on any sheet.
+        /// </summary>
+        internal FormulaExtent Reach { get; private set; }
+
         internal void Visit(SymbolRange range, ReferenceArea reference, string? sheet)
         {
+            Reach = Reach.Widen(reference);
+
             // An unqualified reference resolves against the sheet its formula sits on.
             var referencedSheet = sheet ?? _formulaSheetName;
             if (!XLHelper.SheetComparer.Equals(referencedSheet, _shiftedSheetName))

@@ -68,13 +68,13 @@ internal sealed class XLCellFormula
     private FormulaExtra? _extra;
 
     /// <summary>
-    /// Cached value behind <see cref="MaxShiftableRow"/>; <c>0</c> means "not computed yet"
+    /// The cached <see cref="FormulaExtent.MaxRow"/> behind <see cref="StopsAboveRow"/>; <c>0</c> means "not computed yet"
     /// (no reference can have row 0, so it is unambiguous as a sentinel).
     /// </summary>
     private int _maxShiftableRow;
 
     /// <summary>
-    /// Cached value behind <see cref="MaxShiftableColumn"/>. See <see cref="_maxShiftableRow"/>.
+    /// The cached <see cref="FormulaExtent.MaxColumn"/> behind <see cref="StopsLeftOfColumn"/>. See <see cref="_maxShiftableRow"/>.
     /// </summary>
     private int _maxShiftableColumn;
 
@@ -519,44 +519,34 @@ internal sealed class XLCellFormula
     }
 
     /// <summary>
-    /// The lowest row a row-shift can start at and still rewrite something in this formula, i.e. the
-    /// largest row any shiftable reference reaches. A row deletion or insertion starting below this
-    /// cannot produce an edit, so the shift can be skipped without parsing.
-    /// <para>
-    /// Computed once and cached, because the shift pass asks the same question of every formula in
-    /// the workbook on every structural edit, and the answer only changes when <see cref="A1"/> does.
-    /// </para>
+    /// Whether the cached <see cref="FormulaExtent"/> shows that no shiftable reference reaches
+    /// <paramref name="row"/>, so a row shift starting there cannot rewrite this formula.
     /// </summary>
     /// <remarks>
-    /// "Shiftable" means the reference kinds <c>XLCellFormulaShifter</c> actually rewrites — plain and
-    /// single-sheet references. Everything else (3D, bang, external, defined names, structured
-    /// references) is left alone by the shifter, so it contributes no bound. A formula the parser
-    /// rejects reports <see cref="XLHelper.MaxRowNumber"/>, which never filters, so it still reaches
-    /// the shifter's legacy fallback.
+    /// Only a cached extent answers <c>true</c>. The shift pass asks this of every formula in the
+    /// workbook on every structural edit, and the answer only changes when <see cref="A1"/> does. A
+    /// formula with nothing cached goes to the shifter, which measures the extent in the walk that
+    /// collects its edits (see <see cref="RememberExtent"/>), so the formula is parsed once, not once
+    /// for the extent and again for the shift (#1487).
     /// </remarks>
-    internal int MaxShiftableRow
-    {
-        get
-        {
-            if (_maxShiftableRow == 0)
-                _maxShiftableRow = FormulaExtent.Of(A1).MaxRow;
-
-            return _maxShiftableRow;
-        }
-    }
+    internal bool StopsAboveRow(int row) => _maxShiftableRow != 0 && _maxShiftableRow < row;
 
     /// <summary>
-    /// The column counterpart of <see cref="MaxShiftableRow"/>.
+    /// The column counterpart of <see cref="StopsAboveRow"/>.
     /// </summary>
-    internal int MaxShiftableColumn
-    {
-        get
-        {
-            if (_maxShiftableColumn == 0)
-                _maxShiftableColumn = FormulaExtent.Of(A1).MaxColumn;
+    internal bool StopsLeftOfColumn(int column) => _maxShiftableColumn != 0 && _maxShiftableColumn < column;
 
-            return _maxShiftableColumn;
-        }
+    /// <summary>
+    /// Caches the extent of <see cref="A1"/> that the shifter measured. A zero bound, from a formula with
+    /// no shiftable reference or one the shifter did not walk, leaves the cache as it was.
+    /// </summary>
+    internal void RememberExtent(FormulaExtent extent)
+    {
+        if (extent.MaxRow != 0)
+            _maxShiftableRow = extent.MaxRow;
+
+        if (extent.MaxColumn != 0)
+            _maxShiftableColumn = extent.MaxColumn;
     }
 
     /// <summary>
@@ -700,7 +690,7 @@ internal sealed class XLCellFormula
     }
 
     /// <summary>
-    /// Drops the cached <see cref="MaxShiftableRow"/>/<see cref="MaxShiftableColumn"/>, the shared
+    /// Drops the cached extent (see <see cref="RememberExtent"/>), the shared
     /// formula that the loader kept (see <see cref="TryGetShared"/>) and the parsed tree (see
     /// <see cref="GetAst"/>). Must be called from every place that assigns <see cref="A1"/> after
     /// construction.
