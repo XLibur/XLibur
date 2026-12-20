@@ -204,8 +204,7 @@ public sealed class XLStreamingWorkbook : IDisposable
 
         if (writeSharedStrings)
         {
-            using var xml = _package.CreatePart(SharedStringsPartName);
-            SharedStrings.Write(xml);
+            SharedStrings.Write(_package.OpenPart(SharedStringsPartName));
         }
 
         WriteStylesPart();

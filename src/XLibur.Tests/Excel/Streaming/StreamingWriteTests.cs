@@ -149,6 +149,43 @@ public class StreamingWriteTests
     }
 
     [Test]
+    public async Task SharedStringsThatNeedEscapingOrEncodingRoundTrip()
+    {
+        string[] texts =
+        [
+            "  leading", "trailing  ", "tab\there", "control\u0001char", "_x0000_", "_x0041_ literal",
+            "<&>\"'", "line\nbreak", "astral \U0001F600", "plain"
+        ];
+
+        using var ms = new MemoryStream();
+        using (var wb = XLStreamingWorkbook.Create(ms))
+        {
+            var sheet = wb.AddWorksheet("Escapes");
+            foreach (var text in texts)
+                sheet.AppendRow(text);
+
+            wb.Finish();
+        }
+
+        ms.Position = 0;
+        using (var doc = SpreadsheetDocument.Open(ms, false))
+        {
+            var items = doc.WorkbookPart!.SharedStringTablePart!.SharedStringTable!
+                .Elements<DocumentFormat.OpenXml.Spreadsheet.SharedStringItem>().ToArray();
+            await Assert.That(items.Length).IsEqualTo(texts.Length);
+            await Assert.That(items[0].Text!.Space?.Value).IsEqualTo(DocumentFormat.OpenXml.SpaceProcessingModeValues.Preserve);
+            await Assert.That(items[1].Text!.Space?.Value).IsEqualTo(DocumentFormat.OpenXml.SpaceProcessingModeValues.Preserve);
+            await Assert.That(items[^1].Text!.Space).IsNull();
+        }
+
+        ms.Position = 0;
+        using var loaded = new XLWorkbook(ms);
+        var ws = loaded.Worksheet("Escapes");
+        for (var i = 0; i < texts.Length; i++)
+            await Assert.That(ws.Cell(i + 1, 1).GetText()).IsEqualTo(texts[i]);
+    }
+
+    [Test]
     public async Task RoundTripsRowAndCellStyles()
     {
         using var ms = new MemoryStream();
