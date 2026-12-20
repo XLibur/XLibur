@@ -555,3 +555,4 @@ internal static class ArgumentContexts
         _ => throw new ArgumentException($"'{letter}' is no argument context.", nameof(letter)),
     };
 }
+#pragma warning restore S1192
