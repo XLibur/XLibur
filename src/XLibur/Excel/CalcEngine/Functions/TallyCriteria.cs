@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
-using System.Linq;
 using XLibur.Excel.Coordinates;
 
 namespace XLibur.Excel.CalcEngine.Functions;
@@ -134,112 +133,138 @@ internal sealed class TallyCriteria : ITally
             talliedAreas.Add(tallyArea);
         }
 
-        // For each selection area and its criteria, get list of points that satisfy the criteria.
-        var criteriaPoints = new List<(Point Origin, IEnumerable<Point> Enumerable)>();
-        foreach (var (area, criteria) in _criteriaRanges)
-        {
-            // This is a lazy IEnumerable, it's not yet evaluated.
-            var areaCriteriaPoints = ctx.GetCriteriaPoints(area, criteria);
-            var origin = Area.FromRangeAddress(area).FirstPoint;
-            criteriaPoints.Add((origin, areaCriteriaPoints));
-        }
-
-        // Get list of points that satisfy all criteria
-        var talliedCoordinates = GetCombinedCoordinates(criteriaPoints);
-
-        var state = initialState;
-        foreach (var (rowOfs, colOfs) in talliedCoordinates)
-        {
-            foreach (var area in talliedAreas)
-            {
-                var origin = area.FirstAddress;
-                var shifted = new Point(origin.RowNumber + rowOfs, origin.ColumnNumber + colOfs);
-                var cellValue = ctx.GetCellValue(area.Sheet, shifted.Row, shifted.Column);
-                var number = _toNumber(cellValue);
-                if (number is not null)
-                    state = state.Tally(number.Value);
-            }
-        }
-
-        return state;
+        var driver = DriverIndex();
+        return OthersReadByPoint(ctx, driver)
+            ? TallyFromDriver(ctx, talliedAreas, driver, initialState)
+            : TallyByMerge(ctx, talliedAreas, initialState);
     }
 
-    private static IEnumerable<XLSheetOffset> GetCombinedCoordinates(List<(Point Origin, IEnumerable<Point> Enumerable)> enumerables)
+    /// <summary>
+    /// The criteria area whose scan finds the offsets to test: the first whose criteria can't
+    /// match a blank cell, so the scan skips the empty cells.
+    /// </summary>
+    private int DriverIndex()
     {
-        var enumerators = enumerables.Select(e => e.Enumerable.GetEnumerator()).ToList();
-        try
+        for (var i = 0; i < _criteriaRanges.Count; ++i)
         {
-            // Move to the first element
-            foreach (var enumerator in enumerators)
-            {
-                if (!enumerator.MoveNext())
-                    yield break;
-            }
-
-            // Until all elements are processed.
-            while (true)
-            {
-                var (minOfs, allSame) = FindMinimumOffset(enumerables, enumerators);
-
-                // If all offsets are same, that means all criteria are
-                // satisfied for same offset.
-                if (allSame)
-                    yield return minOfs;
-
-                // Move all enumerators that point at the minimum offset
-                // to the next element.
-                if (!AdvanceMinimumEnumerators(enumerables, enumerators, minOfs))
-                    yield break;
-            }
+            if (!_criteriaRanges[i].Criteria.CanBlankValueMatch)
+                return i;
         }
-        finally
-        {
-            foreach (var enumerator in enumerators)
-                enumerator.Dispose();
-        }
+
+        return 0;
     }
 
-    private static (XLSheetOffset MinOffset, bool AllSame) FindMinimumOffset(
-        List<(Point Origin, IEnumerable<Point> Enumerable)> enumerables,
-        List<IEnumerator<Point>> enumerators)
+    /// <summary>
+    /// Can the areas other than the driver be read only at the offsets the driver matched? A
+    /// skipped cell can't matter unless it is the anchor of a dynamic array that has not spilled
+    /// yet: reading it is what writes its spill into the cells after it. The merge reads it.
+    /// </summary>
+    private bool OthersReadByPoint(CalcContext ctx, int driver)
     {
-        var allSame = true;
-        var minOfs = GetOffset(enumerables, enumerators, 0);
-        for (var i = 1; i < enumerables.Count; ++i)
+        for (var i = 0; i < _criteriaRanges.Count; ++i)
         {
-            var currentOfs = GetOffset(enumerables, enumerators, i);
-            if (minOfs != currentOfs)
-                allSame = false;
-
-            if (currentOfs.CompareTo(minOfs) < 0)
-                minOfs = currentOfs;
-        }
-
-        return (minOfs, allSame);
-    }
-
-    private static bool AdvanceMinimumEnumerators(
-        List<(Point Origin, IEnumerable<Point> Enumerable)> enumerables,
-        List<IEnumerator<Point>> enumerators,
-        XLSheetOffset minOfs)
-    {
-        for (var i = 0; i < enumerables.Count; ++i)
-        {
-            var currentOfs = GetOffset(enumerables, enumerators, i);
-            if (currentOfs.CompareTo(minOfs) <= 0 && !enumerators[i].MoveNext())
+            var sheet = _criteriaRanges[i].Area.Sheet ?? ctx.Worksheet;
+            if (i != driver && sheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
                 return false;
         }
 
         return true;
     }
 
-    private static XLSheetOffset GetOffset(
-        List<(Point Origin, IEnumerable<Point> Enumerable)> enumerables,
-        List<IEnumerator<Point>> enumerators,
-        int i)
+    /// <summary>
+    /// Scans the driver area and reads each other criteria area only at the offsets the driver
+    /// matched, in the driver's row-major order.
+    /// </summary>
+    private T TallyFromDriver<T>(CalcContext ctx, List<XLRangeAddress> talliedAreas, int driver, T initialState)
+        where T : ITallyState<T>
     {
-        var origin = enumerables[i].Origin;
-        var point = enumerators[i].Current;
-        return point - origin;
+        var (driverArea, driverCriteria) = _criteriaRanges[driver];
+        var cursor = ctx.EnumerateCriteriaPoints(driverArea, driverCriteria);
+        var state = initialState;
+        while (cursor.MoveNext())
+        {
+            var offset = OffsetOf(ref cursor);
+            if (OthersMatch(ctx, driver, offset))
+                state = TallyOffset(ctx, talliedAreas, offset, state);
+        }
+
+        return state;
+    }
+
+    private bool OthersMatch(CalcContext ctx, int driver, XLSheetOffset offset)
+    {
+        for (var i = 0; i < _criteriaRanges.Count; ++i)
+        {
+            if (i == driver)
+                continue;
+
+            var (area, criteria) = _criteriaRanges[i];
+            var origin = area.FirstAddress;
+            var value = ctx.GetCellValue(area.Sheet, origin.RowNumber + offset.RowOfs, origin.ColumnNumber + offset.ColOfs);
+            if (!criteria.Match(value))
+                return false;
+        }
+
+        return true;
+    }
+
+    /// <summary>
+    /// Scans every criteria area. Each yields its matching points in row-major order, and an
+    /// offset whose points match in every area is tallied: a merge that advances the areas behind.
+    /// </summary>
+    private T TallyByMerge<T>(CalcContext ctx, List<XLRangeAddress> talliedAreas, T initialState)
+        where T : ITallyState<T>
+    {
+        var cursors = new CalcContext.CriteriaPointEnumerator[_criteriaRanges.Count];
+        for (var i = 0; i < cursors.Length; ++i)
+        {
+            var (area, criteria) = _criteriaRanges[i];
+            cursors[i] = ctx.EnumerateCriteriaPoints(area, criteria);
+            if (!cursors[i].MoveNext())
+                return initialState;
+        }
+
+        var state = initialState;
+        while (true)
+        {
+            var minOfs = OffsetOf(ref cursors[0]);
+            var allSame = true;
+            for (var i = 1; i < cursors.Length; ++i)
+            {
+                var ofs = OffsetOf(ref cursors[i]);
+                if (ofs != minOfs)
+                    allSame = false;
+
+                if (ofs < minOfs)
+                    minOfs = ofs;
+            }
+
+            if (allSame)
+                state = TallyOffset(ctx, talliedAreas, minOfs, state);
+
+            for (var i = 0; i < cursors.Length; ++i)
+            {
+                if (OffsetOf(ref cursors[i]) <= minOfs && !cursors[i].MoveNext())
+                    return state;
+            }
+        }
+    }
+
+    private static XLSheetOffset OffsetOf(ref CalcContext.CriteriaPointEnumerator cursor)
+        => cursor.Current - cursor.Origin;
+
+    private T TallyOffset<T>(CalcContext ctx, List<XLRangeAddress> talliedAreas, XLSheetOffset offset, T state)
+        where T : ITallyState<T>
+    {
+        foreach (var area in talliedAreas)
+        {
+            var origin = area.FirstAddress;
+            var cellValue = ctx.GetCellValue(area.Sheet, origin.RowNumber + offset.RowOfs, origin.ColumnNumber + offset.ColOfs);
+            var number = _toNumber(cellValue);
+            if (number is not null)
+                state = state.Tally(number.Value);
+        }
+
+        return state;
     }
 }
