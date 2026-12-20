@@ -182,6 +182,62 @@ public class StreamingWriteTests
     }
 
     [Test]
+    public async Task DatesKeepTheirRowOrCellStyleWhenThatStyleChanges()
+    {
+        var date = new DateTime(2026, 7, 27);
+        var dateTime = new DateTime(2026, 7, 27, 13, 45, 0);
+        var duration = new TimeSpan(3, 30, 0);
+
+        using var ms = new MemoryStream();
+        using (var wb = XLStreamingWorkbook.Create(ms))
+        {
+            var bold = wb.CreateStyle();
+            bold.Font.Bold = true;
+            var italic = wb.CreateStyle();
+            italic.Font.Italic = true;
+
+            var sheet = wb.AddWorksheet("Dates");
+            sheet.AppendRow([date, dateTime, duration], bold);
+            sheet.AppendRow([date, dateTime, duration], italic);
+            sheet.AppendRow([date, dateTime, duration]);
+
+            var cellStyle = wb.CreateStyle();
+            using (var row = sheet.AddRow())
+            {
+                cellStyle.Font.FontSize = 20;
+                row.Cell(date, cellStyle);
+                cellStyle.Font.FontSize = 30;
+                row.Cell(date, cellStyle);
+            }
+
+            wb.Finish();
+        }
+
+        ms.Position = 0;
+        using var loaded = new XLWorkbook(ms);
+        var ws = loaded.Worksheet("Dates");
+
+        for (var rowNumber = 1; rowNumber <= 3; rowNumber++)
+        {
+            await Assert.That(ws.Cell(rowNumber, 1).GetDateTime()).IsEqualTo(date);
+            await Assert.That(ws.Cell(rowNumber, 2).GetDateTime()).IsEqualTo(dateTime);
+            await Assert.That(ws.Cell(rowNumber, 3).GetTimeSpan()).IsEqualTo(duration);
+            await Assert.That(ws.Cell(rowNumber, 1).Style.NumberFormat.NumberFormatId).IsEqualTo(14);
+            await Assert.That(ws.Cell(rowNumber, 2).Style.NumberFormat.NumberFormatId).IsEqualTo(22);
+            await Assert.That(ws.Cell(rowNumber, 3).Style.NumberFormat.NumberFormatId).IsEqualTo(46);
+            for (var column = 1; column <= 3; column++)
+            {
+                await Assert.That(ws.Cell(rowNumber, column).Style.Font.Bold).IsEqualTo(rowNumber == 1);
+                await Assert.That(ws.Cell(rowNumber, column).Style.Font.Italic).IsEqualTo(rowNumber == 2);
+            }
+        }
+
+        await Assert.That(ws.Cell("A4").Style.Font.FontSize).IsEqualTo(20);
+        await Assert.That(ws.Cell("B4").Style.Font.FontSize).IsEqualTo(30);
+        await Assert.That(ws.Cell("B4").Style.NumberFormat.NumberFormatId).IsEqualTo(14);
+    }
+
+    [Test]
     public async Task TheNormalStyleAndTheDefaultCellFormatPointAtTheDefaultFont()
     {
         // The streaming writer starts from a fresh stylesheet, so the default font is the first font
