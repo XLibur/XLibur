@@ -218,7 +218,7 @@ internal static class Lookup
         var (rowStart, rowCount) = allRows ? (0, array.Height) : (rowNumber - 1, 1);
         var (colStart, colCount) = allColumns ? (0, array.Width) : (colNumber - 1, 1);
         var slice = allRows && allColumns ? array : ArrayOfReferences.Slice(array, rowStart, rowCount, colStart, colCount);
-        return array is ArrayOfReferences ? slice : new IndexSlice(slice, allRows, allColumns);
+        return new IndexSlice(slice, allRows, allColumns);
     }
 
     private static AnyValue Match(CalcContext ctx, Span<AnyValue> args)
