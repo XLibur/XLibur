@@ -85,9 +85,14 @@ public class SheetDataLoadTests
                 differences.Add($"{file}: recorded {expected}, loaded {actual}");
         }
 
-        var recordedFiles = Recorded.Value.Keys.Count(name => name.StartsWith("corpus/", StringComparison.Ordinal));
+        var corpusNames = files.Select(CorpusName).ToHashSet(StringComparer.Ordinal);
+        differences.AddRange(Recorded.Value.Keys
+            .Where(name => name.StartsWith("corpus/", StringComparison.Ordinal) && !corpusNames.Contains(name))
+            .Select(name => $"{name}: recorded, but no such workbook"));
+        if (differences.Count > 0)
+            differences.Insert(0, "A new or changed workbook: run Record_the_expectations and review the diff of the file.");
+
         await Assert.That(files.Count).IsGreaterThan(300);
-        await Assert.That(recordedFiles).IsEqualTo(files.Count);
         await Assert.That(differences).IsEmpty();
     }
 
@@ -157,7 +162,11 @@ public class SheetDataLoadTests
             .StartsWith($"! {typeof(PartStructureException).FullName}: ");
     }
 
-    /// <summary>Writes the expectations file from what the load gives now.</summary>
+    /// <summary>
+    /// Writes the expectations file from what the load gives now. The file is the only check on what the
+    /// scanner reads, so review its diff line by line before committing it: a re-record that only turns
+    /// the tests green also records the regression.
+    /// </summary>
     [Test]
     [Explicit]
     public void Record_the_expectations()

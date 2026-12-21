@@ -190,7 +190,7 @@ public class WorksheetSheetDataReaderTests
     }
 
     /// <summary>
-    /// A value longer than the reader's scratch buffer arrives in several chunks and is assembled
+    /// A value longer than the scanner's text buffer arrives in several chunks and is assembled
     /// into a string instead, so the spill path must read it in full.
     /// </summary>
     [Test]
@@ -227,7 +227,7 @@ public class WorksheetSheetDataReaderTests
 
     /// <summary>
     /// #1077. The reader stops a chunk one character short when a surrogate pair would not fit in
-    /// it, so text with astral characters must load back whichever offset of the scratch buffer
+    /// it, so text with astral characters must load back whichever offset of the text buffer
     /// they land on: as a formula's cached text, a shared string and an inline string.
     /// </summary>
     [Test]
@@ -263,7 +263,7 @@ public class WorksheetSheetDataReaderTests
     }
 
     /// <summary>
-    /// #1077. Attribute values go through the same scratch buffer. A row number that does not parse
+    /// #1077. Attribute values go through a buffer of their own. A row number that does not parse
     /// falls back to the next row, and astral characters in it must not stop the load, whichever
     /// offset of the buffer they land on.
     /// </summary>
