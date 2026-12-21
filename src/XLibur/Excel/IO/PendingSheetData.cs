@@ -112,20 +112,8 @@ internal sealed class PendingSheetData
 
     private void ReadRows(IKeptPart part, XLWorksheet worksheet)
     {
-        if (LoadBehaviour.ScansCells)
-        {
-            using var scan = WorksheetSheetDataReader.TryScanToSheetData(part.OpenRead, _partName, _sheetData.Start)
-                             ?? throw new UnreachableException("The kept part has no <sheetData> where the load found one.");
-            WorksheetSheetDataReader.ScanSheetDataRows(scan, _deferral.Cells, worksheet, _inherited);
-            return;
-        }
-
-        using var stream = part.OpenRead();
-        using var reader = WorksheetSheetDataReader.CreateReader(stream);
-        if (!WorksheetSheetDataReader.MoveToLocatedSheetData(reader, _sheetData.Prefix))
-            throw new UnreachableException("The kept part has no <sheetData> where the load found one.");
-
-        reader.Read(); // Move into <sheetData> (first <row> or </sheetData>).
-        WorksheetSheetDataReader.LoadSheetDataRows(reader, _deferral.Cells, worksheet, _inherited);
+        using var scan = WorksheetSheetDataReader.TryScanToSheetData(part.OpenRead, _partName, _sheetData.Start)
+                         ?? throw new UnreachableException("The kept part has no <sheetData> where the load found one.");
+        WorksheetSheetDataReader.ScanSheetDataRows(scan, _deferral.Cells, worksheet, _inherited);
     }
 }

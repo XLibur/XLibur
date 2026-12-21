@@ -162,7 +162,6 @@ public class SheetDataLoadTests
     [Explicit]
     public void Record_the_expectations()
     {
-        LoadBehaviour.ScansCells = false;
         var text = new StringBuilder()
             .Append("# What a load reads from the cells of each case in SheetDataLoadTests, and of each test workbook.\r\n")
             .Append("# Recorded by SheetDataLoadTests.Record_the_expectations. A cell is its reference, type and value,\r\n")

@@ -17,12 +17,6 @@ internal static class LoadBehaviour
     internal static bool DefersCells { get; set; }
 
     /// <summary>
-    /// Whether a load reads the cells of a sheet with <see cref="IO.Utf8XmlScanner"/>. Off, it reads them
-    /// with <see cref="System.Xml.XmlReader"/>. The tests turn it off to compare the two.
-    /// </summary>
-    internal static bool ScansCells { get; set; }
-
-    /// <summary>
     /// Whether a save of a workbook nothing has read writes the package it was loaded from. Most of
     /// XLibur's tests turn it off: they load a workbook and save it without reaching into it, to see
     /// what a save writes from the model, and with this on such a save writes nothing.
@@ -52,7 +46,6 @@ internal static class LoadBehaviour
     {
         DefersGraph = true;
         DefersCells = true;
-        ScansCells = true;
         KeepsUntouchedPackages = true;
         MaxDeferredPackageBytes = DefaultMaxDeferredPackageBytes;
     }

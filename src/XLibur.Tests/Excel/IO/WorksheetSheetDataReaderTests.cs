@@ -198,7 +198,7 @@ public class WorksheetSheetDataReaderTests
     {
         // Sized from the buffer itself, so raising its capacity cannot quietly take this test off
         // the spill path -- which is the only coverage an attribute value has of it.
-        var padded = new string(' ', WorksheetSheetDataReader.ValueBufferLength + 16) + "0";
+        var padded = new string(' ', WorksheetSheetDataReader.SheetDataScan.AttributeBufferLength + 16) + "0";
         using var package = SharedPackage(
             $"t=\"shared\" ref=\"B1:B3\" si=\"{padded}\"", $"t=\"shared\" si=\"{padded}\"");
 
@@ -233,7 +233,7 @@ public class WorksheetSheetDataReaderTests
     [Test]
     public async Task Text_with_astral_characters_loads_back_at_every_offset_of_the_scratch_buffer()
     {
-        var texts = Enumerable.Range(0, 3 * WorksheetSheetDataReader.ValueBufferLength)
+        var texts = Enumerable.Range(0, 3 * WorksheetSheetDataReader.SheetDataScan.TextBufferLength)
             .Select(length => new string('a', length) + "\U0001F600\U0001F600z")
             .ToArray();
         using var package = new MemoryStream();
@@ -270,7 +270,7 @@ public class WorksheetSheetDataReaderTests
     [Test]
     public async Task A_row_number_with_astral_characters_falls_back_at_every_offset_of_the_scratch_buffer()
     {
-        var rows = 2 * WorksheetSheetDataReader.ValueBufferLength;
+        var rows = 2 * WorksheetSheetDataReader.SheetDataScan.AttributeBufferLength;
         var package = new MemoryStream();
         using (var wb = new XLWorkbook())
         {

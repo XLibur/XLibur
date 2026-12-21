@@ -1,7 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.Collections.ObjectModel;
-using System.Diagnostics;
 using System.Globalization;
 using System.IO;
 using System.Linq;
@@ -64,14 +62,6 @@ internal static partial class WorksheetSheetDataReader
         /// <c>null</c> when the workbook has no dynamic-array metadata.
         /// </summary>
         public readonly HashSet<uint>? DynamicArrayCmIndexes = cells.DynamicArrayCmIndexes;
-
-        /// <summary>
-        /// Scratch buffer for reading cell attribute values and <c>&lt;v&gt;</c> content as characters
-        /// rather than strings. Every cell carries an <c>r</c> attribute and most carry a value, so
-        /// materializing them would cost several short-lived strings per cell — millions on a large
-        /// sheet — that are parsed to a number or point and immediately discarded.
-        /// </summary>
-        public readonly char[] ValueBuffer = new char[ValueBufferLength];
     }
 
     /// <summary>
@@ -84,7 +74,7 @@ internal static partial class WorksheetSheetDataReader
 
         /// <summary>
         /// Cached inherited style for the current row (combines sheet + row styles).
-        /// Recomputed once per row in <see cref="LoadRowXml"/> to avoid per-cell
+        /// Recomputed once per row in <see cref="StartRow"/> to avoid per-cell
         /// dictionary lookups into <c>RowsCollection</c>.
         /// </summary>
         public XLStyleValue? CachedRowInheritedStyle;
@@ -131,110 +121,28 @@ internal static partial class WorksheetSheetDataReader
         uint? ValueMetaIndex,
         bool HasMisc);
 
-    /// <summary>
-    /// Capacity of <see cref="SheetDataReadContext.ValueBuffer"/>. Comfortably exceeds every value
-    /// read through it: a cell reference is at most 10 characters (<c>XFD1048576</c>), a style or
-    /// metadata index at most 10 digits, and a round-tripped double at most 24. Longer content still
-    /// reads correctly — it just falls back to a materialized string.
-    /// <para>
-    /// Internal because the test that covers that fallback sizes its padding from it, so raising the
-    /// capacity keeps the test on the spill path instead of quietly taking it off.
-    /// </para>
-    /// </summary>
-    internal const int ValueBufferLength = 64;
-
-    // ---------------------------------------------------------------------------------------
-    // Raw System.Xml.XmlReader sheet-data reading path.
-    //
-    // The DocumentFormat.OpenXml OpenXmlPartReader rebuilds a ReadOnlyCollection<OpenXmlAttribute>
-    // for every <c>/<row>/<f> element and materializes text nodes through its object model, which
-    // dominates load time and allocations for large sheets (~4x slower / ~5x more garbage than a
-    // raw XmlReader doing the equivalent traversal). These methods read the <sheetData> hot path
-    // directly from a System.Xml.XmlReader while reusing the reader-agnostic value/style/formula
-    // helpers below. Structural elements (cols, merges, views, ...) still load via the SDK DOM
-    // path in XLWorkbook_Load, which reads them before this runs, so column styles are available.
-    //
-    // Positioning contract: each LoadXxxXml enters positioned on the element's start node and
-    // returns positioned on the node immediately after that element's end tag. That node need not
-    // be a tag: callers move past anything else with SkipToTag before they look at it (#738).
-    // ---------------------------------------------------------------------------------------
-
-    /// <summary>
-    /// A reader over a worksheet part for <see cref="MoveToLocatedSheetData"/> and
-    /// <see cref="LoadSheetDataRows"/>. It keeps whitespace: a formula's cached text can be nothing
-    /// but whitespace, and a reader that ignores whitespace loaded it as empty (#1078).
-    /// </summary>
-    internal static XmlReader CreateReader(Stream stream) => PartXmlReader.Create(stream, ignoreWhitespace: false);
-
-    /// <summary>
-    /// Moves to the first element named <c>sheetData</c> and confirms it is the one
-    /// <see cref="SheetDataLocator"/> found: in the main namespace, a child of the root, and written
-    /// with the same prefix.
-    /// </summary>
-    internal static bool MoveToLocatedSheetData(XmlReader reader, string prefix)
-    {
-        while (reader.Read())
-        {
-            if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "sheetData")
-                continue;
-
-            return OpenXmlConst.IsMainSsNs(reader.NamespaceURI) && reader.Depth == 1 && reader.Prefix == prefix;
-        }
-
-        return false;
-    }
-
-    /// <summary>
-    /// Reads all <c>&lt;row&gt;</c> children of <c>&lt;sheetData&gt;</c> from a raw
-    /// <see cref="XmlReader"/>. The reader must be positioned on the first child of
-    /// <c>&lt;sheetData&gt;</c>, or on <c>&lt;/sheetData&gt;</c> when it has none, and returns on
-    /// <c>&lt;/sheetData&gt;</c>.
-    /// </summary>
-    /// <remarks>
-    /// A child that is not a row is skipped, subtree and all, and the rows after it are read.
-    /// </remarks>
-    internal static void LoadSheetDataRows(XmlReader reader, LoadedCellContext cells, XLWorksheet worksheet,
-        InheritedStyles inherited)
-    {
-        var context = new SheetDataReadContext(cells, worksheet, inherited);
-        var state = new SheetDataReadState();
-        while (MoveToChildElement(reader))
-        {
-            if (IsMainElement(reader, "row"))
-                LoadRowXml(reader, in context, ref state);
-            else
-                reader.Skip();
-        }
-    }
+    // The cells are read with Utf8XmlScanner, in WorksheetSheetDataReader.Scanner.cs. XmlReader reads
+    // only an inline string that is more than plain text, which the scanner cuts out of the part, and a
+    // part the scanner refuses, to report it as XmlReader did.
 
     /// <summary>
     /// Moves the reader to the next child element of the element it is in, past anything that is not
-    /// a tag (see <see cref="SkipToTag"/>). Returns false, on the parent's end tag or at the end of
-    /// the input, when there is none.
-    /// </summary>
-    private static bool MoveToChildElement(XmlReader reader)
-    {
-        SkipToTag(reader);
-        return reader.NodeType == XmlNodeType.Element;
-    }
-
-    /// <summary>
-    /// Moves the reader past every node that is not a start or end tag, or to the end of the input.
+    /// a tag. Returns false, on the parent's end tag or at the end of the input, when there is none.
     /// </summary>
     /// <remarks>
-    /// The reader reports the whitespace between elements (see <see cref="CreateReader"/>), and a
-    /// reader told to ignore it still reports a run longer than its buffer (about 4,096 characters)
-    /// as a text node (#738). A loop that stopped at the first node that was not the element it
-    /// expected dropped every row or cell after such a run without an error. Text that is not
+    /// The reader reports the whitespace between elements, and a reader told to ignore it still reports
+    /// a run longer than its buffer (about 4,096 characters) as a text node (#738). Text that is not
     /// whitespace has no place between these elements either, and is passed over the same way.
     /// </remarks>
-    private static void SkipToTag(XmlReader reader)
+    private static bool MoveToChildElement(XmlReader reader)
     {
         while (reader.NodeType is not (XmlNodeType.Element or XmlNodeType.EndElement))
         {
             if (!reader.Read())
-                return;
+                return false;
         }
+
+        return reader.NodeType == XmlNodeType.Element;
     }
 
     /// <summary>
@@ -246,116 +154,6 @@ internal static partial class WorksheetSheetDataReader
         => reader.NodeType == XmlNodeType.Element
            && reader.LocalName == localName
            && OpenXmlConst.IsMainSsNs(reader.NamespaceURI);
-
-    /// <summary>
-    /// Reads the attributes of a <c>&lt;row&gt;</c>, leaving the reader back on the element itself.
-    /// <paramref name="rowIndex"/> comes back as zero when the row carried no <c>r</c>, which means
-    /// it follows on from the previous one.
-    /// </summary>
-    private static RowProperties ReadRowAttributes(XmlReader reader, char[] buffer, out int rowIndex)
-    {
-        rowIndex = 0;
-        double? height = null;
-        double? dyDescent = null;
-        bool customHeight = false, hidden = false, collapsed = false, showPhonetic = false, customFormat = false;
-        int? outlineLevel = null;
-        int? styleIndex = null;
-
-        if (!reader.HasAttributes)
-            return new RowProperties(height, customHeight, dyDescent, hidden, collapsed, outlineLevel, showPhonetic, customFormat, styleIndex);
-
-        while (reader.MoveToNextAttribute())
-        {
-            var ns = reader.NamespaceURI;
-            var localName = reader.LocalName;
-
-            if (!IsKnownRowAttribute(ns, localName))
-                continue;
-
-            // Read as characters — none of these attributes is retained as a string.
-            var value = ReadValueSpan(reader, buffer);
-
-            switch (localName)
-            {
-                case "r":
-                    // A malformed r leaves rowIndex at zero, which the caller reads as "no r" and
-                    // resolves to the next sequential row. Discarding the result is the behaviour.
-                    _ = CellValueDecoder.TryParseOoxmlNonNegativeInt(value, out rowIndex);
-                    break;
-                case "ht":
-                    height = double.Parse(value, NumberStyles.Float, XLHelper.ParseCulture);
-                    break;
-                case "customHeight":
-                    customHeight = ParseXmlBool(value);
-                    break;
-                case "dyDescent":
-                    dyDescent = double.Parse(value, NumberStyles.Float, XLHelper.ParseCulture);
-                    break;
-                case "hidden":
-                    hidden = ParseXmlBool(value);
-                    break;
-                case "collapsed":
-                    collapsed = ParseXmlBool(value);
-                    break;
-                case "outlineLevel":
-                    outlineLevel = int.Parse(value, CultureInfo.InvariantCulture);
-                    break;
-                case "ph":
-                    showPhonetic = ParseXmlBool(value);
-                    break;
-                case "customFormat":
-                    customFormat = ParseXmlBool(value);
-                    break;
-                case "s":
-                    styleIndex = int.Parse(value, CultureInfo.InvariantCulture);
-                    break;
-            }
-        }
-
-        reader.MoveToElement();
-        return new RowProperties(height, customHeight, dyDescent, hidden, collapsed, outlineLevel, showPhonetic, customFormat, styleIndex);
-    }
-
-    /// <summary>
-    /// Whether a <c>&lt;row&gt;</c> attribute is one <see cref="ReadRowAttributes"/> reads: the
-    /// unqualified ones it models, plus <c>x14ac:dyDescent</c>.
-    /// </summary>
-    private static bool IsKnownRowAttribute(string ns, string localName)
-    {
-        return ns.Length == 0
-            ? localName is "r" or "ht" or "customHeight" or "hidden" or "collapsed" or "outlineLevel"
-                or "ph" or "customFormat" or "s"
-            : localName == "dyDescent" && ns == OpenXmlConst.X14Ac2009SsNs;
-    }
-
-    private static void LoadRowXml(XmlReader reader, in SheetDataReadContext context,
-        ref SheetDataReadState state)
-    {
-        Debug.Assert(reader is { NodeType: XmlNodeType.Element, LocalName: "row" });
-
-        var isEmptyRow = reader.IsEmptyElement;
-        var rowProps = ReadRowAttributes(reader, context.ValueBuffer, out var rowIndex);
-        rowIndex = StartRow(in rowProps, rowIndex, in context, ref state);
-
-        if (isEmptyRow)
-        {
-            reader.Read();
-            return;
-        }
-
-        reader.Read(); // Move into the row's children (first <c> or </row>).
-
-        // A row can also contain extLst, which is skipped, as is any other child that is not a cell.
-        while (MoveToChildElement(reader))
-        {
-            if (IsMainElement(reader, "c"))
-                LoadCellXml(reader, in context, rowIndex, ref state);
-            else
-                reader.Skip();
-        }
-
-        reader.Read(); // Move past </row>.
-    }
 
     /// <summary>
     /// Starts the row a <c>&lt;row&gt;</c> states: gives it its number and what the element says of it, and
@@ -387,33 +185,6 @@ internal static partial class WorksheetSheetDataReader
         state.CachedRowIsFormatted = hasRow && r!.IsFormattedIn(context.Inherited.SheetStyle);
         state.LastColumnNumber = 0;
         return rowIndex;
-    }
-
-    private static void LoadCellXml(XmlReader reader, in SheetDataReadContext context, int rowIndex,
-        ref SheetDataReadState state)
-    {
-        Debug.Assert(reader is { NodeType: XmlNodeType.Element, LocalName: "c" });
-
-        var isEmptyCell = reader.IsEmptyElement;
-        var cellProps = ReadCellAttributes(reader, context.ValueBuffer, context.Worksheet.Name);
-        var ws = context.Worksheet;
-        ref readonly var slices = ref ws.Internals.CellsCollection.RawSlices;
-        var cell = StartCell(in cellProps, in context, slices, rowIndex, ref state);
-        if (isEmptyCell)
-        {
-            LoadEmptyCell(slices, cellProps.DataType, in cell);
-            reader.Read(); // Move past <c/>.
-            return;
-        }
-
-        reader.Read(); // Move into the cell's children (first <f>/<v>/<is> or </c>).
-        LoadCellContentXml(reader, in context, cellProps.DataType, cell.Address, cell.Style, ws, slices,
-            cellProps.CellMetaIndex);
-
-        if (cell.StyleMatchesInherited)
-            EnsureStyleForBlankCell(slices, cell.Address, cell.Style);
-
-        reader.Read(); // Move past </c>.
     }
 
     /// <summary>A cell whose start tag is read: where it is, and its style against the one it inherits.</summary>
@@ -464,152 +235,6 @@ internal static partial class WorksheetSheetDataReader
     }
 
     /// <summary>
-    /// Reads the attributes of a <c>&lt;c&gt;</c>, leaving the reader back on the element itself.
-    /// A missing <c>r</c> leaves <see cref="CellProperties.CellRef"/> null, meaning the cell follows
-    /// on from the previous one in the row.
-    /// </summary>
-    private static CellProperties ReadCellAttributes(XmlReader reader, char[] buffer, string sheetName)
-    {
-        int styleIndex = 0;
-        Point? cellRef = null;
-        var dataType = CellKind.Number; // Matches an absent t attribute.
-        bool showPhonetic = false;
-        uint? cellMetaIndex = null;
-        uint? valueMetaIndex = null;
-        bool hasMisc = false;
-
-        if (!reader.HasAttributes)
-            return new CellProperties(styleIndex, cellRef, dataType, showPhonetic, cellMetaIndex, valueMetaIndex, hasMisc);
-
-        while (reader.MoveToNextAttribute())
-        {
-            if (reader.NamespaceURI.Length != 0)
-                continue;
-
-            // LocalName comes from the reader's name table, so it costs nothing; the value is
-            // read as characters because none of these attributes is retained as a string.
-            var localName = reader.LocalName;
-            if (localName is not ("r" or "s" or "t" or "ph" or "cm" or "vm"))
-                continue;
-
-            var value = ReadValueSpan(reader, buffer);
-
-            switch (localName)
-            {
-                case "r":
-                    cellRef = Point.TryParse(value, out var point)
-                        ? point
-                        : throw PartStructureException.InvalidCellReference(sheetName, value.ToString());
-                    break;
-                case "s":
-                    // A malformed s leaves styleIndex at zero, the default style. Discarding the
-                    // result is the behaviour.
-                    _ = CellValueDecoder.TryParseOoxmlNonNegativeInt(value, out styleIndex);
-                    break;
-                case "t":
-                    dataType = CellValueDecoder.ParseKind(value);
-                    break;
-                case "ph":
-                    showPhonetic = ParseXmlBool(value);
-                    hasMisc |= showPhonetic;
-                    break;
-                case "cm":
-                    cellMetaIndex = uint.Parse(value, CultureInfo.InvariantCulture);
-                    hasMisc = true;
-                    break;
-                case "vm":
-                    valueMetaIndex = uint.Parse(value, CultureInfo.InvariantCulture);
-                    hasMisc = true;
-                    break;
-            }
-        }
-
-        reader.MoveToElement();
-        return new CellProperties(styleIndex, cellRef, dataType, showPhonetic, cellMetaIndex, valueMetaIndex, hasMisc);
-    }
-
-#pragma warning disable S107 // One parameter per cell attribute read from sheetData
-    private static void LoadCellContentXml(XmlReader reader, in SheetDataReadContext context,
-        CellKind dataType, Point cellAddress, XLStyleValue cellStyleValue,
-        XLWorksheet ws, in CellSlices slices, uint? cellMetaIndex)
-#pragma warning restore S107
-    {
-        // Positioned on the first child of <c> or on </c>. Each child is looked for in schema order,
-        // and the reader is moved to the next tag after each one read.
-        SkipToTag(reader);
-        XLCellFormula? formula = null;
-        if (IsMainElement(reader, "f"))
-        {
-            formula = SetCellFormulaXml(reader, context.ValueBuffer, ws, cellAddress, context.SharedFormulas,
-                cellMetaIndex, context.DynamicArrayCmIndexes);
-            SkipToTag(reader);
-        }
-
-        // A formula result string is stored in <v>, never in the shared string table. That is true
-        // of the formula's own cell and equally of a cell carrying only a cached result: the spilled
-        // cells of a dynamic array and the non-master cells of an array formula have t="str" and no
-        // <f>. Sharing their text would write them back as t="s" constants, which Excel reads as
-        // content blocking the spill.
-        var formulaInline = formula is not null || dataType == CellKind.String;
-
-        var cellValueWasSet = LoadCellValueXml(reader, in context, dataType, cellAddress, cellStyleValue,
-            slices, formulaInline);
-
-        // The calc engine learns that the load left formulas clean when the load ends (#504).
-        if (formula is not null && cellValueWasSet)
-            formula.MarkClean();
-
-        if (IsMainElement(reader, "is"))
-            LoadInlineStringXml(reader, dataType, slices, cellAddress, ws);
-
-        if (context.Use1904DateSystem && dataType == CellKind.Number)
-            Adjust1904DateSystem(slices, cellAddress);
-
-        // Ensure we land on </c>: skip any unrecognized trailing child elements.
-        while (MoveToChildElement(reader))
-            reader.Skip();
-    }
-
-    /// <summary>
-    /// Reads the cell's <c>&lt;v&gt;</c>, if the reader is on one, or gives a string-typed cell
-    /// without one its empty value. A <c>&lt;v&gt;</c> read leaves the reader on the next tag.
-    /// </summary>
-    /// <returns>Whether the cell's value was set.</returns>
-    private static bool LoadCellValueXml(XmlReader reader, in SheetDataReadContext context,
-        CellKind dataType, Point cellAddress, XLStyleValue cellStyleValue,
-        in CellSlices slices, bool formulaInline)
-    {
-        if (IsMainElement(reader, "v"))
-        {
-            // Reads <v> content and moves past </v>, without a string for the numeric and
-            // shared-string cases that dominate a sheet.
-            var text = ReadElementContentSpan(reader, context.ValueBuffer, context.Worksheet, cellAddress);
-
-            SetCellValue(dataType, text, slices, cellAddress, cellStyleValue, context.Worksheet,
-                context.SharedStrings, formulaInline, context.NumberDataTypeCache);
-            SkipToTag(reader);
-            return true;
-        }
-
-        if (dataType == CellKind.SharedString || dataType == CellKind.String)
-        {
-            slices.ValueSlice.SetCellValueDuringLoad(cellAddress, string.Empty, formulaInline);
-            return true;
-        }
-
-        return false;
-    }
-
-    private static XLCellFormula? SetCellFormulaXml(XmlReader reader, char[] buffer, XLWorksheet ws, Point cellAddress,
-        Dictionary<uint, SharedFormula> sharedFormulas, uint? cellMetaIndex, HashSet<uint>? dynamicArrayCmIndexes)
-    {
-        var attrs = ReadFormulaAttributes(reader, buffer);
-
-        var formulaText = reader.ReadElementContentAsString(); // Reads <f> text and moves past </f>.
-        return SetCellFormula(in attrs, formulaText, ws, cellAddress, sharedFormulas, cellMetaIndex, dynamicArrayCmIndexes);
-    }
-
-    /// <summary>
     /// Gives the cell the formula its <c>&lt;f&gt;</c> states, or none when the element states none: a cell
     /// of an array or a data table other than the first, or a shared formula without an index.
     /// </summary>
@@ -657,64 +282,6 @@ internal static partial class WorksheetSheetDataReader
         public bool Del2;
         public bool Dtr;
         public uint? SharedIndex;
-    }
-
-    /// <summary>
-    /// Reads the attributes of an <c>&lt;f&gt;</c> element and returns the reader to the element.
-    /// </summary>
-    private static FormulaAttributes ReadFormulaAttributes(XmlReader reader, char[] buffer)
-    {
-        var attrs = new FormulaAttributes { Type = CellFormulaValues.Normal }; // Matches an absent t attribute.
-        if (!reader.HasAttributes)
-            return attrs;
-
-        while (reader.MoveToNextAttribute())
-        {
-            if (reader.NamespaceURI.Length != 0)
-                continue;
-
-            ReadFormulaAttribute(reader, buffer, ref attrs);
-        }
-
-        reader.MoveToElement();
-        return attrs;
-    }
-
-    private static void ReadFormulaAttribute(XmlReader reader, char[] buffer, ref FormulaAttributes attrs)
-    {
-        // LocalName comes from the reader's name table, so it costs nothing.
-        var localName = reader.LocalName;
-
-        // ref, r1 and r2 are the only values kept as text, for the reference parsers. Only
-        // the master cell of an array, a data table or a shared group carries one, so a
-        // string for them is paid once per formula rather than once per cell.
-        switch (localName)
-        {
-            case "ref": attrs.Ref = reader.Value; return;
-            case "r1": attrs.R1 = reader.Value; return;
-            case "r2": attrs.R2 = reader.Value; return;
-        }
-
-        // bx attribute of cell formula is never used, per MS-OI29500 2.1.620.
-        if (localName is not ("t" or "si" or "aca" or "dt2D" or "del1" or "del2" or "dtr"))
-            return;
-
-        // Read as characters: Excel writes t="shared" and an si on every cell of a shared
-        // formula, and neither is retained as a string -- the type becomes an enum and the
-        // index a number, so materializing them allocated two strings per cell that were
-        // thrown away immediately (#558).
-        var value = ReadValueSpan(reader, buffer);
-
-        switch (localName)
-        {
-            case "t": attrs.Type = ParseFormulaType(value); break;
-            case "si": attrs.SharedIndex = uint.Parse(value, CultureInfo.InvariantCulture); break;
-            case "aca": attrs.Aca = ParseXmlBool(value); break;
-            case "dt2D": attrs.Dt2D = ParseXmlBool(value); break;
-            case "del1": attrs.Del1 = ParseXmlBool(value); break;
-            case "del2": attrs.Del2 = ParseXmlBool(value); break;
-            case "dtr": attrs.Dtr = ParseXmlBool(value); break;
-        }
     }
 
     /// <summary>
@@ -856,7 +423,7 @@ internal static partial class WorksheetSheetDataReader
         {
             if (reader.NodeType == XmlNodeType.Whitespace)
             {
-                // Insignificant whitespace is not text of an inline string (see CreateReader).
+                // Insignificant whitespace is not text of an inline string.
                 reader.Read();
                 continue;
             }
@@ -949,7 +516,7 @@ internal static partial class WorksheetSheetDataReader
             }
             else if (reader.NodeType == XmlNodeType.Whitespace)
             {
-                // The SDK gets the markup it got when the reader ignored whitespace (see CreateReader).
+                // The SDK gets the markup it got when the reader ignored whitespace.
                 reader.Read();
             }
             else
@@ -988,136 +555,8 @@ internal static partial class WorksheetSheetDataReader
     internal static bool ParseXmlBool(ReadOnlySpan<char> value)
         => value.SequenceEqual("1") || value.Equals("true", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// <see cref="ReadValueIntoBuffer"/> as a span: over <paramref name="buffer"/> when the value
-    /// fit, over the overflow string when it did not.
-    /// </summary>
-    private static ReadOnlySpan<char> ReadValueSpan(XmlReader reader, char[] buffer)
-    {
-        var length = ReadValueIntoBuffer(reader, buffer, out var overflow);
-        return length >= 0 ? buffer.AsSpan(0, length) : overflow.AsSpan();
-    }
-
-    /// <summary>
-    /// <see cref="ReadElementContentIntoBuffer"/>'s result for content that holds an element, apart
-    /// from the -1 of content that overflowed the buffer.
-    /// </summary>
-    private const int ContentHasElement = -2;
-
-    /// <summary>
-    /// <see cref="ReadElementContentIntoBuffer"/> as a span, on the same terms as
-    /// <see cref="ReadValueSpan"/>, for the <c>&lt;v&gt;</c> of the cell at <paramref name="cellAddress"/>.
-    /// </summary>
-    private static ReadOnlySpan<char> ReadElementContentSpan(XmlReader reader, char[] buffer, XLWorksheet ws,
-        Point cellAddress)
-    {
-        var length = ReadElementContentIntoBuffer(reader, buffer, out var overflow);
-        if (length == ContentHasElement)
-            throw PartStructureException.ElementInCellValue(CellName(ws, cellAddress));
-
-        return length >= 0 ? buffer.AsSpan(0, length) : overflow.AsSpan();
-    }
-
     /// <summary>A cell as a load error names it: <c>'Sheet'!A1</c>.</summary>
     private static string CellName(XLWorksheet ws, Point cellAddress) => $"'{ws.Name}'!{cellAddress}";
-
-    /// <summary>
-    /// Copies the value of the node the reader is positioned on (an attribute or a text node) into
-    /// <paramref name="buffer"/> without materializing a string, returning the number of characters
-    /// written. When the value does not fit, the whole value is materialized into
-    /// <paramref name="overflow"/> instead and -1 is returned; the reader is fully drained either
-    /// way, so callers must never fall back to <see cref="XmlReader.Value"/>.
-    /// </summary>
-    private static int ReadValueIntoBuffer(XmlReader reader, char[] buffer, out string? overflow)
-    {
-        overflow = null;
-
-        var length = 0;
-        int read;
-        while ((read = reader.ReadValueChunk(buffer, length, buffer.Length - length)) > 0)
-        {
-            length += read;
-            if (HasRoomForSurrogatePair(buffer, length))
-                continue;
-
-            var builder = new StringBuilder(buffer.Length * 2).Append(buffer, 0, length);
-            while ((read = reader.ReadValueChunk(buffer, 0, buffer.Length)) > 0)
-                builder.Append(buffer, 0, read);
-
-            overflow = builder.ToString();
-            return -1;
-        }
-
-        return length;
-    }
-
-    /// <summary>
-    /// Reads the text content of the element the reader is positioned on into
-    /// <paramref name="buffer"/>, following the same contract as
-    /// <see cref="ReadValueIntoBuffer"/>. This is the allocation-free counterpart of
-    /// <see cref="XmlReader.ReadElementContentAsString()"/>. The reader returns positioned on the
-    /// node immediately after the element's end tag. Returns <see cref="ContentHasElement"/>, with
-    /// the reader on that element, when the content holds an element.
-    /// </summary>
-    /// <remarks>
-    /// Read past, an element left the reader inside <c>&lt;v&gt;</c> while the cell and row loops
-    /// took its end tag for theirs, and the rest of the sheet was lost without an error (#1090).
-    /// </remarks>
-    private static int ReadElementContentIntoBuffer(XmlReader reader, char[] buffer, out string? overflow)
-    {
-        overflow = null;
-
-        if (reader.IsEmptyElement)
-        {
-            reader.Read(); // Move past <v/>.
-            return 0;
-        }
-
-        reader.Read(); // Move into the element's content.
-
-        var length = 0;
-        StringBuilder? builder = null;
-
-        while (reader.NodeType is XmlNodeType.Text or XmlNodeType.CDATA
-               or XmlNodeType.SignificantWhitespace or XmlNodeType.Whitespace)
-        {
-            int read;
-            while ((read = reader.ReadValueChunk(buffer, length, buffer.Length - length)) > 0)
-            {
-                length += read;
-                if (HasRoomForSurrogatePair(buffer, length))
-                    continue;
-
-                // Content longer than the scratch buffer: spill into a builder and keep going.
-                builder ??= new StringBuilder(buffer.Length * 2);
-                builder.Append(buffer, 0, length);
-                length = 0;
-            }
-
-            reader.Read(); // Move past the text node.
-        }
-
-        if (reader.NodeType != XmlNodeType.EndElement)
-            return ContentHasElement;
-
-        reader.Read(); // Move past the element's end tag.
-
-        if (builder is null)
-            return length;
-
-        if (length > 0)
-            builder.Append(buffer, 0, length);
-
-        overflow = builder.ToString();
-        return -1;
-    }
-
-    /// <summary>
-    /// Whether <paramref name="buffer"/>, filled to <paramref name="length"/>, can take another
-    /// <see cref="XmlReader.ReadValueChunk"/>. The reader stops a chunk short rather than split a
-    /// surrogate pair, then refuses a request for one character when a pair comes next (#1077).
-    /// </summary>
-    private static bool HasRoomForSurrogatePair(char[] buffer, int length) => buffer.Length - length >= 2;
 
     /// <summary>
     /// Fast inherited style lookup using pre-cached row style. When the worksheet has no

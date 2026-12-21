@@ -10,14 +10,15 @@ using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
-// Reads <sheetData> with Utf8XmlScanner. A part SheetDataLocator placed the element in is UTF-8, and its
-// <sheetData> holds no comment, CDATA section or processing instruction. Any other part is read here too:
-// the scanner transcodes it, and joins the text of a <v>, an <f> or a <t> that those cut into pieces.
+// Reads <sheetData> with Utf8XmlScanner, for every worksheet part a load reads. A part SheetDataLocator
+// placed the element in is UTF-8, and its <sheetData> holds no comment, CDATA section or processing
+// instruction. Any other part is read here too: the scanner transcodes it, and joins the text of a <v>,
+// an <f> or a <t> that those cut into pieces.
 //
-// Each method here reads what its counterpart in WorksheetSheetDataReader.cs reads from an XmlReader,
-// and both write the sheet through the same code. Two things differ. An inline string that is more than
-// plain text is cut out of the part and read by LoadInlineStringXml. And the scanner checks less than
-// XmlReader does: it does not check name characters, duplicate attributes or text it skips.
+// An inline string that is more than plain text is cut out of the part and read by LoadInlineStringXml.
+// The scanner checks less than XmlReader, which read the cells before #1494: it does not check name
+// characters, duplicate attributes or text it skips. A part it refuses as malformed is read again with
+// XmlReader, to report the XmlException a load reported before.
 internal static partial class WorksheetSheetDataReader
 {
     /// <summary>
@@ -82,9 +83,15 @@ internal static partial class WorksheetSheetDataReader
         /// <summary>Whether the <c>&lt;sheetData&gt;</c> the scanner is on has no content.</summary>
         internal bool IsEmptyElement => Scanner.IsEmptyElement;
 
+        /// <summary>
+        /// The capacities <see cref="Text"/> and <see cref="Attribute"/> start with. Internal for the
+        /// tests that cover a value longer than its buffer, which size it from these.
+        /// </summary>
+        internal const int TextBufferLength = 256, AttributeBufferLength = 64;
+
         // Fields, not properties: the scanner takes each by reference and grows it.
-        internal char[] Text = new char[256];
-        internal char[] Attribute = new char[64];
+        internal char[] Text = new char[TextBufferLength];
+        internal char[] Attribute = new char[AttributeBufferLength];
 
         /// <summary>The bytes of an inline string that is more than plain text. Most sheets have none.</summary>
         internal ArrayBufferWriter<byte>? InlineString;
@@ -216,7 +223,7 @@ internal static partial class WorksheetSheetDataReader
     private static void ThrowWhatXmlReaderRefuses(Func<Stream> openPart)
     {
         using var part = openPart();
-        using var reader = CreateReader(part);
+        using var reader = PartXmlReader.Create(part, ignoreWhitespace: false);
         while (reader.Read())
         {
             if (reader.NodeType != XmlNodeType.Element || reader.LocalName != "sheetData")
