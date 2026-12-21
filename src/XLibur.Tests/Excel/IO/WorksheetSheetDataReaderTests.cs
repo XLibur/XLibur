@@ -190,7 +190,7 @@ public class WorksheetSheetDataReaderTests
     }
 
     /// <summary>
-    /// A value longer than the reader's scratch buffer arrives in several chunks and is assembled
+    /// A value longer than the scanner's text buffer arrives in several chunks and is assembled
     /// into a string instead, so the spill path must read it in full.
     /// </summary>
     [Test]
@@ -198,7 +198,7 @@ public class WorksheetSheetDataReaderTests
     {
         // Sized from the buffer itself, so raising its capacity cannot quietly take this test off
         // the spill path -- which is the only coverage an attribute value has of it.
-        var padded = new string(' ', WorksheetSheetDataReader.ValueBufferLength + 16) + "0";
+        var padded = new string(' ', WorksheetSheetDataReader.SheetDataScan.AttributeBufferLength + 16) + "0";
         using var package = SharedPackage(
             $"t=\"shared\" ref=\"B1:B3\" si=\"{padded}\"", $"t=\"shared\" si=\"{padded}\"");
 
@@ -227,13 +227,13 @@ public class WorksheetSheetDataReaderTests
 
     /// <summary>
     /// #1077. The reader stops a chunk one character short when a surrogate pair would not fit in
-    /// it, so text with astral characters must load back whichever offset of the scratch buffer
+    /// it, so text with astral characters must load back whichever offset of the text buffer
     /// they land on: as a formula's cached text, a shared string and an inline string.
     /// </summary>
     [Test]
     public async Task Text_with_astral_characters_loads_back_at_every_offset_of_the_scratch_buffer()
     {
-        var texts = Enumerable.Range(0, 3 * WorksheetSheetDataReader.ValueBufferLength)
+        var texts = Enumerable.Range(0, 3 * WorksheetSheetDataReader.SheetDataScan.TextBufferLength)
             .Select(length => new string('a', length) + "\U0001F600\U0001F600z")
             .ToArray();
         using var package = new MemoryStream();
@@ -263,14 +263,14 @@ public class WorksheetSheetDataReaderTests
     }
 
     /// <summary>
-    /// #1077. Attribute values go through the same scratch buffer. A row number that does not parse
+    /// #1077. Attribute values go through a buffer of their own. A row number that does not parse
     /// falls back to the next row, and astral characters in it must not stop the load, whichever
     /// offset of the buffer they land on.
     /// </summary>
     [Test]
     public async Task A_row_number_with_astral_characters_falls_back_at_every_offset_of_the_scratch_buffer()
     {
-        var rows = 2 * WorksheetSheetDataReader.ValueBufferLength;
+        var rows = 2 * WorksheetSheetDataReader.SheetDataScan.AttributeBufferLength;
         var package = new MemoryStream();
         using (var wb = new XLWorkbook())
         {

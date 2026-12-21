@@ -1,0 +1,2033 @@
+# What a load reads from the cells of each case in SheetDataLoadTests, and of each test workbook.
+# Recorded by SheetDataLoadTests.Record_the_expectations. A cell is its reference, type and value,
+# then what it has beyond a value. '!' is the exception a load refuses the part with, and '=' a digest
+# of a dump too long to keep here.
+
+== numbers and styles
+sheet Sheet1
+A1 Number 1.5
+B1 Number 2 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+C1 DateTime 45000.5 style=[Alignment: Default Border: Default Fill: Default Font: Default IncludeQuotePrefix: Default NumberFormat: /14 Protection: Default]
+
+== numbers and styles preserve
+sheet Sheet1
+A1 Number 1.5
+B1 Number 2 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+C1 DateTime 45000.5 style=[Alignment: Default Border: Default Fill: Default Font: Default IncludeQuotePrefix: Default NumberFormat: /14 Protection: Default]
+
+== no references
+sheet Sheet1
+A1 Number 1
+B1 Number 2
+D2 Number 4
+C5 Number 3
+A10 Number 5
+
+== no references preserve
+sheet Sheet1
+A1 Number 1
+B1 Number 2
+D2 Number 4
+C5 Number 3
+A10 Number 5
+
+== types
+sheet Sheet1
+A1 Boolean "TRUE"
+B1 Error "#DIV/0!"
+C1 Text "text" unshared
+D1 DateTime 45293.12783564815
+E1 Text "shared"
+F1 Text "rich text" rich="rich text" [0+4 Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None stated=All] [4+5 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None stated=All]
+G1 Text ""
+H1 Number -0.001
+I1 Text "rich text" style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default] rich="rich text" [0+4 Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None stated=All] [4+5 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None stated=All]
+
+== types preserve
+sheet Sheet1
+A1 Boolean "TRUE"
+B1 Error "#DIV/0!"
+C1 Text "text" unshared
+D1 DateTime 45293.12783564815
+E1 Text "shared"
+F1 Text "rich text" rich="rich text" [0+4 Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None stated=All] [4+5 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None stated=All]
+G1 Text ""
+H1 Number -0.001
+I1 Text "rich text" style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default] rich="rich text" [0+4 Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None stated=All] [4+5 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None stated=All]
+
+== empty cells
+sheet Sheet1
+A1 Blank ""
+B1 Blank "" style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+C1 Text ""
+D1 Text "" unshared
+E1 Text ""
+F1 Blank ""
+G1 Boolean "FALSE"
+
+== empty cells preserve
+sheet Sheet1
+A1 Blank ""
+B1 Blank "" style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+C1 Text ""
+D1 Text "" unshared
+E1 Text ""
+F1 Blank ""
+G1 Boolean "FALSE"
+
+== row attributes
+sheet Sheet1
+row 2 ht=30 custom hidden outline=2 collapsed dy=0.25 ph formatted style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+row 3 ht=20 custom
+row 4 ht=15 formatted style=[Alignment: Default Border: Default Fill: Default Font: Default IncludeQuotePrefix: Default NumberFormat: /14 Protection: Default]
+row 5 ht=15 formatted
+A2 Number 1
+B2 DateTime 2 style=[Alignment: Default Border: Default Fill: Default Font: Default IncludeQuotePrefix: Default NumberFormat: /14 Protection: Default]
+A4 Blank ""
+A6 Number 3 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+
+== row attributes preserve
+sheet Sheet1
+row 2 ht=30 custom hidden outline=2 collapsed dy=0.25 ph formatted style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+row 3 ht=20 custom
+row 4 ht=15 formatted style=[Alignment: Default Border: Default Fill: Default Font: Default IncludeQuotePrefix: Default NumberFormat: /14 Protection: Default]
+row 5 ht=15 formatted
+A2 Number 1
+B2 DateTime 2 style=[Alignment: Default Border: Default Fill: Default Font: Default IncludeQuotePrefix: Default NumberFormat: /14 Protection: Default]
+A4 Blank ""
+A6 Number 3 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+
+== dyDescent namespaces
+sheet Sheet1
+row 2 ht=15 dy=0.75
+A1 Number 1
+A2 Number 1
+A3 Number 1
+
+== dyDescent namespaces preserve
+sheet Sheet1
+row 2 ht=15 dy=0.75
+A1 Number 1
+A2 Number 1
+A3 Number 1
+
+== phonetic and metadata
+sheet Sheet1
+A1 Number 1 ph cm=1 vm=2
+B1 Number 2
+C1 Error "#VALUE!" vm=7
+
+== phonetic and metadata preserve
+sheet Sheet1
+A1 Number 1 ph cm=1 vm=2
+B1 Number 2
+C1 Error "#VALUE!" vm=7
+
+== attribute syntax
+sheet Sheet1
+row 2 ht=12.5 custom
+B2 Number 7 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+C2 Number 8 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+D2 Text "9" unshared
+F2 Number 11
+
+== attribute syntax preserve
+sheet Sheet1
+row 2 ht=12.5 custom
+B2 Number 7 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+C2 Number 8 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+D2 Text "9" unshared
+F2 Number 11
+
+== formulas
+sheet Sheet1
+A1 Number 1
+B1 Number 2 f=Normal:"A1+1" ref=A1 unshared
+C1 Blank "" f=Normal:"A1" ref=A1 dirty
+D1 Text "a&b" f=Normal:"IF(A1<2,"a&b","")" ref=A1 unshared
+E1 Number 1 f=Normal:" A1 " ref=A1 unshared
+F1 Text "" f=Normal:""x"" ref=A1 unshared
+G1 Error "#DIV/0!" f=Normal:"1/0" ref=A1 unshared
+H1 Number 3 f=Normal:"" ref=A1 unshared
+
+== formulas preserve
+sheet Sheet1
+A1 Number 1
+B1 Number 2 f=Normal:"A1+1" ref=A1 unshared
+C1 Blank "" f=Normal:"A1" ref=A1 dirty
+D1 Text "a&b" f=Normal:"IF(A1<2,"a&b","")" ref=A1 unshared
+E1 Number 1 f=Normal:" A1 " ref=A1 unshared
+F1 Text "" f=Normal:""x"" ref=A1 unshared
+G1 Error "#DIV/0!" f=Normal:"1/0" ref=A1 unshared
+H1 Number 3 f=Normal:"" ref=A1 unshared
+
+== shared formulas
+sheet Sheet1
+A1 Number 1
+B1 Number 10 f=Normal:"A1*10" ref=A1 unshared
+A2 Number 2
+B2 Number 20 f=Normal:"A2*10" ref=A1 unshared
+A3 Number 3
+B3 Blank "" f=Normal:"A3*10" ref=A1 dirty
+C3 Number 1
+
+== shared formulas preserve
+sheet Sheet1
+A1 Number 1
+B1 Number 10 f=Normal:"A1*10" ref=A1 unshared
+A2 Number 2
+B2 Number 20 f=Normal:"A2*10" ref=A1 unshared
+A3 Number 3
+B3 Blank "" f=Normal:"A3*10" ref=A1 dirty
+C3 Number 1
+
+== array and data table formulas
+sheet Sheet1
+A5 Number 2 f=Array:"A1:B1*2" ref=A5:B5 unshared
+B5 Number 4 f=Array:"A1:B1*2" ref=A5:B5
+C5 Number 3 f=Array:"SUM(A1:B1)" ref=C5 unshared cm=1
+D5 Number 1
+B7 Number 1 f=DataTable:"{TABLE(,A1}" ref=B7:B9 unshared
+D7 Number 1 f=DataTable:"{TABLE(#REF!,#REF!}" ref=D7:E8 unshared
+
+== array and data table formulas preserve
+sheet Sheet1
+A5 Number 2 f=Array:"A1:B1*2" ref=A5:B5 unshared
+B5 Number 4 f=Array:"A1:B1*2" ref=A5:B5
+C5 Number 3 f=Array:"SUM(A1:B1)" ref=C5 unshared cm=1
+D5 Number 1
+B7 Number 1 f=DataTable:"{TABLE(,A1}" ref=B7:B9 unshared
+D7 Number 1 f=DataTable:"{TABLE(#REF!,#REF!}" ref=D7:E8 unshared
+
+== plain inline strings
+sheet Sheet1
+A1 Text "abc" unshared
+B1 Text "" unshared
+C1 Text "" unshared
+D1 Text "" unshared
+E1 Text "" unshared
+F1 Text "   " unshared
+G1 Text "a & b A \u000D \uD83D\uDE00" unshared
+H1 Blank ""
+I1 Text " padded " unshared
+J1 Text "" unshared
+
+== plain inline strings preserve
+sheet Sheet1
+A1 Text "abc" unshared
+B1 Text "" unshared
+C1 Text "" unshared
+D1 Text "" unshared
+E1 Text "   " unshared
+F1 Text "   " unshared
+G1 Text "a & b A \u000D \uD83D\uDE00" unshared
+H1 Blank ""
+I1 Text " padded " unshared
+J1 Text " \u0009" unshared
+
+== rich inline strings
+sheet Sheet1
+A1 Text "bold plain" unshared style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default] rich="bold plain" [0+4 Arial 14pt Color [A=255, R=255, G=0, B=0] BoldSwiss Default None stated=None] [4+6 Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None inherits stated=All]
+B1 Text "課きく" unshared rich="課きく" ph["カ" 0-1] phPr[Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None NoConversion Left]
+C1 Text "a" unshared
+D1 Text "a" unshared
+E1 Text "x" unshared
+F1 Text "" unshared
+G1 Text "only" unshared rich="only" [0+4 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+H1 Text "" unshared rich="" [0+0 Calibri 11pt Automatic ItalicSwiss Default None stated=None]
+
+== rich inline strings preserve
+sheet Sheet1
+A1 Text "bold plain" unshared style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default] rich="bold plain" [0+4 Arial 14pt Color [A=255, R=255, G=0, B=0] BoldSwiss Default None stated=None] [4+6 Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None inherits stated=All]
+B1 Text "課きく" unshared rich="課きく" ph["カ" 0-1] phPr[Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None NoConversion Left]
+C1 Text "a" unshared
+D1 Text "a" unshared
+E1 Text "x" unshared
+F1 Text "" unshared
+G1 Text "only" unshared rich="only" [0+4 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+H1 Text "" unshared rich="" [0+0 Calibri 11pt Automatic ItalicSwiss Default None stated=None]
+
+== values with inline strings
+sheet Sheet1
+A1 Number 1
+B1 Text "x" unshared
+C1 Text "y" f=Normal:"A1" ref=A1 dirty unshared
+D1 Text "z" unshared
+E1 Number 1
+F1 Text "bold plain" unshared rich="bold plain" [0+4 Arial 14pt Color [A=255, R=255, G=0, B=0] BoldSwiss Default None stated=None] [4+6 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+
+== values with inline strings preserve
+sheet Sheet1
+A1 Number 1
+B1 Text "x" unshared
+C1 Text "y" f=Normal:"A1" ref=A1 dirty unshared
+D1 Text "z" unshared
+E1 Number 1
+F1 Text "bold plain" unshared rich="bold plain" [0+4 Arial 14pt Color [A=255, R=255, G=0, B=0] BoldSwiss Default None stated=None] [4+6 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+
+== foreign elements
+sheet Sheet1
+A1 Blank ""
+C1 Number 2
+A4 Number 4
+
+== foreign elements preserve
+sheet Sheet1
+A1 Blank ""
+C1 Number 2
+A4 Number 4
+
+== whitespace
+sheet Sheet1
+A1 Number 1
+B1 Text "\u000A" unshared
+C1 Text "a\u000Ab\u000Ac\u000Ad" unshared
+D1 Text "x\u000Ay" unshared
+
+== whitespace preserve
+sheet Sheet1
+A1 Number 1
+B1 Text "\u000A" unshared
+C1 Text "a\u000Ab\u000Ac\u000Ad" unshared
+D1 Text "x\u000Ay" unshared
+
+== prefixed main namespace
+sheet Sheet1
+A1 Number 1
+B1 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+C1 Text "r" unshared rich="r" [0+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+D1 Text "e" unshared rich="e" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== prefixed main namespace preserve
+sheet Sheet1
+A1 Number 1
+B1 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+C1 Text "r" unshared rich="r" [0+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+D1 Text "e" unshared rich="e" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== refused/mismatched end tag
+! System.Xml.XmlException: The 'v' start tag on line 1 position 223 does not match the end tag of 'c'. Line 1, position 228.
+
+== refused/unclosed row
+! System.Xml.XmlException: The 'row' start tag on line 1 position 202 does not match the end tag of 'sheetData'. Line 1, position 236.
+
+== refused/undefined entity
+! System.Xml.XmlException: Reference to undeclared entity 'bogus'. Line 1, position 236.
+
+== refused/control character
+! System.Xml.XmlException: '\u0001', hexadecimal value 0x01, is an invalid character. Line 1, position 235.
+
+== refused/undeclared prefix
+! System.Xml.XmlException: 'q' is an undeclared prefix. Line 1, position 223.
+
+== refused/bad xml:space
+! System.Xml.XmlException: 'keep' is an invalid xml:space value. Line 1, position 243.
+
+== refused/crossed tags
+! System.Xml.XmlException: The 't' start tag on line 1 position 244 does not match the end tag of 'r'. Line 1, position 249.
+
+== refused/element in a value
+! XLibur.Excel.IO.PartStructureException: The value of cell 'Sheet1'!A1 contains an element, where the format allows only text.
+
+== refused/column out of range
+! XLibur.Excel.IO.PartStructureException: The cell reference 'ZZZZ1' in sheet 'Sheet1' is malformed or outside the sheet.
+
+== refused/lower case reference
+! XLibur.Excel.IO.PartStructureException: The cell reference 'e2' in sheet 'Sheet1' is malformed or outside the sheet.
+
+== refused/absolute reference
+! XLibur.Excel.IO.PartStructureException: The cell reference '$F$2' in sheet 'Sheet1' is malformed or outside the sheet.
+
+== refused/row out of range
+! XLibur.Excel.IO.PartStructureException: The cell reference 'R1048577' in sheet 'Sheet1' is malformed or outside the sheet.
+
+== refused/column past XFD
+! XLibur.Excel.IO.PartStructureException: The cell reference 'R1C16385' in sheet 'Sheet1' is malformed or outside the sheet.
+
+== refused/unknown type
+! System.FormatException: Unknown cell type.
+
+== refused/bad date
+! XLibur.Excel.IO.PartStructureException: The date 'not a date' of cell 'Sheet1'!A1 is not an ISO 8601 date a workbook can hold.
+
+== refused/bad cm
+! System.FormatException: The input string 'x' was not in a correct format.
+
+== refused/bad height
+! System.FormatException: The input string 'tall' was not in a correct format.
+
+== refused/bad outline level
+! System.FormatException: The input string '1.5' was not in a correct format.
+
+== refused/bad formula type
+! System.NotSupportedException: Unknown formula type.
+
+== refused/shared index too large
+! System.OverflowException: Value was either too large or too small for a UInt32.
+
+== refused/data table without r1
+! System.InvalidOperationException: XML doesn't contain required attribute 'r1'.
+
+== refused/phonetic run out of range
+! XLibur.Excel.IO.PartStructureException: The text of cell 'Sheet1'!A1 is malformed. The phonetic run from 5 to 9 lies outside the text or overlaps the run before it.
+
+== prefixed sheet
+sheet Sheet1
+row 1 ht=15 dy=0.25
+A1 Text "shared"
+B1 Number 1 f=Normal:"A1&""" ref=A1 unshared
+C1 Text "plain" unshared
+D1 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== rich inline across windows
+= 8000 cells, sha256 093464bd07ab9ec6
+
+== rich inline namespaces
+sheet Sheet1
+A1 Text "xy" unshared rich="xy" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None] [1+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+B1 Text "ef" unshared rich="ef" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None] [1+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+C1 Text "xy" unshared rich="xy" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None] [1+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+D1 Text "ef" unshared rich="ef" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None] [1+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+E1 Text "xy" unshared rich="xy" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None] [1+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+A2 Text "ef" unshared rich="ef" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None] [1+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+B2 Text "xy" unshared rich="xy" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None] [1+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+A3 Text "xy" unshared rich="xy" [0+1 Calibri 11pt Automatic BoldSwiss Default None stated=None] [1+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+
+== long text
+= 12 cells, sha256 0ec77aef1cb9d3a2
+
+== inline string nested 65 deep
+! XLibur.Excel.IO.PartStructureException: The inline string of cell 'Sheet1'!A1 nests elements more than 64 levels deep.
+
+== inline string nested 4106 deep
+! XLibur.Excel.IO.PartStructureException: The inline string of cell 'Sheet1'!A1 nests elements more than 64 levels deep.
+
+== later/cells
+sheet Sheet1
+row 2 ht=30 custom
+A1 Number 1
+B1 Text "shared"
+A2 Number 2 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+
+== later/cells at load
+sheet Sheet1
+row 2 ht=30 custom
+A1 Number 1
+B1 Text "shared"
+A2 Number 2 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+
+== later/mismatched end tag
+! System.Xml.XmlException: The 'v' start tag on line 1 position 149 does not match the end tag of 'c'. Line 1, position 154.
+
+== later/mismatched end tag at load
+! System.Xml.XmlException: The 'v' start tag on line 1 position 149 does not match the end tag of 'c'. Line 1, position 154.
+
+== later/undefined entity
+! System.Xml.XmlException: Reference to undeclared entity 'bogus'. Line 1, position 162.
+
+== later/undefined entity at load
+! System.Xml.XmlException: Reference to undeclared entity 'bogus'. Line 1, position 162.
+
+== later/unknown type
+! System.FormatException: Unknown cell type.
+
+== later/unknown type at load
+! System.FormatException: Unknown cell type.
+
+== too large to buffer/cells
+sheet Sheet1
+row 2 ht=30 custom
+A1 Number 1
+B1 Text "shared"
+A2 Number 2 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+
+== too large to buffer/mismatched end tag
+! System.Xml.XmlException: The 'v' start tag on line 1 position 223 does not match the end tag of 'c'. Line 1, position 228.
+
+== too large to buffer/undefined entity
+! System.Xml.XmlException: Reference to undeclared entity 'bogus'. Line 1, position 236.
+
+== too large to buffer/unknown type
+! System.FormatException: Unknown cell type.
+
+== too large to buffer/everything
+sheet Sheet1
+row 1 ht=30 custom
+A1 Text "shared"
+B1 Text "rich text" style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default] rich="rich text" [0+4 Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None stated=All] [4+5 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None stated=All]
+C1 DateTime 45000.5 style=[Alignment: Default Border: Default Fill: Default Font: Default IncludeQuotePrefix: Default NumberFormat: /14 Protection: Default]
+D1 Number 2 f=Normal:"A3+1" ref=A1 unshared
+E1 Number 4 f=Normal:"D1*2" ref=A1 unshared
+F1 Text "plain" unshared
+G1 Text "bold plain" unshared rich="bold plain" [0+4 Arial 14pt Color [A=255, R=255, G=0, B=0] BoldSwiss Default None stated=None] [4+6 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+E2 Number 0 f=Normal:"D2*2" ref=A1 unshared
+F2 Text "a & b" unshared
+
+== encoding/utf-16le
+sheet Sheet1
+A1 Text "café € 中 \uD83D\uDE00 & more" unshared
+B1 Text "shared"
+C1 Text "café € 中 \uD83D\uDE00" f=Normal:""café € 中 \uD83D\uDE00"&A1" ref=A1 unshared
+D1 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+E1 Text "café € 中 \uD83D\uDE00" unshared
+F1 Text "café € 中 \uD83D\uDE00!" unshared rich="café € 中 \uD83D\uDE00!" [0+11 Calibri 11pt Automatic BoldSwiss Default None stated=None] [11+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+
+== encoding/utf-16be
+sheet Sheet1
+A1 Text "café € 中 \uD83D\uDE00 & more" unshared
+B1 Text "shared"
+C1 Text "café € 中 \uD83D\uDE00" f=Normal:""café € 中 \uD83D\uDE00"&A1" ref=A1 unshared
+D1 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+E1 Text "café € 中 \uD83D\uDE00" unshared
+F1 Text "café € 中 \uD83D\uDE00!" unshared rich="café € 中 \uD83D\uDE00!" [0+11 Calibri 11pt Automatic BoldSwiss Default None stated=None] [11+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+
+== encoding/iso-8859-1
+sheet Sheet1
+A1 Text "café ñ ü & more" unshared
+B1 Text "shared"
+C1 Text "café ñ ü" f=Normal:""café ñ ü"&A1" ref=A1 unshared
+D1 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+E1 Text "café ñ ü" unshared
+F1 Text "café ñ ü!" unshared rich="café ñ ü!" [0+8 Calibri 11pt Automatic BoldSwiss Default None stated=None] [8+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+
+== encoding/windows-1252
+! System.Xml.XmlException: System does not support 'windows-1252' encoding. Line 1, position 31.
+
+== encoding/utf-16 lone surrogate in a value
+! System.Xml.XmlException: 'b', hexadecimal value 0x62, is an invalid character. Line 1, position 162.
+
+== encoding/utf-16 lone surrogate in an inline string
+! System.Xml.XmlException: 'b', hexadecimal value 0x62, is an invalid character. Line 1, position 172.
+
+== encoding/utf-16 odd byte after the root
+sheet Sheet1
+A1 Text "ab" unshared
+
+== cut/between rows and cells
+sheet Sheet1
+A1 Number 1
+B1 Number 2
+A2 Number 3 f=Normal:"A1" ref=A1 unshared
+
+== cut/between rows and cells preserve
+sheet Sheet1
+A1 Number 1
+B1 Number 2
+A2 Number 3 f=Normal:"A1" ref=A1 unshared
+
+== cut/inside values and formulas
+sheet Sheet1
+A1 Number 12
+B1 Text "ab  c" f=Normal:"A1+1" ref=A1 unshared
+C1 Number 7
+D1 Number 8 f=Normal:"" ref=A1 unshared
+E1 Text "" unshared
+
+== cut/inside values and formulas preserve
+sheet Sheet1
+A1 Number 12
+B1 Text "ab  c" f=Normal:"A1+1" ref=A1 unshared
+C1 Number 7
+D1 Number 8 f=Normal:"" ref=A1 unshared
+E1 Text "" unshared
+
+== cut/inside inline strings
+sheet Sheet1
+A1 Text "ab" unshared
+B1 Text " x " unshared
+C1 Text "x" unshared
+D1 Text "  " unshared
+E1 Text "abc" unshared rich="abc" [0+2 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All] [2+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+F1 Text "" unshared
+
+== cut/inside inline strings preserve
+sheet Sheet1
+A1 Text "ab" unshared
+B1 Text "  x  " unshared
+C1 Text "x" unshared
+D1 Text "  " unshared
+E1 Text "abc" unshared rich="abc" [0+2 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All] [2+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+F1 Text "" unshared
+
+== cut/CDATA values and formulas
+sheet Sheet1
+A1 Text "a&b" f=Normal:"IF(A2<3,"a&b","")" ref=A1 unshared
+B1 Number 12 f=Normal:"A2+1+2" ref=A1 unshared
+C1 Text "a<b>c" unshared
+D1 Text " " unshared
+E1 Text "rich text" rich="rich text" [0+4 Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None stated=All] [4+5 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None stated=All]
+
+== cut/CDATA values and formulas preserve
+sheet Sheet1
+A1 Text "a&b" f=Normal:"IF(A2<3,"a&b","")" ref=A1 unshared
+B1 Number 12 f=Normal:"A2+1+2" ref=A1 unshared
+C1 Text "a<b>c" unshared
+D1 Text " " unshared
+E1 Text "rich text" rich="rich text" [0+4 Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None stated=All] [4+5 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None stated=All]
+
+== cut/CDATA inline strings
+sheet Sheet1
+A1 Text "x<y" unshared
+B1 Text "a" unshared
+C1 Text "" unshared
+D1 Text "r" unshared rich="r" [0+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+E1 Text " " unshared
+
+== cut/CDATA inline strings preserve
+sheet Sheet1
+A1 Text "x<y" unshared
+B1 Text "a" unshared
+C1 Text "" unshared
+D1 Text "r" unshared rich="r" [0+1 Calibri 11pt Color [A=255, R=0, G=0, B=0] Swiss Default None inherits stated=All]
+E1 Text " " unshared
+
+== cut/stray CDATA
+sheet Sheet1
+A1 Number 1
+
+== cut/stray CDATA preserve
+sheet Sheet1
+A1 Number 1
+
+== unplaced/comment before
+sheet Sheet1
+row 2 ht=30 custom
+A1 Text "shared"
+B1 Number 2 f=Normal:"A2+1" ref=A1 unshared
+C1 Text "plain" unshared
+A2 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== unplaced/comment and instruction before the root
+sheet Sheet1
+row 2 ht=30 custom
+A1 Text "shared"
+B1 Number 2 f=Normal:"A2+1" ref=A1 unshared
+C1 Text "plain" unshared
+A2 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== unplaced/sheetData in a comment
+sheet Sheet1
+row 2 ht=30 custom
+A1 Text "shared"
+B1 Number 2 f=Normal:"A2+1" ref=A1 unshared
+C1 Text "plain" unshared
+A2 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== unplaced/prefixed
+sheet Sheet1
+row 2 ht=30 custom
+A1 Text "shared"
+B1 Number 2 f=Normal:"A2+1" ref=A1 unshared
+C1 Text "plain" unshared
+A2 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== unplaced/prefixed with a comment inside
+sheet Sheet1
+row 2 ht=30 custom
+A1 Text "shared"
+B1 Number 2 f=Normal:"A2+1" ref=A1 unshared
+C1 Text "plain" unshared
+A2 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== unplaced/foreign sheetData first
+sheet Sheet1
+row 2 ht=30 custom
+A1 Text "shared"
+B1 Number 2 f=Normal:"A2+1" ref=A1 unshared
+C1 Text "plain" unshared
+A2 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== unplaced/in AlternateContent
+sheet Sheet1
+row 2 ht=30 custom
+A1 Text "shared"
+B1 Number 2 f=Normal:"A2+1" ref=A1 unshared
+C1 Text "plain" unshared
+A2 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== unplaced/in a foreign element
+sheet Sheet1
+row 2 ht=30 custom
+A1 Text "shared"
+B1 Number 2 f=Normal:"A2+1" ref=A1 unshared
+C1 Text "plain" unshared
+A2 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== unplaced/in a main element
+sheet Sheet1
+row 2 ht=30 custom
+A1 Text "shared"
+B1 Number 2 f=Normal:"A2+1" ref=A1 unshared
+C1 Text "plain" unshared
+A2 Number 1.5 style=[Alignment: Default Border: Default Fill: Default Font: Calibri 11pt Color [A=255, R=0, G=0, B=0] BoldSwiss Default None IncludeQuotePrefix: Default NumberFormat: Default Protection: Default]
+B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Default None stated=None]
+
+== unplaced refused/mismatched end tag
+! System.Xml.XmlException: The 'v' start tag on line 1 position 231 does not match the end tag of 'c'. Line 1, position 236.
+
+== unplaced refused/undefined entity
+! System.Xml.XmlException: Reference to undeclared entity 'bogus'. Line 1, position 244.
+
+== unplaced refused/element in a value
+! XLibur.Excel.IO.PartStructureException: The value of cell 'Sheet1'!A1 contains an element, where the format allows only text.
+
+== unplaced refused/unknown type
+! System.FormatException: Unknown cell type.
+
+== unplaced refused/unclosed CDATA
+! System.Xml.XmlException: Unexpected end of file while parsing CDATA has occurred. Line 1, position 275.
+
+== unplaced refused/double hyphen in a comment
+! System.Xml.XmlException: An XML comment cannot contain '--', and '-' cannot be the last character. Line 1, position 231.
+
+== unplaced refused/nested too deep in a cell
+! XLibur.Excel.IO.PartStructureException: The part '/xl/worksheets/sheet1.xml' nests elements more than 128 levels deep.
+
+== corpus/Encrypted.Encrypted_XL365.xlsx
+! XLibur.Excel.Exceptions.XLInvalidPasswordException: The workbook is encrypted. Supply the password through LoadOptions.Password to open it.
+
+== corpus/Examples.AutoFilter.CustomAutoFilter.xlsx
+= 42 cells, sha256 5c1be5e9c9416de3
+
+== corpus/Examples.AutoFilter.DateTimeGroupAutoFilter.xlsx
+= 7 cells, sha256 36a40d5cf668eca5
+
+== corpus/Examples.AutoFilter.DynamicAutoFilter.xlsx
+= 28 cells, sha256 2950992f92521abb
+
+== corpus/Examples.AutoFilter.RegularAutoFilter.xlsx
+= 59 cells, sha256 3a4c567548216849
+
+== corpus/Examples.AutoFilter.TopBottomAutoFilter.xlsx
+= 28 cells, sha256 0b805aec8ad93c24
+
+== corpus/Examples.Columns.ColumnCells.xlsx
+= 14 cells, sha256 ac526f6e6bc46a43
+
+== corpus/Examples.Columns.ColumnCollection.xlsx
+= 49 cells, sha256 c68dd0e960ce358b
+
+== corpus/Examples.Columns.ColumnSettings.xlsx
+= 0 cells, sha256 465e43205c62b658
+
+== corpus/Examples.Columns.DeletingColumns.xlsx
+= 2 cells, sha256 5b693abe18734afc
+
+== corpus/Examples.Columns.InsertColumns.xlsx
+= 60 cells, sha256 2f58bdafdcd029d0
+
+== corpus/Examples.Comments.AddingComments.xlsx
+= 34 cells, sha256 53c63d7e438b0b3c
+
+== corpus/Examples.Comments.EditingComments.xlsx
+= 11 cells, sha256 0ebc1983570e4652
+
+== corpus/Examples.ConditionalFormatting.CFBottom.xlsx
+= 4 cells, sha256 f610a73d6198cdb5
+
+== corpus/Examples.ConditionalFormatting.CFColorScaleLowHigh.xlsx
+= 4 cells, sha256 f610a73d6198cdb5
+
+== corpus/Examples.ConditionalFormatting.CFColorScaleLowMidHigh.xlsx
+= 4 cells, sha256 f610a73d6198cdb5
+
+== corpus/Examples.ConditionalFormatting.CFColorScaleMinimumMaximum.xlsx
+= 4 cells, sha256 f610a73d6198cdb5
+
+== corpus/Examples.ConditionalFormatting.CFContains.xlsx
+= 4 cells, sha256 afe85426f0ddf49c
+
+== corpus/Examples.ConditionalFormatting.CFDataBar.xlsx
+= 4 cells, sha256 f610a73d6198cdb5
+
+== corpus/Examples.ConditionalFormatting.CFDataBarNegative.xlsx
+= 8 cells, sha256 bd59531363872773
+
+== corpus/Examples.ConditionalFormatting.CFDataBars.xlsx
+= 36 cells, sha256 13180d7381b18ebe
+
+== corpus/Examples.ConditionalFormatting.CFDatesOccurring.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Examples.ConditionalFormatting.CFEndsWith.xlsx
+= 4 cells, sha256 afe85426f0ddf49c
+
+== corpus/Examples.ConditionalFormatting.CFEqualsNumber.xlsx
+= 4 cells, sha256 f610a73d6198cdb5
+
+== corpus/Examples.ConditionalFormatting.CFEqualsString.xlsx
+= 4 cells, sha256 afe85426f0ddf49c
+
+== corpus/Examples.ConditionalFormatting.CFIconSet.xlsx
+= 4 cells, sha256 f610a73d6198cdb5
+
+== corpus/Examples.ConditionalFormatting.CFIsBlank.xlsx
+= 3 cells, sha256 ab6425f34234dda8
+
+== corpus/Examples.ConditionalFormatting.CFIsError.xlsx
+= 4 cells, sha256 90044a036670cdfa
+
+== corpus/Examples.ConditionalFormatting.CFMultipleConditions.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Examples.ConditionalFormatting.CFNotBlank.xlsx
+= 3 cells, sha256 ab6425f34234dda8
+
+== corpus/Examples.ConditionalFormatting.CFNotContains.xlsx
+= 4 cells, sha256 afe85426f0ddf49c
+
+== corpus/Examples.ConditionalFormatting.CFNotEqualsNumber.xlsx
+= 4 cells, sha256 f610a73d6198cdb5
+
+== corpus/Examples.ConditionalFormatting.CFNotEqualsString.xlsx
+= 4 cells, sha256 afe85426f0ddf49c
+
+== corpus/Examples.ConditionalFormatting.CFNotError.xlsx
+= 4 cells, sha256 90044a036670cdfa
+
+== corpus/Examples.ConditionalFormatting.CFStartsWith.xlsx
+= 4 cells, sha256 afe85426f0ddf49c
+
+== corpus/Examples.ConditionalFormatting.CFStopIfTrue.xlsx
+= 4 cells, sha256 404f6f3da355a640
+
+== corpus/Examples.ConditionalFormatting.CFTop.xlsx
+= 4 cells, sha256 f610a73d6198cdb5
+
+== corpus/Examples.Delete.DeleteFewWorksheets.xlsx
+= 0 cells, sha256 1cb8ce9c85acc356
+
+== corpus/Examples.Delete.RemoveRows.xlsx
+= 15 cells, sha256 8c6ed6897eada744
+
+== corpus/Examples.ImageHandling.ImageAnchors.xlsx
+= 0 cells, sha256 7a2601b079ac602d
+
+== corpus/Examples.ImageHandling.ImageFormats.xlsx
+= 0 cells, sha256 1762137b63546c83
+
+== corpus/Examples.Loading.ChangingBasicTable.xlsx
+= 25 cells, sha256 6c38a2dabc924259
+
+== corpus/Examples.Misc.AddingDataSet.xlsx
+= 72 cells, sha256 e45f1d003301270f
+
+== corpus/Examples.Misc.AddingDataTableAsWorksheet.xlsx
+= 24 cells, sha256 759ced530bac4b9b
+
+== corpus/Examples.Misc.AdjustToContents.xlsx
+= 85 cells, sha256 cb4f422b058dea4f
+
+== corpus/Examples.Misc.AdjustToContentsWithAutoFilter.xlsx
+= 4 cells, sha256 a723b749c15741db
+
+== corpus/Examples.Misc.AutoFilter.xlsx
+= 4 cells, sha256 b4e67d6b604222ed
+
+== corpus/Examples.Misc.BasicTable.xlsx
+= 25 cells, sha256 88ffa117fcc16d97
+
+== corpus/Examples.Misc.BlankCells.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Examples.Misc.CellValues.xlsx
+= 59 cells, sha256 f4bdf1d0916c2f97
+
+== corpus/Examples.Misc.Collections.xlsx
+= 55 cells, sha256 b8d58aa32630027e
+
+== corpus/Examples.Misc.CopyingRowsAndColumns.xlsx
+= 69 cells, sha256 f5d99a7b89358418
+
+== corpus/Examples.Misc.CopyingWorksheets.xlsx
+= 105 cells, sha256 4aeeae7c7ad5195d
+
+== corpus/Examples.Misc.DataTypes.xlsx
+= 36 cells, sha256 6a1fa57a57463aac
+
+== corpus/Examples.Misc.DataValidation.xlsx
+= 174 cells, sha256 282b1aa66379afed
+
+== corpus/Examples.Misc.DataValidationDate.xlsx
+= 2 cells, sha256 a069d291b876bee2
+
+== corpus/Examples.Misc.DataValidationDecimal.xlsx
+= 2 cells, sha256 eb185f94af057371
+
+== corpus/Examples.Misc.DataValidationTextLength.xlsx
+= 2 cells, sha256 35c3ad660427a9fc
+
+== corpus/Examples.Misc.DataValidationTime.xlsx
+= 2 cells, sha256 f6f5482681a85211
+
+== corpus/Examples.Misc.DataValidationWholeNumber.xlsx
+= 2 cells, sha256 35c3ad660427a9fc
+
+== corpus/Examples.Misc.Formulas.xlsx
+= 37 cells, sha256 ee00f92a72b8daa2
+
+== corpus/Examples.Misc.FormulasWithEvaluation.xlsx
+= 37 cells, sha256 dbdf59e78afc4da6
+
+== corpus/Examples.Misc.FreezePanes.xlsx
+= 0 cells, sha256 5899a3a5200e6555
+
+== corpus/Examples.Misc.HideSheets.xlsx
+= 0 cells, sha256 de5dfb91dba4b9c3
+
+== corpus/Examples.Misc.HideUnhide.xlsx
+= 0 cells, sha256 a024e2708a314d47
+
+== corpus/Examples.Misc.Hyperlinks.xlsx
+= 14 cells, sha256 7bf3432281c5040d
+
+== corpus/Examples.Misc.InsertingData.xlsx
+= 87 cells, sha256 9a1a2b5ce146342c
+
+== corpus/Examples.Misc.LambdaExpressions.xlsx
+= 15 cells, sha256 5c303948e34fc849
+
+== corpus/Examples.Misc.MergeCells.xlsx
+= 18 cells, sha256 1c49b64e011eef53
+
+== corpus/Examples.Misc.MergeMoves.xlsx
+= 24 cells, sha256 aaa469d5d74fefcd
+
+== corpus/Examples.Misc.Outline.xlsx
+= 0 cells, sha256 093e49430be3f94c
+
+== corpus/Examples.Misc.RightToLeft.xlsx
+= 3 cells, sha256 55a92fb148105655
+
+== corpus/Examples.Misc.SheetProtection.xlsx
+= 8 cells, sha256 abe2f3f415638264
+
+== corpus/Examples.Misc.SheetViews.xlsx
+= 8 cells, sha256 b4e71b166fd7e54a
+
+== corpus/Examples.Misc.ShiftingFormulas.xlsx
+= 21 cells, sha256 ae86de75f484bcf9
+
+== corpus/Examples.Misc.ShowCase.xlsx
+= 30 cells, sha256 f40bd5d27e2179ab
+
+== corpus/Examples.Misc.TabColors.xlsx
+= 0 cells, sha256 16afc61c87f04bf5
+
+== corpus/Examples.Misc.WorkbookProperties.xlsx
+= 0 cells, sha256 58a1ab19576a925a
+
+== corpus/Examples.Misc.WorkbookProtection.xlsx
+= 0 cells, sha256 d4a01a322110aebe
+
+== corpus/Examples.PageSetup.HeaderFooters.xlsx
+= 0 cells, sha256 0e5b0669f975cdfb
+
+== corpus/Examples.PageSetup.Margins.xlsx
+= 0 cells, sha256 53a410334ebc4505
+
+== corpus/Examples.PageSetup.Page.xlsx
+= 0 cells, sha256 56404c67a1c6afa7
+
+== corpus/Examples.PageSetup.Sheets.xlsx
+= 0 cells, sha256 447ac6b04d352d62
+
+== corpus/Examples.PageSetup.SheetTab.xlsx
+= 0 cells, sha256 69e2e86dedba39d0
+
+== corpus/Examples.PageSetup.TwoPages.xlsx
+= 1000 cells, sha256 b2e0e76d4a5aec97
+
+== corpus/Examples.PivotTables.PivotTables.xlsx
+= 99 cells, sha256 34f5efb2c8999015
+
+== corpus/Examples.Ranges.AddingRowToTables.xlsx
+= 23 cells, sha256 d012978fc8f09cb1
+
+== corpus/Examples.Ranges.ClearingRanges.xlsx
+= 71 cells, sha256 d0d026e2357934c4
+
+== corpus/Examples.Ranges.CopyingRanges.xlsx
+= 50 cells, sha256 0d1e4e0921bb8df0
+
+== corpus/Examples.Ranges.CurrentRowColumn.xlsx
+= 15 cells, sha256 54989ee294ed3a0a
+
+== corpus/Examples.Ranges.DefinedNames.xlsx
+= 19 cells, sha256 5d13c4bd061e91de
+
+== corpus/Examples.Ranges.DefiningRanges.xlsx
+= 4 cells, sha256 e1a673db70aea447
+
+== corpus/Examples.Ranges.DeletingRanges.xlsx
+= 4 cells, sha256 1774696c7c339c3a
+
+== corpus/Examples.Ranges.InsertingDeletingColumns.xlsx
+= 4 cells, sha256 9cc7231038970410
+
+== corpus/Examples.Ranges.InsertingDeletingRows.xlsx
+= 4 cells, sha256 0e9661480e7fc4e8
+
+== corpus/Examples.Ranges.MultipleRanges.xlsx
+= 20 cells, sha256 05de5a5a924d54c5
+
+== corpus/Examples.Ranges.SelectingRanges.xlsx
+= 0 cells, sha256 c14c5eb55ffe5fb7
+
+== corpus/Examples.Ranges.ShiftingRanges.xlsx
+= 25 cells, sha256 b60835ed6a081608
+
+== corpus/Examples.Ranges.SortExample.xlsx
+= 270 cells, sha256 0be6e526d8d57352
+
+== corpus/Examples.Ranges.Sorting.xlsx
+= 276 cells, sha256 42ada69761e43579
+
+== corpus/Examples.Ranges.TransposeRanges.xlsx
+= 25 cells, sha256 5b65b98e76e2fef1
+
+== corpus/Examples.Ranges.TransposeRangesPlus.xlsx
+= 20 cells, sha256 cbba70df1a150a08
+
+== corpus/Examples.Ranges.WalkingRanges.xlsx
+= 33 cells, sha256 47af0e4f9197b639
+
+== corpus/Examples.Rows.InsertRows.xlsx
+= 60 cells, sha256 ad73b55ccf3a5bc6
+
+== corpus/Examples.Rows.RowCells.xlsx
+= 14 cells, sha256 3bf86ca3782a9f3c
+
+== corpus/Examples.Rows.RowCollection.xlsx
+= 22 cells, sha256 14eb8f7bd1b89092
+
+== corpus/Examples.Rows.RowSettings.xlsx
+= 0 cells, sha256 e5a74433f9b00366
+
+== corpus/Examples.Sparklines.SampleSparklines.xlsx
+= 816 cells, sha256 c0a01b17ab0eef1f
+
+== corpus/Examples.Styles.DefaultStyles.xlsx
+= 0 cells, sha256 e303501bbf17c74c
+
+== corpus/Examples.Styles.PurpleWorksheet.xlsx
+= 0 cells, sha256 191ebd661b5a03e2
+
+== corpus/Examples.Styles.StyleAlignment.xlsx
+= 10 cells, sha256 242d8d84cca41a98
+
+== corpus/Examples.Styles.StyleBorder.xlsx
+= 7 cells, sha256 c2e3affd284db250
+
+== corpus/Examples.Styles.StyleFill.xlsx
+= 4 cells, sha256 9e8a9d80d3326dc9
+
+== corpus/Examples.Styles.StyleFont.xlsx
+= 11 cells, sha256 1abfd0dfb8bd1e02
+
+== corpus/Examples.Styles.StyleIncludeQuotePrefix.xlsx
+= 80 cells, sha256 28e061d5fe470257
+
+== corpus/Examples.Styles.StyleNumberFormat.xlsx
+= 3 cells, sha256 5245a29f9b02ca39
+
+== corpus/Examples.Styles.StyleRowsColumns.xlsx
+= 8 cells, sha256 fc32e626a38eb0be
+
+== corpus/Examples.Styles.StyleWorksheet.xlsx
+= 3 cells, sha256 50355d1f1dc9a5f4
+
+== corpus/Examples.Styles.UsingColors.xlsx
+= 24 cells, sha256 41b19483c2a942a5
+
+== corpus/Examples.Styles.UsingPhonetics.xlsx
+= 1 cells, sha256 e69471bb7c5fde8d
+
+== corpus/Examples.Styles.UsingRichText.xlsx
+= 6 cells, sha256 88b343c50578a41f
+
+== corpus/Examples.Tables.InsertingTables.xlsx
+= 94 cells, sha256 e134c2743bd693f8
+
+== corpus/Examples.Tables.ResizingTables.xlsx
+= 186 cells, sha256 84a2655e04b63a2c
+
+== corpus/Examples.Tables.UsingTables.xlsx
+= 40 cells, sha256 38b43befe2746128
+
+== corpus/Misc.CopyRowContents.xlsx
+= 4 cells, sha256 a66e0ff7d02af9ce
+
+== corpus/Other.AutoFilter.AutoFilterWithThousandsSeparator.xlsx
+= 3 cells, sha256 9ddbe7ac16d1a25e
+
+== corpus/Other.AutoFilter.autofilter_bug_2812.xlsx
+= 9 cells, sha256 a6aa3f85b0b0cbe5
+
+== corpus/Other.Cells.EmptySi.xlsx
+= 9 cells, sha256 749edff62b44df1a
+
+== corpus/Other.Cells.EmptyText.xlsx
+= 4 cells, sha256 ee99904de0d1843b
+
+== corpus/Other.Cells.ExcelCellImage.xlsx
+= 1 cells, sha256 63a1eb63d0b2c6ef
+
+== corpus/Other.Cells.XLiburLegacyCellImage.xlsx
+= 1 cells, sha256 4688211c8c868ad4
+
+== corpus/Other.Charts.PreserveCharts.inputfile.xlsx
+= 16 cells, sha256 5e76e6d52a645041
+
+== corpus/Other.Charts.PreserveCharts.outputfile.xlsx
+= 16 cells, sha256 5e76e6d52a645041
+
+== corpus/Other.Comments.InsetsUnitConversion.xlsx
+= 6 cells, sha256 5ca7176d335e83f4
+
+== corpus/Other.ConditionalFormatShift.cf-anchor-before.xlsx
+= 20 cells, sha256 39926dd673a54419
+
+== corpus/Other.ConditionalFormatShift.cf-anchor-deletecol-after.xlsx
+= 10 cells, sha256 89993b335d5fd890
+
+== corpus/Other.ConditionalFormatShift.cf-anchor-deleterow-after.xlsx
+= 18 cells, sha256 7b2f7638c5fcd455
+
+== corpus/Other.ConditionalFormatShift.cf-anchor-insertrow-after.xlsx
+= 20 cells, sha256 1ff3e3894840b511
+
+== corpus/Other.ConditionalFormatShift.cf-partial-before.xlsx
+= 27 cells, sha256 575b3cf7474c4917
+
+== corpus/Other.ConditionalFormatShift.cf-partial-deleteleft-after.xlsx
+= 26 cells, sha256 bcef9b6f0c29ae58
+
+== corpus/Other.ConditionalFormatShift.cf-partial-insertdown-after.xlsx
+= 27 cells, sha256 0303b8edc75c623c
+
+== corpus/Other.ConditionalFormats.ConditionalFormat_cellvalueequal_2754.xlsx
+= 7 cells, sha256 c02cd36b1104ec9f
+
+== corpus/Other.ConditionalFormats.Extra_formulas_CellIs_type.xlsx
+= 21 cells, sha256 6903cb91e3dfb072
+
+== corpus/Other.ConditionalFormats.Extra_formulas_Expression_type.xlsx
+= 2 cells, sha256 87e46fa0da02b7a7
+
+== corpus/Other.Cubes.CubeFromRange-Input.xlsx
+= 27 cells, sha256 12ad47a90c620d63
+
+== corpus/Other.Cubes.CubeFromRange-Output.xlsx
+= 27 cells, sha256 12ad47a90c620d63
+
+== corpus/Other.Drawings.Comments.inputfile.xlsx
+= 26 cells, sha256 3dd860fbfe912577
+
+== corpus/Other.Drawings.GroupedPictures.xlsx
+= 0 cells, sha256 fbd4789cfa437652
+
+== corpus/Other.Drawings.NestedGroupPictures.xlsx
+= 0 cells, sha256 fbd4789cfa437652
+
+== corpus/Other.Drawings.NoDrawings.outputfile.xlsx
+= 0 cells, sha256 7a2601b079ac602d
+
+== corpus/Other.Drawings.picture-3d-model-duplicated.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Drawings.picture-3d-model-grouped.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Drawings.picture-3d-model.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Drawings.picture-aptos-narrow.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Drawings.picture-linked.xlsx
+= 4 cells, sha256 aeab44fd8ff5d590
+
+== corpus/Other.Drawings.picture-webp.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.ExcelAuthored.AutoFilterFeb29DateGroup.xlsx
+= 5 cells, sha256 003321584f7ccb1c
+
+== corpus/Other.ExcelAuthored.AutoFilterRichDataItems.xlsx
+= 9 cells, sha256 dfd0be2bfa6d7e04
+
+== corpus/Other.ExcelAuthored.ConditionalFormats.xlsx
+= 15 cells, sha256 323c9c2ef3e49eb1
+
+== corpus/Other.ExcelAuthored.FunctionValueErrorTests.xlsx
+= 27 cells, sha256 4810c9184385570a
+
+== corpus/Other.ExcelAuthored.LambdaFormulas.xlsx
+= 57 cells, sha256 24e64b6024a2a8ad
+
+== corpus/Other.ExcelAuthored.LambdaHelperFormulas.xlsx
+= 124 cells, sha256 a6fc7bc4bdcda685
+
+== corpus/Other.ExcelAuthored.LetFormulas.xlsx
+= 22 cells, sha256 18e6fd22966a8d5b
+
+== corpus/Other.ExcelAuthored.PivotChartFormats.xlsx
+= 132 cells, sha256 e357d8ebfda36d9a
+
+== corpus/Other.ExcelAuthored.PivotFilters.xlsx
+= 116 cells, sha256 81e6eb200c21dd2f
+
+== corpus/Other.ExcelAuthored.PivotGroupedByMonths.xlsx
+= 158 cells, sha256 4073198f4fd14d87
+
+== corpus/Other.ExcelAuthored.PivotMixedDatesAndNumbers.xlsx
+= 152 cells, sha256 73018d0d8461de63
+
+== corpus/Other.ExcelAuthored.PivotWithErrorValues.xlsx
+= 114 cells, sha256 08bfb3f33ea3956c
+
+== corpus/Other.ExcelAuthored.SparklineThemeAxisColor.xlsx
+= 9 cells, sha256 eeca9ac0453f4e72
+
+== corpus/Other.ExternalLinks.WorkbookWithExternalLink.xlsx
+= 1 cells, sha256 500346a3f2add8f2
+
+== corpus/Other.Formulas.ArrayFormula.xlsx
+= 4 cells, sha256 d06deb65622bee1c
+
+== corpus/Other.Formulas.BooleanFormulaValues.xlsx
+= 1 cells, sha256 628e9d4d9b644460
+
+== corpus/Other.Formulas.DataTableFormula-Excel-Input.xlsx
+= 111 cells, sha256 4c334c9fda595df9
+
+== corpus/Other.Formulas.DataTableFormula-Output.xlsx
+= 111 cells, sha256 4c334c9fda595df9
+
+== corpus/Other.GoogleSheets.2619_exported-broken2.xlsx
+= 123231 cells, sha256 6579c6db9b451d9b
+
+== corpus/Other.GoogleSheets.file1.xlsx
+= 3 cells, sha256 6276839208917fb4
+
+== corpus/Other.GoogleSheets.GoogleDocExportWithComments.xlsx
+= 4 cells, sha256 1c3d6c2f1115e368
+
+== corpus/Other.InlinedRichText.ChangeRichTextToFormula.output.xlsx
+= 1 cells, sha256 66da765ba3ad1578
+
+== corpus/Other.InlinedRichText.ChangeRichText.inputfile.xlsx
+= 75 cells, sha256 e923650d66a1c047
+
+== corpus/Other.InlineStrings.inputfile.xlsx
+= 122 cells, sha256 495ed23646b66796
+
+== corpus/Other.InlineStrings.outputfile.xlsx
+= 122 cells, sha256 e25962cbad7c6edd
+
+== corpus/Other.Lion.PivotTables.CustomPivotTheme.xlsx
+= 39 cells, sha256 7aa570d21380e4b6
+
+== corpus/Other.Lion.PivotTables.PivotWithStyles.xlsx
+= 39 cells, sha256 9ce35aadf0fed807
+
+== corpus/Other.NoActiveSheet.noactive_negativeId.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.NoActiveSheet.noactive_noselected.xlsx
+= 0 cells, sha256 840b904ac4a5f9f9
+
+== corpus/Other.NoActiveSheet.noactive_twoselected.xlsx
+= 0 cells, sha256 840b904ac4a5f9f9
+
+== corpus/Other.NumberFormats.NonSequentialNumberFormatsIds-Input.xlsx
+= 4 cells, sha256 01853075f0f5bd41
+
+== corpus/Other.NumberFormats.NonSequentialNumberFormatsIds-Output.xlsx
+= 6 cells, sha256 206218bfd07bb4e1
+
+== corpus/Other.PageSetup.Negative_first_page_number.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Parts.MultiplePartsHaveNonUniqueRelId-input.xlsx
+= 1 cells, sha256 efd6f5ea0ebb428a
+
+== corpus/Other.Parts.MultiplePartsHaveNonUniqueRelId-output.xlsx
+= 1 cells, sha256 7e281de06af3fbb1
+
+== corpus/Other.Parts.WorksheetWithDrawingCanBeModified-input.xlsx
+= 1 cells, sha256 ef73a58251fab53d
+
+== corpus/Other.Parts.WorksheetWithDrawingCanBeModified-output.xlsx
+= 1 cells, sha256 7fd66518c08987fa
+
+== corpus/Other.Pictures.EmfPicture.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Pictures.ExcelSepiaPicture.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Pictures.ExcelStyledPictures.xlsx
+= 1 cells, sha256 c9caff6ee70abbd4
+
+== corpus/Other.Pictures.ImageShapeZOrder-Input.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Pictures.ImageShapeZOrder-Output.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.PivotTableReferenceFiles.BlankPivotTableField.BlankPivotTableField.xlsx
+= 100 cells, sha256 4ff2f20154737294
+
+== corpus/Other.PivotTableReferenceFiles.ChartsheetAndPivotTable.xlsx
+= 14 cells, sha256 299f26b2eba451fa
+
+== corpus/Other.PivotTableReferenceFiles.ClearPivotTableRenderedRangeWhenLoading.inputfile.xlsx
+= 293 cells, sha256 0a2e32929cf484c8
+
+== corpus/Other.PivotTableReferenceFiles.DateCacheValues.input.xlsx
+= 37 cells, sha256 ec861818cc961730
+
+== corpus/Other.PivotTableReferenceFiles.DateCacheValues.latest-on-dec31.xlsx
+= 13 cells, sha256 e40af1db77e39d87
+
+== corpus/Other.PivotTableReferenceFiles.LongText.outputfile.xlsx
+= 4 cells, sha256 27c1c66082dc5b5c
+
+== corpus/Other.PivotTableReferenceFiles.PageFieldItems.input.xlsx
+= 18 cells, sha256 9a83ae06251d9829
+
+== corpus/Other.PivotTableReferenceFiles.PivotCacheWithoutSourceData-input.xlsx
+= 62 cells, sha256 26fa0de7fad22573
+
+== corpus/Other.PivotTableReferenceFiles.PivotCacheWithoutSourceData-output.xlsx
+= 62 cells, sha256 26fa0de7fad22573
+
+== corpus/Other.PivotTableReferenceFiles.PivotMixedDataTypesInTableColumn.input.xlsx
+= 306 cells, sha256 4a6ba925640c4cb2
+
+== corpus/Other.PivotTableReferenceFiles.PivotSubtotalsSource.input.xlsx
+= 126 cells, sha256 2a37bfe2f45c36ff
+
+== corpus/Other.PivotTableReferenceFiles.PivotSubtotalsSource.output.xlsx
+= 126 cells, sha256 2a37bfe2f45c36ff
+
+== corpus/Other.PivotTableReferenceFiles.PivotTableWithNoneTheme.inputfile.xlsx
+= 108 cells, sha256 fb17d92f6c49e128
+
+== corpus/Other.PivotTableReferenceFiles.PivotTableWithNoneTheme.outputfile.xlsx
+= 108 cells, sha256 fb17d92f6c49e128
+
+== corpus/Other.PivotTableReferenceFiles.PivotTableWithoutSourceData-input.xlsx
+= 8 cells, sha256 c74dc7442569f4b3
+
+== corpus/Other.PivotTableReferenceFiles.PivotTableWithoutSourceData-output.xlsx
+= 8 cells, sha256 c74dc7442569f4b3
+
+== corpus/Other.PivotTableReferenceFiles.RenamedFieldIsRemovedFromPivotTable-output.xlsx
+= 4 cells, sha256 7292be8058993bec
+
+== corpus/Other.PivotTableReferenceFiles.SourceSheetWithWhitespace.outputfile.xlsx
+= 8 cells, sha256 5c9fb9185f6d1741
+
+== corpus/Other.PivotTableReferenceFiles.TimeSpanCacheValues.input.xlsx
+= 33 cells, sha256 961380ab5ffc53b7
+
+== corpus/Other.PivotTableReferenceFiles.TwoPivotTablesWithSingleSource.input.xlsx
+= 1518 cells, sha256 a8430aecb3cb8a73
+
+== corpus/Other.PivotTableReferenceFiles.TwoPivotTablesWithSingleSource.output.xlsx
+= 1518 cells, sha256 a8430aecb3cb8a73
+
+== corpus/Other.PivotTableReferenceFiles.VariousDataTypesInTableColumns.input.xlsx
+= 131 cells, sha256 42f7897cd6f03b6d
+
+== corpus/Other.PivotTableReferenceFiles.VariousDataTypesInTableColumns.output.xlsx
+= 131 cells, sha256 42f7897cd6f03b6d
+
+== corpus/Other.PivotTableReferenceFiles.VersioningAttributes.inputfile.xlsx
+= 515 cells, sha256 23be24532958c2a3
+
+== corpus/Other.PivotTableReferenceFiles.VersioningAttributes.outputfile.xlsx
+= 515 cells, sha256 5d8deb60ff9a1eed
+
+== corpus/Other.PivotTable.Create.Add_empty_table.xlsx
+= 4 cells, sha256 1f808e88fffc7f2c
+
+== corpus/Other.PivotTable.Create.Add_one_column_and_one_value.xlsx
+= 4 cells, sha256 1f808e88fffc7f2c
+
+== corpus/Other.PivotTable.Create.Add_one_column_and_two_values.xlsx
+= 4 cells, sha256 1f808e88fffc7f2c
+
+== corpus/Other.PivotTable.Create.Add_one_column_without_value.xlsx
+= 4 cells, sha256 1f808e88fffc7f2c
+
+== corpus/Other.PivotTable.Create.Add_one_row_without_value.xlsx
+= 4 cells, sha256 1f808e88fffc7f2c
+
+== corpus/Other.PivotTable.pivottable_customfield.xlsx
+= 141 cells, sha256 a37af440eac9e3e3
+
+== corpus/Other.PivotTable.Sources.PivotTable-AllSources-external-data.xlsx
+= 6 cells, sha256 eb28c827324b6e4b
+
+== corpus/Other.PivotTable.Sources.PivotTable-AllSources-input.xlsx
+= 333 cells, sha256 51dd85da7c3a1098
+
+== corpus/Other.PivotTable.Sources.PivotTable-AllSources-output.xlsx
+= 332 cells, sha256 470c5da0f51e0f9c
+
+== corpus/Other.PivotTable.Style.Add_grand_column_total_styles.xlsx
+= 12 cells, sha256 b7cd9acd3fd24bbe
+
+== corpus/Other.PivotTable.Style.Add_grand_row_total_styles.xlsx
+= 8 cells, sha256 0ccb1c0c61ba0154
+
+== corpus/Other.PivotTable.Style.Modify_pivot_field_label_style.xlsx
+= 12 cells, sha256 b7cd9acd3fd24bbe
+
+== corpus/Other.PivotTable.Style.Set_pivot_field_header_style-compact.xlsx
+= 16 cells, sha256 12c8e126917c2309
+
+== corpus/Other.PivotTable.Style.Set_pivot_field_header_style-tabular.xlsx
+= 16 cells, sha256 12c8e126917c2309
+
+== corpus/Other.PivotTable.Style.Set_pivot_field_subtotals_style.xlsx
+= 12 cells, sha256 b7cd9acd3fd24bbe
+
+== corpus/Other.PivotTable.Style.Style_data_cells_at_intersection_of_values_field_and_row_or_column_field.xlsx
+= 12 cells, sha256 6eed17dedaecf4a8
+
+== corpus/Other.PivotTable.Style.Style_data_cells_at_intersection_of_value_field_and_axis_field_with_specific_values.xlsx
+= 18 cells, sha256 18b7be1283f73766
+
+== corpus/Other.PivotTable.Style.Style_values_at_intersection_of_row_and_column.xlsx
+= 16 cells, sha256 12c8e126917c2309
+
+== corpus/Other.PivotTable.TableProps.Property_layout_sets_layout_of_pivot_table_and_all_fields-compact.xlsx
+= 24 cells, sha256 71cdb677000dd09c
+
+== corpus/Other.PivotTable.TableProps.Property_layout_sets_layout_of_pivot_table_and_all_fields-outline.xlsx
+= 24 cells, sha256 71cdb677000dd09c
+
+== corpus/Other.PivotTable.TableProps.Property_layout_sets_layout_of_pivot_table_and_all_fields-tabular.xlsx
+= 24 cells, sha256 71cdb677000dd09c
+
+== corpus/Other.Protection.protectstructurewithoutpassword.xlsx
+= 1 cells, sha256 88dce4a2a0a4a075
+
+== corpus/Other.Protection.protectstructurewithpassword.xlsx
+= 1 cells, sha256 88dce4a2a0a4a075
+
+== corpus/Other.RichText.kanji-with-new-line-input.xlsx
+= 1 cells, sha256 c12ade57383c111d
+
+== corpus/Other.RichText.kanji-with-new-line-output.xlsx
+= 1 cells, sha256 c12ade57383c111d
+
+== corpus/Other.SelectedRanges.InvalidSelectedRange.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Shapes.ExcelShapes.xlsx
+= 1 cells, sha256 4560292a5a54146f
+
+== corpus/Other.Shapes.sheet-with-form-controls-input.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.Shapes.sheet-with-form-controls-output.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/Other.SheetLifecycle.cf-copy-after.xlsx
+= 13 cells, sha256 b11561e7189e70f2
+
+== corpus/Other.SheetLifecycle.cf-copy-before.xlsx
+= 8 cells, sha256 5450655cf6b31f7b
+
+== corpus/Other.SheetLifecycle.chartex-pivotcf-before.xlsx
+= 19 cells, sha256 11d213c596938d11
+
+== corpus/Other.SheetLifecycle.chartex-pivotcf-delete-after.xlsx
+= 10 cells, sha256 fcfaee18c971eb5c
+
+== corpus/Other.SheetLifecycle.chartex-pivotcf-rename-after.xlsx
+= 19 cells, sha256 dac7687206d2b296
+
+== corpus/Other.SheetLifecycle.delete-after.xlsx
+= 14 cells, sha256 f4403892c0be5f85
+
+== corpus/Other.SheetLifecycle.delete-before.xlsx
+= 26 cells, sha256 f51e7cbf4e31c03d
+
+== corpus/Other.SheetLifecycle.dv-before.xlsx
+= 11 cells, sha256 5bf2886f673fb8fa
+
+== corpus/Other.SheetLifecycle.dv-copy-after.xlsx
+= 9 cells, sha256 80ed189e675e6cb9
+
+== corpus/Other.SheetLifecycle.dv-copy-before.xlsx
+= 6 cells, sha256 48de42e8e25603a1
+
+== corpus/Other.SheetLifecycle.dv-delete-after.xlsx
+= 0 cells, sha256 c8cd2922b4cf3f3e
+
+== corpus/Other.SheetLifecycle.dv-rename-after.xlsx
+= 11 cells, sha256 310d36d75881324c
+
+== corpus/Other.SheetLifecycle.refdelete-after.xlsx
+= 0 cells, sha256 c8cd2922b4cf3f3e
+
+== corpus/Other.SheetLifecycle.refdelete-before.xlsx
+= 0 cells, sha256 060de0fe5d7dde8b
+
+== corpus/Other.SheetLifecycle.rename-after.xlsx
+= 24 cells, sha256 9ef9c94bdf7a1bf7
+
+== corpus/Other.SheetLifecycle.rename-before.xlsx
+= 24 cells, sha256 1aa1d1ad60ecbd4c
+
+== corpus/Other.SheetLifecycle.scoped-delete-after.xlsx
+= 1 cells, sha256 74597691e0dcb018
+
+== corpus/Other.SheetLifecycle.scoped-delete-before.xlsx
+= 1 cells, sha256 63a8f91583d8df54
+
+== corpus/Other.Sparklines.SparklineThemes.inputfile.xlsx
+= 216 cells, sha256 4a1702664e467e35
+
+== corpus/Other.StyleReferenceFiles.ConditionalFormattingOrder.ConditionalFormattingOrder.xlsx
+= 1 cells, sha256 c5c2a9855fdfcd77
+
+== corpus/Other.StyleReferenceFiles.ConditionalFormattingOrder.inputfile.xlsx
+= 1 cells, sha256 c5c2a9855fdfcd77
+
+== corpus/Other.StyleReferenceFiles.FillAtReservedPosition-MoveFill-Input.xlsx
+= 2 cells, sha256 21fa0a0ab41f8dd8
+
+== corpus/Other.StyleReferenceFiles.FillAtReservedPosition-MoveFill-Output.xlsx
+= 2 cells, sha256 21fa0a0ab41f8dd8
+
+== corpus/Other.StyleReferenceFiles.FillAtReservedPosition-SavePredefinedValues-Input.xlsx
+= 1 cells, sha256 073866b463b60e97
+
+== corpus/Other.StyleReferenceFiles.FillAtReservedPosition-SavePredefinedValues-Output.xlsx
+= 1 cells, sha256 073866b463b60e97
+
+== corpus/Other.StyleReferenceFiles.MergedCellsBorder.inputfile.xlsx
+= 21 cells, sha256 d204864112e7c681
+
+== corpus/Other.StyleReferenceFiles.RowAndColumnStyles.inputfile.xlsx
+= 65 cells, sha256 5bec4a00b91af69c
+
+== corpus/Other.StyleReferenceFiles.RowColors.output.xlsx
+= 0 cells, sha256 3327ab82c1c9bddb
+
+== corpus/Other.StyleReferenceFiles.ThemeColors.inputfile.xlsx
+= 3 cells, sha256 3828833451e3bdf7
+
+== corpus/Other.StyleReferenceFiles.TransparentBackgroundFill.inputfile.xlsx
+= 7 cells, sha256 64448a59c5e851ac
+
+== corpus/Other.StyleReferenceFiles.TransparentBackgroundFill.TransparentBackgroundFill.xlsx
+= 7 cells, sha256 64448a59c5e851ac
+
+== corpus/Other.Styles.Alignment.TextRotation.xlsx
+= 20 cells, sha256 2e7e0c12866e5aab
+
+== corpus/Other.Tables.TotalRowSstId.xlsx
+= 6 cells, sha256 a6c8ba7790a3ecba
+
+== corpus/Other.Unicode.let_it_go_in_emoji-outputfile.xlsx
+= 2 cells, sha256 e83e42ff57a50dfa
+
+== corpus/TryToLoad.AllShapes.xlsx
+= 1 cells, sha256 ff49822d22bd4b83
+
+== corpus/TryToLoad.BaseColumnWidth.xlsx
+= 4 cells, sha256 26dd0f7b2e79d26c
+
+== corpus/TryToLoad.CellLengthExceeded_loaderorr_2049.xlsx
+= 1 cells, sha256 c08e809e147b1d4f
+
+== corpus/TryToLoad.CellsWithDateTimeDataTypeOrFormatting.xlsx
+= 51 cells, sha256 e368f29cc6552cc5
+
+== corpus/TryToLoad.CellsWithDateTimeWithLocalePrefix.xlsx
+= 4 cells, sha256 00b99880ad95d512
+
+== corpus/TryToLoad.CellsWithTimeSpanDataTypeOrFormatting.xlsx
+= 36 cells, sha256 a336e23acbd6cd5f
+
+== corpus/TryToLoad.celltextcomment_load_2344.xlsx
+= 7 cells, sha256 0f4f28811dae154c
+
+== corpus/TryToLoad.CellWithStringDataType.xlsx
+= 8 cells, sha256 fa71793a54c977df
+
+== corpus/TryToLoad.CommentAndButton.xlsx
+= 1 cells, sha256 4be77e6578b6e712
+
+== corpus/TryToLoad.CommentsWithColorNamesAndIndexes.xlsx
+= 1 cells, sha256 c0017c15825871e7
+
+== corpus/TryToLoad.CopyRowContents.xlsx
+= 12 cells, sha256 6eef2da97906de61
+
+== corpus/TryToLoad.datavalidation254chars_2228.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.Date1904System.xlsx
+= 3 cells, sha256 b54f546994437d0a
+
+== corpus/TryToLoad.DefaultColumnWidth.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.DialogSheet.xlsx
+= 10 cells, sha256 c9922043691adca8
+
+== corpus/TryToLoad.DrawingSizeInPx.xlsx
+= 18260 cells, sha256 c566c64cfe0f0111
+
+== corpus/TryToLoad.DuplicateImageNames.xlsx
+= 198 cells, sha256 6161e8e07d1dfc94
+
+== corpus/TryToLoad.EmptyCellValue.xlsx
+= 3 cells, sha256 24171c655ea976d1
+
+== corpus/TryToLoad.EmptyFill.xlsx
+= 70 cells, sha256 2f044fd72bbede6c
+
+== corpus/TryToLoad.EmptyNumberFormatId.xlsx
+= 4 cells, sha256 e289da76c361fc1a
+
+== corpus/TryToLoad.EmptyStyles.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.EmptyTable.xlsx
+= 7 cells, sha256 11b40c181a85be10
+
+== corpus/TryToLoad.EscapedApostrophe.xlsx
+= 1485 cells, sha256 03da51e13885707b
+
+== corpus/TryToLoad.ExcelProducedWorkbookWithImages.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.external_image_reference_2608.xlsx
+= 2113 cells, sha256 63e78a13e34f95bf
+
+== corpus/TryToLoad.FileWithDefaultStyleNameNotInEnglish.xlsx
+= 82 cells, sha256 fef4c4df02824795
+
+== corpus/TryToLoad.FileWithMismatchSheetIdAndRelId.xlsx
+= 12 cells, sha256 4c65fb76c08135db
+
+== corpus/TryToLoad.FilterPrivacyEnabledWorkbook.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.HorizontalAlignment.xlsx
+= 33 cells, sha256 e90d4f3c953db9ae
+
+== corpus/TryToLoad.InlineStringEntitiesAtLimit.xlsx
+= 1 cells, sha256 b30c176d777da4d6
+
+== corpus/TryToLoad.InvalidColors.xlsx
+= 2 cells, sha256 33144c2924c94c94
+
+== corpus/TryToLoad.InvalidFirstPageNumber.xlsx
+= 11 cells, sha256 44250fd7ba487e28
+
+== corpus/TryToLoad.InvalidPrintArea.xlsx
+= 560 cells, sha256 038fad6d30fa1a4c
+
+== corpus/TryToLoad.InvalidPrintTitles.xlsx
+= 2262 cells, sha256 f393fa4ba3f819b0
+
+== corpus/TryToLoad.InvalidPrintTitles2.xlsx
+= 3160 cells, sha256 498d5ae697002634
+
+== corpus/TryToLoad.LibreOfficeFileWithDates.xlsx
+= 33 cells, sha256 c8b54c14eeb9d6b5
+
+== corpus/TryToLoad.LoadFileWithCustomSheetViews.xlsx
+= 3 cells, sha256 c6e6fe4a65ef77fc
+
+== corpus/TryToLoad.LoadImageWithoutTransform2D.xlsx
+= 20 cells, sha256 b02dd925c57fec86
+
+== corpus/TryToLoad.LoadPivotTables.xlsx
+= 223 cells, sha256 e38693829abf10fc
+
+== corpus/TryToLoad.LoadSheetsWithCommas.xlsx
+= 0 cells, sha256 5fe93d224506c6d4
+
+== corpus/TryToLoad.load_pivottable_renamedcolumns_2591.xlsx
+= 47 cells, sha256 4f730f945de79f56
+
+== corpus/TryToLoad.LO.xlsx.activex_checkbox.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.LO.xlsx.autofilter.xlsx
+= 15 cells, sha256 5724221bc584b1bc
+
+== corpus/TryToLoad.LO.xlsx.bnc762542.xlsx
+= 176 cells, sha256 b68f5fa08c0670ae
+
+== corpus/TryToLoad.LO.xlsx.bug-fixes.xlsx
+= 11 cells, sha256 d6c9a68df76a99d0
+
+== corpus/TryToLoad.LO.xlsx.built-in_ranges.xlsx
+= 10 cells, sha256 0e1f0e0d5f7d50ed
+
+== corpus/TryToLoad.LO.xlsx.ceiling-floor.xlsx
+= 472 cells, sha256 d5fc5196936d089e
+
+== corpus/TryToLoad.LO.xlsx.cell-anchored-hidden-shapes.xlsx
+= 205 cells, sha256 6306a4da978cb5f4
+
+== corpus/TryToLoad.LO.xlsx.cell-borders.xlsx
+= 55 cells, sha256 5a261806362973a3
+
+== corpus/TryToLoad.LO.xlsx.cell-value.xlsx
+= 12 cells, sha256 35872f74249423a8
+
+== corpus/TryToLoad.LO.xlsx.check-boolean.xlsx
+= 2 cells, sha256 eb61529d74e5d0db
+
+== corpus/TryToLoad.LO.xlsx.colorscale.xlsx
+= 32 cells, sha256 e0e58f4fbf70329a
+
+== corpus/TryToLoad.LO.xlsx.colorscale_num_with_ref.xlsx
+= 18 cells, sha256 64ac813878959fc4
+
+== corpus/TryToLoad.LO.xlsx.column-style-autofilter.xlsx
+= 62022 cells, sha256 33177ae1d72be1ff
+
+== corpus/TryToLoad.LO.xlsx.column-style.xlsx
+= 3 cells, sha256 4773f40abfbb20e6
+
+== corpus/TryToLoad.LO.xlsx.column_style.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.LO.xlsx.complex_icon_set.xlsx
+= 21 cells, sha256 59e4f401961f7836
+
+== corpus/TryToLoad.LO.xlsx.condformat_theme_color.xlsx
+= 11 cells, sha256 10458d0d62e417e8
+
+== corpus/TryToLoad.LO.xlsx.cond_format_formula_listener.xlsx
+= 3 cells, sha256 fa6de4b710d52c87
+
+== corpus/TryToLoad.LO.xlsx.cond_format_theme_color2.xlsx
+= 8 cells, sha256 82bff906658e0059
+
+== corpus/TryToLoad.LO.xlsx.cond_format_theme_color3.xlsx
+= 15 cells, sha256 1e3b620f718ce0a5
+
+== corpus/TryToLoad.LO.xlsx.cond_parent.xlsx
+= 1 cells, sha256 8f360824dd758ec8
+
+== corpus/TryToLoad.LO.xlsx.customxml.xlsx
+= 710 cells, sha256 e4018de412b5a9bb
+
+== corpus/TryToLoad.LO.xlsx.data_table.multi-table.xlsx
+= 172 cells, sha256 a2737969c916d72b
+
+== corpus/TryToLoad.LO.xlsx.data_table.one-variable.xlsx
+= 34 cells, sha256 2bdd44ca43c80e3b
+
+== corpus/TryToLoad.LO.xlsx.databar.xlsx
+= 21 cells, sha256 31bac8f1f7c43777
+
+== corpus/TryToLoad.LO.xlsx.database.xlsx
+= 60 cells, sha256 17a9dd54b9dd804c
+
+== corpus/TryToLoad.LO.xlsx.different-column-width-excel2010.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.LO.xlsx.empty-noconf.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.LO.xlsx.empty.xlsx
+= 1 cells, sha256 da2e3b9fb13e86d3
+
+== corpus/TryToLoad.LO.xlsx.enhanced-protection.xlsx
+= 6 cells, sha256 4062a188cabefe1e
+
+== corpus/TryToLoad.LO.xlsx.external-refs.xlsx
+= 4 cells, sha256 5713d5737eed060b
+
+== corpus/TryToLoad.LO.xlsx.fontSize.xlsx
+= 0 cells, sha256 534132a0efbd72e5
+
+== corpus/TryToLoad.LO.xlsx.formats.xlsx
+= 40 cells, sha256 3a012e06e67b9f40
+
+== corpus/TryToLoad.LO.xlsx.functions-excel-2010.xlsx
+= 1207 cells, sha256 075bac9baaed2d96
+
+== corpus/TryToLoad.LO.xlsx.hiddenShape.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.LO.xlsx.hidden_sheets.xlsx
+= 0 cells, sha256 534132a0efbd72e5
+
+== corpus/TryToLoad.LO.xlsx.hyperlink.xlsx
+= 0 cells, sha256 a90ce33a18c11993
+
+== corpus/TryToLoad.LO.xlsx.hyperlinks.xlsx
+= 16 cells, sha256 ff840cf3fafb3893
+
+== corpus/TryToLoad.LO.xlsx.matrix-multiplication.xlsx
+= 11 cells, sha256 4e93e0c725d4e77f
+
+== corpus/TryToLoad.LO.xlsx.miscrowheights.xlsx
+= 10 cells, sha256 765fcae5d89aec00
+
+== corpus/TryToLoad.LO.xlsx.named-ranges-global.xlsx
+= 21 cells, sha256 540242d49c6edc93
+
+== corpus/TryToLoad.LO.xlsx.new_cond_format_test.xlsx
+= 182 cells, sha256 681a467dad7e0c8c
+
+== corpus/TryToLoad.LO.xlsx.new_cond_format_test_export.xlsx
+= 182 cells, sha256 681a467dad7e0c8c
+
+== corpus/TryToLoad.LO.xlsx.page_scale.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.LO.xlsx.pivot_table.many-fields-in-cache.xlsx
+= 52 cells, sha256 44ae61c6510ce56d
+
+== corpus/TryToLoad.LO.xlsx.pivot_table.shared-dategroup.xlsx
+= 306 cells, sha256 b626de8d715e61b2
+
+== corpus/TryToLoad.LO.xlsx.pivot_table.shared-group-field.xlsx
+= 1766 cells, sha256 2d811668915e5449
+
+== corpus/TryToLoad.LO.xlsx.pivot_table.shared-nested-dategroup.xlsx
+= 496 cells, sha256 bd6c2f0bd3e895e3
+
+== corpus/TryToLoad.LO.xlsx.pivot_table.shared-numgroup.xlsx
+= 306 cells, sha256 3347f9f53aed924b
+
+== corpus/TryToLoad.LO.xlsx.pivot_table.two-data-fields.xlsx
+= 44 cells, sha256 74bae94cf1c9596c
+
+== corpus/TryToLoad.LO.xlsx.pivot_table.with-strings-integers-and-dates.xlsx
+= 41 cells, sha256 79ccc9de9a8ca263
+
+== corpus/TryToLoad.LO.xlsx.pivottable_bool_field_filter.xlsx
+= 33 cells, sha256 0cdc5346db710175
+
+== corpus/TryToLoad.LO.xlsx.pivottable_date_field_filter.xlsx
+= 37 cells, sha256 c25d35e88adb13c2
+
+== corpus/TryToLoad.LO.xlsx.pivottable_double_field_filter.xlsx
+= 48 cells, sha256 4134fd3319519507
+
+== corpus/TryToLoad.LO.xlsx.pivottable_duplicated_member_filter.xlsx
+= 160 cells, sha256 f9033692e01c6bfa
+
+== corpus/TryToLoad.LO.xlsx.pivottable_error_item_filter.xlsx
+= 20 cells, sha256 acd50ed93373f05d
+
+== corpus/TryToLoad.LO.xlsx.pivottable_outline_mode.xlsx
+= 32 cells, sha256 d047fda6f2c781c6
+
+== corpus/TryToLoad.LO.xlsx.pivottable_rowcolpage_field_filter.xlsx
+= 37 cells, sha256 b9cd02a201351d49
+
+== corpus/TryToLoad.LO.xlsx.pivottable_string_field_filter.xlsx
+= 29 cells, sha256 1f0c676da3011405
+
+== corpus/TryToLoad.LO.xlsx.pivottable_tabular_mode.xlsx
+= 191 cells, sha256 44f16db12aeb44d9
+
+== corpus/TryToLoad.LO.xlsx.pivot_table_first_header_row.xlsx
+= 302 cells, sha256 ba869fb6a0bdbf71
+
+== corpus/TryToLoad.LO.xlsx.preserve-whitespace.xlsx
+= 1 cells, sha256 1e02b8e49212e5f5
+
+== corpus/TryToLoad.LO.xlsx.preserve_space.xlsx
+= 3 cells, sha256 10f37288edd0ad5a
+
+== corpus/TryToLoad.LO.xlsx.ProtecteSheet1234Pass.xlsx
+= 1 cells, sha256 522cbb0dc1b5a67e
+
+== corpus/TryToLoad.LO.xlsx.ref_string.xlsx
+= 3 cells, sha256 93c41851b4ba5799
+
+== corpus/TryToLoad.LO.xlsx.row-index-1-based.xlsx
+= 6 cells, sha256 e88c13186015c745
+
+== corpus/TryToLoad.LO.xlsx.shared_formula.3d-reference.xlsx
+= 35 cells, sha256 323cc3966c4a41ef
+
+== corpus/TryToLoad.LO.xlsx.shared_formula.basic.xlsx
+= 38 cells, sha256 b68200a3bd6aeee5
+
+== corpus/TryToLoad.LO.xlsx.shared_formula.text-results.xlsx
+= 28 cells, sha256 3ec137b4cf9f0231
+
+== corpus/TryToLoad.LO.xlsx.sheet-names.xlsx
+= 0 cells, sha256 645709d3e43cc174
+
+== corpus/TryToLoad.LO.xlsx.sheet-tab-color.xlsx
+= 0 cells, sha256 63a685d19a3fad89
+
+== corpus/TryToLoad.LO.xlsx.singlecontrol.xlsx
+= 2 cells, sha256 ca2de138fc267150
+
+== corpus/TryToLoad.LO.xlsx.strike-through.xlsx
+= 1 cells, sha256 031c5935a3f20ea5
+
+== corpus/TryToLoad.LO.xlsx.tdf100709.xlsx
+! XLibur.Excel.IO.PartStructureException: The package does not contain the required part '/xl/workbook.xml'.
+
+== corpus/TryToLoad.LO.xlsx.tdf104310-2.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.LO.xlsx.tdf104310.xlsx
+= 5 cells, sha256 e39aa444d774fb56
+
+== corpus/TryToLoad.LO.xlsx.tdf105840_allRowsHidden.xlsx
+= 0 cells, sha256 e017dec4b1a08001
+
+== corpus/TryToLoad.LO.xlsx.tdf110440.xlsx
+= 4 cells, sha256 d9e09c650888b2b6
+
+== corpus/TryToLoad.LO.xlsx.tdf111876.xlsx
+= 1 cells, sha256 2849f2428f8c07f1
+
+== corpus/TryToLoad.LO.xlsx.tdf112106.xlsx
+= 36 cells, sha256 9834be90c385b35d
+
+== corpus/TryToLoad.LO.xlsx.tdf81939.xlsx
+= 5 cells, sha256 e8b5b1340dfce2b0
+
+== corpus/TryToLoad.LO.xlsx.tdf83672.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.LO.xlsx.tdf89139_pivot_table.xlsx
+= 85 cells, sha256 1d350bdfcbb0b2af
+
+== corpus/TryToLoad.LO.xlsx.tdf97598_scenarios.xlsx
+= 1 cells, sha256 d9c9ea038efc4f74
+
+== corpus/TryToLoad.LO.xlsx.textbox-CharKerningSpace.xlsx
+= 0 cells, sha256 534132a0efbd72e5
+
+== corpus/TryToLoad.LO.xlsx.textbox-CondensedCharacterSpace.xlsx
+= 0 cells, sha256 534132a0efbd72e5
+
+== corpus/TryToLoad.LO.xlsx.textbox-hyperlink.xlsx
+= 0 cells, sha256 534132a0efbd72e5
+
+== corpus/TryToLoad.LO.xlsx.TextColor.xlsx
+= 1 cells, sha256 6ad2ee34f306b600
+
+== corpus/TryToLoad.LO.xlsx.track_changes.simple-cell-changes.xlsx
+= 7 cells, sha256 b1282514377dae1d
+
+== corpus/TryToLoad.LO.xlsx.underlineColor.xlsx
+= 0 cells, sha256 534132a0efbd72e5
+
+== corpus/TryToLoad.LO.xlsx.universal-content-strict.xlsx
+= 13 cells, sha256 978f2392411ce23a
+
+== corpus/TryToLoad.LO.xlsx.universal-content.xlsx
+= 9 cells, sha256 48fa35f8eb2ca100
+
+== corpus/TryToLoad.LO.xlsx.writingMode.xlsx
+= 3 cells, sha256 6fb7f6ec28d18529
+
+== corpus/TryToLoad.LO.xlsx.xf_default_values.xlsx
+= 132 cells, sha256 d6b795c0a5283a1e
+
+== corpus/TryToLoad.NamedRangeWithInvalidCharacter.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.NoReferencesOnRowsOrCells.xlsx
+= 4 cells, sha256 24378536089d2a44
+
+== corpus/TryToLoad.Pivotfilters_lost_2219.xlsx
+= 181 cells, sha256 5feec4b9a30d3189
+
+== corpus/TryToLoad.PivotTableWithBorder.xlsx
+= 28 cells, sha256 c204e3fcd454c18b
+
+== corpus/TryToLoad.PivotTableWithMissingReference.xlsx
+= 7356 cells, sha256 986ed6d656c5f453
+
+== corpus/TryToLoad.PivotTableWithTableSource.xlsx
+= 169 cells, sha256 419cb9da708072d1
+
+== corpus/TryToLoad.PivotTable_OverDateField_783.xlsx
+= 41 cells, sha256 1af89793f82aea80
+
+== corpus/TryToLoad.PrintAreaRefersToExternalWorksheet.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.SHA512PasswordProtection.xlsx
+= 2 cells, sha256 dddff054001337a2
+
+== corpus/TryToLoad.SheetDefaultColumnWidth.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.SheetsWithoutRelId.xlsx
+= 1 cells, sha256 e5d3e804746e8612
+
+== corpus/TryToLoad.SingleRowAutoFilter.xlsx
+= 4 cells, sha256 98808bb868641a3a
+
+== corpus/TryToLoad.SlicersOnPivotAndTable.xlsx
+= 51 cells, sha256 800e37291a4ed2c6
+
+== corpus/TryToLoad.TableHeadersWithLineBreaks.xlsx
+= 65 cells, sha256 07d3010046122d17
+
+== corpus/TryToLoad.TableWithCustomTheme.xlsx
+= 20 cells, sha256 47a46396402cb09a
+
+== corpus/TryToLoad.TableWithNameNull.xlsx
+= 999 cells, sha256 d06dcf816d46dc02
+
+== corpus/TryToLoad.TemplateWithTableSourcePivotTables.xlsx
+= 26817 cells, sha256 797276cbf3c1f0c9
+
+== corpus/TryToLoad.textbox_shapemissing_onload_2377.xlsx
+= 0 cells, sha256 4f5665c181518f27
+
+== corpus/TryToLoad.ThreadedComment.xlsx
+= 1 cells, sha256 85bd1239bd04432c
+
+== corpus/TryToLoad.Timelines_Missing_21232.xlsx
+= 42 cells, sha256 9dfb73b3e2c5f0d6
+
+== corpus/TryToLoad.ValidationWithSheetReference.xlsx
+= 10 cells, sha256 868a254d69756cb5
+
+== corpus/TryToLoad.WorksheetWithExclamationMark.xlsx
+= 11950 cells, sha256 d17050f91cf1967a
+
+== corpus/TryToLoad.FileWithButton.xlsm
+= 3 cells, sha256 f351f661927da203
+
+== corpus/TryToLoad.LO.xlsm.pass.CVE-2016-0122-1.xlsm
+! System.IO.FileFormatException: File contains corrupted data.
+
+== corpus/TryToLoad.LO.xlsm.tdf111974.xlsm
+= 52280 cells, sha256 03a88b97d80dcf75
+
+== corpus/TryToLoad.LO.xlsm.vba-user-function.xlsm
+= 1 cells, sha256 551e9a38300fb80f
