@@ -10,9 +10,9 @@ using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
-// Reads <sheetData> with Utf8XmlScanner, for a part SheetDataLocator placed the element in. Such a part
-// is UTF-8, and its <sheetData> holds no comment, CDATA section or processing instruction, so the text of
-// a <v>, an <f> or a <t> is characters and references and nothing else.
+// Reads <sheetData> with Utf8XmlScanner. A part SheetDataLocator placed the element in is UTF-8, and its
+// <sheetData> holds no comment, CDATA section or processing instruction. Any other part is read here too:
+// the scanner transcodes it, and joins the text of a <v>, an <f> or a <t> that those cut into pieces.
 //
 // Each method here reads what its counterpart in WorksheetSheetDataReader.cs reads from an XmlReader,
 // and both write the sheet through the same code. Two things differ. An inline string that is more than
@@ -29,17 +29,40 @@ internal static partial class WorksheetSheetDataReader
         /// <summary>The stream the scanner reads, when the scan opened it, or null when the caller owns it.</summary>
         private readonly Stream? _ownedPart;
 
-        private SheetDataScan(Stream part, bool ownsPart, Func<Stream> openPart, string partName)
+        private SheetDataScan(Stream part, bool ownsPart, Func<Stream> openPart, Utf8XmlScanner scanner)
         {
             OpenPart = openPart;
             _ownedPart = ownsPart ? part : null;
-            Scanner = new Utf8XmlScanner(part, partName);
+            Scanner = scanner;
         }
 
-        /// <summary>A scan of a part it opens with <paramref name="openPart"/>, and disposes.</summary>
+        /// <summary>A scan of a UTF-8 part it opens with <paramref name="openPart"/>, and disposes.</summary>
         internal SheetDataScan(Func<Stream> openPart, string partName)
             : this(openPart(), ownsPart: true, openPart, partName)
         {
+        }
+
+        private SheetDataScan(Stream part, bool ownsPart, Func<Stream> openPart, string partName)
+            : this(part, ownsPart, openPart, new Utf8XmlScanner(part, partName))
+        {
+        }
+
+        /// <summary>
+        /// A scan of a part in any encoding <see cref="Utf8XmlScanner.Create"/> reads, which it opens with
+        /// <paramref name="openPart"/>, and disposes.
+        /// </summary>
+        internal static SheetDataScan OfAnyEncoding(Func<Stream> openPart, string partName)
+        {
+            var part = openPart();
+            try
+            {
+                return new SheetDataScan(part, ownsPart: true, openPart, Utf8XmlScanner.Create(part, partName));
+            }
+            catch
+            {
+                part.Dispose();
+                throw;
+            }
         }
 
         /// <summary>
@@ -113,7 +136,18 @@ internal static partial class WorksheetSheetDataReader
         int sheetDataStart) =>
         TryScanToSheetData(new SheetDataScan(part, reopenPart, partName), sheetDataStart);
 
-    private static SheetDataScan? TryScanToSheetData(SheetDataScan scan, int sheetDataStart)
+    /// <summary>
+    /// Opens a scanner on a part <see cref="SheetDataLocator"/> did not place the element in, and moves it
+    /// to the first <c>&lt;sheetData&gt;</c> in the main namespace, at any depth. Returns null when the
+    /// part has none.
+    /// </summary>
+    /// <param name="openPart">Opens the part, in any encoding, from its start.</param>
+    /// <param name="partName">The name of the part, for an error.</param>
+    /// <exception cref="XmlException">The part is not well-formed XML.</exception>
+    internal static SheetDataScan? TryScanToSheetData(Func<Stream> openPart, string partName) =>
+        TryScanToSheetData(SheetDataScan.OfAnyEncoding(openPart, partName), sheetDataStart: null);
+
+    private static SheetDataScan? TryScanToSheetData(SheetDataScan scan, int? sheetDataStart)
     {
         try
         {
@@ -201,8 +235,11 @@ internal static partial class WorksheetSheetDataReader
         }
     }
 
-    private static bool MoveToSheetData(Utf8XmlScanner scanner, int sheetDataStart)
+    private static bool MoveToSheetData(Utf8XmlScanner scanner, int? sheetDataStart)
     {
+        if (sheetDataStart is not { } start)
+            return MoveToFirstSheetData(scanner);
+
         if (scanner.Read() != XmlToken.StartTag || scanner.IsEmptyElement)
             return false;
 
@@ -211,9 +248,22 @@ internal static partial class WorksheetSheetDataReader
             // The locator found the first start tag of that name in the part. Inside an element skipped
             // here, it is not the one a later child of the root starts at.
             if (scanner.LocalName.SequenceEqual("sheetData"u8))
-                return scanner.Namespace == XmlNs.Main && scanner.ByteOffset == sheetDataStart;
+                return scanner.Namespace == XmlNs.Main && scanner.ByteOffset == start;
 
             scanner.SkipElement();
+        }
+
+        return false;
+    }
+
+    /// <summary>Moves to the first <c>&lt;sheetData&gt;</c> in the main namespace, at any depth, as XmlReader found it.</summary>
+    private static bool MoveToFirstSheetData(Utf8XmlScanner scanner)
+    {
+        XmlToken token;
+        while ((token = scanner.Read()) != XmlToken.End)
+        {
+            if (token == XmlToken.StartTag && IsMainElement(scanner, "sheetData"u8))
+                return true;
         }
 
         return false;

@@ -764,19 +764,28 @@ public partial class XLWorkbook
                 return;
         }
 
+        // The locator did not place <sheetData>, so the part cannot be split around it.
         // Pass 1: structural elements via the OpenXML SDK reader (the proven DOM path). The
-        // <sheetData> hot path is skipped here — it is read in pass 2 with a raw XmlReader, which
-        // is ~4x faster and allocates ~5x less than materializing every cell through the SDK
-        // reader's object model. Structural elements such as <cols> are parsed here (before pass 2
-        // runs), so column styles are already available when cells resolve their inherited style.
+        // <sheetData> hot path is skipped here and read in pass 2. Structural elements such as
+        // <cols> are parsed here (before pass 2 runs), so column styles are already available
+        // when cells resolve their inherited style.
         using (var reader = OpenWholePartReader(worksheetPart))
         {
             var elementState = default(WorksheetElementState);
             LoadStructuralElements(reader, in elementContext, ref elementState, StructuralElements.All);
         }
 
-        // Pass 2: read <sheetData> rows/cells directly from a raw XmlReader.
-        LoadSheetDataRaw(worksheetPart, cells, ws);
+        if (!LoadBehaviour.ScansCells)
+        {
+            LoadSheetDataRaw(worksheetPart, cells, ws);
+            return;
+        }
+
+        // Pass 2. Unchecked: pass 1 checked the part's depth, and the scanner does not recurse.
+        using var scan = WorksheetSheetDataReader.TryScanToSheetData(
+            () => PartDepthGuard.OpenUnchecked(worksheetPart), PartName(in elementContext));
+        if (scan is { IsEmptyElement: false })
+            WorksheetSheetDataReader.ScanSheetDataRows(scan, cells, ws, InheritedStyles.Capture(ws));
     }
 
     /// <summary>
