@@ -435,9 +435,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// takes the top-left condition of <c>IF</c> and <c>CHOOSE</c>, and Excel writes
     /// <c>=@IF(@{1;1},A3:A4)</c>, which intersects A3:A4 and is <c>#VALUE!</c> in K1. An array formula
     /// evaluated for one cell takes the condition at the position of the cell, and the element of the
-    /// branch there, which is <c>#VALUE!</c> where the branch does not reach it: over K1:K3,
-    /// <c>{=IF({1;1;1},{1;2})+ISNA(A3:A4)*0}</c> is 1, 2 and <c>#VALUE!</c>, where a cell past the
-    /// condition, as in <c>{=IF({1;1},ISNA(A3:A4))}</c>, reads <c>#N/A</c>.
+    /// branch there, which is <c>#N/A</c> where the branch does not reach it, as past the condition:
+    /// over K1:K3, <c>{=IF({1;1;1},{1;2})+ISNA(A3:A4)*0}</c> is 1, 2 and <c>#N/A</c> (#1456).
     /// </summary>
     /// <returns>
     /// The result of an <c>IF</c> with no third argument whose picked condition is false: the condition
@@ -461,7 +460,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             if (ArgumentContextOf(function, i, args.Length).TakesValue)
                 args[i] = ConditionElement(context, args[i], picksElement, takesBranchAreas);
             else if (picksElement)
-                args[i] = context.IntersectionOf(args[i], BranchOutside(function, i, args.Length));
+                args[i] = context.IntersectionOf(args[i], XLError.NoValueAvailable);
             else if (liftsCondition)
                 args[i] = LiftedBranch(context, args[i]);
         }
@@ -552,15 +551,6 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         return false;
     }
 
-    /// <summary>
-    /// What a branch <see cref="PickElement"/> takes reads past its end: <c>#VALUE!</c>, but the default
-    /// of <c>SWITCH</c> reads <c>#N/A</c>, as a condition does. Over K1:K3,
-    /// <c>{=ISNA(SWITCH({1;1;1},1,A3:A4))}</c> is TRUE, FALSE and FALSE, and
-    /// <c>{=ISNA(SWITCH({1;1;1},2,9,A3:A4))}</c> is TRUE, FALSE and TRUE.
-    /// </summary>
-    private XLError BranchOutside(FunctionDefinition function, int index, int count)
-        => IsSwitchDefault(function, index, count) ? XLError.NoValueAvailable : XLError.IncompatibleValue;
-
     private bool LiftsOverCondition(FunctionDefinition function, Span<AnyValue> args)
     {
         for (var i = 0; i < args.Length; ++i)
@@ -579,7 +569,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// The condition of a call <see cref="PickElement"/> evaluates: the element at the position of the
     /// cell, which past the end of the condition is <c>#N/A</c>, or in a normal formula the top-left one.
     /// Where a branch has many areas (<see cref="HasBranchOfAreas"/>) an element inside the condition is
-    /// <c>#VALUE!</c>: over K1:K3, <c>{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}</c> is FALSE, FALSE and TRUE.
+    /// <c>#VALUE!</c> in an array formula in one cell, where <c>{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}</c> is
+    /// FALSE, and <c>#N/A</c> over several cells: over K1:K3 that formula is TRUE in each cell (#1456).
     /// </summary>
     private static AnyValue ConditionElement(CalcContext context, AnyValue value, bool atPosition, bool takesBranchAreas)
     {
@@ -592,7 +583,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         else
             element = value;
 
-        return takesBranchAreas && !element.IsError ? XLError.IncompatibleValue : element;
+        if (!takesBranchAreas || element.IsError)
+            return element;
+
+        return context.IsOverSeveralCells ? XLError.NoValueAvailable : XLError.IncompatibleValue;
     }
 
     /// <summary>

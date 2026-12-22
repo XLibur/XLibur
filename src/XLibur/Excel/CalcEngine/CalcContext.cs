@@ -298,6 +298,9 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// </summary>
     internal bool IsEvaluatedWhole { get; set; }
 
+    /// <summary>Whether the formula is an array formula over several cells.</summary>
+    internal bool IsOverSeveralCells => ArrayFormulaRange is { } range && (range.Height > 1 || range.Width > 1);
+
     /// <summary>
     /// Whether the place being evaluated takes a reference: an argument for a parameter that does, or
     /// an operand of an operator of references. <see cref="CalculationVisitor"/> owns it.
