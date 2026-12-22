@@ -723,7 +723,16 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             var result = parameters[^1].Accept(context, this);
             context.TakesReference = outer.TakesReference;
             context.IsArgument = outer.IsArgument;
-            return outer.IntersectConstants ? ReducedElement(context, result, givesCells: false) : result;
+            if (!outer.IntersectConstants)
+                return result;
+
+            // A normal formula writes the @ before the LET here. An array formula evaluated for each
+            // cell reduces no array of values there, and the cell is #VALUE!, not only the LET:
+            // over K1:L3, {=LET(x,{2},x)+SUM(INDEX(A1:A3,{1;2;3}))*0} is #VALUE!, and over K1:K3
+            // {=ISNUMBER(LET(x,1,IF({1;1},A4:A5)))} is #VALUE!, not FALSE. A value the body reduces
+            // is read by the cell: {=LET(x,{1;2},SUM(INDEX(A1:B3,x,0)))} (#1454).
+            context.ReducesLetArray |= context.IsEvaluatedForEachCell && IsArrayOfValues(result);
+            return ReducedElement(context, result, givesCells: false);
         }
         finally
         {
@@ -826,6 +835,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             var value = parameters[i].Accept(context, this);
             takesElement |= TakesElementOfValues(reducesReferences, value, parameters[i]);
             args[i] = ElementFirst(context, function, value, reducesReferences);
+            if (IsValuesForReferenceInCell(context, function, i, parameter, reducesConstants, parameters[i], args[i]))
+                args[i] = XLError.IncompatibleValue;
 
             if (intersectsRanges)
                 args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], reducesConstants);
@@ -1001,13 +1012,49 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// do. Excel writes no <c>@</c> before such a call there, as it writes none before a range, so the
     /// function is lifted over the array, which the formula shows as <c>#VALUE!</c>:
     /// <c>=N(LET(x,1,{3;4}))</c> and <c>=N(TAKE({3;4},2))</c> are <c>#VALUE!</c>, where
-    /// <c>=N(SORT({4;3}))</c> is <c>=N(@SORT({4;3}))</c>, 3.
+    /// <c>=N(SORT({4;3}))</c> is <c>=N(@SORT({4;3}))</c>, 3. An array formula evaluated for each cell
+    /// keeps it too (<see cref="IsValuesForReferenceInCell"/>), except the array of a call that picks
+    /// one of its arguments, as it reduces the constant in it by the cell:
+    /// <c>{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}</c> over K1:L3 is 2 and 20 in its first row.
     /// </summary>
     private static bool KeepsCallArray(CalcContext context, FunctionDefinition function, int index, ParameterContext parameter,
         ValueNode node)
-        => context.Reduction == ArrayReduction.Intersection && !function.IsParameterSingleValue(index)
-           && parameter is { Ranges: ArgumentContext.Inherit, Constants: ArgumentContext.Inherit, References: ArgumentContext.Inherit, TakesValue: false }
+        => (context.Reduction == ArrayReduction.Intersection || context.IsEvaluatedForEachCell && !PicksArgument(node))
+           && TakesRangeAsReference(function, index, parameter)
            && CanReturnReference(node);
+
+    private static bool PicksArgument(ValueNode node)
+        => node is FunctionNode { Prefix: null } call && ArgumentContexts.PicksArgument(call.Name);
+
+    private static bool TakesRangeAsReference(FunctionDefinition function, int index, ParameterContext parameter)
+        => !function.IsParameterSingleValue(index)
+           && parameter is { Ranges: ArgumentContext.Inherit, Constants: ArgumentContext.Inherit, References: ArgumentContext.Inherit, TakesValue: false };
+
+    /// <summary>
+    /// Whether an array formula evaluated for each cell is given an array of values by a call that can
+    /// return a reference, for a parameter that takes a reference, where the parameter
+    /// <paramref name="reducesConstants"/>. A normal formula keeps the array there
+    /// (<see cref="KeepsCallArray"/>, <see cref="KeptArray"/>), which it shows as <c>#VALUE!</c>, and
+    /// Excel reads the formula in each cell as it does a normal formula: over K1:L3,
+    /// <c>{=N(INDEX({1;2;3},2))+SUM(INDEX(A1:A3,{1;2;3}))*0}</c> and
+    /// <c>{=EDATE(INDEX({1;2;3},2),0)+SUM(INDEX(A1:A3,{1;2;3}))*0}</c> are <c>#VALUE!</c>. A constant
+    /// is reduced before, as the normal formula writes the <c>@</c> before it, so <c>N({2})</c> is 2.
+    /// The array of a call that picks one of its arguments is read by the cell, as
+    /// <see cref="KeepsCallArray"/> says (#1454).
+    /// </summary>
+    private static bool IsValuesForReferenceInCell(CalcContext context, FunctionDefinition function, int index,
+        ParameterContext parameter, bool reducesConstants, ValueNode node, in AnyValue value)
+        => reducesConstants && context.IsEvaluatedForEachCell && IsArrayOfValues(value) && CanReturnReference(node)
+           && !PicksArgument(node)
+           && (function.IsParameterSingleValue(index)
+               ? function.TakesReference(index)
+               : TakesRangeAsReference(function, index, parameter));
+
+    private static bool IsArrayOfValues(in AnyValue value)
+    {
+        var unwrapped = IndexSlice.Unwrapped(value);
+        return unwrapped.IsArray && !ArrayOfReferences.HoldsReference(unwrapped);
+    }
 
     /// <summary>
     /// The context of an argument. The last argument of a <c>SWITCH</c> that no result follows is
