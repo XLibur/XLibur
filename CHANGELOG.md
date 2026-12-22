@@ -32,6 +32,10 @@
 
 ## Unreleased
 
+### ⚡ Performance
+
+- **`XLStreamingReader` reads a large worksheet about 10% faster on a machine with more than one core.** It inflates a worksheet part of 1 MB or more on a pool thread while the caller reads rows, so decompression no longer waits its turn. Values and allocations are unchanged, and it uses about 8% more CPU in total. To keep every read on the caller's thread, set the `AppContext` switch `XLibur.Streaming.DisableReadAhead` to true.
+
 ## v0.952.0 - 2026-12-20
 
 ### ✨ New Features

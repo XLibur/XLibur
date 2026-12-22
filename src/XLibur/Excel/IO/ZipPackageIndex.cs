@@ -21,15 +21,20 @@ internal sealed class ZipPackageIndex : IDisposable
     private const string BinaryWorkbookContentType = "application/vnd.ms-excel.sheet.binary.macroEnabled.main";
 
     private readonly Stream? _owned;
+    private readonly SharedReadSource _source;
     private readonly ZipArchive _archive;
-    private readonly Dictionary<string, ZipArchiveEntry> _entries = new(StringComparer.OrdinalIgnoreCase);
 
-    private ZipPackageIndex(Stream? owned, ZipArchive archive)
+    /// <summary>Each part's position in <see cref="ZipArchive.Entries"/>, the same in every archive over the source.</summary>
+    private readonly Dictionary<string, int> _entries = new(StringComparer.OrdinalIgnoreCase);
+
+    private ZipPackageIndex(Stream? owned, SharedReadSource source, ZipArchive archive)
     {
         _owned = owned;
+        _source = source;
         _archive = archive;
-        foreach (var entry in archive.Entries)
-            _entries.TryAdd(entry.FullName, entry);
+        var entries = archive.Entries;
+        for (var i = 0; i < entries.Count; i++)
+            _entries.TryAdd(entries[i].FullName, i);
     }
 
     internal static ZipPackageIndex Open(Stream input, bool ownsInput, string? password, long maxUncompressedSize)
@@ -56,17 +61,18 @@ internal sealed class ZipPackageIndex : IDisposable
 
             InflationLimit.Check(source, maxUncompressedSize);
 
+            var shared = new SharedReadSource(source);
             ZipArchive archive;
             try
             {
-                archive = new ZipArchive(source, ZipArchiveMode.Read, leaveOpen: true);
+                archive = new ZipArchive(shared.OpenView(), ZipArchiveMode.Read, leaveOpen: true);
             }
             catch (Exception e) when (e is InvalidDataException or IOException or ArgumentException)
             {
                 throw PartStructureException.PackageCannotBeOpened(e);
             }
 
-            var index = new ZipPackageIndex(owned, archive);
+            var index = new ZipPackageIndex(owned, shared, archive);
             if (index.IsBinaryWorkbook())
             {
                 index.Dispose();
@@ -139,18 +145,75 @@ internal sealed class ZipPackageIndex : IDisposable
             external ? null : ResolveTarget(directory, target)); // NOSONAR: TargetMode="External" sets it
     }
 
-    internal bool HasPart(string partName) =>
-        _entries.ContainsKey(partName) || _entries.ContainsKey(Uri.UnescapeDataString(partName));
+    internal bool HasPart(string partName) => TryFindEntry(partName, out _);
 
+    /// <summary>A part to read on this thread, which must be the thread that opened the package.</summary>
     internal bool TryOpenScanner(string partName, [NotNullWhen(true)] out PartScanner? part)
     {
         part = null;
-        if (!_entries.TryGetValue(partName, out var entry)
-            && !_entries.TryGetValue(Uri.UnescapeDataString(partName), out entry))
-        {
+        if (!TryFindEntry(partName, out var index))
             return false;
+
+        part = OpenScanner(_archive.Entries[index], partName, null, readAhead: false);
+        return true;
+    }
+
+    /// <summary>
+    /// A part to read on this thread, inflated on a pool thread ahead of the reader when it is at least
+    /// <see cref="ReadAheadStream.MinPartLength"/> long.
+    /// </summary>
+    internal bool TryOpenReadAheadScanner(string partName, [NotNullWhen(true)] out PartScanner? part)
+    {
+        part = null;
+        if (!TryFindEntry(partName, out var index))
+            return false;
+
+        if (_archive.Entries[index].Length < ReadAheadStream.MinPartLength)
+            return TryOpenScanner(partName, out part);
+
+        part = OpenDetached(index, partName, readAhead: true);
+        return true;
+    }
+
+    internal static string DisplayName(string partName) => "/" + partName;
+
+    /// <summary>Closes the package. A part still being read on another thread fails on its next read.</summary>
+    public void Dispose()
+    {
+        _source.Close();
+        _archive.Dispose();
+        _owned?.Dispose();
+    }
+
+    private bool TryFindEntry(string partName, out int index) =>
+        _entries.TryGetValue(partName, out index) || _entries.TryGetValue(Uri.UnescapeDataString(partName), out index);
+
+    /// <summary>A part from an archive of its own over the source, so its reads never move another part's.</summary>
+    private PartScanner OpenDetached(int index, string partName, bool readAhead)
+    {
+        ZipArchive archive;
+        try
+        {
+            archive = new ZipArchive(_source.OpenView(), ZipArchiveMode.Read, leaveOpen: false);
+        }
+        catch (Exception e) when (e is InvalidDataException or IOException)
+        {
+            throw PartStructureException.UnreadablePart(DisplayName(partName), 0, e);
         }
 
+        try
+        {
+            return OpenScanner(archive.Entries[index], partName, archive, readAhead);
+        }
+        catch
+        {
+            archive.Dispose();
+            throw;
+        }
+    }
+
+    private static PartScanner OpenScanner(ZipArchiveEntry entry, string partName, ZipArchive? detachedArchive, bool readAhead)
+    {
         Stream stream;
         try
         {
@@ -161,24 +224,18 @@ internal sealed class ZipPackageIndex : IDisposable
             throw PartStructureException.UnreadablePart(DisplayName(partName), 0, e);
         }
 
+        if (readAhead)
+            stream = new ReadAheadStream(stream);
+
         try
         {
-            part = new PartScanner(stream, Utf8XmlScanner.Create(stream, DisplayName(partName)));
-            return true;
+            return new PartScanner(stream, Utf8XmlScanner.Create(stream, DisplayName(partName)), detachedArchive);
         }
         catch
         {
             stream.Dispose();
             throw;
         }
-    }
-
-    internal static string DisplayName(string partName) => "/" + partName;
-
-    public void Dispose()
-    {
-        _archive.Dispose();
-        _owned?.Dispose();
     }
 
     private bool IsBinaryWorkbook()
@@ -252,13 +309,16 @@ internal sealed class ZipPackageIndex : IDisposable
     }
 }
 
-internal sealed class PartScanner(Stream stream, Utf8XmlScanner scanner) : IDisposable
+internal sealed class PartScanner(Stream stream, Utf8XmlScanner scanner, ZipArchive? detachedArchive) : IDisposable
 {
     internal Utf8XmlScanner Scanner { get; } = scanner;
+
+    internal Stream Stream { get; } = stream;
 
     public void Dispose()
     {
         Scanner.Dispose();
-        stream.Dispose();
+        Stream.Dispose();
+        detachedArchive?.Dispose();
     }
 }
