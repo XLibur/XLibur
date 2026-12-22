@@ -212,6 +212,13 @@ Some rules hold in normal and array formulas alike (#1412):
   formula. `=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))` and `=SUM(OFFSET(A1,0,0,N(IF(1,{1;2})),2))` are `#VALUE!`, as
   A1:B1 does not meet column K; `{=SUM(TAKE(A1:B3,N(IF(1,{1;2}))))}` is 2; over `K1:L3` it is 2 and 20, 3 and
   30, and `#N/A`. A reference of one cell is read as it is.
+  In the body of a `LAMBDA` a normal formula does not intersect, and reads the top-left cell: with `t` for the
+  same `TAKE`, `=LAMBDA(x,SUM(x))(t)` is 2. An array formula over several cells still reads the cell at the
+  position there, but not in a `LAMBDA` that `BYROW`, `MAP`, `REDUCE` or another such function calls:
+  `{=SUM(MAP({1},LAMBDA(q,SUM(t))))}` over `K1:K3` is 2 in each cell. `BYROW` and `BYCOL` give their `LAMBDA`
+  an array that holds the references, so `=SUM(BYROW(t,LAMBDA(x,SUM(x))))` adds A1 twice, where `MAP` gives
+  each range: `=SUM(MAP(t,LAMBDA(x,SUM(x))))` is 44. A function passed by its name has no body, so
+  `=SUM(BYROW(t,SUM))` is `#VALUE!` (#1480).
 - A normal formula reduces the array of references a `Constant` call gives before an argument that reads
   one value: `=IFERROR(SORT(INDIRECT({"B2";"A1"})),5)` and `=SUM(IFERROR(SORT(INDIRECT({"B2";"A1"})),5))`
   are 1, as Excel writes `@` before `IFERROR`. Where the argument takes an array, the call is lifted and reads

@@ -1392,7 +1392,18 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <c>LAMBDA</c>, such as <c>MAP</c>. A null argument is one left out.
     /// </summary>
     internal AnyValue Invoke(CalcContext ctx, LambdaFunction lambda, AnyValue?[] arguments)
-        => _visitor.Invoke(ctx, lambda, arguments);
+    {
+        var outer = ctx.IsInHelperLambda;
+        ctx.IsInHelperLambda = outer || lambda.Function is null;
+        try
+        {
+            return _visitor.Invoke(ctx, lambda, arguments);
+        }
+        finally
+        {
+            ctx.IsInHelperLambda = outer;
+        }
+    }
 
     /// <summary>
     /// The function table, built once for the process and shared by every engine.
