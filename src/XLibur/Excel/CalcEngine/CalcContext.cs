@@ -299,6 +299,21 @@ internal sealed class CalcContext : IStructuredReferenceScope
     internal bool IsEvaluatedWhole { get; set; }
 
     /// <summary>
+    /// Whether an array formula over several cells is evaluated for one of its cells, as it keeps a
+    /// reference for each cell (<see cref="KeepsReferencePerCell"/>). The body of a <c>LAMBDA</c> called
+    /// in place is not, as it is a formula of its own.
+    /// </summary>
+    internal bool IsEvaluatedForEachCell { get; set; }
+
+    /// <summary>
+    /// Whether the cell an array formula <see cref="IsEvaluatedForEachCell"/> for reduces the array of
+    /// values of a <c>LET</c>, where a normal formula writes the <c>@</c> before the <c>LET</c>. The
+    /// cell shows <c>#VALUE!</c> then, whatever reads the <c>LET</c> (#1454).
+    /// <see cref="CalculationVisitor"/> sets it.
+    /// </summary>
+    internal bool ReducesLetArray { get; set; }
+
+    /// <summary>
     /// Whether the place being evaluated takes a reference: an argument for a parameter that does, or
     /// an operand of an operator of references. <see cref="CalculationVisitor"/> owns it.
     /// </summary>
