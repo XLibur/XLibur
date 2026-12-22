@@ -629,12 +629,17 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// <c>{=ISERROR(TAKE(A1:B3,N(IF(1,{1;2}))))}</c> read <c>#VALUE!</c>, and
     /// <c>{=N(TAKE(A1:B3,N(IF(1,{1;2}))))}</c> is 1. Any other is only at the root or an operator of
     /// values, and a function reads its cell, as a normal formula does: <c>{=SORT(INDIRECT({"B2";"A1"}))}</c>
-    /// is <c>#VALUE!</c>, and <c>{=ABS(SORT(INDIRECT({"B2";"A1"})))}</c> is 1 (#1406).
+    /// is <c>#VALUE!</c>, and <c>{=ABS(SORT(INDIRECT({"B2";"A1"})))}</c> is 1 (#1406). Over several cells
+    /// an IS function reads it as a value too: <c>{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}</c> is FALSE, and
+    /// over K1:K2 it is TRUE in each cell (#1456).
     /// </summary>
     private static bool ReadsElementAsValue(CalcContext context, bool givesCells)
-        => context.IsArrayCalculation && (givesCells
-            ? !context.TakesReference || (context.IsArgument && context.TakesReferenceAsValue)
-            : !context.IsArgument && !context.TakesReference);
+    {
+        var readsCellsAsValues = context.IsArgument && context.TakesReferenceAsValue;
+        return context.IsArrayCalculation && (givesCells
+            ? !context.TakesReference || readsCellsAsValues
+            : (!context.IsArgument && !context.TakesReference) || (context.IsOverSeveralCells && readsCellsAsValues));
+    }
 
     /// <summary>
     /// Whether a call is lifted over its arrays. A normal formula does it, as an array formula
