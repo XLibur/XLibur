@@ -181,30 +181,23 @@ Some rules hold in every array formula (#1405, #1406):
   `{=SUMPRODUCT(LET(x,1,INDIRECT({"A1";"B2"})))}` over `K1:K3` is 1, 20 and `#N/A` (#1417).
 - Where the formula reduces the array of `IF`, `CHOOSE`, `IFS` or `SWITCH` lifted over its condition, the
   evaluation for one cell takes the condition at the position of the cell and the element of the picked
-  branch there, which is `#VALUE!` where the branch does not reach it: over `K1:K3`, `{=IF({1;1;1},ISNA(A3:A4))}`
-  is TRUE, FALSE and `#VALUE!`. Where it is not reduced, as in `SUM`, `N` or `ROWS`, the call is lifted as
-  before (#1417). The default of `SWITCH` is `#N/A` past its end, as a condition is:
-  `{=ISNA(SWITCH({1;1;1},2,9,A3:A4))}` is TRUE, FALSE and TRUE. A missing branch is 0:
-  `{=ISNUMBER(IF({1;1},,A3:A4))}` is TRUE. Since 17 December 2026 Excel no longer gives `#VALUE!` past the
-  branch: it gives `#N/A` (#1456, see [Answers that changed](#answers-that-changed)).
+  branch there, which is `#N/A` where the branch does not reach it, as past the condition: over `K1:K3`,
+  `{=IF({1;1;1},ISNA(A3:A4))}` is TRUE, FALSE and `#N/A` (#1456). Where it is not reduced, as in `SUM`, `N`
+  or `ROWS`, the call is lifted as before (#1417). A missing branch is 0: `{=ISNUMBER(IF({1;1},,A3:A4))}`
+  is TRUE.
 - Where `IF` with no third argument is evaluated for one element, a false condition gives the condition
   itself, not FALSE: `{=IF({0;1},7)}` is 0, `{=IF({FALSE},7)}` is FALSE, and over an empty A5:A6
   `{=ISBLANK(IF(A5:A6,7))}` is TRUE. Evaluated whole, as in `=IF({0;1},7)`, `{=ISLOGICAL(@IF({0;1},7))}` or
   `{=ISLOGICAL(LET(x,1,IF({0;1},7)))}`, it is FALSE (#1422).
 - Where `IF` or `CHOOSE` is evaluated for one element, a branch that is a reference of many areas makes the
-  element `#VALUE!`, whichever branch the condition picks: `{=IF({0;0},(A1:A2,B1:B2),5)}` is `#VALUE!`, and
-  over `K1:K3` `{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}` is FALSE, FALSE and TRUE, as a cell past the condition
-  stays `#N/A`. `IFS` and `SWITCH` pick the other branch, and a normal formula gives 5 (#1419). Since 17
-  December 2026 the formula over `K1:K3` gives TRUE in each cell, and `{=IF({TRUE},(B1,C1))}` gives `#N/A`
-  (#1456).
-- A `LAMBDA` called in place, `LAMBDA(x,x)(A1:A3)`, has its body evaluated as a formula of its own. Evaluated
-  whole, nothing in the body has the formula evaluated for each cell: over `K1:K3`,
-  `{=LAMBDA(y,ISNUMBER(y))(A4:A5)}` is TRUE, FALSE and `#N/A`. Evaluated for one cell, the body is a formula in
-  that cell alone: `ROW()` there is the row of the cell, and where the formula reduces the result it takes the
-  top-left element, so `{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}` is the value of A1 in each cell. A `LAMBDA` called
-  by a name, as in `LET(f,LAMBDA(x,x),f(A1:A3))`, keeps the position of the cell (#1420). Since 17 December
-  2026 the body evaluated for one cell keeps the position of the cell too: `{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}`
-  is 1, 2 and 3 (#1456).
+  element `#VALUE!` in one cell and `#N/A` over several cells, whichever branch the condition picks:
+  `{=IF({0;0},(A1:A2,B1:B2),5)}` is `#VALUE!`, and over `K1:K3` `{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}` is
+  TRUE in each cell. `IFS` and `SWITCH` pick the other branch, and a normal formula gives 5 (#1419, #1456).
+  `{=IF({TRUE},(B1,C1))}` in one cell gives `#N/A`, which this rule does not fit (#1456).
+- A `LAMBDA` called in place, `LAMBDA(x,x)(A1:A3)`, is evaluated as a `LAMBDA` called by a name is. Evaluated
+  for one cell, the body keeps the position of the cell: `{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}` over `K1:K3`
+  is 1, 2 and 3, and `{=LAMBDA(x,SUM(ROW()))(1)+ISNA(A1:A3)*0}` is 1, 3 and 6 (#1456). Recordings before
+  17 December 2026 evaluated the body as a formula of its own (#1420).
 - `TAKE` and `DROP` lifted over an array where they are given a reference give the range of each element,
   as `OFFSET` and `INDIRECT` do: `INDEX(TAKE(A1:B3,N(IF(1,{1;2}))),2,1)` is A1:B2, whose `ROWS` is 2 and
   whose `TYPE` is 64 in an array formula (#1409). Where the formula reduces that array, the range is
@@ -252,10 +245,10 @@ Some rules hold in normal and array formulas alike (#1412):
   as Excel writes `=ISBLANK(@IFERROR({#N/A},A5))`. A reference the alternative gives stays a reference, and
   any other blank is 0, as an element of the array: `=ISBLANK(IFERROR({#N/A},A5))` is TRUE,
   `=N(IFERROR({#N/A},A5:A6))` is `#VALUE!`, and `=ISBLANK(IFERROR({#N/A},IFERROR(A5,0)))` is FALSE (#1429).
-- An IS function evaluated for each cell reads the reference at the position of the cell:
-  `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` over `K1:K3` is FALSE, FALSE and TRUE. `ABS`, `LEN`, `N` and the
-  other functions over the same array are evaluated whole. Since 17 December 2026 that formula is TRUE in
-  each cell (#1456).
+- An IS function evaluated for one of several cells reads the reference a `Constant` call gives at the
+  position of the cell as a value, which is `#VALUE!`: `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` over
+  `K1:K3` is TRUE in each cell, and `{=ISNA(SORT(INDIRECT({"B2";"A1"})))}` is FALSE, FALSE and TRUE. In
+  one cell it reads the cell, and `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` is FALSE (#1456).
 
 `ROW()` and `COLUMN()` with no argument give the rows and columns of the range of the formula. In an
 evaluation for one cell they give the rows from the first row of the range to the row of the cell, and the
@@ -315,8 +308,10 @@ holds the new answers.
   `formula-array.tsv` from #1412, #1417, #1419 and #1420, and `IF#45` to `IF#47` and `CHOOSE#10` in
   `strict-numeric.tsv`. Recordings with the same build on 16 and 17 December gave the old answers, and the
   rules above were written from them. Office was last updated on 16 December, before those recordings, so
-  the binary did not change. The cause is not known. XLibur still gives the old answers, and the cases are in
-  `known-diffs.tsv` against #1456.
+  the binary did not change. The cause is not known. XLibur gives the new answers for 38 of the cases, by
+  the rules above. The other 8 are in `known-diffs.tsv` against #1456: `IF#45` to `IF#47` and `CHOOSE#10`,
+  where rows of `text.tsv` with a branch of many areas still give `#VALUE!` in one cell, and four `LET` and
+  `LAMBDA` rows that give `#VALUE!` in each cell, as the rows of #1454 do.
 - `EDATE#79` now gives `#VALUE!`, as XLibur does, so its row in `known-diffs.tsv` is gone.
 - 11 `ACCRINT` rows of `accrint-amor.tsv`, which Excel 16.0.20527 recorded on 14 December. Excel 16.0.20625
   gives a number where 16.0.20527 and XLibur give `#NUM!`. The cases are in `known-diffs.tsv` against #1457.
