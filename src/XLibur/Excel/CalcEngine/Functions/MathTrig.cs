@@ -1392,12 +1392,26 @@ internal static class MathTrig
         if (args.Length < 4)
             return XLError.IncompatibleValue;
 
-        if (!args[3].TryReduceToNumber(ctx, out var k, out var kError))
+        // An array k is one a normal formula keeps, the array of a LET or another call that can give
+        // a reference, or one of an array formula. AGGREGATE is lifted over it, as LARGE is:
+        // =SUM(AGGREGATE(14,6,A1:A4,LET(x,1,{1;2}))) adds the largest and the second largest.
+        var k = 0.0;
+        if (!args[3].TryPickArray(out var ks) && !args[3].TryReduceToNumber(ctx, out k, out var kError))
             return kError;
 
         if (!Statistical.CollectNumbers(ctx, args[2..3], tally).TryPickT0(out var numbers, out var valuesError))
             return valuesError;
 
+        if (ks is null)
+            return OrderStatistic(functionNumber, numbers, k);
+
+        return ks.Apply(element => element.ToNumber(ctx).TryPickT0(out var number, out var error)
+            ? OrderStatistic(functionNumber, numbers, number).ReduceToScalar(ctx)
+            : error);
+    }
+
+    private static AnyValue OrderStatistic(double functionNumber, List<double> numbers, double k)
+    {
         return functionNumber switch
         {
             14 => Statistical.NthLargest(numbers, k),
