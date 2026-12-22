@@ -285,18 +285,14 @@ internal sealed class CalcContext : IStructuredReferenceScope
     internal (int Row, int Column) ElementPosition { get; set; }
 
     /// <summary>
-    /// Where the range <see cref="FormulaLines"/> gives starts, as rows and columns past the first cell
-    /// of the formula: the cell a call of a <c>LAMBDA</c> is evaluated alone for. <see cref="CalculationVisitor"/>
-    /// owns it.
-    /// </summary>
-    internal (int Row, int Column) LinesOffset { get; set; }
-
-    /// <summary>
     /// Whether an array formula over several cells is evaluated once for all its cells. It reduces
     /// nothing then, and notes where it would (<see cref="ReducedArray"/>), which finds whether it
     /// has to be evaluated for each cell instead (<see cref="KeepsReferencePerCell"/>).
     /// </summary>
     internal bool IsEvaluatedWhole { get; set; }
+
+    /// <summary>Whether the formula is an array formula over several cells.</summary>
+    internal bool IsOverSeveralCells => ArrayFormulaRange is { } range && (range.Height > 1 || range.Width > 1);
 
     /// <summary>
     /// Whether an array formula over several cells is evaluated for one of its cells, as it keeps a
@@ -437,7 +433,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
         var position = columns ? ElementPosition.Column : ElementPosition.Row;
         var count = columns ? range.Width : range.Height;
-        var first = columns ? range.LeftColumn + LinesOffset.Column : range.TopRow + LinesOffset.Row;
+        var first = columns ? range.LeftColumn : range.TopRow;
         return (first, IsEvaluatedWhole ? count : position + 1);
     }
 
