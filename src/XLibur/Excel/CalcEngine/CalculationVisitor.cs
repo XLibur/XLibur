@@ -648,8 +648,11 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// lifts over that: <c>=SUM(ABS({1,-2}))</c> is 3. Where both are reduced it lifts over an array
     /// that is left, which a call that returns one value or a reference passes on:
     /// <c>=SUM(INDEX(A1:A3,N(IF(1,{1;2;3}))))</c> is 6. Where a constant keeps its array it lifts
-    /// over an array for a parameter that takes only references too. A call with nothing to lift
-    /// over is called as on its own.
+    /// over an array for a parameter that takes only references too. A call that can return a
+    /// reference lifts over that array anywhere, as the <c>@</c> Excel writes before such a call
+    /// reduces its result: <c>=OFFSET(LET(r,{#N/A},r),0,0)</c> is <c>#N/A</c>, and
+    /// <c>=ROWS(OFFSET(LET(x,1,{3;4}),0,0))</c> is 2. A call with nothing to lift over is called as
+    /// on its own.
     /// </summary>
     private static bool LiftsOverArrays(CalcContext context, FunctionDefinition function, Span<AnyValue> args,
         bool outerRanges, bool outerConstants)
@@ -658,7 +661,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             return true;
 
         return context.Reduction != ArrayReduction.None
-               && (function.HasManyToLiftOver(args, rangesToo: !outerRanges) || !outerConstants && function.HasArrayForReferences(args));
+               && (function.HasManyToLiftOver(args, rangesToo: !outerRanges)
+                   || (!outerConstants || function.ResultContext == CallResult.Reference) && function.HasArrayForReferences(args));
     }
 
     /// <summary>

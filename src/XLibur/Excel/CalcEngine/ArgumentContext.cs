@@ -161,9 +161,9 @@ internal static class ArgumentContexts
     /// <c>V</c> value, <c>I</c> inherit, <c>R</c> as a range. The last pair is also every later
     /// parameter. Excel refuses a constant in a parameter that takes only references, so the
     /// recording has none there. Such a parameter of <c>SUBTOTAL</c>, the <c>*IF</c> and <c>*IFS</c>
-    /// functions, <c>RANK</c>, <c>COUNTBLANK</c>, <c>AREAS</c> and <c>ISFORMULA</c> keeps the array a call returns, as
-    /// <c>=SUBTOTAL(9,LET(r,{#N/A},r))</c> and <c>=COUNTIF(LET(r,{#N/A},r),1)</c> are <c>#VALUE!</c>
-    /// (#1385, #1390).
+    /// functions, <c>RANK</c>, <c>COUNTBLANK</c>, <c>AREAS</c>, <c>ISFORMULA</c> and <c>OFFSET</c> keeps the array a call
+    /// returns, as <c>=SUBTOTAL(9,LET(r,{#N/A},r))</c> and <c>=COUNTIF(LET(r,{#N/A},r),1)</c> are <c>#VALUE!</c>
+    /// (#1385, #1390), and <c>=ROWS(OFFSET(LET(x,1,{3;4}),0,0))</c> is 2 (#1432).
     /// </summary>
     private static readonly Dictionary<string, string> Recorded = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -252,7 +252,7 @@ internal static class ArgumentContexts
         ["NETWORKDAYS"] = "IIIIIA",
         ["NETWORKDAYS.INTL"] = "IIIIIIIA",
         ["NPV"] = "IIIA",
-        ["OFFSET"] = "IR",
+        ["OFFSET"] = "IAIR",
         ["OR"] = "IA",
         ["PEARSON"] = "AA",
         ["PERCENTILE"] = "IAII",
