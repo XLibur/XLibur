@@ -1225,12 +1225,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var outerConstants = context.IntersectConstants;
         var outerReferenceConstants = context.IntersectReferenceConstants;
         var outerTakesReference = context.TakesReference;
+        var outerTakesReferenceAsValue = context.TakesReferenceAsValue;
         var outerIsArgument = context.IsArgument;
         var outerArgumentReducesCall = context.ArgumentReducesCall;
         context.IntersectOperands = context.Reduction == ArrayReduction.Intersection;
         context.IntersectConstants = false;
         context.IntersectReferenceConstants = context.Reduction != ArrayReduction.None;
         context.TakesReference = true;
+        context.TakesReferenceAsValue = false;
         context.IsArgument = true;
         context.ArgumentReducesCall = false;
         try
@@ -1242,6 +1244,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             }
 
             context.TakesReference = outerTakesReference;
+            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
             var result = Invoke(context, lambda, values);
             return outerConstants ? Element(context, result) : result;
         }
@@ -1251,6 +1254,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.IntersectConstants = outerConstants;
             context.IntersectReferenceConstants = outerReferenceConstants;
             context.TakesReference = outerTakesReference;
+            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
             context.IsArgument = outerIsArgument;
             context.ArgumentReducesCall = outerArgumentReducesCall;
         }
