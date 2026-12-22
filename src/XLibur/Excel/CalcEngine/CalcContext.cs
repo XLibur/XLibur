@@ -462,8 +462,9 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// <summary>
     /// Whether a function that reads the cells of an array of references reads the top-left cell of
     /// each range, rather than the cell the formula reduces the range to. With A1:B1 and A1:B2 in the
-    /// array <c>t</c>, <c>=SUM(t)</c> in K1 is <c>#VALUE!</c>, but a normal formula does not intersect in
-    /// the body of a <c>LAMBDA</c>: <c>=LAMBDA(x,SUM(x))(t)</c> adds A1 twice. An array formula over
+    /// array <c>t</c>, <c>=SUM(t)</c> in K1 is <c>#VALUE!</c>, but in the body of a <c>LAMBDA</c> a normal
+    /// formula does not intersect these ranges, as it does a range written there:
+    /// <c>=LAMBDA(x,SUM(x))(t)</c> adds A1 twice. An array formula over
     /// K1:K2 reads A1 and then A2 there, but not in a <c>LAMBDA</c> that <c>BYROW</c>, <c>MAP</c> or
     /// another such function calls, where <c>{=SUM(MAP({1},LAMBDA(r,SUM(t))))}</c> adds A1 twice in each
     /// cell (#1480).
