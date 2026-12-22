@@ -36,6 +36,11 @@ namespace XLibur.Excel.Streaming;
 /// </example>
 public sealed class XLStreamingReader : IDisposable
 {
+    private const string DisableReadAheadSwitch = "XLibur.Streaming.DisableReadAhead";
+
+    private static readonly bool ReadAhead = Environment.ProcessorCount > 1 && !OperatingSystem.IsBrowser()
+        && !(AppContext.TryGetSwitch(DisableReadAheadSwitch, out var disabled) && disabled);
+
     private readonly ZipPackageIndex _package;
     private readonly XLStreamingSheetInfo[] _worksheets;
     private readonly string? _stylesPart;
@@ -281,8 +286,12 @@ public sealed class XLStreamingReader : IDisposable
 
         var styles = Styles;
         PartScanner? part = null;
-        if (sheet.PartName is { } partName && !_package.TryOpenScanner(partName, out part))
+        if (sheet.PartName is { } partName && !(ReadAhead
+                ? _package.TryOpenReadAheadScanner(partName, out part)
+                : _package.TryOpenScanner(partName, out part)))
+        {
             throw PartStructureException.MissingPart(ZipPackageIndex.DisplayName(partName));
+        }
 
         return _openSheet = new XLStreamingSheetReader(this, sheet, styles, part);
     }
