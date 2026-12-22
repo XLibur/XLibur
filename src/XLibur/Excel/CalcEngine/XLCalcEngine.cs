@@ -1090,18 +1090,24 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// The values of an array formula over several cells that keeps a reference for each cell
     /// (<see cref="CalcContext.KeepsReferencePerCell"/>). Excel evaluates it once for each cell, as
     /// it does an array formula in one cell, and the cell shows the element at its own position of
-    /// what that gives.
+    /// what that gives, or <c>#VALUE!</c> where it reduces the array of values of a <c>LET</c>
+    /// (<see cref="CalcContext.ReducesLetArray"/>).
     /// </summary>
     private ConstArray EvaluateForEachCell(Formula formula, CalcContext ctx, Area range)
     {
         ctx.IsEvaluatedWhole = false;
+        ctx.IsEvaluatedForEachCell = range.Height > 1 || range.Width > 1;
         var values = new ScalarValue[range.Height, range.Width];
         for (var row = 0; row < range.Height; ++row)
         {
             for (var column = 0; column < range.Width; ++column)
             {
                 ctx.ElementPosition = (row, column);
-                values[row, column] = ValueShownAt(EvaluateArrayFormula(formula, ctx), row, column, range, ctx);
+                ctx.ReducesLetArray = false;
+                var array = EvaluateArrayFormula(formula, ctx);
+                values[row, column] = ctx.ReducesLetArray
+                    ? XLError.IncompatibleValue
+                    : ValueShownAt(array, row, column, range, ctx);
             }
         }
 
