@@ -696,26 +696,12 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         // The constant of INDIRECT is reduced in a LET wherever the formula reduces one, so Excel
         // writes INDIRECT(@{"A1";"B2"}) in a LET under SUMPRODUCT, and the array formula that
         // reads it with IFERROR is 1 (#1415).
-        var outer = context.LetScope;
-        var outerRanges = context.IntersectOperands;
-        var outerConstants = context.IntersectConstants;
-        var outerReferenceConstants = context.IntersectReferenceConstants;
-        var outerTakesReference = context.TakesReference;
-        var outerTakesReferenceAsValue = context.TakesReferenceAsValue;
-        var outerIsArgument = context.IsArgument;
-        var outerArgumentReducesCall = context.ArgumentReducesCall;
-        context.IntersectOperands = context.Reduction == ArrayReduction.Intersection;
-        context.IntersectConstants = false;
-        context.IntersectReferenceConstants = context.Reduction != ArrayReduction.None;
-
         // A name keeps the reference it is bound to, and so does the result: over K1:K3,
         // {=SUMPRODUCT(LET(x,1,INDIRECT({"A1";"B2"})))} is 1, 20 and #N/A, evaluated for each cell.
         // Each keeps the array of IF too, as Excel writes the @ before the LET: =ISNA(LET(x,1,IF({1;1},A3:A4)))
         // reads A3, and is TRUE.
-        context.TakesReference = true;
-        context.TakesReferenceAsValue = false;
-        context.IsArgument = true;
-        context.ArgumentReducesCall = false;
+        var outerScope = context.LetScope;
+        var outer = BindingFlags.Enter(context);
         try
         {
             for (var i = 0; i < parameters.Count - 1; i += 2)
@@ -729,22 +715,16 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 context.LetScope = new LetScope<AnyValue>(((NameNode)parameters[i]).Name, value, context.LetScope);
             }
 
-            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
+            context.TakesReferenceAsValue = outer.TakesReferenceAsValue;
             var result = parameters[^1].Accept(context, this);
-            context.TakesReference = outerTakesReference;
-            context.IsArgument = outerIsArgument;
-            return outerConstants ? ReducedElement(context, result, givesCells: false) : result;
+            context.TakesReference = outer.TakesReference;
+            context.IsArgument = outer.IsArgument;
+            return outer.IntersectConstants ? ReducedElement(context, result, givesCells: false) : result;
         }
         finally
         {
-            context.LetScope = outer;
-            context.IntersectOperands = outerRanges;
-            context.IntersectConstants = outerConstants;
-            context.IntersectReferenceConstants = outerReferenceConstants;
-            context.TakesReference = outerTakesReference;
-            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
-            context.IsArgument = outerIsArgument;
-            context.ArgumentReducesCall = outerArgumentReducesCall;
+            context.LetScope = outerScope;
+            outer.Restore(context);
         }
     }
 
@@ -1221,20 +1201,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         // The constant of INDIRECT is reduced as in a LET (#1415), and an argument, bound to a name,
         // keeps a reference as the value of a LET name does. An argument and the body keep the array of
         // IF, as a LET does: =ISNA(LAMBDA(y,IF({1;1},A3:A4))(1)) reads A3, and is TRUE.
-        var outerRanges = context.IntersectOperands;
-        var outerConstants = context.IntersectConstants;
-        var outerReferenceConstants = context.IntersectReferenceConstants;
-        var outerTakesReference = context.TakesReference;
-        var outerTakesReferenceAsValue = context.TakesReferenceAsValue;
-        var outerIsArgument = context.IsArgument;
-        var outerArgumentReducesCall = context.ArgumentReducesCall;
-        context.IntersectOperands = context.Reduction == ArrayReduction.Intersection;
-        context.IntersectConstants = false;
-        context.IntersectReferenceConstants = context.Reduction != ArrayReduction.None;
-        context.TakesReference = true;
-        context.TakesReferenceAsValue = false;
-        context.IsArgument = true;
-        context.ArgumentReducesCall = false;
+        var outer = BindingFlags.Enter(context);
         try
         {
             var values = new AnyValue?[arguments.Count];
@@ -1243,20 +1210,48 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 values[i] = arguments[i].Accept(context, this);
             }
 
-            context.TakesReference = outerTakesReference;
-            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
+            context.TakesReference = outer.TakesReference;
+            context.TakesReferenceAsValue = outer.TakesReferenceAsValue;
             var result = Invoke(context, lambda, values);
-            return outerConstants ? Element(context, result) : result;
+            return outer.IntersectConstants ? Element(context, result) : result;
         }
         finally
         {
-            context.IntersectOperands = outerRanges;
-            context.IntersectConstants = outerConstants;
-            context.IntersectReferenceConstants = outerReferenceConstants;
-            context.TakesReference = outerTakesReference;
-            context.TakesReferenceAsValue = outerTakesReferenceAsValue;
-            context.IsArgument = outerIsArgument;
-            context.ArgumentReducesCall = outerArgumentReducesCall;
+            outer.Restore(context);
+        }
+    }
+
+    /// <summary>
+    /// The flags a <c>LET</c> and a <c>LAMBDA</c> call set while they bind names, kept to be restored after.
+    /// </summary>
+    private readonly record struct BindingFlags(bool IntersectOperands, bool IntersectConstants,
+        bool IntersectReferenceConstants, bool TakesReference, bool TakesReferenceAsValue, bool IsArgument,
+        bool ArgumentReducesCall)
+    {
+        public static BindingFlags Enter(CalcContext context)
+        {
+            var outer = new BindingFlags(context.IntersectOperands, context.IntersectConstants,
+                context.IntersectReferenceConstants, context.TakesReference, context.TakesReferenceAsValue,
+                context.IsArgument, context.ArgumentReducesCall);
+            context.IntersectOperands = context.Reduction == ArrayReduction.Intersection;
+            context.IntersectConstants = false;
+            context.IntersectReferenceConstants = context.Reduction != ArrayReduction.None;
+            context.TakesReference = true;
+            context.TakesReferenceAsValue = false;
+            context.IsArgument = true;
+            context.ArgumentReducesCall = false;
+            return outer;
+        }
+
+        public void Restore(CalcContext context)
+        {
+            context.IntersectOperands = IntersectOperands;
+            context.IntersectConstants = IntersectConstants;
+            context.IntersectReferenceConstants = IntersectReferenceConstants;
+            context.TakesReference = TakesReference;
+            context.TakesReferenceAsValue = TakesReferenceAsValue;
+            context.IsArgument = IsArgument;
+            context.ArgumentReducesCall = ArgumentReducesCall;
         }
     }
 
