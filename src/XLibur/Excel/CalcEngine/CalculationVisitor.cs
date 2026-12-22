@@ -211,8 +211,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     public AnyValue Visit(CalcContext context, CallNode node)
     {
-        var isWrittenInPlace = node.Target is FunctionNode { Prefix: null } function && IsLambda(function.Name);
-        return Call(context, node.Target.Accept(context, this), node.Arguments, isWrittenInPlace);
+        return Call(context, node.Target.Accept(context, this), node.Arguments);
     }
 
     public AnyValue Visit(CalcContext context, StructuredReferenceNode node)
@@ -1207,7 +1206,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// its parameter, so <c>LAMBDA(x,5)(1/0)</c> is 5, as in Excel. An argument left empty, <c>(1,)</c>,
     /// is missing.
     /// </remarks>
-    private AnyValue Call(CalcContext context, AnyValue target, IReadOnlyList<ValueNode> arguments, bool isWrittenInPlace = false)
+    private AnyValue Call(CalcContext context, AnyValue target, IReadOnlyList<ValueNode> arguments)
     {
         if (!target.TryPickLambda(out var lambda))
             return target.TryPickError(out var error) ? error : XLError.IncompatibleValue;
@@ -1238,9 +1237,6 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             }
 
             context.TakesReference = outerTakesReference;
-            if (isWrittenInPlace && context.Reduction == ArrayReduction.Element)
-                return InvokeAlone(context, lambda, values, outerConstants);
-
             var result = Invoke(context, lambda, values);
             return outerConstants ? Element(context, result) : result;
         }
@@ -1252,45 +1248,6 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.TakesReference = outerTakesReference;
             context.IsArgument = outerIsArgument;
             context.ArgumentReducesCall = outerArgumentReducesCall;
-        }
-    }
-
-    private static bool IsLambda(string name) => string.Equals(name, "LAMBDA", StringComparison.OrdinalIgnoreCase);
-
-    /// <summary>
-    /// A call of a <c>LAMBDA</c> written in place, in an array formula, after its arguments are
-    /// evaluated. Excel evaluates the body as a formula of its own. Evaluated whole, nothing in the body
-    /// has the formula evaluated for each cell: over K1:K3, <c>{=LAMBDA(y,ISNUMBER(y))(A4:A5)}</c> is
-    /// TRUE, FALSE and <c>#N/A</c>. Evaluated for one cell, the body is a formula in that cell alone, so
-    /// <c>ROW()</c> there is the row of the cell, and where the formula reduces the result, as Excel
-    /// writes the <c>@</c> before the call, it takes the top-left element, not the one at the position
-    /// of the cell: <c>{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}</c> is the value of A1 in each cell. A
-    /// <c>LAMBDA</c> called by a name is not, as Excel writes the <c>@</c> before the <c>LET</c> that
-    /// binds the name. The body is a formula of its own, so a reference it keeps for each cell does not
-    /// make the enclosing formula evaluate for each cell: the flag is restored after the call.
-    /// </summary>
-    private AnyValue InvokeAlone(CalcContext context, LambdaFunction lambda, AnyValue?[] values, bool reduces)
-    {
-        var outerPosition = context.ElementPosition;
-        var outerOffset = context.LinesOffset;
-        var outerPerCell = context.KeepsReferencePerCell;
-        context.ElementPosition = (0, 0);
-        context.LinesOffset = (outerOffset.Row + outerPosition.Row, outerOffset.Column + outerPosition.Column);
-        try
-        {
-            var result = Invoke(context, lambda, values);
-            if (!reduces)
-                return result;
-
-            return context.IsEvaluatedWhole || !(result.IsArray || result.IsReference)
-                ? Element(context, result)
-                : context.IntersectionOf(result, XLError.NoValueAvailable);
-        }
-        finally
-        {
-            context.ElementPosition = outerPosition;
-            context.LinesOffset = outerOffset;
-            context.KeepsReferencePerCell = outerPerCell;
         }
     }
 
