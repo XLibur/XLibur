@@ -945,18 +945,18 @@ internal static class Lookup
 
     /// <summary>
     /// <c>CHOOSE(index_num, value1, [value2], ...)</c>. The chosen argument is returned as it came, so
-    /// a reference stays a reference and <c>SUM(CHOOSE(2,A1:A2,B1:B2))</c> reads the range.
+    /// a reference stays a reference and <c>SUM(CHOOSE(2,A1:A2,B1:B2))</c> reads the range. An array
+    /// index chooses for each element, one of a single element too: <c>=N(CHOOSE({1},B4))</c> is
+    /// <c>#VALUE!</c>, as <c>N</c> is lifted over the array.
     /// </summary>
     private static AnyValue Choose(CalcContext ctx, Span<AnyValue> p)
     {
         if (!p[0].TryPickScalar(out _, out var indexCollection))
         {
             if (indexCollection.TryPickT0(out var indexArray, out var indexReference))
-            {
-                if (indexArray.Width > 1 || indexArray.Height > 1)
-                    return ChooseEach(ctx, indexArray, p[1..]);
-            }
-            else if (ctx.IsArrayCalculation && indexReference.AreaCount == 1 && indexReference[0].NumberOfCells > 1)
+                return ChooseEach(ctx, indexArray, p[1..]);
+
+            if (ctx.IsArrayCalculation && indexReference.AreaCount == 1 && indexReference[0].NumberOfCells > 1)
             {
                 return ChooseEach(ctx, new ReferenceArray(indexReference[0], ctx), p[1..]);
             }
