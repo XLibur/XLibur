@@ -90,6 +90,24 @@ public class LambdaTests
         await Assert.That(ws.Cell("D1").Value).IsEqualTo(expected);
     }
 
+    /// <summary>
+    /// Excel gave 1 and TRUE in the formula's cell (#1424). Only that cell was recorded, so the test
+    /// does not check a spill. Through <c>Range.Formula</c> Excel writes the body as <c>@ROW(x)</c>
+    /// and leaves the cell uncalculated at 0, which is why <c>LAMBDA#25</c> in
+    /// <c>known-diffs.tsv</c> records 0.
+    /// </summary>
+    [Test]
+    [Arguments("LAMBDA(x,ROW(x))(A1:A3)", 1)]
+    [Arguments("ISNUMBER(LAMBDA(x,ROW(x))(A1:A3))", true)]
+    public async Task A_LAMBDA_that_passes_a_range_to_ROW_in_a_dynamic_formula_is_calculated(string formula, object expected)
+    {
+        using var wb = CreateWorkbook();
+        var ws = wb.Worksheet(1);
+        ws.Cell("D1").SetDynamicFormulaA1(formula);
+
+        await Assert.That(ws.Cell("D1").Value).IsEqualTo(XLCellValue.FromObject(expected));
+    }
+
     [Test]
     [Arguments("LET(f,LAMBDA(x,x*2),f(3))", 6)]
     [Arguments("_xlfn.LET(_xlpm.f,_xlfn.LAMBDA(_xlpm.x,_xlpm.x*2),_xlpm.f(3))", 6)]

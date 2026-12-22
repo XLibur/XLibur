@@ -714,11 +714,16 @@ internal static class Bonds
         /// period settlement is in, and it is negative when settlement is before that date. Each
         /// earlier period back to issue adds 1, or 0 when calc_method is FALSE, and the period that
         /// holds issue adds the part of it after issue. False is <c>#NUM!</c>: issue or first_interest
-        /// is 0, or a date the count needs falls before the first day of the date system. That is the
-        /// start of the period that holds issue and, with basis 1, the date before first_interest.
+        /// is 0, or the date settlement is measured from falls before the first day of the date
+        /// system. Excel 16.0.20625 counts 0 periods when a period it steps back through to reach
+        /// issue starts before that day, and with basis 1 it takes a date before first_interest
+        /// that is before serial 0 as serial 0. Excel 16.0.20527 gave <c>#NUM!</c> for both, and
+        /// a 1904 workbook keeps that rule: workbook-1904.tsv was recorded with 16.0.20527, so how
+        /// 16.0.20625 answers there is not known.
         /// </summary>
         public bool TryCountAccruedPeriods(CalcContext ctx, int issue, int settlement, bool fromIssue, out double periods)
         {
+            var rejectsEarlyDates = ctx.DateSystem.Is1904;
             var issueDate = DateParts.From(ctx, issue);
             var settlementDate = DateParts.From(ctx, settlement);
             var beforeFirst = Step(First, -1);
@@ -731,6 +736,14 @@ internal static class Bonds
                     start = next;
             }
 
+            periods = 0;
+            var firstDay = ctx.DateSystem.FirstDay;
+            if (issue <= 0 || FirstSerial <= 0 || Serial(start) < firstDay)
+                return false;
+
+            if (rejectsEarlyDates && Basis == DayCountBasis.ActualActual && Serial(beforeFirst) < firstDay)
+                return false;
+
             var accrualStart = Serial(start) < issue ? issueDate : start;
             periods = Days(accrualStart, settlementDate) / LengthBefore(beforeFirst);
 
@@ -739,15 +752,19 @@ internal static class Bonds
             {
                 var periodEnd = periodStart;
                 periodStart = Step(periodEnd, -1);
+                if (Serial(periodStart) < firstDay)
+                {
+                    periods = 0;
+                    return !rejectsEarlyDates;
+                }
+
                 if (Serial(periodStart) >= issue)
                     periods += fromIssue ? 1 : 0;
                 else
                     periods += Days(issueDate, periodEnd) / Length(periodStart, periodEnd);
             }
 
-            var firstDay = ctx.DateSystem.FirstDay;
-            return issue > 0 && FirstSerial > 0 && Serial(periodStart) >= firstDay
-                   && (Basis != DayCountBasis.ActualActual || Serial(beforeFirst) >= firstDay);
+            return true;
         }
 
         /// <summary>
@@ -776,7 +793,7 @@ internal static class Bonds
         /// <summary>The length of the quasi-coupon period that ends on first_interest.</summary>
         private double LengthBefore(DateParts beforeFirst) => Basis switch
         {
-            DayCountBasis.ActualActual => First.Serial1900 - beforeFirst.Serial1900,
+            DayCountBasis.ActualActual => FirstSerial - Math.Max(Serial(beforeFirst), 0),
             DayCountBasis.Actual365 => 365.0 / Frequency,
             _ => 360.0 / Frequency,
         };
