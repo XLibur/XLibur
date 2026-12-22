@@ -28,6 +28,9 @@ internal sealed class Criteria
     private readonly DateSystem _dateSystem;
     private readonly bool _isLookup;
 
+    // The text operand as a pattern, built once rather than for each cell tested.
+    private readonly Wildcard _pattern;
+
     private Criteria(Comparison comparison, ScalarValue value, CultureInfo culture, DateSystem dateSystem, bool isLookup)
     {
         _comparison = comparison;
@@ -35,6 +38,8 @@ internal sealed class Criteria
         _culture = culture;
         _dateSystem = dateSystem;
         _isLookup = isLookup;
+        if (value.IsText)
+            _pattern = new Wildcard(value.GetText());
     }
 
     /// <summary>
@@ -71,6 +76,15 @@ internal sealed class Criteria
     /// </summary>
     internal static Criteria CreateLookup(ScalarValue target, CalcContext ctx)
         => Create(target, ctx.Culture, ctx.DateSystem, isLookup: true);
+
+    /// <summary>
+    /// The operand of a criteria with no comparison operator.
+    /// </summary>
+    internal bool TryGetPlainOperand(out ScalarValue operand)
+    {
+        operand = _value;
+        return _comparison == Comparison.None;
+    }
 
     private static Criteria Create(ScalarValue criteria, CultureInfo culture, DateSystem dateSystem, bool isLookup)
     {
@@ -175,8 +189,8 @@ internal sealed class Criteria
 
         return _comparison switch
         {
-            Comparison.Equal or Comparison.None => TextMatches(value.GetText(), actual),
-            Comparison.NotEqual => !TextMatches(value.GetText(), actual),
+            Comparison.Equal or Comparison.None => TextMatches(value.GetText()),
+            Comparison.NotEqual => !TextMatches(value.GetText()),
             Comparison.LessThan => _culture.CompareInfo.Compare(value.GetText(), actual) < 0,
             Comparison.LessOrEqualTo => _culture.CompareInfo.Compare(value.GetText(), actual) <= 0,
             Comparison.GreaterThan => _culture.CompareInfo.Compare(value.GetText(), actual) > 0,
@@ -185,10 +199,9 @@ internal sealed class Criteria
         };
     }
 
-    private bool TextMatches(string text, string pattern)
+    private bool TextMatches(string text)
     {
-        var wildcard = new Wildcard(pattern);
-        return _isLookup ? wildcard.Matches(text.AsSpan()) : wildcard.MatchesCriteria(text.AsSpan());
+        return _isLookup ? _pattern.Matches(text.AsSpan()) : _pattern.MatchesCriteria(text.AsSpan());
     }
 
     private bool CompareError(ScalarValue value, XLError actual)

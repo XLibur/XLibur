@@ -1219,16 +1219,18 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
     private void ShiftNormalFormulaRows(XLCellFormula formula, XLRange shiftedRange, int rowsShifted)
     {
         // A formula whose furthest reference stops above the shifted region cannot be rewritten
-        // by this shift, so skip the parse the shifter would otherwise pay to discover that.
-        // Dynamic arrays are excluded: their spill footprint is relocated below even when the
-        // formula text is untouched, and so is an array's stored Range further down.
-        if (!formula.IsDynamicArray &&
-            formula.MaxShiftableRow < shiftedRange.RangeAddress.FirstAddress.RowNumber)
-        {
+        // by this shift. A cached extent says so without a parse. Without one, the shifter measures
+        // the extent in the same walk, and the same test is applied to that measurement, so the
+        // formula is parsed once (#1487). Dynamic arrays are excluded: their spill footprint is
+        // relocated below even when the formula text is untouched, and so is an array's stored
+        // Range further down.
+        var shiftStart = shiftedRange.RangeAddress.FirstAddress.RowNumber;
+        if (!formula.IsDynamicArray && formula.StopsAboveRow(shiftStart))
             return;
-        }
 
-        var shiftedNormal = XLCellFormulaShifter.ShiftFormulaRows(formula.A1, Worksheet, shiftedRange, rowsShifted);
+        var shiftedNormal = XLCellFormulaShifter.ShiftFormulaRows(
+            formula.A1, Worksheet, shiftedRange, rowsShifted, out var extent);
+        formula.RememberExtent(extent);
 
         if (formula.IsDynamicArray)
         {
@@ -1237,11 +1239,12 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             return;
         }
 
-        if (!string.Equals(shiftedNormal, formula.A1, StringComparison.Ordinal))
+        var rewritten = !string.Equals(shiftedNormal, formula.A1, StringComparison.Ordinal);
+        Debug.Assert(!rewritten || extent.MaxRow >= shiftStart, "The shifter rewrote a reference its extent did not report.");
+        if (extent.MaxRow >= shiftStart && rewritten)
         {
             FormulaA1 = shiftedNormal;
-            Formula?.SeedShiftedExtentFrom(
-                formula, shiftedRange.RangeAddress.FirstAddress.RowNumber, rowsShifted, shiftRows: true);
+            Formula?.SeedShiftedExtentFrom(formula, shiftStart, rowsShifted, shiftRows: true);
         }
     }
 
@@ -1284,13 +1287,13 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
     private void ShiftNormalFormulaColumns(XLCellFormula formula, XLRange shiftedRange, int columnsShifted)
     {
         // See ShiftNormalFormulaRows for why this filter is sound and why dynamic arrays opt out.
-        if (!formula.IsDynamicArray &&
-            formula.MaxShiftableColumn < shiftedRange.RangeAddress.FirstAddress.ColumnNumber)
-        {
+        var shiftStart = shiftedRange.RangeAddress.FirstAddress.ColumnNumber;
+        if (!formula.IsDynamicArray && formula.StopsLeftOfColumn(shiftStart))
             return;
-        }
 
-        var shiftedNormal = XLCellFormulaShifter.ShiftFormulaColumns(formula.A1, Worksheet, shiftedRange, columnsShifted);
+        var shiftedNormal = XLCellFormulaShifter.ShiftFormulaColumns(
+            formula.A1, Worksheet, shiftedRange, columnsShifted, out var extent);
+        formula.RememberExtent(extent);
 
         if (formula.IsDynamicArray)
         {
@@ -1299,11 +1302,12 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             return;
         }
 
-        if (!string.Equals(shiftedNormal, formula.A1, StringComparison.Ordinal))
+        var rewritten = !string.Equals(shiftedNormal, formula.A1, StringComparison.Ordinal);
+        Debug.Assert(!rewritten || extent.MaxColumn >= shiftStart, "The shifter rewrote a reference its extent did not report.");
+        if (extent.MaxColumn >= shiftStart && rewritten)
         {
             FormulaA1 = shiftedNormal;
-            Formula?.SeedShiftedExtentFrom(
-                formula, shiftedRange.RangeAddress.FirstAddress.ColumnNumber, columnsShifted, shiftRows: false);
+            Formula?.SeedShiftedExtentFrom(formula, shiftStart, columnsShifted, shiftRows: false);
         }
     }
 

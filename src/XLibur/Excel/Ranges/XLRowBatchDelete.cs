@@ -122,11 +122,12 @@ internal static class XLRowBatchDelete
 
             // Same pre-filter the per-run pass uses: a formula whose furthest reference stops above
             // every deleted row cannot be rewritten by any of them.
-            if (formula is null || formula.MaxShiftableRow < firstDeletedRow)
+            if (formula is null || formula.StopsAboveRow(firstDeletedRow))
                 continue;
 
-            var shifted = XLCellFormulaShifter.ShiftFormulaRows(formula.A1, sheet, shiftedSheetName, map);
-            if (string.Equals(shifted, formula.A1, System.StringComparison.Ordinal))
+            var shifted = XLCellFormulaShifter.ShiftFormulaRows(formula.A1, sheet, shiftedSheetName, map, out var extent);
+            formula.RememberExtent(extent);
+            if (extent.MaxRow < firstDeletedRow || string.Equals(shifted, formula.A1, System.StringComparison.Ordinal))
                 continue;
 
             cell.FormulaA1 = shifted;

@@ -131,26 +131,30 @@ internal sealed class PartWithoutSheetDataReader : Stream
     /// exactly, or when the markup ahead of it is longer than <see cref="MaxCopyLength"/>.
     /// </summary>
     /// <param name="part">The inflated part, read from its start.</param>
-    /// <param name="prefix">The prefix <c>&lt;sheetData&gt;</c> is written with, empty for none.</param>
-    internal static PartWithoutSheetDataReader? TryOpen(Stream part, out string prefix) =>
-        TryOpen(part, DefaultWindowLength, out prefix);
+    /// <param name="sheetData">
+    /// The start tag of <c>&lt;sheetData&gt;</c>, at its offset in the part, for a tokeniser on the reader to
+    /// confirm. Default when the reader is not opened.
+    /// </param>
+    internal static PartWithoutSheetDataReader? TryOpen(Stream part, out SheetDataLocator.StartTag sheetData) =>
+        TryOpen(part, DefaultWindowLength, out sheetData);
 
-    /// <inheritdoc cref="TryOpen(Stream, out string)"/>
+    /// <inheritdoc cref="TryOpen(Stream, out SheetDataLocator.StartTag)"/>
     /// <param name="part">The inflated part, read from its start.</param>
     /// <param name="windowLength">How many bytes to read at a time; small in tests, to split patterns.</param>
-    /// <param name="prefix">The prefix <c>&lt;sheetData&gt;</c> is written with, empty for none.</param>
-    internal static PartWithoutSheetDataReader? TryOpen(Stream part, int windowLength, out string prefix)
+    /// <param name="sheetData">
+    /// The start tag of <c>&lt;sheetData&gt;</c>, at its offset in the part. Default when the reader is not opened.
+    /// </param>
+    internal static PartWithoutSheetDataReader? TryOpen(Stream part, int windowLength,
+        out SheetDataLocator.StartTag sheetData)
     {
-        prefix = string.Empty;
         var head = ArrayPool<byte>.Shared.Rent(windowLength);
-        if (!TryReadStartTag(part, ref head, out var headLength, out var atEnd, out var tag))
+        if (!TryReadStartTag(part, ref head, out var headLength, out var atEnd, out sheetData))
         {
             ArrayPool<byte>.Shared.Return(head);
             return null;
         }
 
-        prefix = tag.Prefix;
-        return new PartWithoutSheetDataReader(part, windowLength, head, headLength, atEnd, in tag);
+        return new PartWithoutSheetDataReader(part, windowLength, head, headLength, atEnd, in sheetData);
     }
 
     /// <summary>

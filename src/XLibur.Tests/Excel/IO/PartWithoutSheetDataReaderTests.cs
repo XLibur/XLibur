@@ -237,7 +237,8 @@ public class PartWithoutSheetDataReaderTests
     /// <inheritdoc cref="TryCopy(Stream, out string)"/>
     private static byte[]? TryCopy(Stream part, int windowLength, out string prefix)
     {
-        using var reader = PartWithoutSheetDataReader.TryOpen(part, windowLength, out prefix);
+        using var reader = PartWithoutSheetDataReader.TryOpen(part, windowLength, out var sheetData);
+        prefix = sheetData.Prefix ?? string.Empty;
         var copy = reader?.ReadToEndAndTakeCopy();
         if (copy is null)
             prefix = string.Empty;

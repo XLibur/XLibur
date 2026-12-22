@@ -36,6 +36,13 @@ internal sealed class FormulaSlice : ISlice
     /// </summary>
     internal void RecordInPlaceEdit() => _inPlaceEdits++;
 
+    /// <summary>
+    /// Has a dynamic-array formula been set in this slice since it was made or reset? Only such a
+    /// formula spills, so without one a formula-less cell holds its value, not a pending spill.
+    /// It is never cleared when the formula goes, so it may be true without one.
+    /// </summary>
+    internal bool MayHoldDynamicArray { get; private set; }
+
     public int MaxColumn => _formulas.MaxColumn;
 
     public int MaxRow => _formulas.MaxRow;
@@ -52,7 +59,11 @@ internal sealed class FormulaSlice : ISlice
     }
 
     /// <inheritdoc />
-    public void Reset() => _formulas.Reset();
+    public void Reset()
+    {
+        _formulas.Reset();
+        MayHoldDynamicArray = false;
+    }
 
     public void DeleteAreaAndShiftLeft(Area rangeToDelete)
     {
@@ -114,6 +125,7 @@ internal sealed class FormulaSlice : ISlice
             return;
 
         _formulas.Set(point, formula);
+        NoteDynamicArray(formula);
 
         // Remove first, so calc chain doesn't choke on two formulas
         // in one cell when changing a formula of a cell.
@@ -134,6 +146,13 @@ internal sealed class FormulaSlice : ISlice
     internal void SetDuringLoad(Point point, XLCellFormula formula)
     {
         _formulas.SetNonDefault(point, formula);
+        NoteDynamicArray(formula);
+    }
+
+    private void NoteDynamicArray(XLCellFormula? formula)
+    {
+        if (formula is { IsDynamicArray: true })
+            MayHoldDynamicArray = true;
     }
 
     /// <summary>
@@ -144,6 +163,7 @@ internal sealed class FormulaSlice : ISlice
     /// </remarks>
     internal void SetArray(Area range, XLCellFormula? arrayFormula)
     {
+        NoteDynamicArray(arrayFormula);
         for (var row = range.TopRow; row <= range.BottomRow; ++row)
         {
             for (var col = range.LeftColumn; col <= range.RightColumn; ++col)

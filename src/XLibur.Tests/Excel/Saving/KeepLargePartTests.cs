@@ -171,6 +171,49 @@ public class KeepLargePartTests
         await Assert.That(ws.PageSetup.PagesTall).IsEqualTo(2);
     }
 
+    /// <summary>
+    /// The cells of a large part are read with the scanner (#1494): what a cell holds besides a number
+    /// loads, and the part is still kept for the save.
+    /// </summary>
+    [Test]
+    public async Task A_large_part_loads_its_formulas_texts_and_styles()
+    {
+        var padding = WorksheetPartBuffer.MaxBufferedLength + 1024 * 1024;
+        using var source = new MemoryStream(BuildPaddedSource(padding, configure: ws =>
+        {
+            ws.Cell("A1").Style.Font.Bold = true;
+            ws.Cell("C1").FormulaA1 = "A1+B2";
+            ws.Cell("D2").Value = "text";
+            ws.Range("F1:G1").Merge();
+        }));
+
+        using var saved = LoadAndSave(source);
+
+        await Assert.That(IsAsTheFileHadIt(saved)).IsTrue();
+        using var reloaded = Reload(saved);
+        var ws = reloaded.Worksheet("Data");
+        await Assert.That(ws.Cell("A1").GetDouble()).IsEqualTo(1);
+        await Assert.That(ws.Cell("A1").Style.Font.Bold).IsTrue();
+        await Assert.That(ws.Cell("C1").FormulaA1).IsEqualTo("A1+B2");
+        await Assert.That(ws.Cell("C1").GetDouble()).IsEqualTo(3);
+        await Assert.That(ws.Cell("D2").GetText()).IsEqualTo("text");
+        await Assert.That(ws.Cell("F1").IsMerged()).IsTrue();
+    }
+
+    /// <summary>Malformed XML among the cells of a large part is refused as it was before the scanner read them.</summary>
+    [Test]
+    public async Task Malformed_cells_in_a_large_part_are_refused_as_an_XmlException()
+    {
+        var padding = WorksheetPartBuffer.MaxBufferedLength + 1024 * 1024;
+        using var source = new MemoryStream(BuildPaddedSource(padding, "<row r=\"3\"><c r=\"A3\"><v>1</c></row>"));
+
+        await Assert.That(() =>
+        {
+            using var wb = new XLWorkbook(source);
+            return wb.Worksheets.Count;
+        }).Throws<System.Xml.XmlException>();
+    }
+
     private static double Number(int row, int column) => row * 10 + column + 0.25;
 
     /// <summary>

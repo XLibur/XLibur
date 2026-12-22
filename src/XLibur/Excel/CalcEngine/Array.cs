@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Linq;
 using XLibur.Excel.Coordinates;
 
@@ -310,6 +311,25 @@ internal sealed class ReferenceArray : Array
     public override int Width => _area.ColumnSpan;
 
     public override int Height => _area.RowSpan;
+
+    internal DateSystem DateSystem => _context.DateSystem;
+
+    /// <summary>
+    /// The cells of the area's sheet, when the value slice holds the value a formula reads in each
+    /// cell of the area that has no formula, as <see cref="CalcContext.GetCellValue"/> reads it: no
+    /// spill can write into such a cell. A reader can then take a formula-less cell from the value
+    /// slice in place, and needs the indexer only for a cell with a formula.
+    /// </summary>
+    /// <param name="cells">The cells of the area's sheet.</param>
+    /// <param name="origin">The point of element [0, 0].</param>
+    internal bool TryGetStoredCells([NotNullWhen(true)] out XLCellsCollection? cells, out Point origin)
+    {
+        origin = new Point(_offsetRow, _offsetColumn);
+        var engine = _context.CalcEngine;
+        engine.EnsureSpillOwners();
+        cells = engine.HasSpillOwners ? null : (_area.Sheet ?? _context.Worksheet).Internals.CellsCollection;
+        return cells is not null;
+    }
 }
 
 internal sealed class RepeatedColumnArray : Array
@@ -500,9 +520,10 @@ internal sealed class SlicedArray : Array
 }
 
 /// <summary>
-/// What <c>INDEX</c> gives for a whole row or column of an array of values, or for the whole array.
+/// What <c>INDEX</c> gives for a whole row or column of an array, or for the whole array.
 /// It is the array it wraps, except where an array formula evaluated for each cell reads one value of
-/// it (<see cref="ElementAt"/>). A function given it takes the array it wraps (<see cref="Unwrapped"/>):
+/// it (<see cref="ElementAt"/>), and where an array formula shows a slice of references, which it
+/// reads the same way (#1409). A function given it takes the array it wraps (<see cref="Unwrapped"/>):
 /// over K1:L3, <c>{=IF(1,INDEX({1;2;3},2))+SUM(INDEX(A1:A3,{1;2;3}))*0}</c> is 2 in every cell.
 /// </summary>
 internal sealed class IndexSlice(Array source, bool wholeRows, bool wholeColumns) : Array
@@ -514,15 +535,18 @@ internal sealed class IndexSlice(Array source, bool wholeRows, bool wholeColumns
     public override int Height => source.Height;
 
     /// <summary>
-    /// The element at a position, as the cell there reads it. A dimension <c>INDEX</c> took whole does
-    /// not repeat, so past its end the element is <c>#N/A</c>, even where it is one long: over K1:L3,
+    /// The element at a position, as the cell there reads it, which in an array of references is the
+    /// reference. A dimension <c>INDEX</c> took whole does not repeat, so past its end the element is
+    /// <c>#N/A</c>, even where it is one long: over K1:L3,
     /// <c>{=INDEX({1;2;3},2)+SUM(INDEX(A1:A3,{1;2;3}))*0}</c> is 2 and <c>#N/A</c> in every row.
     /// </summary>
-    public ScalarValue ElementAt(int row, int column)
+    public AnyValue ElementAt(int row, int column)
     {
         var y = source.Height == 1 && !wholeRows ? 0 : row;
         var x = source.Width == 1 && !wholeColumns ? 0 : column;
-        return y < source.Height && x < source.Width ? source[y, x] : XLError.NoValueAvailable;
+        return y < source.Height && x < source.Width
+            ? ArrayOfReferences.GetBroadcastElement(source, y, x)
+            : XLError.NoValueAvailable;
     }
 
     public static AnyValue Unwrapped(in AnyValue value)

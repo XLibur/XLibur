@@ -3,6 +3,7 @@
 ## Contents
 
 - [Unreleased](#unreleased)
+- [v0.960.0](#v09600---2026-12-21)
 - [v0.952.0](#v09520---2026-12-20)
 - [v0.951.0](#v09510---2026-12-19)
 - [v0.950.0](#v09500---2026-12-18)
@@ -35,6 +36,35 @@
 ### ⚡ Performance
 
 - **`XLStreamingReader` reads a large worksheet about 10% faster on a machine with more than one core.** It inflates a worksheet part of 1 MB or more on a pool thread while the caller reads rows, so decompression no longer waits its turn. Values and allocations are unchanged, and it uses about 8% more CPU in total. To keep every read on the caller's thread, set the `AppContext` switch `XLibur.Streaming.DisableReadAhead` to true.
+
+## v0.960.0 - 2026-12-21
+
+### ⚡ Performance
+
+- **A load reads the cells of every sheet with XLibur's own XML scanner, not `XmlReader`** ([#1486](https://github.com/XLibur/XLibur/issues/1486), [#1494](https://github.com/XLibur/XLibur/issues/1494)). `XLStreamingReader` already used this scanner.
+  - In XLBench's "insert 2 columns + recalculate" scenario, the load is about 35% faster.
+  - A sheet over 16 MB loads about 30–35% faster, with allocation unchanged.
+  - A workbook of several mid-sized sheets, loaded with every sheet read, is about 40% faster.
+
+  Well-formed files load the same cells as before. Before the `XmlReader` cell path was deleted, the cells, rows and errors it loaded from every test workbook and a set of synthetic cases were recorded. The scanner reproduces that record byte for byte. For malformed files, see Changed below.
+- **A recalculation parses each formula once** ([#1482](https://github.com/XLibur/XLibur/issues/1482)). Collecting precedents walked a formula's text, and evaluation then parsed the same text. A recalculation now builds the parsed formula once and uses it for both. A dependency tree built for an edit keeps nothing, so an edit uses no more memory. In XLBench's "change prices + recalculate" scenario, the recalculation is about 12% faster and allocates about 8% less.
+- **Criteria functions cache the date parse of their text** ([#1483](https://github.com/XLibur/XLibur/issues/1483)). `SUMIFS`, `COUNTIFS` and the other criteria functions sent every text operand, such as `P001`, through the date parser, which tries dozens of patterns. Each result is now cached per culture, by the text, the date system and the current year. `VALUE`, `DATEVALUE`, `TIMEVALUE` and text-to-number coercion use the same cache. In the same scenario, the recalculation is about 10% faster. A cached result is not updated if a writable `CultureInfo` changes its date format after a first parse.
+- **`SUMIFS`, `COUNTIFS` and the other criteria functions scan their ranges in a tight loop** ([#1484](https://github.com/XLibur/XLibur/issues/1484)). One criteria range drives the scan, and the other ranges are read only where it matched. A range read checks cells one by one while they are filled, and switches to the sparse walk after 16 empty cells, which also speeds up `SUM`, `AVERAGE`, `MAX` and other range reads. The scenario's criteria formulas take about 60% less time. A criteria range that holds the formula's own cell, at a row the driving range does not match, no longer raises a circular reference error. The formula gives its value, as Excel does after its warning.
+- **An exact `MATCH`, `VLOOKUP` or `HLOOKUP` compares a stored value in place** ([#1485](https://github.com/XLibur/XLibur/issues/1485)). It built a cell value and then a scalar value for every cell it scanned. A cell without a formula is now compared directly. The scenario's recalculation is about 13% faster. A stored text longer than 32,767 characters, which only a malformed file holds, used to throw during the lookup, and is now compared.
+- **Inserting or deleting rows or columns parses each formula once** ([#1487](https://github.com/XLibur/XLibur/issues/1487)). The shift measured each formula's reach with one parse and rewrote it with a second. The insert phase of XLBench's insert scenario is about 7% faster.
+
+Together, XLBench's "insert 2 columns + recalculate" is about 24% faster, and "change prices + recalculate lookups and SUMIFS" about 39% faster.
+
+### 🐛 Bug Fixes
+
+- **`INDEX` of an array of references shows cell values in an array formula, as Excel does** ([#1409](https://github.com/XLibur/XLibur/issues/1409)). Such an array comes, for example, from a lifted `TAKE`, `DROP` or `OFFSET`, as in `{A1:B1;A1:B2}`. `INDEX` of it gave `#VALUE!`. The cell at (i, j) of the formula now shows cell (i, j) of the element at (i, j). A slice of values is still broadcast. Every case recorded in Excel 16 for this fix now matches. `{=INDEX(INDEX(TAKE(...),0,1),2)}` also changes from `#VALUE!` to Excel's answer.
+
+### Changed
+
+- **Malformed XML inside `<sheetData>` is checked less strictly** ([#1486](https://github.com/XLibur/XLibur/issues/1486), [#1494](https://github.com/XLibur/XLibur/issues/1494)). This follows from the scanner above, and applies to every sheet. Well-formed files are not affected.
+  - These now load where `XmlReader` refused them with `XmlException`: duplicate attributes, invalid name characters, `]]>` in text, no whitespace between attributes, and faults inside an attribute or element the load does not read. A save that copies the part unchanged can carry such markup into the output.
+  - These are now refused with `PartStructureException` where they loaded before: elements nested more than 4,096 deep inside `<sheetData>`, and an element whose prefix is `xmlns`.
+  - An element inside `<f>` is refused with `PartStructureException` where it was refused with `XmlException`. A fault inside a rich inline string gives its line and position relative to the `<is>` element. Any other fault `XmlReader` refuses is still reported as the same `XmlException`.
 
 ## v0.952.0 - 2026-12-20
 
