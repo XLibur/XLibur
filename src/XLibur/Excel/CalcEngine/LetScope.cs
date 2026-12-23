@@ -12,7 +12,7 @@ namespace XLibur.Excel.CalcEngine;
 /// </typeparam>
 /// <remarks>
 /// <para>
-/// A link is never changed, so a <c>LET</c> leaves its scope by putting back the link it started
+/// What a link binds is never changed, so a <c>LET</c> leaves its scope by putting back the link it started
 /// from, and an inner binding of a name hides an outer one only while the inner <c>LET</c> is
 /// visited. A name is looked up in the scope before the defined names, as in Excel.
 /// </para>
@@ -27,34 +27,55 @@ internal sealed class LetScope<TValue>
     private const string OptionalParameterPrefix = "_xlop.";
 
     private readonly string _name;
-    private readonly TValue _value;
-    private readonly LetScope<TValue>? _outer;
 
     /// <param name="name">The name, as the formula writes it.</param>
     /// <param name="value">What the name stands for.</param>
     /// <param name="outer">The names bound before it.</param>
-    internal LetScope(string name, TValue value, LetScope<TValue>? outer)
+    /// <param name="text">The parsed text a <c>LET</c> binds the name to, null for a parameter.</param>
+    internal LetScope(string name, TValue value, LetScope<TValue>? outer, ValueNode? text = null)
     {
         _name = BareName(name);
-        _value = value;
-        _outer = outer;
+        Value = value;
+        Outer = outer;
+        Text = text;
     }
+
+    internal TValue Value { get; }
+
+    /// <summary>The names bound before this one, which <see cref="Text"/> can use.</summary>
+    internal LetScope<TValue>? Outer { get; }
+
+    /// <summary>
+    /// The parsed text a <c>LET</c> binds the name to, which <see cref="WrittenShape"/> reads. Null for a
+    /// parameter of a <c>LAMBDA</c>, as Excel does not look at the argument of a call.
+    /// </summary>
+    internal ValueNode? Text { get; }
+
+    /// <summary>The answer of <see cref="WrittenShape"/> for the name, null until it is asked.</summary>
+    internal bool? IsOneCellOrValue { get; set; }
+
+    /// <summary>Whether <see cref="WrittenShape"/> cannot tell the size of what the name gives, null until it is asked.</summary>
+    internal bool? IsOfUnknownShape { get; set; }
 
     /// <summary>Finds the value the innermost binding of <paramref name="name"/> gives it.</summary>
     internal bool TryGetValue(string name, out TValue value)
     {
+        var binding = Find(name);
+        value = binding is null ? default! : binding.Value;
+        return binding is not null;
+    }
+
+    /// <summary>The innermost binding of <paramref name="name"/>, or null.</summary>
+    internal LetScope<TValue>? Find(string name)
+    {
         var bare = BareName(name);
-        for (var scope = this; scope is not null; scope = scope._outer)
+        for (var scope = this; scope is not null; scope = scope.Outer)
         {
             if (string.Equals(scope._name, bare, StringComparison.OrdinalIgnoreCase))
-            {
-                value = scope._value;
-                return true;
-            }
+                return scope;
         }
 
-        value = default!;
-        return false;
+        return null;
     }
 
     /// <summary>Whether a parameter, as the formula writes it, is optional: <c>_xlop.y</c>.</summary>

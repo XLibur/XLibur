@@ -15,14 +15,16 @@ internal static class WrittenShape
 {
     /// <summary>
     /// Whether the text of <paramref name="node"/> shows it gives one cell or no reference. A defined name
-    /// does when it refers to a cell written alone or a constant, and a name a <c>LET</c> binds when its value
-    /// is no reference: <c>=ISBLANK(IF({1},A5,MyName))</c> is FALSE for a name of 5 or <c>#REF!</c>, and TRUE
-    /// for a name of <c>1+1</c> or a name that is not defined.
+    /// does when it refers to a cell written alone or a constant, a name a <c>LET</c> binds when the text it is
+    /// bound to does, and a parameter of a <c>LAMBDA</c> when its value is no reference:
+    /// <c>=LET(n,A5,ISBLANK(IF({1},n)))</c> is FALSE for an empty A5, and
+    /// <c>=LAMBDA(n,ISBLANK(IF({1},n)))(A5)</c> is TRUE. <c>=ISBLANK(IF({1},A5,MyName))</c> is FALSE for a
+    /// name of 5 or <c>#REF!</c>, and TRUE for a name of <c>1+1</c> or a name that is not defined.
     /// </summary>
-    public static bool IsOneCellOrValue(ValueNode node, CalcContext context) => IsOneCellOrValue(node, null, context);
+    public static bool IsOneCellOrValue(ValueNode node, CalcContext context) => IsOneCellOrValue(node, context.LetScope, context);
 
-    // let holds whether each name a LET inside the branch binds is one cell or no reference.
-    private static bool IsOneCellOrValue(ValueNode node, Dictionary<string, bool>? let, CalcContext context)
+    // scope holds the names bound around the node, with those a LET inside the branch binds.
+    private static bool IsOneCellOrValue(ValueNode node, LetScope<AnyValue>? scope, CalcContext context)
     {
         switch (node)
         {
@@ -31,18 +33,19 @@ internal static class WrittenShape
             case UnaryNode unary:
                 return unary.Operation != UnaryOp.SpillRange;
             case BinaryNode { Operation: BinaryOp.Intersection } intersection:
-                return IsOneCellOrValue(intersection.LeftExpression, let, context) || IsOneCellOrValue(intersection.RightExpression, let, context);
+                return IsOneCellOrValue(intersection.LeftExpression, scope, context) || IsOneCellOrValue(intersection.RightExpression, scope, context);
             case BinaryNode binary:
                 return binary.Operation is not (BinaryOp.Range or BinaryOp.Union);
-            case NameNode { Prefix: null } name when let is not null && let.TryGetValue(name.Name, out var isOneCell):
-                return isOneCell;
-            case NameNode { Prefix: null } name when context.LetScope is not null && context.LetScope.TryGetValue(name.Name, out var value):
-                return !value.IsReference;
+            case NameNode { Prefix: null } name when scope?.Find(name.Name) is { } binding:
+                // Kept, as names bound to IF(c,a,a) one after another would double the work each time.
+                return binding.IsOneCellOrValue ??= binding.Text is null
+                    ? !binding.Value.IsReference
+                    : IsOneCellOrValue(binding.Text, binding.Outer, context);
             case NameNode name:
                 return DefinedName(context, name) is ReferenceNode { IsArea: false } or ScalarNode or ArrayNode
                     or UnaryNode { Operation: UnaryOp.Subtract, Expression: ScalarNode };
             case FunctionNode { Prefix: null } call:
-                return IsOneCellOrValueCall(call, let, context);
+                return IsOneCellOrValueCall(call, scope, context);
             case FunctionNode call:
                 return !ArgumentContexts.CanReturnReference(call.Name);
             default:
@@ -50,13 +53,13 @@ internal static class WrittenShape
         }
     }
 
-    private static bool IsOneCellOrValueCall(FunctionNode call, Dictionary<string, bool>? let, CalcContext context)
+    private static bool IsOneCellOrValueCall(FunctionNode call, LetScope<AnyValue>? scope, CalcContext context)
     {
         var args = call.Parameters;
         switch (call.Name.ToUpperInvariant())
         {
             case "LET":
-                return IsOneCellOrValueLet(args, let, context);
+                return IsOneCellOrValueLet(args, scope, context);
             case "INDEX":
                 for (var i = 1; i < Math.Min(args.Count, 3); ++i)
                 {
@@ -64,7 +67,10 @@ internal static class WrittenShape
                         return false;
                 }
 
-                return true;
+                // One index gives one cell of a column or a row, and Excel does not take these for one:
+                // =ISBLANK(IF({1},INDEX(TAKE(A5:A6,1),1))) is TRUE for an empty A5, and with
+                // INDEX(TAKE(A5:A6,1),1,1) or INDEX(INDIRECT("A5"),1) it is FALSE.
+                return args.Count > 2 || args.Count > 0 && !IsOfUnknownShape(args[0], scope, context);
             case "OFFSET":
                 for (var i = 3; i < args.Count; ++i)
                 {
@@ -72,38 +78,80 @@ internal static class WrittenShape
                         return false;
                 }
 
-                return args.Count > 0 && IsOneCellOrValue(args[0], let, context);
+                return args.Count == 5 || args.Count > 0 && IsOneCellOrValue(args[0], scope, context);
             case "XLOOKUP":
                 return args.Count >= 3 && IsOneCellLookup(args[1], args[2])
-                       && (args.Count < 4 || IsOneCellOrValue(args[3], let, context));
+                       && (args.Count < 4 || IsOneCellOrValue(args[3], scope, context));
             case "IF":
             case "CHOOSE":
-                return AreOneCellOrValues(args, 1, let, context);
+                return AreOneCellOrValues(args, 1, scope, context);
+            // Excel reads one value of each argument here: IF({1;1},IFERROR(@A4:A5,1)).
             case "IFERROR":
             case "IFNA":
-                return AreOneCellOrValues(args, 0, let, context);
+                return true;
             default:
-                return !ArgumentContexts.CanReturnReference(call.Name);
+                return !ArgumentContexts.CanReturnReference(call.Name) && !IsCallOfName(call, context);
         }
     }
 
-    private static bool IsOneCellOrValueLet(IReadOnlyList<ValueNode> args, Dictionary<string, bool>? let, CalcContext context)
+    /// <summary>
+    /// Whether a node is a call that can return a reference whose size Excel does not tell from its text,
+    /// a name a <c>LET</c> binds to one, or an <c>IF</c>, <c>CHOOSE</c> or <c>LET</c> that can give one.
+    /// </summary>
+    private static bool IsOfUnknownShape(ValueNode node, LetScope<AnyValue>? scope, CalcContext context) => node switch
+    {
+        CallNode => true,
+        NameNode { Prefix: null } name when scope?.Find(name.Name) is { } binding =>
+            binding.IsOfUnknownShape ??= binding.Text is not null && IsOfUnknownShape(binding.Text, binding.Outer, context),
+        FunctionNode { Prefix: null } call => IsCallOfUnknownShape(call, scope, context),
+        _ => false,
+    };
+
+    private static bool IsCallOfUnknownShape(FunctionNode call, LetScope<AnyValue>? scope, CalcContext context)
+    {
+        var args = call.Parameters;
+        switch (call.Name.ToUpperInvariant())
+        {
+            case "TAKE" or "DROP" or "IFS" or "SWITCH":
+                return true;
+            case "IF" or "CHOOSE":
+                for (var i = 1; i < args.Count; ++i)
+                {
+                    if (IsOfUnknownShape(args[i], scope, context))
+                        return true;
+                }
+
+                return false;
+            case "LET":
+                return TryBindNames(args, ref scope) && IsOfUnknownShape(args[^1], scope, context);
+            default:
+                return IsCallOfName(call, context);
+        }
+    }
+
+    /// <summary>Whether a call is of a <c>LAMBDA</c> a name stands for, as <c>f(A5)</c> in <c>LET(f,LAMBDA(x,x),f(A5))</c>.</summary>
+    private static bool IsCallOfName(FunctionNode call, CalcContext context)
+        => FormulaParser.IsCallOfName(context.CalcEngine.Functions, call.Name);
+
+    private static bool IsOneCellOrValueLet(IReadOnlyList<ValueNode> args, LetScope<AnyValue>? scope, CalcContext context)
+        => TryBindNames(args, ref scope) && IsOneCellOrValue(args[^1], scope, context);
+
+    /// <summary>Adds the names of a <c>LET</c> to the scope by their texts, or gives false where it is not a valid one.</summary>
+    private static bool TryBindNames(IReadOnlyList<ValueNode> args, ref LetScope<AnyValue>? scope)
     {
         if (args.Count < 3 || args.Count % 2 == 0)
             return false;
 
-        var scope = let is null
-            ? new Dictionary<string, bool>(StringComparer.OrdinalIgnoreCase)
-            : new Dictionary<string, bool>(let, StringComparer.OrdinalIgnoreCase);
         for (var i = 0; i < args.Count - 1; i += 2)
         {
             if (args[i] is not NameNode { Prefix: null } name)
                 return false;
 
-            scope[name.Name] = IsOneCellOrValue(args[i + 1], scope, context);
+            // The text alone gives the shape, so the name needs no value.
+            scope = new LetScope<AnyValue>(name.Name, AnyValue.Missing, scope, args[i + 1]);
         }
 
-        return IsOneCellOrValue(args[^1], scope, context);
+        return true;
     }
 
     /// <summary>
@@ -134,11 +182,11 @@ internal static class WrittenShape
         }
     }
 
-    private static bool AreOneCellOrValues(IReadOnlyList<ValueNode> args, int first, Dictionary<string, bool>? let, CalcContext context)
+    private static bool AreOneCellOrValues(IReadOnlyList<ValueNode> args, int first, LetScope<AnyValue>? scope, CalcContext context)
     {
         for (var i = first; i < args.Count; ++i)
         {
-            if (!IsOneCellOrValue(args[i], let, context))
+            if (!IsOneCellOrValue(args[i], scope, context))
                 return false;
         }
 

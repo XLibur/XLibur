@@ -882,6 +882,9 @@ public class InformationTests
     /// </summary>
     [Test]
     [Arguments("Sheet1!$A$5", "ISBLANK(IF({1},MyName))", false)]
+    [Arguments("LAMBDA(x,x)", "ISBLANK(IF({1},MyName(A5)))", true)]
+    [Arguments("LAMBDA(x,x)", "ISBLANK(IF({1},INDEX(MyName(A5),1)))", true)]
+    [Arguments("LAMBDA(x,x)", "ISBLANK(IF({1},INDEX(MyName(A5),1,1)))", false)]
     [Arguments("Sheet1!$A$5", "ISNUMBER(IF({1},MyName))", true)]
     [Arguments("Sheet1!$A$5", "ISBLANK(CHOOSE({1},MyName))", false)]
     [Arguments("Sheet1!$A$5", "ISBLANK(IFERROR({#N/A},MyName))", true)]

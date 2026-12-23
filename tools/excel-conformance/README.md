@@ -227,8 +227,14 @@ Some rules hold in normal and array formulas alike (#1412):
   one value, and intersects the branch: Excel writes `=ISNA(@IF(@{1;1},A3:A4))`, which is FALSE in `K1`, and
   `=N(IF({1;1},A3:A4))` with no `@` (#1417). A `LET` value or result, an argument of a `LAMBDA` call and its
   body keep the array of `IF`, as Excel writes the `@` before the `LET`: `=ISNA(LET(x,1,IF({1;1},A3)))`
-  reads A3, and is TRUE. Where the branch has many cells the cell shows `#VALUE!`, which XLibur does not
-  give (#1432). An operator or an argument for one value inside them still reduces it.
+  reads A3, and is TRUE. An operator or an argument for one value inside them still reduces it.
+- Excel writes no `@` before a `LET` whose result, through its names and a `LET` in it, is an `IF` or `CHOOSE`
+  over an array condition with a branch that is not one cell by its text (below). The array stays whole:
+  `=SUM(LET(x,1,IF({1;1},A4:A5)))` adds two values, and `=LET(x,1,IF({1;1},A4:A5))` and
+  `=ISNA(LET(x,1,IF({1;1},A4:A5)))` are `#VALUE!`. An operator, or a function that reads the array through a
+  parameter for one value, keeps it whole in an outer `LET` too. Any other function, a `LAMBDA` or a defined
+  name around the `IF` does not: `=LET(x,1,IF(TRUE,IF({1;1},A4:A5)))` is the value of A4 (#1432).
+- Unary `+` intersects a range as any operator does: `=SUM(+A4:A5)` is `=SUM(+@A4:A5)` (#1432).
 - A parameter that takes a range as it is and reduces a constant (`N`, `T`, `ISEVEN`, `ISODD`) gets no `@`
   before a call that can give a reference, such as `LET`, a `LAMBDA` call, `IF` or `TAKE`. The function is
   lifted over the array, which a normal formula shows as `#VALUE!`: `=N(LET(x,1,{3;4}))` is `#VALUE!`, where
@@ -241,12 +247,13 @@ Some rules hold in normal and array formulas alike (#1412):
   before the condition, as in `=ISNUMBER(@IF(@{1;1},,A3:A4))`, and the branch stays blank:
   `=ISNUMBER(IF({1;0},,INDIRECT("A3")))` is FALSE (#1419), and `=ISBLANK(IF({1},A5:A5))` is TRUE (#1424).
   One cell by its text is a cell written alone (`A5`, not `A5:A5`), a value after `@`, a name defined as a
-  cell written alone or a constant (`5`, `-5`, `"a"`, `{1,2}`, `#REF!`), a name a `LET` binds to no reference,
-  `INDEX` whose row and column, where given, are numbers other than 0 (`INDEX(A5:B6,1)` too, though it gives
+  cell written alone or a constant (`5`, `-5`, `"a"`, `{1,2}`, `#REF!`), a name a `LET` binds to
+  such a text, a parameter of a `LAMBDA` whose value is no reference, `INDEX` whose row and column, where given, are numbers other than 0 (`INDEX(A5:B6,1)` too, though it gives
   a row of two cells, and not `INDEX(A5:B6,,1)`), `OFFSET` of one cell with no
-  height or width but 1, `XLOOKUP` whose return array is one column for a lookup array of one column, or
-  one row for one row, and `IF`, `CHOOSE`, `IFERROR`, `IFNA` or `LET` whose results are each one cell or no
-  reference. `INDIRECT`, `TAKE`, `DROP`, `SWITCH`, `IFS`, a `LAMBDA` call, a name defined as a formula such
+  height or width but 1, `OFFSET` of any reference with both 1, `IFERROR`, `IFNA`, `XLOOKUP` whose return array is one column for a lookup array of one column, or
+  one row for one row, and `IF`, `CHOOSE` or `LET` whose results are each one cell or no reference. `INDEX`
+  with one index is not where its source is `TAKE`, `DROP`, `IFS`, `SWITCH` or a `LAMBDA` call, or an `IF`,
+  `CHOOSE` or `LET` that can give one of them. `INDIRECT`, `TAKE`, `DROP`, `SWITCH`, `IFS`, a `LAMBDA` call, a name defined as a formula such
   as `1+1`, and a name that is not defined never are:
   `=ISBLANK(IF({1},INDEX(A5:A6,B2)))` and `=ISBLANK(IF({1},TAKE(A5:A6,1)))` are TRUE (#1429).
 - `IFERROR` and `IFNA` evaluated for one element of an array of references give the cell the element refers
@@ -337,8 +344,7 @@ holds the new answers.
   them, by the rules above. A re-record of `text.tsv` on 23 December changed 11 of its rows to agree: 8 with
   a branch of many areas, and 3 where a function of values reads `SORT` (#1456).
 - 4 rows of `text.tsv` where a `LET` in a normal formula gives the array of `IF` or `CHOOSE` over a branch of
-  many cells, such as `=LET(x,1,IF({1;1},A4:A5))`. They now give `#VALUE!`. The cases are in
-  `known-diffs.tsv` against #1432.
+  many cells, such as `=LET(x,1,IF({1;1},A4:A5))`. They now give `#VALUE!`, as XLibur does (#1432).
 - `=ISNUMBER(LAMBDA(x,ROW(x))(A1:A3))` in `text.tsv` ends the Excel process of the recorder since
   23 December, so it keeps its earlier answer. To re-record `text.tsv`, take that row out first.
 - `EDATE#79` now gives `#VALUE!`, as XLibur does, so its row in `known-diffs.tsv` is gone.

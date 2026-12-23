@@ -556,6 +556,40 @@ internal sealed class IndexSlice(Array source, bool wholeRows, bool wholeColumns
 }
 
 /// <summary>
+/// The array <c>IF</c> or <c>CHOOSE</c> gives in a normal formula, lifted over its condition, where the
+/// text of a branch does not show it is one cell (<see cref="WrittenShape"/>). A <c>LET</c> that gives
+/// this array as it is, or through its names or a <c>LET</c> in it, has no <c>@</c> before it in Excel, which
+/// writes one before any other <c>LET</c>: <c>=SUM(LET(x,1,IF({1;1},A4:A5))+1)</c> adds two values, and
+/// <c>=LET(x,1,IF({1;1},A4:A5))</c> and <c>=ISNA(LET(x,1,IF({1;1},A4:A5)))</c> are <c>#VALUE!</c>, as an array
+/// no <c>@</c> reduces. For A5 in place of A4:A5 the formula is <c>=@LET(x,1,IF({1;1},A5))</c> (#1432).
+/// </summary>
+/// <remarks>
+/// An operator, and a function that reads the array through a parameter for one value, give such an array
+/// too: <c>=LET(x,1,ABS(LET(y,1,IF({1;1},A4:A5))))</c> is <c>#VALUE!</c>. Any other function, a
+/// <c>LAMBDA</c> and a defined name take the array it wraps (<see cref="Unwrapped"/>), so
+/// <c>=LET(x,1,IF(TRUE,IF({1;1},A4:A5)))</c> has the <c>@</c>, and is the value of A4.
+/// </remarks>
+internal sealed class KeptLetArray(Array source) : Array
+{
+    public override ScalarValue this[int y, int x] => source[y, x];
+
+    public override int Width => source.Width;
+
+    public override int Height => source.Height;
+
+    internal KeptLetArray Memoized() => new(MemoizedArray.Of(source));
+
+    internal static AnyValue Of(in AnyValue array) => Is(array) ? array : new KeptLetArray(array.GetArray());
+
+    internal static bool Is(in AnyValue value) => value.TryPickArray(out var array) && array is KeptLetArray;
+
+    internal static AnyValue Unwrapped(in AnyValue value)
+        => value.TryPickArray(out var array) && array is KeptLetArray kept ? kept.Source : value;
+
+    private Array Source => source;
+}
+
+/// <summary>
 /// An array computed on demand, as an operator or a function gives one, that keeps each element once
 /// it has been computed. A <c>LET</c> binds its arrays this way (#847).
 /// </summary>
@@ -585,7 +619,7 @@ internal sealed class MemoizedArray : Array
         array is ConstArray or LiteralArray or NumberArray or ScalarArray or MemoizedArray or ArrayOfReferences ||
         (long)array.Width * array.Height > MaxElements
             ? array
-            : new MemoizedArray(array);
+            : array is KeptLetArray kept ? kept.Memoized() : new MemoizedArray(array);
 
     public override int Width => _array.Width;
 

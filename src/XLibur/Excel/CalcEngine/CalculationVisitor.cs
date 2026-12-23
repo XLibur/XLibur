@@ -64,9 +64,11 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
         return node.Operation switch
         {
-            UnaryOp.Add => arg.UnaryPlus(),
-            UnaryOp.Subtract => arg.UnaryMinus(context),
-            UnaryOp.Percentage => arg.UnaryPercent(context),
+            // It keeps the type and value of a cell, and intersects a range as any operator does:
+            // =SUM(+A4:A5) is =SUM(+@A4:A5).
+            UnaryOp.Add => KeptOperand(context.IntersectOperands && arg.IsReference ? arg.ReduceReference(context) : arg.UnaryPlus(), arg, arg),
+            UnaryOp.Subtract => KeptOperand(arg.UnaryMinus(context), arg, arg),
+            UnaryOp.Percentage => KeptOperand(arg.UnaryPercent(context), arg, arg),
             UnaryOp.SpillRange => EvaluateSpillRange(context, arg),
             _ => throw new NotSupportedException($"Unknown operator {node.Operation}.")
         };
@@ -78,7 +80,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var leftArg = Operand(context, node.LeftExpression, takesValues);
         var rightArg = Operand(context, node.RightExpression, takesValues);
 
-        return node.Operation switch
+        var result = node.Operation switch
         {
             BinaryOp.Range => AnyValue.ReferenceRange(leftArg, rightArg, context),
             BinaryOp.Union => AnyValue.ReferenceUnion(leftArg, rightArg),
@@ -97,6 +99,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             BinaryOp.Gt => AnyValue.IsGreaterThan(leftArg, rightArg, context),
             _ => throw new NotSupportedException($"Unknown operator {node.Operation}.")
         };
+        return KeptOperand(result, leftArg, rightArg);
     }
 
     public AnyValue Visit(CalcContext context, FunctionNode node)
@@ -142,7 +145,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var argumentRanges = outerRanges || (fn!.ResultContext == CallResult.Reference && outerReferenceConstants);
         try
         {
-            if (EvaluateArguments(context, fn!, parameters, args, argumentRanges, outerConstants, outerReferenceConstants) is { } pickedFunction)
+            if (EvaluateArguments(context, fn!, parameters, args, argumentRanges, outerConstants, outerReferenceConstants, out var takesLetArray) is { } pickedFunction)
                 return pickedFunction;
 
             if (IsEvaluatedForEachCell(context, fn!, args, outerTakesReference))
@@ -170,7 +173,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 ? fn!.CallAsArray(context, args)
                 : fn!.CallFunction(context, args);
 
-            return ReduceResult(context, fn, result, outerRanges, outerConstants);
+            result = ReduceResult(context, fn, result, outerRanges, outerConstants);
+            return result.IsArray && (takesLetArray || GivesLetArray(context, fn, parameters, args)) ? KeptLetArray.Of(result) : result;
         }
         finally
         {
@@ -202,7 +206,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
         // One of Excel's functions written by its name as a value, BYROW(D1:E2,SUM), unless a defined
         // name has its spelling. A file writes it _xleta.SUM.
-        var value = node.GetValue(context);
+        var value = KeptLetArray.Unwrapped(node.GetValue(context));
         if (node.Prefix is null && value.TryPickError(out var error) && error == XLError.NameNotRecognized &&
             _functions.TryGetFunc(node.Name, out _) && NamesNothing(context, node))
             return FunctionValue(node.Name);
@@ -337,6 +341,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         return Intersected(context, node, value);
     }
 
+    /// <summary>
+    /// The result of an operator, which is an array no <c>@</c> reduces too where it is lifted over one
+    /// (<see cref="KeptLetArray"/>).
+    /// </summary>
+    private static AnyValue KeptOperand(AnyValue result, in AnyValue left, in AnyValue right)
+        => result.IsArray && (KeptLetArray.Is(left) || KeptLetArray.Is(right)) ? KeptLetArray.Of(result) : result;
+
     private AnyValue Intersected(CalcContext context, ValueNode node, AnyValue value)
         => context.IntersectOperands ? IntersectAsReference(context, node, value) : value;
 
@@ -352,8 +363,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var isWrittenAsReference = node switch
         {
             NameNode or CallNode => true,
-            FunctionNode { Prefix: null } call when DependenciesVisitor.IsLet(call.Name) => true,
-            FunctionNode call => _functions.TryGetFunc(call.Name, out var function) && function!.ResultContext == CallResult.Reference,
+            FunctionNode { Prefix: null } call when DependenciesVisitor.IsLet(call.Name) => !KeptLetArray.Is(value),
+            // INDIRECT and OFFSET lifted over the array a LET keeps have no @ either, where IF has one.
+            FunctionNode call => _functions.TryGetFunc(call.Name, out var function) && function!.ResultContext == CallResult.Reference
+                                 && (function.PicksArgument || !KeptLetArray.Is(value)),
             _ => false,
         };
         return isWrittenAsReference ? Element(context, value) : value;
@@ -481,7 +494,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             return null;
 
         var takesBranchAreas = picksElement && function.ResultContext == CallResult.Reference && HasBranchOfAreas(function, args);
-        var liftsCondition = !picksElement && !HasBranchOfCells(context, function, parameters, args);
+        var liftsCondition = !picksElement && !HasBranchOfCells(context, function, parameters);
         for (var i = 0; i < args.Length; ++i)
         {
             if (ArgumentContextOf(function, i, args.Length).TakesValue)
@@ -538,27 +551,31 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     }
 
     /// <summary>
-    /// Whether a branch is a reference, a name or a call that can return a reference, and its text does not
-    /// show it is one cell or no reference (<see cref="WrittenShape"/>), where a normal formula reduces the condition, as Excel writes
+    /// Whether the text of a branch does not show it is one cell or no reference
+    /// (<see cref="WrittenShape"/>), where a normal formula reduces the condition, as Excel writes
     /// <c>=ISNUMBER(@IF(@{1;1},,A3:A4))</c>, and a missing branch or an empty cell is blank:
     /// <c>=ISBLANK(IF({1},A5:A5))</c> and <c>=ISBLANK(IF({1},INDIRECT("A5")))</c> are TRUE for an empty A5.
     /// With no such branch Excel lifts the call over the condition, and a missing branch or an empty cell
     /// is 0, as an element of an array: <c>=ISNUMBER(IF({1;0},,7))</c>, <c>=ISNUMBER(IF({1},A5))</c> and
     /// <c>=ISNUMBER(IF({1},INDEX(A5:A6,1)))</c> are TRUE.
     /// </summary>
-    private bool HasBranchOfCells(CalcContext context, FunctionDefinition function, IReadOnlyList<ValueNode> parameters, Span<AnyValue> args)
+    private bool HasBranchOfCells(CalcContext context, FunctionDefinition function, IReadOnlyList<ValueNode> parameters)
     {
-        for (var i = 0; i < args.Length; ++i)
+        for (var i = 0; i < parameters.Count; ++i)
         {
-            if (!ArgumentContextOf(function, i, args.Length).TakesValue
-                && (IsRangeOfManyCells(args[i]) || parameters[i] is NameNode || parameters[i] is FunctionNode call && ArgumentContexts.CanReturnReference(call.Name)
-                    || args[i].IsReference)
+            if (!ArgumentContextOf(function, i, parameters.Count).TakesValue
                 && !WrittenShape.IsOneCellOrValue(parameters[i], context))
                 return true;
         }
 
         return false;
     }
+
+    /// <summary>Whether the array a call gives is one a <c>LET</c> keeps whole (<see cref="KeptLetArray"/>).</summary>
+    private bool GivesLetArray(CalcContext context, FunctionDefinition function, IReadOnlyList<ValueNode> parameters,
+        Span<AnyValue> args)
+        => context.Reduction == ArrayReduction.Intersection && function is { PicksArgument: true, ResultContext: CallResult.Reference }
+           && LiftsOverCondition(function, args) && HasBranchOfCells(context, function, parameters);
 
     /// <summary>
     /// Whether a branch of <c>IF</c> or <c>CHOOSE</c> is a reference of many areas, which Excel cannot
@@ -723,7 +740,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         // A name keeps the reference it is bound to, and so does the result: over K1:K3,
         // {=SUMPRODUCT(LET(x,1,INDIRECT({"A1";"B2"})))} is 1, 20 and #N/A, evaluated for each cell.
         // Each keeps the array of IF too, as Excel writes the @ before the LET: =ISNA(LET(x,1,IF({1;1},A3)))
-        // reads A3, and is TRUE. Over a branch of many cells, such as A3:A4, Excel shows #VALUE! (#1432).
+        // reads A3, and is TRUE. Over a branch of many cells Excel writes no @ (KeptLetArray).
         var outerScope = context.LetScope;
         var outer = BindingFlags.Enter(context);
         try
@@ -736,14 +753,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 if (value.TryPickArray(out var array))
                     value = MemoizedArray.Of(array!);
 
-                context.LetScope = new LetScope<AnyValue>(((NameNode)parameters[i]).Name, value, context.LetScope);
+                context.LetScope = new LetScope<AnyValue>(((NameNode)parameters[i]).Name, value, context.LetScope, parameters[i + 1]);
             }
 
             context.TakesReferenceAsValue = outer.TakesReferenceAsValue;
             var result = parameters[^1].Accept(context, this);
             context.TakesReference = outer.TakesReference;
             context.IsArgument = outer.IsArgument;
-            if (!outer.IntersectConstants)
+            if (!outer.IntersectConstants || KeptLetArray.Is(result))
                 return result;
 
             // A normal formula writes the @ before the LET here. An array formula evaluated for each
@@ -751,7 +768,10 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             // over K1:L3, {=LET(x,{2},x)+SUM(INDEX(A1:A3,{1;2;3}))*0} is #VALUE!, and over K1:K3
             // {=ISNUMBER(LET(x,1,IF({1;1},A4:A5)))} is #VALUE!, not FALSE. A value the body reduces
             // is read by the cell: {=LET(x,{1;2},SUM(INDEX(A1:B3,x,0)))} (#1454).
-            context.ReducesLetArray |= context.IsEvaluatedForEachCell && IsArrayOfValues(result);
+            // An IS function over an array of references is #VALUE! there too: over K1:K2,
+            // {=ISERROR(LET(x,SORT(INDIRECT({"B2";"A1"})),x))} is #VALUE!, and without the LET it is TRUE.
+            context.ReducesLetArray |= context.IsEvaluatedForEachCell
+                                       && (IsArrayOfValues(result) || result.IsArray && context.TakesReferenceAsValue);
             return ReducedElement(context, result);
         }
         finally
@@ -832,8 +852,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// </returns>
     private AnyValue? EvaluateArguments(CalcContext context, FunctionDefinition function,
         IReadOnlyList<ValueNode> parameters, Span<AnyValue> args, bool outerRanges, bool outerConstants,
-        bool outerReferenceConstants)
+        bool outerReferenceConstants, out bool takesLetArray)
     {
+        takesLetArray = false;
         var takesElement = false;
         var isIf = ReferenceEquals(function, If);
         var constantsAsRange = function.ResultContext == CallResult.Reference ? outerReferenceConstants : outerRanges;
@@ -871,6 +892,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
             if (intersectsRanges)
                 args[i] = IntersectArgument(context, function, i, parameter, parameters[i], args[i], reducesConstants);
+
+            if (KeptLetArray.Is(args[i]))
+            {
+                // A parameter for one value lifts the function over the array, and Excel writes no @ after it either.
+                takesLetArray |= !function.TakesReference(i) && (function.IsParameterSingleValue(i) || parameter.TakesValue);
+                args[i] = KeptLetArray.Unwrapped(args[i]);
+            }
 
             args[i] = IndexSlice.Unwrapped(args[i]);
 
@@ -1394,7 +1422,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var scope = lambda.Scope;
         for (var i = 0; i < lambda.Parameters.Count; ++i)
         {
-            var value = (i < arguments.Length ? arguments[i] : null) ?? AnyValue.Missing;
+            var value = KeptLetArray.Unwrapped((i < arguments.Length ? arguments[i] : null) ?? AnyValue.Missing);
             if (value.TryPickArray(out var array))
                 value = MemoizedArray.Of(array!);
 
@@ -1406,7 +1434,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         context.LambdaDepth++;
         try
         {
-            return lambda.Body!.Accept(context, this);
+            return KeptLetArray.Unwrapped(lambda.Body!.Accept(context, this));
         }
         finally
         {
