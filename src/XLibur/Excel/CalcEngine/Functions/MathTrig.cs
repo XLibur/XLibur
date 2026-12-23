@@ -1494,7 +1494,7 @@ internal static class MathTrig
         for (var i = 0; i < areas.Length; ++i)
         {
             if (areas[i] is ArrayOfReferences references)
-                areas[i] = references.WithReferencesBlank();
+                areas[i] = references.WithReferencesAsText();
         }
 
         // An error argument is the result before any size check: SUMPRODUCT(A1:A3,#N/A) is #N/A.

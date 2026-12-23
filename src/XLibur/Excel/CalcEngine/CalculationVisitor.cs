@@ -404,6 +404,15 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         return ReducedElement(context, result);
     }
 
+    /// <summary>The value of the cell of a reference, or the values of its cells. Any other value is itself.</summary>
+    private static AnyValue CellValues(CalcContext context, AnyValue value)
+    {
+        if (!value.IsReference)
+            return value;
+
+        return value.TryPickSingleOrMultiValue(out var single, out var values, context) ? single.ToAnyValue() : values!;
+    }
+
     /// <summary>
     /// Whether the formula reduces the array of a call <see cref="PickElement"/> evaluates. A call that
     /// can return a reference is reduced where its argument reads one value
@@ -790,8 +799,16 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// </para>
     /// </remarks>
     /// <returns>
-    /// The function the branch <c>IF</c> picks holds, which is the result of the <c>IF</c>, as the array
-    /// path, reading each argument as values, would make it <c>#VALUE!</c>; otherwise null.
+    /// The result of the call where an argument alone decides it, otherwise null:
+    /// <list type="bullet">
+    ///   <item>The function the branch <c>IF</c> picks holds, as the array path, reading each argument as
+    ///   values, would make it <c>#VALUE!</c>.</item>
+    ///   <item>The cell that the element of an array of references is, in <c>IFERROR</c> and <c>IFNA</c>. To
+    ///   Excel that element is a reference and no error, so an error in the cell is not caught: where A3 is
+    ///   <c>#N/A</c>, <c>{=IFERROR(INDIRECT({"A3";"A1"}),5)}</c> is <c>#N/A</c>, and
+    ///   <c>{=IFERROR(INDIRECT("A3"),5)}</c> is 5. An element that is an error is caught:
+    ///   <c>{=IFERROR(INDIRECT({"X";"A1"}),5)}</c> is 5 (#1432).</item>
+    /// </list>
     /// </returns>
     private AnyValue? EvaluateArguments(CalcContext context, FunctionDefinition function,
         IReadOnlyList<ValueNode> parameters, Span<AnyValue> args, bool outerRanges, bool outerConstants,
@@ -826,6 +843,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             var value = parameters[i].Accept(context, this);
             takesElement |= TakesElementOfValues(reducesReferences, value, parameters[i]);
             args[i] = ElementFirst(context, function, value, reducesReferences);
+            if (i == 0 && reducesReferences && function.CatchesError && args[0].IsReference && ArrayOfReferences.HoldsReference(value))
+                return CellValues(context, args[0].ReduceReference(context));
+
             if (IsValuesForReferenceInCell(context, function, i, parameter, reducesConstants, parameters[i], args[i]))
                 args[i] = XLError.IncompatibleValue;
 

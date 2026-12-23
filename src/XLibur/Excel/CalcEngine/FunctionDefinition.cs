@@ -83,6 +83,9 @@ internal sealed class FunctionDefinition
     /// <summary>See <see cref="ArgumentContexts.ValueTakesReference"/>.</summary>
     internal bool ValueTakesReference { get; set; }
 
+    /// <summary>See <see cref="ArgumentContexts.CatchesError"/>.</summary>
+    internal bool CatchesError { get; set; }
+
     /// <summary>See <see cref="ArgumentContexts.PicksArgument"/>.</summary>
     internal bool PicksArgument { get; set; }
 
@@ -128,6 +131,7 @@ internal sealed class FunctionDefinition
             return XLError.NumberInvalid;
 
         var liftsOverArray = LiftsOverArray(ctx, args);
+        var liftsReferenceOverArray = LiftsReferenceOverArray(args);
         NormalizeArguments(ctx, args, totalRows, totalColumns);
 
         // With nothing to lift the function is called once, and Excel keeps its whole result:
@@ -136,7 +140,10 @@ internal sealed class FunctionDefinition
         // formula, unless a dynamic array formula or GivesReferencesWhenLifted lifts over it, which
         // makes INDEX give the value of A1. A value is still an array of one element, which SUM
         // reads as an array: {=SUM(LEFT({"ab"},1))} is 0 (#1405).
-        var liftsOverArrayOfOne = liftsOverArray && (ctx.IsDynamicArrayCalculation || GivesReferencesWhenLifted(ctx, args));
+        // INDIRECT and OFFSET over an array of one give an array of one reference: where A3 is #N/A,
+        // {=IFERROR(INDIRECT({"A3"}),5)} is #N/A, as IFERROR catches no error behind a reference (#1432).
+        var liftsOverArrayOfOne = liftsOverArray
+            && (ctx.IsDynamicArrayCalculation || GivesReferencesWhenLifted(ctx, args) || liftsReferenceOverArray);
         if (totalRows == 1 && totalColumns == 1 && !liftsOverArrayOfOne)
         {
             var result = CallElement(ctx, args, new AnyValue[args.Length], 0, 0);
@@ -144,6 +151,25 @@ internal sealed class FunctionDefinition
         }
 
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
+    }
+
+    /// <summary>
+    /// Whether a function that returns a reference is given an array for one value. Asked before
+    /// <see cref="NormalizeArguments"/> makes an array of a cell too: <c>{=SUM(INDIRECT(B1))}</c>, where
+    /// B1 is the text <c>A1:A3</c>, sums the whole range.
+    /// </summary>
+    private bool LiftsReferenceOverArray(Span<AnyValue> args)
+    {
+        if (!_flags.HasFlag(FunctionFlags.ReturnsReference))
+            return false;
+
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (IsParameterSingleValue(i) && args[i].IsArray)
+                return true;
+        }
+
+        return false;
     }
 
     private Span<AnyValue> PassMissing(Span<AnyValue> args)

@@ -193,4 +193,40 @@ public class ArrayFormulaCalculationTests
         await Assert.That(ws.Cell("D1").Value).IsEqualTo(XLError.IncompatibleValue);
         await Assert.That(ws.Cell("D2").Value).IsEqualTo(32);
     }
+
+    [Test]
+    public async Task Iferror_reads_the_used_cells_of_a_range_too_large_for_an_array()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        var data = wb.AddWorksheet("Data");
+        data.Cell("A1").Value = 1;
+        data.Cell("C3").Value = 2;
+        ws.Range("A1:A1").FormulaArrayA1 = "SUM(IFERROR(1/0,Data!A:XFD))";
+
+        await Assert.That(ws.Cell("A1").Value).IsEqualTo(3);
+    }
+
+    // #1432, recorded in Excel 16.0.20625 with Range.Formula2, which the conformance corpus cannot hold.
+    [Test]
+    [Arguments("ISREF(IFERROR(1/0,A5:A6))", false)]
+    [Arguments("ISREF(IFNA(NA(),A5:A6))", false)]
+    [Arguments("ROWS(IFERROR(1/0,A5:A6))", 2)]
+    [Arguments("SUM(IFERROR(1/0,A5:A6))", 11)]
+    [Arguments("SUM(IFERROR(INDIRECT(B1),5))", 6)]
+    [Arguments("IFERROR(INDIRECT(B3),5)", 5)]
+    [Arguments("IFERROR(INDIRECT({\"A4\";\"A1\"}),5)", 5)]
+    [Arguments("SUM(INDIRECT(B1))", 6)]
+    public async Task Iferror_and_indirect_in_a_dynamic_formula(string formula, object expected)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A1").InsertData(new[] { 1, 2, 3, 4, 5, 6 });
+        ws.Cell("A4").Value = XLError.NoValueAvailable;
+        ws.Cell("B1").Value = "A1:A3";
+        ws.Cell("B3").Value = "A4";
+        ws.Cell("K1").SetDynamicFormulaA1(formula);
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo(XLCellValue.FromObject(expected));
+    }
 }

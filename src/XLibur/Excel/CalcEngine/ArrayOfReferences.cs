@@ -91,9 +91,10 @@ internal sealed class ArrayOfReferences : Array
     public ScalarValue CellValueAt(int y, int x) => _cellValues[y, x];
 
     /// <summary>
-    /// The array SUMPRODUCT reads, in which an element that is a reference is no number.
+    /// The array SUMPRODUCT reads, in which an element that is a reference is text, so no number. It is
+    /// not blank, as one blank cell is <c>#VALUE!</c> to SUMPRODUCT and <c>SUMPRODUCT(INDIRECT({"A1"}))</c> is 0.
     /// </summary>
-    public Array WithReferencesBlank() => WithReferencesAs(ScalarValue.Blank);
+    public Array WithReferencesAsText() => WithReferencesAs(string.Empty);
 
     /// <summary>
     /// The array the functions that read two arrays in pairs, and XNPV, read, in which an element

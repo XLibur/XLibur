@@ -235,7 +235,8 @@ internal static class Logical
     /// <summary>
     /// value_if_error as the result. A range of more than one cell stays a reference, which a normal
     /// formula then intersects, as Excel's <c>=IFERROR(1/0,A1:A3)</c> is 2 in K2, but a cell is its
-    /// value: <c>ISREF(IFERROR(1/0,A1))</c> is FALSE.
+    /// value: <c>ISREF(IFERROR(1/0,A1))</c> is FALSE. An array formula has the values of the range, so
+    /// <c>{=ISREF(IFERROR(1/0,A5:A6))}</c> is FALSE too (#1432).
     /// </summary>
     private static AnyValue Alternative(CalcContext ctx, in AnyValue alternative)
     {
@@ -245,7 +246,14 @@ internal static class Logical
         if (reference!.AreaCount > 1)
             return XLError.IncompatibleValue;
 
-        return reference.TryGetSingleCellValue(out var cell, ctx) ? cell.ToAnyValue() : alternative;
+        if (reference.TryGetSingleCellValue(out var cell, ctx))
+            return cell.ToAnyValue();
+
+        // Of an area too large for an array, such as A:XFD, the reference reads only the used cells.
+        var area = reference[0];
+        return ctx.IsArrayCalculation && !Array.IsTooLarge(area.RowSpan, area.ColumnSpan)
+            ? new ReferenceArray(area, ctx)
+            : alternative;
     }
 
     /// <summary>

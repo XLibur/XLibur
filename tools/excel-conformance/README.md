@@ -249,6 +249,14 @@ Some rules hold in normal and array formulas alike (#1412):
   reference. `INDIRECT`, `TAKE`, `DROP`, `SWITCH`, `IFS`, a `LAMBDA` call, a name defined as a formula such
   as `1+1`, and a name that is not defined never are:
   `=ISBLANK(IF({1},INDEX(A5:A6,B2)))` and `=ISBLANK(IF({1},TAKE(A5:A6,1)))` are TRUE (#1429).
+- `IFERROR` and `IFNA` evaluated for one element of an array of references give the cell the element refers
+  to, and do not catch an error in it: where A3 is `#N/A`, `{=IFERROR(INDIRECT({"A3";"A1"}),5)}` and
+  `=IFERROR(TAKE(A3:A4,N(IF(1,{1;2}))),5)` are `#N/A`, and `{=IFERROR(INDIRECT("A3"),5)}` is 5. An element
+  that is an error itself is caught, as in `{=IFERROR(INDIRECT({"X";"A3"}),5)}`. `INDIRECT` and `OFFSET` over
+  an array of one give an array too, so `{=IFERROR(INDIRECT({"A3"}),5)}` is `#N/A`. A cell is no array:
+  `{=IFERROR(INDIRECT(B1),5)}`, where B1 is the text `A3`, is 5 (#1432).
+- In an array formula a range that `IFERROR` or `IFNA` gives is an array of its values:
+  `{=ISREF(IFERROR(1/0,A5:A6))}` is FALSE (#1432).
 - A normal formula evaluates `IFERROR` and `IFNA` over an array that no call gives for its top-left element,
   as Excel writes `=ISBLANK(@IFERROR({#N/A},A5))`. A reference the alternative gives stays a reference, and
   any other blank is 0, as an element of the array: `=ISBLANK(IFERROR({#N/A},A5))` is TRUE,
