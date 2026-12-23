@@ -926,19 +926,24 @@ internal static class Financial
     /// <summary>
     /// Actual days between settlement and maturity. A Treasury bill matures after settlement and at most
     /// one year on: the same day of the next year, which from 29 February is 1 March. A settlement in 9999
-    /// has no day one year on, so Excel rejects every maturity.
+    /// has no day one year on, so Excel rejects every maturity. In a 1904 workbook the year on is counted
+    /// from a later day (<see cref="DateSystem.ToSecuritySerial"/>), so a settlement from 9995 on is rejected.
     /// </summary>
     private static bool TryTBillDays(CalcContext ctx, double settlement, double maturity, out double days)
     {
         var settlementDate = (int)Math.Truncate(settlement);
         var maturityDate = Math.Truncate(maturity);
         days = maturityDate - settlementDate;
-        var start = DateParts.From(ctx, settlementDate);
-        if (days <= 0 || start.Year == 9999)
+        var startSerial = (int)ctx.DateSystem.ToSecuritySerial(settlementDate);
+        if (days <= 0 || startSerial >= ctx.DateSystemUpperLimit)
+            return false;
+
+        var start = DateParts.From(ctx, startSerial);
+        if (start.Year == 9999)
             return false;
 
         var oneYearOn = ctx.DateSystem.FromSerial1900(new DateParts(start.Year + 1, start.Month, start.Day).Serial1900);
-        return maturityDate <= oneYearOn;
+        return days <= oneYearOn - startSerial;
     }
 
     /// <summary>Discount rate of a security: <c>(redemption − price) / redemption / yearFraction</c>.</summary>

@@ -18,9 +18,9 @@ internal static class Bonds
         ce.RegisterAddIn("COUPDAYBS", 3, 4, Coupon(static (ctx, terms, period) => DaysFromPreviousCoupon(ctx, terms, period)), FunctionFlags.Scalar); // Returns the number of days from the beginning of the coupon period to the settlement date
         ce.RegisterAddIn("COUPDAYS", 3, 4, Coupon(static (ctx, terms, _) => DaysInCouponPeriod(ctx, terms)), FunctionFlags.Scalar); // Returns the number of days in the coupon period that contains the settlement date
         ce.RegisterAddIn("COUPDAYSNC", 3, 4, Coupon(DaysToNextCoupon), FunctionFlags.Scalar); // Returns the number of days from the settlement date to the next coupon date
-        ce.RegisterAddIn("COUPNCD", 3, 4, Coupon(static (_, _, period) => period.Next), FunctionFlags.Scalar); // Returns the next coupon date after the settlement date
+        ce.RegisterAddIn("COUPNCD", 3, 4, Coupon(static (ctx, _, period) => ctx.DateSystem.FromSecuritySerial(period.Next)), FunctionFlags.Scalar); // Returns the next coupon date after the settlement date
         ce.RegisterAddIn("COUPNUM", 3, 4, Coupon(CouponCount), FunctionFlags.Scalar); // Returns the number of coupons payable between the settlement date and maturity date
-        ce.RegisterAddIn("COUPPCD", 3, 4, Coupon(static (_, _, period) => period.Previous), FunctionFlags.Scalar); // Returns the previous coupon date before the settlement date
+        ce.RegisterAddIn("COUPPCD", 3, 4, Coupon(static (ctx, _, period) => ctx.DateSystem.FromSecuritySerial(period.Previous)), FunctionFlags.Scalar); // Returns the previous coupon date before the settlement date
         ce.RegisterAddIn("DURATION", 5, 6, Duration, FunctionFlags.Scalar); // Returns the annual duration of a security with periodic interest payments
         ce.RegisterAddIn("MDURATION", 5, 6, ModifiedDuration, FunctionFlags.Scalar); // Returns the Macauley modified duration for a security with an assumed par value of $100
         ce.RegisterAddIn("PRICE", 6, 7, Price, FunctionFlags.Scalar); // Returns the price per $100 face value of a security that pays periodic interest
@@ -122,7 +122,7 @@ internal static class Bonds
     /// The numbers of the first <paramref name="numbers"/>.Length arguments, of which the first
     /// <paramref name="dateCount"/> are dates. Excel reads them from left to right and stops at the
     /// first that is not a number or is a date outside the date system, so
-    /// <c>PRICE(-1,NA(),r,y,100,2)</c> is <c>#NUM!</c>.
+    /// <c>PRICE(-1,NA(),r,y,100,2)</c> is <c>#NUM!</c>. A date is read by <see cref="TryReadDate"/>.
     /// </summary>
     internal static bool TryGetNumbers(CalcContext ctx, Span<AnyValue> args, int dateCount, Span<double> numbers, out XLError error)
     {
@@ -132,7 +132,7 @@ internal static class Bonds
             if (!TryGetNumber(ctx, args[i], out numbers[i], out error))
                 return false;
 
-            if (i < dateCount && (numbers[i] < 0 || numbers[i] >= ctx.DateSystemUpperLimit))
+            if (i < dateCount && !TryReadDate(ctx, ref numbers[i]))
             {
                 error = XLError.NumberInvalid;
                 return false;
@@ -140,6 +140,19 @@ internal static class Bonds
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Turns the serial of an argument into the one a function of securities counts with
+    /// (<see cref="DateSystem.ToSecuritySerial"/>). False is <c>#NUM!</c>: a serial below 0 or past 9999.
+    /// </summary>
+    internal static bool TryReadDate(CalcContext ctx, ref double date)
+    {
+        if (date < 0)
+            return false;
+
+        date = ctx.DateSystem.ToSecuritySerial(date);
+        return date < ctx.DateSystemUpperLimit;
     }
 
     /// <summary>
@@ -221,8 +234,6 @@ internal static class Bonds
 
     private static ScalarValue CouponCount(CalcContext ctx, BondTerms terms, CouponPeriod period)
     {
-        // The other coupon functions take a previous coupon date back to 1900 in a 1904 workbook.
-        // COUPNUM does not: COUPNUM(10,400,1,1) is #NUM! there, and COUPPCD(10,400,1,1) is -331.
         if (period.Previous < ctx.DateSystem.FirstDay)
             return XLError.NumberInvalid;
 
@@ -652,7 +663,7 @@ internal static class Bonds
             if (!TryGetRequiredNumber(ctx, args, i, out var date, out error))
                 return false;
 
-            if (date < 0 || date >= ctx.DateSystemUpperLimit)
+            if (!TryReadDate(ctx, ref date))
             {
                 error = XLError.NumberInvalid;
                 return false;
@@ -714,16 +725,13 @@ internal static class Bonds
         /// period settlement is in, and it is negative when settlement is before that date. Each
         /// earlier period back to issue adds 1, or 0 when calc_method is FALSE, and the period that
         /// holds issue adds the part of it after issue. False is <c>#NUM!</c>: issue or first_interest
-        /// is 0, or the date settlement is measured from falls before the first day of the date
+        /// is 0 in the 1900 date system, or the date settlement is measured from falls before the first day of the date
         /// system. Excel 16.0.20625 counts 0 periods when a period it steps back through to reach
         /// issue starts before that day, and with basis 1 it takes a date before first_interest
-        /// that is before serial 0 as serial 0. Excel 16.0.20527 gave <c>#NUM!</c> for both, and
-        /// a 1904 workbook keeps that rule: workbook-1904.tsv was recorded with 16.0.20527, so how
-        /// 16.0.20625 answers there is not known.
+        /// that is before serial 0 as serial 0. Excel 16.0.20527 gave <c>#NUM!</c> for both (#1457).
         /// </summary>
         public bool TryCountAccruedPeriods(CalcContext ctx, int issue, int settlement, bool fromIssue, out double periods)
         {
-            var rejectsEarlyDates = ctx.DateSystem.Is1904;
             var issueDate = DateParts.From(ctx, issue);
             var settlementDate = DateParts.From(ctx, settlement);
             var beforeFirst = Step(First, -1);
@@ -741,9 +749,6 @@ internal static class Bonds
             if (issue <= 0 || FirstSerial <= 0 || Serial(start) < firstDay)
                 return false;
 
-            if (rejectsEarlyDates && Basis == DayCountBasis.ActualActual && Serial(beforeFirst) < firstDay)
-                return false;
-
             var accrualStart = Serial(start) < issue ? issueDate : start;
             periods = Days(accrualStart, settlementDate) / LengthBefore(beforeFirst);
 
@@ -755,7 +760,7 @@ internal static class Bonds
                 if (Serial(periodStart) < firstDay)
                 {
                     periods = 0;
-                    return !rejectsEarlyDates;
+                    return true;
                 }
 
                 if (Serial(periodStart) >= issue)

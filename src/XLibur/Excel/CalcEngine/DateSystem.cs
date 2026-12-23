@@ -47,6 +47,18 @@ internal readonly struct DateSystem
     internal int FromSerial1900(int serial1900) => serial1900 - _shift;
 
     /// <summary>
+    /// The serial that a function of securities, or <c>YEARFRAC</c>, reads for the serial of an argument.
+    /// Excel 16.0.20625 adds the days between the date systems to it, and then reads it as a serial of
+    /// the workbook, so in a 1904 workbook these functions count from a day 1462 days late: 28 February
+    /// 2007 is 1 March 2011 to them. <c>EDATE</c>, <c>DAYS360</c>, <c>DATEDIF</c> and the other date
+    /// functions do not. Nor does <c>YEARFRAC</c> with basis 2 or 3, which only subtracts (#1457).
+    /// </summary>
+    internal double ToSecuritySerial(double serial) => serial + _shift;
+
+    /// <summary>The serial that <see cref="ToSecuritySerial"/> read as <paramref name="securitySerial"/>.</summary>
+    internal int FromSecuritySerial(int securitySerial) => securitySerial - _shift;
+
+    /// <summary>
     /// The serial a formula reads for a date that an <see cref="XLCellValue"/> holds, which counts
     /// in the 1900 date system in every workbook. A formula reads a cell through
     /// <see cref="ValueSlice.GetFormulaValue"/>, which keeps the serial of a loaded 1904 file.

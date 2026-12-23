@@ -149,6 +149,19 @@ internal static class FrenchDepreciation
                 return false;
             }
 
+            // Late in a 1904 workbook a date can be past 9999 here. It counts no days, so
+            // AMORLINC(1000,2954079,2956000,10,1,0.2) is 200, the charge of a whole year. Basis 1 needs
+            // the year of purchase, and is #NUM! without it.
+            var hasPurchaseYear = TryReadDate(ctx, ref purchased);
+            if (!hasPurchaseYear && basis == DayCountBasis.ActualActual)
+            {
+                error = XLError.NumberInvalid;
+                return false;
+            }
+
+            if (!TryReadDate(ctx, ref firstPeriodEnd))
+                purchased = firstPeriodEnd = 0;
+
             asset = new Asset(cost, (int)purchased, (int)firstPeriodEnd, salvage, period, rate, basis);
             return true;
         }
