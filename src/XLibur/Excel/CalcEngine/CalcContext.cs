@@ -94,6 +94,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
         StartAt(reduction);
         LetScope = null;
         LambdaDepth = 0;
+        IsInHelperLambda = false;
         _recursiveCellValueCache = null;
         _recursiveEvaluations = 0;
     }
@@ -183,6 +184,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
             NameFormula = nameFormula,
             NameCaller = this,
             LambdaDepth = LambdaDepth,
+            IsInHelperLambda = IsInHelperLambda,
         };
     }
 
@@ -446,6 +448,26 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// calls itself for ever stops. <see cref="CalculationVisitor"/> owns it.
     /// </summary>
     internal int LambdaDepth { get; set; }
+
+    /// <summary>
+    /// Whether the body of a <c>LAMBDA</c> that <c>BYROW</c>, <c>MAP</c> or another such function calls is
+    /// being evaluated. A function passed by its name, <c>BYROW(t,SUM)</c>, has no body.
+    /// <see cref="XLCalcEngine.Invoke"/> owns it.
+    /// </summary>
+    internal bool IsInHelperLambda { get; set; }
+
+    /// <summary>
+    /// Whether a function that reads the cells of an array of references reads the top-left cell of
+    /// each range, rather than the cell the formula reduces the range to. With A1:B1 and A1:B2 in the
+    /// array <c>t</c>, <c>=SUM(t)</c> in K1 is <c>#VALUE!</c>, but in the body of a <c>LAMBDA</c> a normal
+    /// formula does not intersect these ranges, as it does a range written there:
+    /// <c>=LAMBDA(x,SUM(x))(t)</c> adds A1 twice. An array formula over
+    /// K1:K2 reads A1 and then A2 there, but not in a <c>LAMBDA</c> that <c>BYROW</c>, <c>MAP</c> or
+    /// another such function calls, where <c>{=SUM(MAP({1},LAMBDA(r,SUM(t))))}</c> adds A1 twice in each
+    /// cell (#1480).
+    /// </summary>
+    internal bool ReadsTopLeftCells
+        => Reduction == ArrayReduction.None || IsInHelperLambda || (Reduction == ArrayReduction.Intersection && LambdaDepth > 0);
 
     /// <summary>
     /// The mode of a cell read (spec 04, #841). When a formula reads a cell whose own formula is

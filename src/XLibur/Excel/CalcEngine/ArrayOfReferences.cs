@@ -32,11 +32,12 @@ internal sealed class ArrayOfReferences : Array
     /// (<see cref="AnyValue.ReduceReference"/>): <c>=SUM(OFFSET(A1,0,0,N(IF(1,{1;2})),2))</c> is
     /// <c>#VALUE!</c> in K1, which no row of A1:B1 meets, and <c>{=SUM(OFFSET(A1,0,0,N(IF(1,{1;2})),2))}</c>
     /// adds A1 twice. An array formula over several cells that reads one is evaluated for each cell. A
-    /// formula that reduces no array reads the top-left cell.
+    /// formula that reduces no array reads the top-left cell, and so does the body of a <c>LAMBDA</c>
+    /// where it does not reduce the range (<see cref="CalcContext.ReadsTopLeftCells"/>).
     /// </summary>
     public Array CellValuesIn(CalcContext ctx)
     {
-        if (ctx.Reduction == ArrayReduction.None)
+        if (ctx.ReadsTopLeftCells)
             return new ConstArray(_cellValues);
 
         var values = new ScalarValue[Height, Width];
