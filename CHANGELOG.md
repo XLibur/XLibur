@@ -37,6 +37,10 @@
 
 - **`XLStreamingReader` reads a large worksheet about 10% faster on a machine with more than one core.** It inflates a worksheet part of 1 MB or more on a pool thread while the caller reads rows, so decompression no longer waits its turn. Values and allocations are unchanged, and it uses about 8% more CPU in total. To keep every read on the caller's thread, set the `AppContext` switch `XLibur.Streaming.DisableReadAhead` to true.
 
+### 🔧 Dependencies
+
+- XLibur.ClosedXML.Parser 5.3.0 to 5.4.0. It converts formulas between A1 and R1C1 with less than half the allocation and about 10% faster, and reads formulas with whole numbers about 4% faster.
+
 ## v0.960.0 - 2026-12-21
 
 ### ⚡ Performance
