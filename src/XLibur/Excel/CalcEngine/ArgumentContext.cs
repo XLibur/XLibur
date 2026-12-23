@@ -477,6 +477,13 @@ internal static class ArgumentContexts
     /// <summary>Whether the parameter of <paramref name="functionName"/> for one value takes a reference too.</summary>
     public static bool ValueTakesReference(string functionName) => ValuesTakingReferences.Contains(functionName);
 
+    /// <summary>
+    /// Whether the number a function gives is an array of one element: <c>ROW(A4)</c> is <c>{4}</c>, as
+    /// <c>ROW(A4:A5)</c> is <c>{4;5}</c>.
+    /// </summary>
+    public static bool GivesArrayOfOne(string functionName)
+        => functionName.Equals("ROW", StringComparison.OrdinalIgnoreCase) || functionName.Equals("COLUMN", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>Whether a function gives its second argument where the first is an error.</summary>
     public static bool CatchesError(string functionName)
         => functionName.Equals("IFERROR", StringComparison.OrdinalIgnoreCase) || functionName.Equals("IFNA", StringComparison.OrdinalIgnoreCase);

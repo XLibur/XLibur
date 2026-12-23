@@ -649,11 +649,12 @@ public class DynamicArrayFunctionTests
     [Test]
     public async Task Sequence_RowCount_OneCellArray()
     {
+        // Excel 16.0.20625 lifts SEQUENCE over the array of one, and shows its first value in each cell (#1432).
         var ws = NewSheet(out var wb);
         using (wb)
         {
             ws.Range("A1:A3").FormulaArrayA1 = "SEQUENCE({3})";
-            await Assert.That(ws.Cell("A3").Value).IsEqualTo(3);
+            await Assert.That(ws.Cell("A3").Value).IsEqualTo(1);
         }
     }
 

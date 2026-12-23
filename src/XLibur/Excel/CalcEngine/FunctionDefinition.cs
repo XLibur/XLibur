@@ -86,6 +86,9 @@ internal sealed class FunctionDefinition
     /// <summary>See <see cref="ArgumentContexts.CatchesError"/>.</summary>
     internal bool CatchesError { get; set; }
 
+    /// <summary>See <see cref="ArgumentContexts.GivesArrayOfOne"/>.</summary>
+    internal bool GivesArrayOfOne { get; set; }
+
     /// <summary>See <see cref="ArgumentContexts.PicksArgument"/>.</summary>
     internal bool PicksArgument { get; set; }
 
@@ -137,13 +140,17 @@ internal sealed class FunctionDefinition
         // With nothing to lift the function is called once, and Excel keeps its whole result:
         // the range INDEX, INDIRECT or OFFSET returns, the array FILTERXML returns. That holds for
         // an array of one element too, so INDEX(A1:B3,0,{1}) is the column A1:A3 in an array
-        // formula, unless a dynamic array formula or GivesReferencesWhenLifted lifts over it, which
+        // formula in one cell, unless a dynamic array formula or GivesReferencesWhenLifted lifts over it, which
         // makes INDEX give the value of A1. A value is still an array of one element, which SUM
         // reads as an array: {=SUM(LEFT({"ab"},1))} is 0 (#1405).
         // INDIRECT and OFFSET over an array of one give an array of one reference: where A3 is #N/A,
         // {=IFERROR(INDIRECT({"A3"}),5)} is #N/A, as IFERROR catches no error behind a reference (#1432).
+        // An array formula over several cells lifts INDEX, SEQUENCE and the like over an array of one, and
+        // each cell shows the first value: over K1:K3, {=INDEX(A1:B3,0,{1})} is A1 in all of them, where
+        // {=INDEX(A1:B3,0,1)} is A1:A3 (#1432).
         var liftsOverArrayOfOne = liftsOverArray
-            && (ctx.IsDynamicArrayCalculation || GivesReferencesWhenLifted(ctx, args) || liftsReferenceOverArray);
+            && (ctx.IsDynamicArrayCalculation || GivesReferencesWhenLifted(ctx, args) || liftsReferenceOverArray
+                || (ctx.IsEvaluatedWhole && _flags.HasFlag(FunctionFlags.ReturnsArray)));
         if (totalRows == 1 && totalColumns == 1 && !liftsOverArrayOfOne)
         {
             var result = CallElement(ctx, args, new AnyValue[args.Length], 0, 0);
