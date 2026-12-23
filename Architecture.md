@@ -21,7 +21,7 @@ directly.
 | Core dependency    | XLibur.DocumentFormat.OpenXml 3.5.102                       |
 | Parser             | XLibur.ClosedXML.Parser 5.4.0                               |
 | Font handling      | Optional: XLibur.Fonts.PinataLabs (PinataLabs.Typography 1.1.1) or XLibur.Fonts.SixLabors (SixLabors.Fonts 2.1.3) |
-| Spatial indexing   | XLibur.RBush 5.0.0                                          |
+| Spatial indexing   | XLibur.RBush 6.0.0                                          |
 | Number formatting  | XLibur.ExcelNumberFormat 1.2.5                              |
 
 ---

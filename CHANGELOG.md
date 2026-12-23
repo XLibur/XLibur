@@ -41,6 +41,7 @@
 ### 🔧 Dependencies
 
 - XLibur.ClosedXML.Parser 5.3.0 to 5.4.0. It converts formulas between A1 and R1C1 with less than half the allocation and about 10% faster, and reads formulas with whole numbers about 4% faster.
+- XLibur.RBush 5.0.0 to 6.0.0, the spatial index of the dependency tree ([#1511](https://github.com/XLibur/XLibur/issues/1511)). In a workbook where every formula reads its own multi-cell range, the first edit after a load is about 30% faster and allocates about 20% more, bulk edits are about 15% faster, and the dependency tree keeps about 5% more memory. Where most formulas read single cells, the first edit is about 5% faster and allocates about 4% more, bulk edits are about 20% faster, and the tree keeps about 1% more memory.
 
 ## v0.960.0 - 2026-12-21
 
