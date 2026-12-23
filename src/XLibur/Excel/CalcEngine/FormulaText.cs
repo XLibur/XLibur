@@ -723,6 +723,10 @@ internal static class FormulaText
             IReadOnlyList<TNode> arguments)
             => inner.Function(context, range, functionName, arguments);
 
+        public TNode FunctionSpan(TContext context, SymbolRange range, ReadOnlySpan<char> functionName,
+            ReadOnlySpan<TNode> arguments)
+            => inner.FunctionSpan(context, range, functionName, arguments);
+
         public TNode Function(TContext context, SymbolRange range, string sheetName, ReadOnlySpan<char> functionName,
             IReadOnlyList<TNode> args)
             => inner.Function(context, range, sheetName, functionName, args);

@@ -741,8 +741,8 @@ public class FormulaTextTests
     /// <summary>Throws the exception it is given for the first function in the text.</summary>
     private sealed class ThrowingProbe(Exception exception) : CollectVisitor<List<string>>
     {
-        public override object? Function(List<string> context, SymbolRange range, ReadOnlySpan<char> functionName,
-            IReadOnlyList<object?> arguments)
+        public override object? FunctionSpan(List<string> context, SymbolRange range, ReadOnlySpan<char> functionName,
+            ReadOnlySpan<object?> arguments)
             => throw exception;
     }
 

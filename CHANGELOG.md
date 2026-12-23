@@ -36,6 +36,7 @@
 ### ⚡ Performance
 
 - **`XLStreamingReader` reads a large worksheet about 10% faster on a machine with more than one core.** It inflates a worksheet part of 1 MB or more on a pool thread while the caller reads rows, so decompression no longer waits its turn. Values and allocations are unchanged, and it uses about 8% more CPU in total. To keep every read on the caller's thread, set the `AppContext` switch `XLibur.Streaming.DisableReadAhead` to true.
+- **A function call in a formula allocates no array for its arguments when XLibur finds precedents, looks for sheet references or converts R1C1 text** ([#1510](https://github.com/XLibur/XLibur/issues/1510)). The precedents of `SUM(D1:H1)` allocate 32 bytes, not 64.
 
 ### 🔧 Dependencies
 

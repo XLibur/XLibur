@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using XLibur.Excel.CalcEngine.Exceptions;
 using XLibur.Excel.Coordinates;
@@ -101,6 +102,13 @@ internal sealed class DependenciesContext : IStructuredReferenceScope
     private readonly List<ReferenceAreas> _nodes = [];
 
     /// <summary>
+    /// The handles of the arguments of the function calls being read, the innermost call last. The
+    /// parser lends the arguments as a span, which the rules for a function cannot keep. The list is
+    /// kept for the next formula, so a call allocates no array for its arguments.
+    /// </summary>
+    private readonly List<int> _arguments = [];
+
+    /// <summary>
     /// Start the walk of a cell formula.
     /// </summary>
     internal void BeginWalk(string text)
@@ -108,7 +116,30 @@ internal sealed class DependenciesContext : IStructuredReferenceScope
         Text = text;
         NeedsAst = false;
         _nodes.Clear();
+        _arguments.Clear();
     }
+
+    /// <summary>
+    /// Keep the arguments of a function call until <see cref="PopArguments"/>, and give the position of
+    /// the first one.
+    /// </summary>
+    internal int PushArguments(ReadOnlySpan<int> nodes)
+    {
+        var start = _arguments.Count;
+        _arguments.AddRange(nodes);
+        return start;
+    }
+
+    /// <summary>
+    /// Drop the arguments of the call that start at the position, and any that a refused walk of a
+    /// defined name left after them.
+    /// </summary>
+    internal void PopArguments(int start) => _arguments.RemoveRange(start, _arguments.Count - start);
+
+    /// <summary>
+    /// The areas of the argument at the position.
+    /// </summary>
+    internal ReferenceAreas GetArgument(int position) => GetNode(_arguments[position]);
 
     /// <summary>
     /// Keep the areas of a reference node, and give its handle.

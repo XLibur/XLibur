@@ -1151,7 +1151,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
         /// <summary>
         /// A cheap substring test that rules out most formulas before the parser is involved. A
         /// false positive only costs a parse; a false negative would be wrong, so this must stay
-        /// at least as permissive as <see cref="Function"/>.
+        /// at least as permissive as <see cref="FunctionSpan"/>.
         /// </summary>
         public bool MightBeCalledBy(string formula)
         {
@@ -1164,8 +1164,8 @@ internal sealed class CalcContext : IStructuredReferenceScope
             return false;
         }
 
-        public override object? Function(FunctionVisitor context, SymbolRange range, ReadOnlySpan<char> functionName,
-            IReadOnlyList<object?> arguments)
+        public override object? FunctionSpan(FunctionVisitor context, SymbolRange range, ReadOnlySpan<char> functionName,
+            ReadOnlySpan<object?> arguments)
         {
             var bareName = StripNameSpace(functionName);
             foreach (var name in _functionNames)
