@@ -623,25 +623,34 @@ internal sealed class DependencyTree
     /// <summary>
     /// The formulas that depend on an area of more than one cell, kept in the R-tree of its sheet.
     /// </summary>
-    private sealed class AreaDependents : Dependents, ISpatialData
+    private sealed class AreaDependents : Dependents
     {
-        /// <summary>
-        /// An area in a sheet that is used by formulas, converted to RBush envelope.
-        /// All RBush <c>double</c> coordinates are whole numbers.
-        /// </summary>
-        private readonly Envelope _area;
-
-        internal AreaDependents(in Envelope area, Dependent firstDependent)
+        internal AreaDependents(Area area, Dependent firstDependent)
             : base(firstDependent)
         {
-            _area = area;
+            Area = area;
         }
 
         /// <summary>
         /// The area in a sheet on which some formulas depend on.
         /// </summary>
         /// <example><c>SUM(A4:A6)</c> depends on <c>A4:A6</c> area.</example>.
-        public ref readonly Envelope Envelope => ref _area;
+        internal Area Area { get; }
+    }
+
+    /// <summary>
+    /// Gives the R-tree the envelope of an <see cref="AreaDependents"/>. The tree keeps the envelope
+    /// of each item, so the item keeps only its <see cref="Area"/>, which is half the size.
+    /// </summary>
+    private readonly struct AreaAccessor : IEnvelopeAccessor<AreaDependents>
+    {
+        public Envelope GetEnvelope(in AreaDependents item) => ToEnvelope(item.Area);
+
+        /// <remarks>All RBush <c>double</c> coordinates are whole numbers.</remarks>
+        internal static Envelope ToEnvelope(Area range)
+        {
+            return new Envelope(range.LeftColumn, range.TopRow, range.RightColumn, range.BottomRow);
+        }
     }
 
     /// <summary>
@@ -682,7 +691,7 @@ internal sealed class DependencyTree
         /// The precedent areas of more than one cell. The areas are not duplicated, though two areas
         /// might overlap.
         /// </summary>
-        private readonly RBush<AreaDependents> _tree;
+        private readonly RBush<AreaDependents, AreaAccessor> _tree;
 
         /// <summary>
         /// The precedent areas of more than one cell in the sheet, for all formulas in the workbook.
@@ -699,7 +708,7 @@ internal sealed class DependencyTree
 
         internal SheetDependencyTree()
         {
-            _tree = new RBush<AreaDependents>();
+            _tree = new RBush<AreaDependents, AreaAccessor>();
             _precedentAreas = new Dictionary<Area, AreaDependents>();
             _precedentCells = new Dictionary<Point, Dependents>();
         }
@@ -748,7 +757,7 @@ internal sealed class DependencyTree
 
             if (!_precedentAreas.TryGetValue(precedentRange, out var precedentArea))
             {
-                precedentArea = new AreaDependents(ToEnvelope(precedentRange), dependent);
+                precedentArea = new AreaDependents(precedentRange, dependent);
                 _precedentAreas.Add(precedentRange, precedentArea);
                 if (!_bulkLoading)
                     _tree.Insert(precedentArea);
@@ -768,7 +777,7 @@ internal sealed class DependencyTree
             Debug.Assert(!_bulkLoading, "The R-tree is incomplete during a bulk load.");
             if (_tree.Count > 0)
             {
-                var areas = _tree.Search(ToEnvelope(dirtyRange));
+                var areas = _tree.Search(AreaAccessor.ToEnvelope(dirtyRange));
                 for (var i = 0; i < areas.Count; ++i)
                     found.Add(areas[i]);
             }
@@ -840,10 +849,5 @@ internal sealed class DependencyTree
         }
 
         private static bool IsCell(Area range) => range.FirstPoint == range.LastPoint;
-
-        private static Envelope ToEnvelope(Area range)
-        {
-            return new Envelope(range.LeftColumn, range.TopRow, range.RightColumn, range.BottomRow);
-        }
     }
 }
