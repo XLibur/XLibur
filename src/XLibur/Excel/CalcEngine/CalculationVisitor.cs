@@ -135,9 +135,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var outerArgumentReducesCall = context.ArgumentReducesCall;
         var outerReducedArray = context.ReducedArray;
         context.ReducedArray = false;
+
+        // A call that can return a reference reduces a range, and the array of a call, where it reduces
+        // a constant too: =ROWS(OFFSET(A1,0,0,ROW(A2:A3))) is =ROWS(OFFSET(A1,0,0,@ROW(A2:A3))), 2,
+        // where =ROWS(ROW(A2:A3)) keeps the array (#1432).
+        var argumentRanges = outerRanges || (fn!.ResultContext == CallResult.Reference && outerReferenceConstants);
         try
         {
-            if (EvaluateArguments(context, fn!, parameters, args, outerRanges, outerConstants, outerReferenceConstants) is { } pickedFunction)
+            if (EvaluateArguments(context, fn!, parameters, args, argumentRanges, outerConstants, outerReferenceConstants) is { } pickedFunction)
                 return pickedFunction;
 
             if (IsEvaluatedForEachCell(context, fn!, args, outerTakesReference))
@@ -147,9 +152,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 && PickElement(context, fn!, parameters, args) is { } picked)
                 return picked;
 
-            var liftsOverArrays = LiftsOverArrays(context, fn!, args, outerRanges, outerConstants);
+            var liftsOverArrays = LiftsOverArrays(context, fn!, args, argumentRanges, outerConstants);
             if (liftsOverArrays && context.Reduction == ArrayReduction.Intersection)
-                IntersectRanges(context, fn!, args, outerRanges);
+                IntersectRanges(context, fn!, args, argumentRanges);
 
             // The flags are off for the call itself. A few functions apply an operator to their own
             // arguments from inside the body — SWITCH compares with AnyValue.IsEqual — and an
@@ -396,13 +401,28 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         bool outerConstants)
     {
         if (function.ResultContext is not (CallResult.Constant or CallResult.Operand) || !IntersectsResult(function, outerRanges, outerConstants))
-            return result;
+            return KeptResult(context, function, result);
+
+        // Evaluated for all its cells at once, an array formula only notes where it reduces an array.
+        if (context.IsEvaluatedWhole)
+            result = KeptResult(context, function, result);
 
         if (function.ResultContext == CallResult.Operand)
             return result.IsReference ? result.ReduceReference(context) : Element(context, result);
 
         return ReducedElement(context, result);
     }
+
+    /// <summary>
+    /// The result of a call where the formula reduces no array. The number <c>ROW</c> or <c>COLUMN</c>
+    /// gives is an array of one element there: <c>{=TYPE(ROW(A4))}</c> is 64, and
+    /// <c>=SUMPRODUCT(INDIRECT("A"&amp;ROW(A4)))</c> is 0, as over an array of references (#1432).
+    /// </summary>
+    private static AnyValue KeptResult(CalcContext context, FunctionDefinition function, AnyValue result)
+        => function.GivesArrayOfOne && context.Reduction != ArrayReduction.None
+                                    && result.TryPickScalar(out var line, out _) && line.IsNumber
+            ? new ScalarArray(line, 1, 1)
+            : result;
 
     /// <summary>The value of the cell of a reference, or the values of its cells. Any other value is itself.</summary>
     private static AnyValue CellValues(CalcContext context, AnyValue value)

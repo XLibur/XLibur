@@ -257,6 +257,15 @@ Some rules hold in normal and array formulas alike (#1412):
   `{=IFERROR(INDIRECT(B1),5)}`, where B1 is the text `A3`, is 5 (#1432).
 - In an array formula a range that `IFERROR` or `IFNA` gives is an array of its values:
   `{=ISREF(IFERROR(1/0,A5:A6))}` is FALSE (#1432).
+- `ROW` and `COLUMN` give an array of one element for one row or column, where the formula reduces no array:
+  `{=TYPE(ROW(A2))}` is 64, and `=TYPE(ROW(A2))` is 1. `INDIRECT` over it gives an array of references, so
+  `=SUMPRODUCT(INDIRECT("A"&ROW(A2)))` is 0 and `{=SUM(INDIRECT("A"&ROW(A2))*1)}` is `#VALUE!` (#1432).
+- A normal formula reduces a range, and the array of a call, in `INDIRECT` and `OFFSET` where it reduces a
+  constant: `=ROWS(OFFSET(A1,0,0,ROW(A2:A3)))` is `=ROWS(OFFSET(A1,0,0,@ROW(A2:A3)))`, 2. It also reduces
+  them where only a constant keeps its array, as in `=SUM(N(OFFSET(A1,ROW(A1:A2),0)))` (#1432).
+- An array formula over several cells lifts `INDEX`, `XLOOKUP`, `SEQUENCE`, `MAKEARRAY` and the like over an
+  array of one, and shows the first value of the result in each cell: over K1:K3, `{=INDEX(A1:B3,0,{1})}` is
+  A1 in all of them, and `{=INDEX(A1:B3,0,1)}` is A1:A3. `SORT` gives its whole result for both (#1432).
 - A normal formula evaluates `IFERROR` and `IFNA` over an array that no call gives for its top-left element,
   as Excel writes `=ISBLANK(@IFERROR({#N/A},A5))`. A reference the alternative gives stays a reference, and
   any other blank is 0, as an element of the array: `=ISBLANK(IFERROR({#N/A},A5))` is TRUE,
