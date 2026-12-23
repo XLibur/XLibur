@@ -1320,9 +1320,11 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 values[i] = arguments[i].Accept(context, this);
             }
 
-            context.TakesReference = outer.TakesReference;
+            // The body takes a reference, as the result of a LET does: over K1:K2,
+            // {=LAMBDA(y,INDIRECT({"B2";"A1"}))(1)} is the value of B2 and of A1, and so is a call by name.
             context.TakesReferenceAsValue = outer.TakesReferenceAsValue;
             var result = Invoke(context, lambda, values);
+            context.TakesReference = outer.TakesReference;
             context.IsArgument = outer.IsArgument;
             return outer.IntersectConstants ? ReducedElement(context, result) : result;
         }
