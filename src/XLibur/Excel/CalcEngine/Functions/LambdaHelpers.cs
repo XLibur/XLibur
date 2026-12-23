@@ -58,6 +58,9 @@ internal static class LambdaHelpers
         if (!TryGetFunction(args[^1], args.Length - 1, out var lambda, out error))
             return error;
 
+        if (WrittenShape.IsReducedLines(lambda, ctx))
+            return XLError.IncompatibleValue;
+
         var result = new ScalarValue[rows, columns];
         var arguments = new AnyValue?[arrays.Length];
         for (var row = 0; row < rows; ++row)
@@ -89,6 +92,9 @@ internal static class LambdaHelpers
         if (!TryGetAccumulation(args, out var accumulator, out var first, out var array, out var lambda, out var error))
             return error;
 
+        if (WrittenShape.IsReducedLines(lambda, ctx))
+            return XLError.Calc;
+
         var arguments = new AnyValue?[2];
         for (var i = first; i < array.Count; ++i)
         {
@@ -107,7 +113,8 @@ internal static class LambdaHelpers
     /// </summary>
     private static AnyValue Computed(AnyValue value)
     {
-        if (!value.TryPickArray(out var array) || array is ConstArray)
+        value = IndexSlice.Unwrapped(value);
+        if (!value.TryPickArray(out var array) || array is ConstArray or ArrayOfReferences)
             return value;
 
         var elements = new ScalarValue[array!.Height, array.Width];
@@ -128,6 +135,9 @@ internal static class LambdaHelpers
     {
         if (!TryGetAccumulation(args, out var accumulator, out var first, out var array, out var lambda, out var error))
             return error;
+
+        if (WrittenShape.IsReducedLines(lambda, ctx))
+            return XLError.Calc;
 
         var result = new ScalarValue[array.Rows, array.Columns];
         // An element is always one value, so this cannot fail.
@@ -154,6 +164,9 @@ internal static class LambdaHelpers
             !TryGetFunction(args[1], 1, out var lambda, out error))
             return error;
 
+        if (WrittenShape.IsReducedLines(lambda, ctx))
+            return XLError.IncompatibleValue;
+
         var result = new ScalarValue[array.Rows, 1];
         var arguments = new AnyValue?[1];
         for (var row = 0; row < array.Rows; ++row)
@@ -172,6 +185,9 @@ internal static class LambdaHelpers
         if (!Elements.TryCreate(args[0], true, out var array, out var error) ||
             !TryGetFunction(args[1], 1, out var lambda, out error))
             return error;
+
+        if (WrittenShape.IsReducedLines(lambda, ctx))
+            return XLError.IncompatibleValue;
 
         var result = new ScalarValue[1, array.Columns];
         var arguments = new AnyValue?[1];
@@ -201,6 +217,9 @@ internal static class LambdaHelpers
 
         if (!TryGetFunction(args[2], 2, out var lambda, out error))
             return error;
+
+        if (WrittenShape.IsReducedLines(lambda, ctx))
+            return XLError.Calc;
 
         var result = new ScalarValue[rows, columns];
         var arguments = new AnyValue?[2];
@@ -288,7 +307,7 @@ internal static class LambdaHelpers
     /// </summary>
     private static bool TryGetSingle(in AnyValue result, CalcContext ctx, out ScalarValue value)
     {
-        if (result.IsLambda || (result.TryPickArray(out var references) && ArrayOfReferences.IsReferenceAt(references!, 0, 0)))
+        if (result.IsLambda || (IndexSlice.Unwrapped(result).TryPickArray(out var references) && ArrayOfReferences.IsReferenceAt(references!, 0, 0)))
         {
             value = default;
             return false;

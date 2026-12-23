@@ -41,6 +41,12 @@ internal sealed class LambdaFunction
     /// <summary>The expression a call evaluates, with the parameters bound to the arguments.</summary>
     internal ValueNode? Body { get; }
 
+    /// <summary>
+    /// Whether a defined name holds the <c>LAMBDA</c>. Excel writes no <c>@</c> in it, so
+    /// <c>=SUM(BYROW(A1:B2,MyRow))</c> is 3 for a name of <c>=LAMBDA(x,ROW(x))</c> (#1507).
+    /// </summary>
+    internal bool IsInDefinedName { get; init; }
+
     /// <summary>The names bound where the <c>LAMBDA</c> was written, which its body sees.</summary>
     internal LetScope<AnyValue>? Scope { get; }
 

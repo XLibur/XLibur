@@ -150,7 +150,8 @@ internal sealed class FunctionDefinition
         // {=INDEX(A1:B3,0,1)} is A1:A3 (#1432).
         var liftsOverArrayOfOne = liftsOverArray
             && (ctx.IsDynamicArrayCalculation || GivesReferencesWhenLifted(ctx, args) || liftsReferenceOverArray
-                || (ctx.IsEvaluatedWhole && _flags.HasFlag(FunctionFlags.ReturnsArray)));
+                || (ctx.IsEvaluatedWhole && _flags.HasFlag(FunctionFlags.ReturnsArray)))
+            || LiftsOverReferences(args);
         if (totalRows == 1 && totalColumns == 1 && !liftsOverArrayOfOne)
         {
             var result = CallElement(ctx, args, new AnyValue[args.Length], 0, 0);
@@ -173,6 +174,21 @@ internal sealed class FunctionDefinition
         for (var i = 0; i < args.Length; ++i)
         {
             if (IsParameterSingleValue(i) && args[i].IsArray)
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the function runs once for each element of an array of references. An array of one lifts it too:
+    /// <c>{=SUM(ROW(INDIRECT({"A1:A2"})))}</c> is 1, and <c>{=ROWS(OFFSET(INDIRECT({"A1:A2"}),0,0))}</c> is 1 (#1507).
+    /// </summary>
+    private bool LiftsOverReferences(Span<AnyValue> args)
+    {
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (LiftedArray(args[i], i) is ArrayOfReferences)
                 return true;
         }
 
@@ -213,7 +229,7 @@ internal sealed class FunctionDefinition
         for (var i = 0; i < args.Length; ++i)
         {
             if (args[i].TryPickArray(out var array) && array is ArrayOfReferences references)
-                args[i] = references.CellValuesIn(ctx);
+                args[i] = _flags.HasFlag(FunctionFlags.ReadsTopLeftCell) ? references.TopLeftCells() : references.CellValuesIn(ctx);
         }
     }
 
@@ -366,6 +382,16 @@ internal sealed class FunctionDefinition
         if (_flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.IsDynamicArrayCalculation
             && TakesReferenceWhole(args) && !itemResult.TryPickError(out _))
             return XLError.IncompatibleValue;
+
+        // ROW gives the rows of each reference, which the formula reduces as it does the range (#1507).
+        if (GivesArrayOfOne && !ctx.ReadsTopLeftCells && ctx.Reduction == ArrayReduction.Element
+            && itemResult.TryPickArray(out var lines) && lines!.Width * lines.Height > 1)
+        {
+            if (!ctx.IsEvaluatedWhole)
+                return ctx.IntersectionOf(itemResult, XLError.NoValueAvailable).TryPickScalar(out var line, out _) ? line : XLError.IncompatibleValue;
+
+            ctx.KeepsReferencePerCell = true;
+        }
 
         // Excel keeps only the top-left value of each element's result: FILTERXML lifted over two
         // documents gives the first node of each, and INDEX lifted over two rows the first cell

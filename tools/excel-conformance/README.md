@@ -227,6 +227,26 @@ Some rules hold in normal and array formulas alike (#1412):
   an array that holds the references, so `=SUM(BYROW(t,LAMBDA(x,SUM(x))))` adds A1 twice, where `MAP` gives
   each range: `=SUM(MAP(t,LAMBDA(x,SUM(x))))` is 44. A function passed by its name has no body, so
   `=SUM(BYROW(t,SUM))` is `#VALUE!` (#1480).
+- Where one value is read, a normal formula takes the first reference of such an array: Excel writes `@` before
+  a name, a `LET`, a `LAMBDA` call, `IF`, `CHOOSE`, `INDEX`, `OFFSET` or `INDIRECT` there. In a `LAMBDA` that
+  `BYROW`, `MAP`, `REDUCE` or another such function calls, that range is read whole: with `t` for the same
+  `TAKE`, `=SUM(BYROW(t,LAMBDA(x,SUM(x+0))))` and `=SUM(BYROW(t,LAMBDA(x,SUM(IFERROR(x,99)))))` are 44,
+  `TYPE(x)` is 64 for each row, and `x+0`, `ABS(x)` or `ISERROR(x)` alone is many values, so `#CALC!`. In a
+  `LAMBDA` no such function calls, its top-left cell is read: `=SUM(LAMBDA(x,x+0)(t))` is 1. Outside any
+  `LAMBDA` the formula intersects it, and `=SUM(LET(x,t,SUM(IFERROR(x,99))))` is 99. `TAKE`, `SORT`, `IFS` and
+  `SWITCH` get no such `@`: `=SUM(BYROW(t,LAMBDA(x,SUM(TAKE(x,1)+0))))` is `#VALUE!` (#1507).
+  `IFERROR` and `IFNA` get an `@` of their own too where the text of the other argument does not show it is one cell:
+  `=SUM(BYROW(t,LAMBDA(x,SUM(IFERROR(x,A1:A3)))))` is 2. A `LAMBDA` that a defined name holds has no `@` in it: for a
+  name `AddFn` of `=LAMBDA(x,SUM(x+0))`, `=SUM(BYROW(t,AddFn))` is `#VALUE!`.
+- An `@` written before such an array gives the first reference: `=SUM(@t)` and `{=SUM(@t)}` are 11 (#1507).
+- `N` and `T` read the top-left cell of each reference of such an array, wherever the formula is (#1507).
+- A normal formula whose helper calls a `LAMBDA` with only `ROW` or `COLUMN` as its body, where the text does not
+  show that the argument is one cell, gives an error for the whole result: `#VALUE!` for `BYROW`, `BYCOL` and
+  `MAP`, and `#CALC!` for `REDUCE`, `SCAN` and `MAKEARRAY`. Excel shows it as `LAMBDA(x,@ROW(x))`, though
+  that formula typed with the `@` gives the numbers, as does a `LAMBDA(x,ROW(x))` in a defined name.
+  `=SUM(BYROW(A1:B2,LAMBDA(x,ROW(x))))` is `#VALUE!`. `ROW(A2)`, `(ROW(x))`, `-ROW(x)` and `IF(1,ROW(x))` give a
+  number. Excel reads this error as one that `COUNT`, `ISERROR` and `TYPE` give too, and only `IFERROR` catches it:
+  `=ISERROR(MAP(A1:A2,LAMBDA(x,ROW(x))))` is `#VALUE!`, where XLibur gives TRUE (#1507).
 - A normal formula reduces the array of references a `Constant` call gives before an argument that reads
   one value: `=IFERROR(SORT(INDIRECT({"B2";"A1"})),5)` and `=SUM(IFERROR(SORT(INDIRECT({"B2";"A1"})),5))`
   are 1, as Excel writes `@` before `IFERROR`. Where the argument takes an array, the call is lifted and reads

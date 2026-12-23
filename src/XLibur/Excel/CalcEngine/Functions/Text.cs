@@ -89,7 +89,7 @@ internal static class Text
             FunctionFlags.Scalar); // Finds one text value within another (not case-sensitive)
         ce.RegisterFunction("SUBSTITUTE", 3, 4, AdaptSubstitute(Substitute),
             FunctionFlags.Scalar); // Substitutes new text for old text in a text string
-        ce.RegisterFunction("T", 1, 1, Adapt(T), FunctionFlags.Range | FunctionFlags.ReadsReferencedCells | FunctionFlags.ReturnsArray,
+        ce.RegisterFunction("T", 1, 1, Adapt(T), FunctionFlags.Range | FunctionFlags.ReadsReferencedCells | FunctionFlags.ReadsTopLeftCell | FunctionFlags.ReturnsArray,
             AllowRange.All); // Converts its arguments to text
         ce.RegisterFunction("TEXT", 2, 2, Adapt(_Text),
             FunctionFlags.Scalar); // Formats a number and converts it to text

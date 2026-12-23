@@ -95,6 +95,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
         LetScope = null;
         LambdaDepth = 0;
         IsInHelperLambda = false;
+        IsInNamedLambda = false;
         _recursiveCellValueCache = null;
         _recursiveEvaluations = 0;
     }
@@ -185,6 +186,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
             NameCaller = this,
             LambdaDepth = LambdaDepth,
             IsInHelperLambda = IsInHelperLambda,
+            IsInNamedLambda = IsInNamedLambda,
         };
     }
 
@@ -193,6 +195,9 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// something else.
     /// </summary>
     private string? NameFormula { get; init; }
+
+    /// <summary>Whether this context evaluates the formula of a defined name.</summary>
+    internal bool IsDefinedName => NameFormula is not null;
 
     /// <summary>
     /// The context whose formula refers to the name this context evaluates, or <c>null</c> if this
@@ -455,6 +460,12 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// <see cref="XLCalcEngine.Invoke"/> owns it.
     /// </summary>
     internal bool IsInHelperLambda { get; set; }
+
+    /// <summary>
+    /// Whether the body being evaluated is of a <c>LAMBDA</c> a defined name holds
+    /// (<see cref="LambdaFunction.IsInDefinedName"/>). <see cref="CalculationVisitor.Invoke"/> owns it.
+    /// </summary>
+    internal bool IsInNamedLambda { get; set; }
 
     /// <summary>
     /// Whether a function that reads the cells of an array of references reads the top-left cell of
