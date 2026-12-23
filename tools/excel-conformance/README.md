@@ -180,6 +180,9 @@ Some rules hold in every array formula (#1405, #1406):
   is 1, and over `K1:K2` it is 1 and 20 (#1415). The result of a `LET` and an argument of a `LAMBDA` call
   take a reference as a `LET` value does, so the call is evaluated for each cell:
   `{=SUMPRODUCT(LET(x,1,INDIRECT({"A1";"B2"})))}` over `K1:K3` is 1, 20 and `#N/A` (#1417).
+  So does the body of a `LAMBDA`, called in place or by a `LET` name, a parameter or a defined name, as in
+  `{=SUMPRODUCT(LAMBDA(y,INDIRECT({"A1";"B2"}))(1))}` (#1432). Excel shows the answer of an evaluation for the
+  whole range when such a formula is entered, and these answers after a full calculation, as the recorder reads them.
 - Where the formula reduces the array of `IF`, `CHOOSE`, `IFS` or `SWITCH` lifted over its condition, the
   evaluation for one cell takes the condition at the position of the cell and the element of the picked
   branch there, which is `#N/A` where the branch does not reach it, as past the condition: over `K1:K3`,
@@ -198,6 +201,11 @@ Some rules hold in every array formula (#1405, #1406):
   for one cell, the body keeps the position of the cell: `{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}` over `K1:K3`
   is 1, 2 and 3, and `{=LAMBDA(x,SUM(ROW()))(1)+ISNA(A1:A3)*0}` is 1, 3 and 6 (#1456). Recordings before
   17 December 2026 evaluated the body as a formula of its own (#1420).
+- Excel has a fault where an operator follows a `LAMBDA` called in place in an array formula, and its right
+  operand takes 3 bytes in the stored formula: `""`, a whole number from 0 to 65535, or a function with no
+  arguments, such as `PI()`. The body is then reduced as the operand is. `{=LAMBDA(y,IF({0;1},7))(1)&""}` is 0,
+  and with `&"a"`, `&1.5` or `&A1`, or as `""&LAMBDA(...)(1)`, the `IF` gives FALSE. The answer stays after a full
+  recalculation and a reload. XLibur gives FALSE for all of them, and `known-diffs.tsv` holds the cases (#1432).
 - `TAKE` and `DROP` lifted over an array where they are given a reference give the range of each element,
   as `OFFSET` and `INDIRECT` do: `INDEX(TAKE(A1:B3,N(IF(1,{1;2}))),2,1)` is A1:B2, whose `ROWS` is 2 and
   whose `TYPE` is 64 in an array formula (#1409). Where the formula reduces that array, the range is

@@ -295,8 +295,8 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
     /// <summary>
     /// Whether an array formula over several cells is evaluated for one of its cells, as it keeps a
-    /// reference for each cell (<see cref="KeepsReferencePerCell"/>). The body of a <c>LAMBDA</c> called
-    /// in place is not, as it is a formula of its own.
+    /// reference for each cell (<see cref="KeepsReferencePerCell"/>). The body of a <c>LAMBDA</c> it calls
+    /// is evaluated for that cell too.
     /// </summary>
     internal bool IsEvaluatedForEachCell { get; set; }
 

@@ -921,6 +921,28 @@ public class InformationTests
         await Assert.That(ws.Cell("K1").Value).IsEqualTo(ExpectedCellValue.From(expected));
     }
 
+    /// <summary>
+    /// A <c>LAMBDA</c> in a defined name is evaluated for each cell of an array formula as one called in
+    /// place is. Recorded in Excel 16.0.20625 after a full calculation (#1432).
+    /// </summary>
+    [Test]
+    [Arguments("MyLam(1)")]
+    [Arguments("LET(g,MyLam,g(1))")]
+    [Arguments("SUMPRODUCT(MyLam(1))")]
+    public async Task Array_formula_evaluates_the_body_of_a_defined_lambda_for_each_cell(string formula)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet1");
+        ws.Cell("A1").Value = 1;
+        ws.Cell("B2").Value = 2;
+        wb.DefinedNames.Add("MyLam", "LAMBDA(y,INDIRECT({\"B2\";\"A1\"}))");
+        ws.Range("K1:K3").FormulaArrayA1 = formula;
+
+        await Assert.That(ws.Cell("K1").Value).IsEqualTo((XLCellValue)2);
+        await Assert.That(ws.Cell("K2").Value).IsEqualTo((XLCellValue)1);
+        await Assert.That(ws.Cell("K3").Value).IsEqualTo((XLCellValue)XLError.NoValueAvailable);
+    }
+
     [Test]
     public async Task If_over_an_array_in_an_array_formula_keeps_a_name_of_one_cell_blank()
     {
