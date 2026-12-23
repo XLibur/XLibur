@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using XLibur.Parser;
 using XLibur.Excel.Coordinates;
 using XLibur.Extensions;
@@ -121,19 +122,34 @@ internal sealed class PrecedentsFactory : IAstFactory<int, int, DependenciesCont
     public int ExternalReference3D(DependenciesContext context, SymbolRange range, int workbookIndex, string firstSheet,
         string lastSheet, ReferenceArea reference) => None;
 
+    public int FunctionSpan(DependenciesContext context, SymbolRange range, ReadOnlySpan<char> functionName,
+        ReadOnlySpan<int> arguments)
+    {
+        if (FormulaParser.IsImplicitIntersection(functionName, arguments.Length))
+            return Unary(context, range, UnaryOperation.ImplicitIntersection, arguments[0]);
+
+        // A call that throws leaves its arguments behind. The next call has its own start position, and
+        // the next walk clears them.
+        var start = context.PushArguments(arguments);
+        var node = Call(context, functionName.ToString(), new KeptArguments(context, start, arguments.Length));
+        context.PopArguments(start);
+        return node;
+    }
+
     public int Function(DependenciesContext context, SymbolRange range, ReadOnlySpan<char> functionName,
-        IReadOnlyList<int> arguments) => FormulaParser.IsImplicitIntersection(functionName, arguments.Count)
-        ? Unary(context, range, UnaryOperation.ImplicitIntersection, arguments[0])
-        : Call(context, functionName.ToString(), arguments);
+        IReadOnlyList<int> arguments) => FunctionSpan(context, range, functionName, arguments.ToArray());
 
     public int Function(DependenciesContext context, SymbolRange range, string sheetName,
-        ReadOnlySpan<char> functionName, IReadOnlyList<int> args) => Call(context, functionName.ToString(), args);
+        ReadOnlySpan<char> functionName, IReadOnlyList<int> args)
+        => Call(context, functionName.ToString(), new ParsedArguments(context, args));
 
     public int ExternalFunction(DependenciesContext context, SymbolRange range, int workbookIndex, string sheetName,
-        ReadOnlySpan<char> functionName, IReadOnlyList<int> arguments) => Call(context, functionName.ToString(), arguments);
+        ReadOnlySpan<char> functionName, IReadOnlyList<int> arguments)
+        => Call(context, functionName.ToString(), new ParsedArguments(context, arguments));
 
     public int ExternalFunction(DependenciesContext context, SymbolRange range, int workbookIndex,
-        ReadOnlySpan<char> functionName, IReadOnlyList<int> arguments) => Call(context, functionName.ToString(), arguments);
+        ReadOnlySpan<char> functionName, IReadOnlyList<int> arguments)
+        => Call(context, functionName.ToString(), new ParsedArguments(context, arguments));
 
     public int CellFunction(DependenciesContext context, SymbolRange range, RowCol cell, IReadOnlyList<int> arguments)
     {
@@ -206,7 +222,8 @@ internal sealed class PrecedentsFactory : IAstFactory<int, int, DependenciesCont
 
     public int Nested(DependenciesContext context, SymbolRange range, int node) => node;
 
-    private int Call(DependenciesContext context, string functionName, IReadOnlyList<int> arguments)
+    private int Call<TArguments>(DependenciesContext context, string functionName, TArguments arguments)
+        where TArguments : struct, DependenciesVisitor.IFunctionArguments
     {
         var functions = context.Workbook.CalcEngine.Functions;
         FormulaParser.ResolveFunction(functions, ref functionName, arguments.Count);
@@ -219,7 +236,7 @@ internal sealed class PrecedentsFactory : IAstFactory<int, int, DependenciesCont
         else if (FormulaParser.IsCallOfName(functions, functionName))
             DependenciesVisitor.ApplyCallOfDefinedName(context, _namesOnPath, functionName, new WalkedName(this, context));
 
-        return Push(context, DependenciesVisitor.ApplyFunction(context, functionName, new ParsedArguments(context, arguments)));
+        return Push(context, DependenciesVisitor.ApplyFunction(context, functionName, arguments));
     }
 
     private int NameNode(DependenciesContext context, string? sheet, bool isThisWorkbookScope, string name)
@@ -257,7 +274,18 @@ internal sealed class PrecedentsFactory : IAstFactory<int, int, DependenciesCont
         => areas.IsReference ? context.PushNode(areas) : None;
 
     /// <summary>
-    /// The arguments of a function, which the parser has read already.
+    /// The arguments of a function, kept in <see cref="DependenciesContext"/> for the time of the call.
+    /// </summary>
+    private readonly struct KeptArguments(DependenciesContext context, int start, int count)
+        : DependenciesVisitor.IFunctionArguments
+    {
+        public int Count => count;
+
+        public ReferenceAreas Evaluate(int index) => context.GetArgument(start + index);
+    }
+
+    /// <summary>
+    /// The arguments of a function with a sheet or a cell before its name, which the parser gives as a list.
     /// </summary>
     private readonly struct ParsedArguments(DependenciesContext context, IReadOnlyList<int> nodes)
         : DependenciesVisitor.IFunctionArguments

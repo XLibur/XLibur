@@ -719,6 +719,10 @@ internal static class FormulaText
             string lastSheet, ReferenceArea reference)
             => inner.ExternalReference3D(context, range, workbookIndex, firstSheet, lastSheet, reference);
 
+        public TNode FunctionSpan(TContext context, SymbolRange range, ReadOnlySpan<char> functionName,
+            ReadOnlySpan<TNode> arguments)
+            => inner.FunctionSpan(context, range, functionName, arguments);
+
         public TNode Function(TContext context, SymbolRange range, ReadOnlySpan<char> functionName,
             IReadOnlyList<TNode> arguments)
             => inner.Function(context, range, functionName, arguments);
