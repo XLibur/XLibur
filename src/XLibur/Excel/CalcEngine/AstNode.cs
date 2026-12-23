@@ -159,6 +159,8 @@ internal sealed class FunctionNode : ValueNode
     /// </summary>
     public IReadOnlyList<ValueNode> Parameters { get; }
 
+    public bool IsParenthesized { get; init; }
+
     public override TResult Accept<TContext, TResult>(TContext context, IFormulaVisitor<TContext, TResult> visitor) => visitor.Visit(context, this);
 }
 

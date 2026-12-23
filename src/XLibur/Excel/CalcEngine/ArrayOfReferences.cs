@@ -38,7 +38,7 @@ internal sealed class ArrayOfReferences : Array
     public Array CellValuesIn(CalcContext ctx)
     {
         if (ctx.ReadsTopLeftCells)
-            return new ConstArray(_cellValues);
+            return TopLeftCells();
 
         var values = new ScalarValue[Height, Width];
         for (var y = 0; y < Height; ++y)
@@ -49,6 +49,9 @@ internal sealed class ArrayOfReferences : Array
 
         return new ConstArray(values);
     }
+
+    /// <summary>The value of the top-left cell of each element, and an element that is an error as it is.</summary>
+    public Array TopLeftCells() => new ConstArray(_cellValues);
 
     private ScalarValue CellValueIn(CalcContext ctx, int y, int x)
     {
@@ -89,6 +92,14 @@ internal sealed class ArrayOfReferences : Array
     /// The value of the top-left cell of the element at a position.
     /// </summary>
     public ScalarValue CellValueAt(int y, int x) => _cellValues[y, x];
+
+    /// <summary>
+    /// The value of the top-left cell of the first element of an array that holds references.
+    /// </summary>
+    public static AnyValue TopLeftCell(in AnyValue array)
+        => IndexSlice.Unwrapped(array).GetArray() is ArrayOfReferences references
+            ? references._cellValues[0, 0].ToAnyValue()
+            : XLError.IncompatibleValue;
 
     /// <summary>
     /// The array SUMPRODUCT reads, in which an element that is a reference is text, so no number. It is

@@ -97,5 +97,12 @@ internal enum FunctionFlags
     /// adds A1 and B2. Any other function reads each element as <c>#VALUE!</c>, as <c>MEDIAN</c> and
     /// <c>CONCAT</c> do in Excel.
     /// </summary>
-    ReadsReferencedCells = 1024
+    ReadsReferencedCells = 1024,
+
+    /// <summary>
+    /// The function reads the top-left cell of a range, wherever the formula is, and so of each element of
+    /// an <see cref="ArrayOfReferences"/>, where <c>SUM</c> reads the cell the formula reduces the range to
+    /// (<see cref="ArrayOfReferences.CellValuesIn"/>): <c>N</c> and <c>T</c> do (#1507).
+    /// </summary>
+    ReadsTopLeftCell = 2048
 }

@@ -37,6 +37,17 @@ public class ArrayOfReferencesTests
         }
     }
 
+    /// <summary>The value of a normal formula in K1, with <c>t</c> for the array of A1:B1 and A1:B2.</summary>
+    private static XLCellValue NormalValue(string formula)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            ws.Cell("K1").FormulaA1 = formula.Replace("(t", "(TAKE(A1:B3,N(IF(1,{1;2})))").Replace("x,t,", "x,TAKE(A1:B3,N(IF(1,{1;2}))),");
+            return ws.Cell("K1").Value;
+        }
+    }
+
     private static XLCellValue[] Spill(string formula, int count)
     {
         var ws = NewSheet(out var wb);
@@ -148,6 +159,91 @@ public class ArrayOfReferencesTests
     public async Task DynamicFormula_PassesOnTheReferenceItPicks(string formula, double expected)
     {
         await Assert.That(DynamicValue(formula)).IsEqualTo(expected);
+    }
+
+    /// <summary>
+    /// In a normal formula the <c>LAMBDA</c> of BYROW reads the one range a row holds, whole, where it
+    /// reads one value, and a <c>LAMBDA</c> no such function calls reads its top-left cell (#1507). The
+    /// array holds A1:B1 and A1:B2. Excel 16.0.20625.
+    /// </summary>
+    [Test]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,SUM(x+0))))", 44d)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,TYPE(x))))", 128d)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,SUM(IFERROR(x,99)))))", 44d)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,SUM(IFERROR(x+0,99)))))", 44d)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,SUM(IFERROR(x,A1:A3)))))", 2d)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,SUM(LET(z,x+0,z+1)))))", 50d)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,SUM(SUMIF(@x,\">0\")))))", 44d)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,SUMPRODUCT(x))))", 0d)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,ROW(x)*1)))", 2d)]
+    [Arguments("SUM(LAMBDA(x,x+0)(t))", 1d)]
+    [Arguments("SUM(LAMBDA(x,SUM(@x))(t))", 11d)]
+    [Arguments("SUM(LET(x,t,SUM(IFERROR(x,99))))", 99d)]
+    public async Task Formula_LambdaReadsTheRangeOfARow(string formula, double expected)
+    {
+        await Assert.That(NormalValue(formula)).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,x+0)))", XLError.Calc)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,ABS(x))))", XLError.Calc)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,ISERROR(x))))", XLError.Calc)]
+    [Arguments("SUM(BYCOL(t,LAMBDA(x,INDEX(x,1))))", XLError.Calc)]
+    [Arguments("SUM(BYROW(t,LAMBDA(x,SUM(TAKE(x,1)+0))))", XLError.IncompatibleValue)]
+    [Arguments("SUM(LET(x,t,SUM(x+0)))", XLError.IncompatibleValue)]
+    public async Task Formula_LambdaOfManyValuesIsAnError(string formula, XLError expected)
+    {
+        await Assert.That(NormalValue(formula)).IsEqualTo(expected);
+    }
+
+    /// <summary>
+    /// A body that is only ROW or COLUMN is an error for the whole result where the text does not show that
+    /// the argument is one cell, and a number in parentheses or in an operation (#1507). Excel 16.0.20625.
+    /// </summary>
+    [Test]
+    [Arguments("SUM(BYROW(A1:B2,LAMBDA(x,ROW(x))))", XLError.IncompatibleValue)]
+    [Arguments("SUM(MAP(A1:A2,LAMBDA(x,COLUMN(x))))", XLError.IncompatibleValue)]
+    [Arguments("SUM(BYROW(A1:B2,LAMBDA(x,ROW(INDEX(x,1)))))", XLError.IncompatibleValue)]
+    [Arguments("SUM(REDUCE(0,A1:A2,LAMBDA(a,x,ROW(x))))", XLError.Calc)]
+    [Arguments("SUM(SCAN(0,A1:A2,LAMBDA(a,x,ROW(x))))", XLError.Calc)]
+    [Arguments("SUM(MAKEARRAY(2,1,LAMBDA(r,c,ROW(A1:A3))))", XLError.Calc)]
+    public async Task Formula_BodyOfOnlyRowIsAnError(string formula, XLError expected)
+    {
+        await Assert.That(NormalValue(formula)).IsEqualTo(expected);
+    }
+
+    [Test]
+    [Arguments("SUM(BYROW(A1:B2,LAMBDA(x,(ROW(x)))))", 3d)]
+    [Arguments("SUM(BYROW(A1:B2,LAMBDA(x,-ROW(x))))", -3d)]
+    [Arguments("SUM(BYROW(A1:B2,LAMBDA(x,ROW(A2))))", 4d)]
+    [Arguments("SUM(BYROW(A1:B2,LAMBDA(x,ROW(INDEX(x,1,1)))))", 3d)]
+    [Arguments("SUM(MAP(A1:A2,LAMBDA(x,ROW(@x))))", 3d)]
+    public async Task Formula_RowInABodyIsANumber(string formula, double expected)
+    {
+        await Assert.That(NormalValue(formula)).IsEqualTo(expected);
+    }
+
+    /// <summary>Excel writes no <c>@</c> in a <c>LAMBDA</c> a defined name holds (#1507). Excel 16.0.20625.</summary>
+    [Test]
+    public async Task Formula_LambdaInADefinedNameHasNoIntersection()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            wb.DefinedNames.Add("RowFn", "=LAMBDA(x,ROW(x))");
+            wb.DefinedNames.Add("AddFn", "=LAMBDA(x,SUM(x+0))");
+            ws.Cell("K1").FormulaA1 = "SUM(BYROW(A1:B2,RowFn))";
+            ws.Cell("K2").FormulaA1 = "SUM(BYROW(TAKE(A1:B3,N(IF(1,{1;2}))),AddFn))";
+
+            await Assert.That(ws.Cell("K1").Value).IsEqualTo(3);
+            await Assert.That(ws.Cell("K2").Value).IsEqualTo(XLError.IncompatibleValue);
+        }
+    }
+
+    [Test]
+    public async Task DynamicFormula_BodyOfOnlyRowIsANumberForEachRow()
+    {
+        await Assert.That(DynamicValue("SUM(BYROW(A1:B2,LAMBDA(x,ROW(x))))")).IsEqualTo(3);
     }
 
     [Test]

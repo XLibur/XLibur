@@ -23,6 +23,31 @@ internal static class WrittenShape
     /// </summary>
     public static bool IsOneCellOrValue(ValueNode node, CalcContext context) => IsOneCellOrValue(node, context.LetScope, context);
 
+    /// <summary>
+    /// Whether the body of a function a helper such as <c>MAP</c> calls is a <c>ROW</c> or <c>COLUMN</c> that a
+    /// normal formula writes an <c>@</c> before, as its text does not show its argument is one cell. Excel gives
+    /// no element then, but an error for the whole result: <c>=SUM(BYROW(A1:B2,LAMBDA(x,@ROW(x))))</c> is
+    /// <c>#VALUE!</c> and <c>=SUM(SCAN(0,A1:A2,LAMBDA(a,x,@ROW(x))))</c> is <c>#CALC!</c>. No <c>@</c> is written
+    /// before <c>ROW(A2)</c>, <c>(ROW(x))</c>, <c>-ROW(x)</c> or <c>IF(1,ROW(x))</c>, which give a number (#1507).
+    /// </summary>
+    public static bool IsReducedLines(LambdaFunction lambda, CalcContext context)
+    {
+        if (context.Reduction != ArrayReduction.Intersection || lambda.IsInDefinedName
+            || lambda.Body is not FunctionNode { Prefix: null, IsParenthesized: false, Parameters.Count: 1 } call
+            || !ArgumentContexts.GivesArrayOfOne(call.Name))
+            return false;
+
+        // Excel does not know what a parameter will be, so INDEX(x,1) can be many cells too.
+        var scope = lambda.Scope;
+        foreach (var parameter in lambda.Parameters)
+            scope = new LetScope<AnyValue>(parameter, AnyValue.Missing, scope, UnknownArgument);
+
+        return !IsOneCellOrValue(call.Parameters[0], scope, context);
+    }
+
+    /// <summary>A text whose shape is not known, for a parameter whose argument is not looked at.</summary>
+    private static readonly CallNode UnknownArgument = new(new ScalarNode(ScalarValue.Blank), []);
+
     // scope holds the names bound around the node, with those a LET inside the branch binds.
     private static bool IsOneCellOrValue(ValueNode node, LetScope<AnyValue>? scope, CalcContext context)
     {
@@ -39,7 +64,7 @@ internal static class WrittenShape
             case NameNode { Prefix: null } name when scope?.Find(name.Name) is { } binding:
                 // Kept, as names bound to IF(c,a,a) one after another would double the work each time.
                 return binding.IsOneCellOrValue ??= binding.Text is null
-                    ? !binding.Value.IsReference
+                    ? !binding.Value.IsReference && !ArrayOfReferences.HoldsReference(binding.Value)
                     : IsOneCellOrValue(binding.Text, binding.Outer, context);
             case NameNode name:
                 return DefinedName(context, name) is ReferenceNode { IsArea: false } or ScalarNode or ArrayNode
