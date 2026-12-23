@@ -122,9 +122,6 @@ internal sealed class PrecedentsFactory : IAstFactory<int, int, DependenciesCont
     public int ExternalReference3D(DependenciesContext context, SymbolRange range, int workbookIndex, string firstSheet,
         string lastSheet, ReferenceArea reference) => None;
 
-    public int Function(DependenciesContext context, SymbolRange range, ReadOnlySpan<char> functionName,
-        IReadOnlyList<int> arguments) => FunctionSpan(context, range, functionName, arguments.ToArray());
-
     public int FunctionSpan(DependenciesContext context, SymbolRange range, ReadOnlySpan<char> functionName,
         ReadOnlySpan<int> arguments)
     {
@@ -138,6 +135,9 @@ internal sealed class PrecedentsFactory : IAstFactory<int, int, DependenciesCont
         context.PopArguments(start);
         return node;
     }
+
+    public int Function(DependenciesContext context, SymbolRange range, ReadOnlySpan<char> functionName,
+        IReadOnlyList<int> arguments) => FunctionSpan(context, range, functionName, arguments.ToArray());
 
     public int Function(DependenciesContext context, SymbolRange range, string sheetName,
         ReadOnlySpan<char> functionName, IReadOnlyList<int> args)

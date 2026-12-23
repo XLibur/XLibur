@@ -95,17 +95,17 @@ internal abstract class CollectVisitor<TContext> : IAstFactory<object?, object?,
         return default;
     }
 
+    public virtual object? FunctionSpan(TContext context, SymbolRange range, ReadOnlySpan<char> functionName, ReadOnlySpan<object?> arguments)
+    {
+        return default;
+    }
+
     /// <summary>
     /// Not virtual, because the parser calls <see cref="FunctionSpan"/> instead. An override of this
     /// method would never run.
     /// </summary>
     public object? Function(TContext context, SymbolRange range, ReadOnlySpan<char> functionName, IReadOnlyList<object?> arguments)
         => FunctionSpan(context, range, functionName, arguments.ToArray());
-
-    public virtual object? FunctionSpan(TContext context, SymbolRange range, ReadOnlySpan<char> functionName, ReadOnlySpan<object?> arguments)
-    {
-        return default;
-    }
 
     public virtual object? Function(TContext context, SymbolRange range, string sheetName, ReadOnlySpan<char> functionName, IReadOnlyList<object?> args)
     {

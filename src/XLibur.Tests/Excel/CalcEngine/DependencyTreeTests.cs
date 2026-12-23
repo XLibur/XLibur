@@ -773,6 +773,8 @@ internal class DependencyTreeTests
             "OFFSET(A1,1,1)", "_xlfn.XLOOKUP(A1,B1:B5,C1:C5)", "FOO(A1)", "AddB(A1)", "name(A1)", "LOG10(A1)", "A1(B1+C1)",
             // The formula of a name has calls of its own, read between the arguments of the call and the call.
             "Total(A1,C2)", "IF(SUM(A1,A2)>1,Total(C2,D4:D5),MAX(E1:E3,A3))", "SUM(A1,Wrong(B2,C3),D4)",
+            "SINGLE(A1:A3)", "_xlfn.SINGLE(A1:A3)", "Other!SUM(A1,B2)", "IF(A1,Other!INDEX(B1:B3,C1),D1)",
+            "[1]Sheet1!FOO(A1,B2)", "[1]!FOO(A1,B2)",
             "{1,2;3,4}", "#N/A", "Other!#REF!", "\"text\"", "TRUE",
             "Sheet:Other!A1", "[1]Sheet1!A1", "TableName[Second]", "SUM(TableName[[#All],[Second]])",
             "1+", "'[Book2.xlsx]Sheet1'!A1", "Bad", "Bad+1", "ABS()", "ABS(1,2)",

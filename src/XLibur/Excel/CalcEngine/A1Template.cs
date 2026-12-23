@@ -510,11 +510,11 @@ internal sealed class A1Template
             return range;
         }
 
-        public SymbolRange Function(Builder context, SymbolRange range, ReadOnlySpan<char> functionName,
-            IReadOnlyList<SymbolRange> arguments) => range;
-
         public SymbolRange FunctionSpan(Builder context, SymbolRange range, ReadOnlySpan<char> functionName,
             ReadOnlySpan<SymbolRange> arguments) => range;
+
+        public SymbolRange Function(Builder context, SymbolRange range, ReadOnlySpan<char> functionName,
+            IReadOnlyList<SymbolRange> arguments) => range;
 
         public SymbolRange Function(Builder context, SymbolRange range, string sheetName,
             ReadOnlySpan<char> functionName, IReadOnlyList<SymbolRange> args) => range;
