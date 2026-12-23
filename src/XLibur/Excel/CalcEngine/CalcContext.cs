@@ -291,9 +291,6 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// </summary>
     internal bool IsEvaluatedWhole { get; set; }
 
-    /// <summary>Whether the formula is an array formula over several cells.</summary>
-    internal bool IsOverSeveralCells => ArrayFormulaRange is { } range && (range.Height > 1 || range.Width > 1);
-
     /// <summary>
     /// Whether an array formula over several cells is evaluated for one of its cells, as it keeps a
     /// reference for each cell (<see cref="KeepsReferencePerCell"/>). The body of a <c>LAMBDA</c> called

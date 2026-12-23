@@ -169,9 +169,10 @@ Some rules hold in every array formula (#1405, #1406):
   `{=SUM(IFERROR(INDIRECT({"A1";"B2"}),5))}` lifts `IFERROR` and is 10. At the root or an operator of the
   formula, the element a `Constant` call gives there is read as a value, so a reference is `#VALUE!` unless
   the operator takes a reference: `{=SORT(INDIRECT({"B2";"A1"}))}` and `{=SORT(INDIRECT({"B2";"A1"}))+0}` are
-  `#VALUE!`. A function reads the cell, as a normal formula does: `{=ABS(SORT(INDIRECT({"B2";"A1"})))}`,
+  `#VALUE!`. So does a function of values, and `{=ABS(SORT(INDIRECT({"B2";"A1"})))}` is `#VALUE!` (#1456). A
+  function that takes a reference reads the cell, as a normal formula does:
   `{=N(SORT(INDIRECT({"B2";"A1"})))}` and `=SORT(INDIRECT({"B2";"A1"}))` are 1.
-- A `LET` at the root of the formula reduces its array as a `Constant` call does:
+- A `LET` or a `LAMBDA` call reduces its array as a `Constant` call does (#1456):
   `{=LET(x,SORT(INDIRECT({"B2";"A1"})),x)}` is `#VALUE!`, and the normal formula is 1 (#1412).
 - Inside a `LET`, in its values and its result, and in the arguments of a `LAMBDA` call, the constant of
   `INDIRECT` or `OFFSET` is reduced wherever the formula reduces one, as Excel writes
@@ -190,10 +191,9 @@ Some rules hold in every array formula (#1405, #1406):
   `{=ISBLANK(IF(A5:A6,7))}` is TRUE. Evaluated whole, as in `=IF({0;1},7)`, `{=ISLOGICAL(@IF({0;1},7))}` or
   `{=ISLOGICAL(LET(x,1,IF({0;1},7)))}`, it is FALSE (#1422).
 - Where `IF` or `CHOOSE` is evaluated for one element, a branch that is a reference of many areas makes the
-  element `#VALUE!` in one cell and `#N/A` over several cells, whichever branch the condition picks:
-  `{=IF({0;0},(A1:A2,B1:B2),5)}` is `#VALUE!`, and over `K1:K3` `{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}` is
-  TRUE in each cell. `IFS` and `SWITCH` pick the other branch, and a normal formula gives 5 (#1419, #1456).
-  `{=IF({TRUE},(B1,C1))}` in one cell gives `#N/A`, which this rule does not fit (#1456).
+  element `#N/A`, whichever branch the condition picks, in one cell and over several:
+  `{=IF({0;0},(A1:A2,B1:B2),5)}` is `#N/A`, and `{=ISNA(IF({1;1},A3:A4,(A1:A2,B1:B2)))}` is TRUE. `IFS` and
+  `SWITCH` pick the other branch, and a normal formula gives 5 (#1419, #1456).
 - A `LAMBDA` called in place, `LAMBDA(x,x)(A1:A3)`, is evaluated as a `LAMBDA` called by a name is. Evaluated
   for one cell, the body keeps the position of the cell: `{=LAMBDA(x,x)(A1:A3)+ISNA(A1:A3)*0}` over `K1:K3`
   is 1, 2 and 3, and `{=LAMBDA(x,SUM(ROW()))(1)+ISNA(A1:A3)*0}` is 1, 3 and 6 (#1456). Recordings before
@@ -219,8 +219,9 @@ Some rules hold in normal and array formulas alike (#1412):
 - A normal formula reduces the condition of `IF` and `CHOOSE` to its top-left element where an argument reads
   one value, and intersects the branch: Excel writes `=ISNA(@IF(@{1;1},A3:A4))`, which is FALSE in `K1`, and
   `=N(IF({1;1},A3:A4))` with no `@` (#1417). A `LET` value or result, an argument of a `LAMBDA` call and its
-  body keep the array of `IF`, as Excel writes the `@` before the `LET`: `=ISNA(LET(x,1,IF({1;1},A3:A4)))`
-  reads A3, and is TRUE. An operator or an argument for one value inside them still reduces it.
+  body keep the array of `IF`, as Excel writes the `@` before the `LET`: `=ISNA(LET(x,1,IF({1;1},A3)))`
+  reads A3, and is TRUE. Where the branch has many cells the cell shows `#VALUE!`, which XLibur does not
+  give (#1432). An operator or an argument for one value inside them still reduces it.
 - A parameter that takes a range as it is and reduces a constant (`N`, `T`, `ISEVEN`, `ISODD`) gets no `@`
   before a call that can give a reference, such as `LET`, a `LAMBDA` call, `IF` or `TAKE`. The function is
   lifted over the array, which a normal formula shows as `#VALUE!`: `=N(LET(x,1,{3;4}))` is `#VALUE!`, where
@@ -245,10 +246,10 @@ Some rules hold in normal and array formulas alike (#1412):
   as Excel writes `=ISBLANK(@IFERROR({#N/A},A5))`. A reference the alternative gives stays a reference, and
   any other blank is 0, as an element of the array: `=ISBLANK(IFERROR({#N/A},A5))` is TRUE,
   `=N(IFERROR({#N/A},A5:A6))` is `#VALUE!`, and `=ISBLANK(IFERROR({#N/A},IFERROR(A5,0)))` is FALSE (#1429).
-- An IS function evaluated for one of several cells reads the reference a `Constant` call gives at the
-  position of the cell as a value, which is `#VALUE!`: `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` over
-  `K1:K3` is TRUE in each cell, and `{=ISNA(SORT(INDIRECT({"B2";"A1"})))}` is FALSE, FALSE and TRUE. In
-  one cell it reads the cell, and `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}` is FALSE (#1456).
+- An array formula reads the reference a `Constant` call gives as `#VALUE!`, unless a function takes it as a
+  reference: `{=ABS(SORT(INDIRECT({"B2";"A1"})))}` is `#VALUE!`, `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}`
+  is TRUE, and `{=N(SORT(INDIRECT({"B2";"A1"})))}` is 1. Over `K1:K3`,
+  `{=ISNA(SORT(INDIRECT({"B2";"A1"})))}` is FALSE, FALSE and TRUE (#1456).
 
 `ROW()` and `COLUMN()` with no argument give the rows and columns of the range of the formula. In an
 evaluation for one cell they give the rows from the first row of the range to the row of the cell, and the
@@ -308,10 +309,14 @@ holds the new answers.
   `formula-array.tsv` from #1412, #1417, #1419 and #1420, and `IF#45` to `IF#47` and `CHOOSE#10` in
   `strict-numeric.tsv`. Recordings with the same build on 16 and 17 December gave the old answers, and the
   rules above were written from them. Office was last updated on 16 December, before those recordings, so
-  the binary did not change. The cause is not known. XLibur gives the new answers for 38 of the cases, by
-  the rules above. The other 8 are in `known-diffs.tsv` against #1456: `IF#45` to `IF#47` and `CHOOSE#10`,
-  where rows of `text.tsv` with a branch of many areas still give `#VALUE!` in one cell, and four `LET` and
-  `LAMBDA` rows that give `#VALUE!` in each cell, as the rows of #1454 do.
+  the binary did not change. The cause is not known. XLibur gives the new answers for all of
+  them, by the rules above. A re-record of `text.tsv` on 23 December changed 11 of its rows to agree: 8 with
+  a branch of many areas, and 3 where a function of values reads `SORT` (#1456).
+- 4 rows of `text.tsv` where a `LET` in a normal formula gives the array of `IF` or `CHOOSE` over a branch of
+  many cells, such as `=LET(x,1,IF({1;1},A4:A5))`. They now give `#VALUE!`. The cases are in
+  `known-diffs.tsv` against #1432.
+- `=ISNUMBER(LAMBDA(x,ROW(x))(A1:A3))` in `text.tsv` ends the Excel process of the recorder since
+  23 December, so it keeps its earlier answer. To re-record `text.tsv`, take that row out first.
 - `EDATE#79` now gives `#VALUE!`, as XLibur does, so its row in `known-diffs.tsv` is gone.
 - 11 `ACCRINT` rows of `accrint-amor.tsv`, which Excel 16.0.20527 recorded on 14 December. Excel 16.0.20625
   gives a number where 16.0.20527 and XLibur give `#NUM!`. The cases are in `known-diffs.tsv` against #1457.
