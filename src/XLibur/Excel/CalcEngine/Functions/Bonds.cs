@@ -725,7 +725,7 @@ internal static class Bonds
         /// period settlement is in, and it is negative when settlement is before that date. Each
         /// earlier period back to issue adds 1, or 0 when calc_method is FALSE, and the period that
         /// holds issue adds the part of it after issue. False is <c>#NUM!</c>: issue or first_interest
-        /// is 0, or the date settlement is measured from falls before the first day of the date
+        /// is 0 in the 1900 date system, or the date settlement is measured from falls before the first day of the date
         /// system. Excel 16.0.20625 counts 0 periods when a period it steps back through to reach
         /// issue starts before that day, and with basis 1 it takes a date before first_interest
         /// that is before serial 0 as serial 0. Excel 16.0.20527 gave <c>#NUM!</c> for both (#1457).

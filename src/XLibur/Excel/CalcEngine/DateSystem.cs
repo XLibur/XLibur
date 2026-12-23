@@ -51,7 +51,7 @@ internal readonly struct DateSystem
     /// Excel 16.0.20625 adds the days between the date systems to it, and then reads it as a serial of
     /// the workbook, so in a 1904 workbook these functions count from a day 1462 days late: 28 February
     /// 2007 is 1 March 2011 to them. <c>EDATE</c>, <c>DAYS360</c>, <c>DATEDIF</c> and the other date
-    /// functions do not (#1457).
+    /// functions do not. Nor does <c>YEARFRAC</c> with basis 2 or 3, which only subtracts (#1457).
     /// </summary>
     internal double ToSecuritySerial(double serial) => serial + _shift;
 

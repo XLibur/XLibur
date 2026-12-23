@@ -331,7 +331,10 @@ holds the new answers.
   16 December. In a 1904 workbook the functions of securities (`ACCRINT`, `AMORLINC`, `COUP...`, `DISC`,
   `PRICE`, `TBILL...`, `YIELD` and the like) and `YEARFRAC` add the 1462 days between the date systems to a
   serial, and then read it as a serial of the workbook. So 28 February 2007 counts as 1 March 2011, and a
-  serial from 2955542 on is past 9999, which is `#NUM!`. `EDATE`, `EOMONTH`, `DAYS360`, `DATEDIF`, `WEEKNUM`
+  serial from 2955542 on is past 9999, which is `#NUM!`. The exceptions are
+  basis 2 and 3 of `YEARFRAC` and of the functions that use it, such as `DISC`, which only subtract the
+  serials, and `AMORLINC` and `AMORDEGRC`, which charge a whole year, unless basis 1 needs the year of a late
+  purchase. `EDATE`, `EOMONTH`, `DAYS360`, `DATEDIF`, `WEEKNUM`
   and `NETWORKDAYS` read the serial as it is. For a serial past 9999, Excel's `COUPPCD`, `COUPNCD`,
   `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `ACCRINT` and `ACCRINTM` can give a number with no meaning, such as
   6.5E+295. XLibur gives `#NUM!` (#1457).
