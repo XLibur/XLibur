@@ -321,7 +321,15 @@ holds the new answers.
   `LAMBDA` rows that give `#VALUE!` in each cell, as the rows of #1454 do.
 - `EDATE#79` now gives `#VALUE!`, as XLibur does, so its row in `known-diffs.tsv` is gone.
 - 11 `ACCRINT` rows of `accrint-amor.tsv`, which Excel 16.0.20527 recorded on 14 December. Excel 16.0.20625
-  gives a number where 16.0.20527 and XLibur give `#NUM!`. The cases are in `known-diffs.tsv` against #1457.
+  gives a number where 16.0.20527 gave `#NUM!`, and XLibur gives the same number (#1457).
+- 26 `ACCRINT`, `COUPNUM` and `TBILLPRICE` rows of `workbook-1904.tsv`, which Excel 16.0.20527 recorded on
+  16 December. In a 1904 workbook the functions of securities (`ACCRINT`, `AMORLINC`, `COUP...`, `DISC`,
+  `PRICE`, `TBILL...`, `YIELD` and the like) and `YEARFRAC` add the 1462 days between the date systems to a
+  serial, and then read it as a serial of the workbook. So 28 February 2007 counts as 1 March 2011, and a
+  serial from 2955542 on is past 9999, which is `#NUM!`. `EDATE`, `EOMONTH`, `DAYS360`, `DATEDIF`, `WEEKNUM`
+  and `NETWORKDAYS` read the serial as it is. For a serial past 9999, Excel's `COUPPCD`, `COUPNCD`,
+  `COUPDAYBS`, `COUPDAYS`, `COUPDAYSNC`, `ACCRINT` and `ACCRINTM` can give a number with no meaning, such as
+  6.5E+295. XLibur gives `#NUM!` (#1457).
 
 ## Multithreaded calculation
 

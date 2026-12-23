@@ -941,6 +941,16 @@ internal static class DateAndTime
             (startDate, endDate) = (endDate, startDate);
 
         var option = checked((int)Math.Truncate(basis));
+
+        // Bases 2 and 3 only subtract the serials, so a late date in a 1904 workbook is no error to them.
+        if (option is not (2 or 3))
+        {
+            startDate = (int)ctx.DateSystem.ToSecuritySerial(startDate);
+            endDate = (int)ctx.DateSystem.ToSecuritySerial(endDate);
+            if (endDate >= ctx.DateSystemUpperLimit)
+                return XLError.NumberInvalid;
+        }
+
         return option switch
         {
             0 => UsDays360(DateParts.From(ctx, startDate), DateParts.From(ctx, endDate)) / 360.0, // US 30/360
