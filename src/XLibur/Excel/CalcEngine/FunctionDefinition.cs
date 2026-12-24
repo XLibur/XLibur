@@ -129,6 +129,9 @@ internal sealed class FunctionDefinition
         if (_flags.HasFlag(FunctionFlags.TakesFunctionValue) && HasFunctionValue(args))
             return CallFunction(ctx, args);
 
+        if (LiftsItself(args))
+            return _function(ctx, args);
+
         var (totalRows, totalColumns) = GetScalarArgsMaxSize(args);
         if (Array.IsTooLarge(totalRows, totalColumns))
             return XLError.NumberInvalid;
@@ -492,7 +495,8 @@ internal sealed class FunctionDefinition
     }
 
     /// <summary>
-    /// Whether an argument is an array for a parameter that takes only references. A normal formula
+    /// Whether an argument is an array for a parameter that lifts the function over any array
+    /// (<see cref="LiftsOverAnyArray"/>), as one that takes only references does. A normal formula
     /// lifts a call over it where a constant keeps its array: <c>=SUBTOTAL(9,LET(r,{#N/A},r))</c> is
     /// <c>#VALUE!</c>, where <c>=SUM(SUBTOTAL(9,LET(r,{#N/A},r)))</c> is <c>#N/A</c>.
     /// </summary>
@@ -500,7 +504,7 @@ internal sealed class FunctionDefinition
     {
         for (var i = 0; i < args.Length; ++i)
         {
-            if (args[i].IsArray && TakesOnlyReferences(i))
+            if (args[i].IsArray && LiftsOverAnyArray(i))
                 return true;
         }
 
@@ -546,7 +550,7 @@ internal sealed class FunctionDefinition
         if (!arg.TryPickArray(out var array))
             return null;
 
-        if (TakesOnlyReferences(paramIndex))
+        if (LiftsOverAnyArray(paramIndex))
             return array;
 
         return (_flags.HasFlag(FunctionFlags.TakesReferences) || TakesReference(paramIndex)) && array is ArrayOfReferences
@@ -560,6 +564,38 @@ internal sealed class FunctionDefinition
     /// </summary>
     private bool TakesOnlyReferences(int paramIndex)
         => _flags.HasFlag(FunctionFlags.TakesReferences) && !IsParameterSingleValue(paramIndex);
+
+    /// <summary>
+    /// Whether a parameter that takes a range is one the function runs once for each element of any array of:
+    /// one that takes only references, or a parameter of <c>AGGREGATE</c> after its first range, where
+    /// <c>=SUM(AGGREGATE(14,6,A1:A4,LET(x,1,{1;2})))</c> adds the largest and the second largest (#1432).
+    /// </summary>
+    private bool LiftsOverAnyArray(int paramIndex)
+        => TakesOnlyReferences(paramIndex) || IsLaterRange(paramIndex);
+
+    private bool IsLaterRange(int paramIndex)
+        => !IsParameterSingleValue(paramIndex) && _referenceParams.Contains(paramIndex);
+
+    /// <summary>
+    /// Whether only later ranges lift a call of <c>AGGREGATE</c>. The function lifts itself over them, as it
+    /// reads the data set once for every k: <c>{=AGGREGATE(14,6,A1:A5000,ROW(1:200))}</c>.
+    /// </summary>
+    private bool LiftsItself(Span<AnyValue> args)
+    {
+        var hasLaterArray = false;
+        for (var i = 0; i < args.Length; ++i)
+        {
+            if (IsParameterSingleValue(i) && HasManyValues(args[i]))
+                return false;
+
+            hasLaterArray |= IsLaterRange(i) && args[i].IsArray;
+        }
+
+        return hasLaterArray;
+    }
+
+    private static bool HasManyValues(in AnyValue arg)
+        => arg.IsArray || arg.TryPickReference(out var reference, out _) && !reference!.IsSingleCell();
 
     /// <summary>
     /// The element of a lifted array the function is called with. A parameter that takes only

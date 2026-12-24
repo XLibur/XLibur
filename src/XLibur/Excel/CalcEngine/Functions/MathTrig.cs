@@ -43,6 +43,13 @@ internal static class MathTrig
 
     #region Register
 
+    /// <summary>
+    /// The parameters of AGGREGATE after its first range or data set. It is lifted over an array given
+    /// for one, and over each reference of an array of references: <c>=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"A2"})))</c>
+    /// adds two sums, and <c>=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A1";"A2"})))</c> reads each k from its cell (#1432).
+    /// </summary>
+    private static readonly int[] AggregateLiftedParams = [.. Enumerable.Range(3, 252)];
+
     public static void Register(FunctionRegistry ce)
     {
         ce.RegisterFunction("ABS", 1, 1, Adapt(Abs), FunctionFlags.Scalar);
@@ -50,7 +57,7 @@ internal static class MathTrig
         ce.RegisterFunction("ACOSH", 1, 1, Adapt(Acosh), FunctionFlags.Scalar);
         ce.RegisterFunction("ACOT", 1, 1, Adapt(Acot), FunctionFlags.Scalar | FunctionFlags.Future);
         ce.RegisterFunction("ACOTH", 1, 1, Adapt(Acoth), FunctionFlags.Scalar | FunctionFlags.Future);
-        ce.RegisterFunction("AGGREGATE", 3, 255, Aggregate, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Except, 0, 1); // Applies one of nineteen aggregates, with control over what is ignored
+        ce.RegisterTakingReferences("AGGREGATE", 3, 255, Aggregate, AggregateLiftedParams, FunctionFlags.Range | FunctionFlags.Future, AllowRange.Except, 0, 1); // Applies one of nineteen aggregates, with control over what is ignored
         ce.RegisterFunction("ARABIC", 1, 1, Adapt(Arabic), FunctionFlags.Scalar | FunctionFlags.Future);
         ce.RegisterFunction("ASIN", 1, 1, Adapt(Asin), FunctionFlags.Scalar);
         ce.RegisterFunction("ASINH", 1, 1, Adapt(Asinh), FunctionFlags.Scalar);
@@ -1379,48 +1386,125 @@ internal static class MathTrig
         if (functionNumber <= 13)
         {
             var countA = TallyAll.AggregateCountA(skipNested, skipHiddenRows, ignoreErrors);
-            return ApplySubtotalFunction(ctx, (int)functionNumber, args[2..], tally, countA);
+            return LiftedOverLaterRanges(ctx, (int)functionNumber, args[2..], tally, countA);
         }
 
         return AggregateOrderStatistic(ctx, functionNumber, args, tally);
     }
 
-    /// <summary>AGGREGATE functions 14..19, which take one array and a k.</summary>
+    /// <summary>
+    /// AGGREGATE functions 1..13, once for each element of the arrays among the ranges after the first:
+    /// <c>=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"A2"})))</c> adds two sums. MODE is not lifted, and is
+    /// <c>#VALUE!</c> over more than one reference.
+    /// </summary>
+    private static AnyValue LiftedOverLaterRanges(CalcContext ctx, int function, Span<AnyValue> ranges, TallyNumbers tally, ITally countA)
+    {
+        var (rows, columns, holdsReference) = (0, 0, false);
+        foreach (var range in ranges[1..])
+        {
+            if (!range.TryPickArray(out var array))
+                continue;
+
+            rows = Math.Max(rows, array!.Height);
+            columns = Math.Max(columns, array.Width);
+            holdsReference |= ArrayOfReferences.HoldsReference(range);
+        }
+
+        if (rows == 0)
+            return ApplySubtotalFunction(ctx, function, ranges, tally, countA);
+
+        if (function == 13 && holdsReference && rows * columns > 1)
+            return XLError.IncompatibleValue;
+
+        var elements = ranges.ToArray();
+        var totals = new ScalarValue[rows, columns];
+        for (var y = 0; y < rows; ++y)
+        {
+            for (var x = 0; x < columns; ++x)
+            {
+                for (var i = 1; i < ranges.Length; ++i)
+                {
+                    if (ranges[i].TryPickArray(out var array))
+                        elements[i] = ArrayOfReferences.GetBroadcastElement(array!, y, x);
+                }
+
+                totals[y, x] = ApplySubtotalFunction(ctx, function, elements, tally, countA).ReduceToScalar(ctx);
+            }
+        }
+
+        return new ConstArray(totals);
+    }
+
+    /// <summary>
+    /// AGGREGATE functions 14..19, which take one array and a k. An error given as the data set is the
+    /// result even where errors are ignored, and a missing data set is <c>#VALUE!</c>, both before an error
+    /// in k. AGGREGATE is not lifted over an array of references there, which is <c>#VALUE!</c>:
+    /// <c>=SUM(AGGREGATE(14,6,INDIRECT({"A1";"A2"}),1))</c>. Any other single value is no number, as in an
+    /// array: <c>AGGREGATE(14,6,"5",1)</c> is <c>#NUM!</c>.
+    /// </summary>
     private static AnyValue AggregateOrderStatistic(CalcContext ctx, double functionNumber, Span<AnyValue> args, TallyNumbers tally)
     {
         // The order statistics need the whole data set materialized, and a k to index it with.
-        if (args.Length < 4)
+        if (args.Length != 4)
             return XLError.IncompatibleValue;
 
-        // An array k is one a normal formula keeps, the array of a LET or another call that can give
-        // a reference, or one of an array formula. AGGREGATE is lifted over it, so each element is an
-        // answer: =SUM(AGGREGATE(14,6,A1:A4,LET(x,1,{1;2}))) adds the largest and the second largest.
-        var k = 0.0;
-        if (!args[3].TryPickArray(out var ks) && !args[3].TryReduceToNumber(ctx, out k, out var kError))
-            return kError;
+        var data = OrderStatisticData(ctx, args[2], tally);
+        if (!args[3].TryPickArray(out var ks))
+            return OrderStatisticOf(ctx, functionNumber, args[2], data, args[3]);
 
-        var data = Statistical.CollectNumbers(ctx, args[2..3], tally);
-        if (ks is null)
-            return data.TryPickT0(out var numbers, out var valuesError) ? OrderStatistic(functionNumber, numbers, k) : valuesError;
-
-        var results = new ScalarValue[ks.Height, ks.Width];
+        // Each element of an array k is an answer over the one data set:
+        // =SUM(AGGREGATE(14,6,A1:A4,LET(x,1,{1;2}))) adds the largest and the second largest.
+        var results = new ScalarValue[ks!.Height, ks.Width];
         for (var y = 0; y < ks.Height; ++y)
         {
             for (var x = 0; x < ks.Width; ++x)
-                results[y, x] = OrderStatisticOf(ctx, functionNumber, data, ks[y, x]);
+                results[y, x] = OrderStatisticOf(ctx, functionNumber, args[2], data, ArrayOfReferences.GetBroadcastElement(ks, y, x)).ReduceToScalar(ctx);
         }
 
         return new ConstArray(results);
     }
 
-    private static ScalarValue OrderStatisticOf(CalcContext ctx, double functionNumber, OneOf<List<double>, XLError> data, ScalarValue k)
+    private static OneOf<List<double>, XLError> OrderStatisticData(CalcContext ctx, AnyValue data, TallyNumbers tally)
     {
-        if (!k.ToNumber(ctx).TryPickT0(out var number, out var kError))
+        if (data.IsBlank || ArrayOfReferences.HoldsReference(data))
+            return XLError.IncompatibleValue;
+
+        if (data.TryPickError(out var error))
+            return error;
+
+        if (!data.IsLambda && data.TryPickScalar(out var single, out _) && !single.IsNumber)
+            return XLError.NumberInvalid;
+
+        return Statistical.CollectNumbers(ctx, [data], tally);
+    }
+
+    private static AnyValue OrderStatisticOf(CalcContext ctx, double functionNumber, AnyValue data,
+        OneOf<List<double>, XLError> numbers, AnyValue k)
+    {
+        var hasNumbers = numbers.TryPickT0(out var values, out var dataError);
+        if (!hasNumbers && (data.IsBlank || data.IsError))
+            return dataError;
+
+        if (!TryReduceToK(ctx, k, out var position, out var kError))
             return kError;
 
-        return data.TryPickT0(out var numbers, out var valuesError)
-            ? OrderStatistic(functionNumber, numbers, number).ReduceToScalar(ctx)
-            : valuesError;
+        return hasNumbers ? OrderStatistic(functionNumber, values!, position) : dataError;
+    }
+
+    /// <summary>
+    /// The k of AGGREGATE. An array formula reads the cell of a range at the position of its own cell. A cell
+    /// that is no number is <c>#VALUE!</c>, whatever error it holds, where an error given directly is itself.
+    /// </summary>
+    private static bool TryReduceToK(CalcContext ctx, AnyValue value, out double k, out XLError error)
+    {
+        var cell = ctx.Reduction == ArrayReduction.Element ? ctx.IntersectionOf(value, XLError.IncompatibleValue) : value;
+        if (cell.TryReduceToNumber(ctx, out k, out error))
+            return true;
+
+        if (value.IsReference)
+            error = XLError.IncompatibleValue;
+
+        return false;
     }
 
     private static AnyValue OrderStatistic(double functionNumber, List<double> numbers, double k)
