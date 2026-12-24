@@ -317,6 +317,27 @@ Some rules hold in normal and array formulas alike (#1412):
   reference: `{=ABS(SORT(INDIRECT({"B2";"A1"})))}` is `#VALUE!`, `{=ISERROR(SORT(INDIRECT({"B2";"A1"})))}`
   is TRUE, and `{=N(SORT(INDIRECT({"B2";"A1"})))}` is 1. Over `K1:K3`,
   `{=ISNA(SORT(INDIRECT({"B2";"A1"})))}` is FALSE, FALSE and TRUE (#1456).
+- `SORT`, `SORTBY` and `UNIQUE` lifted over an array read their arrays once, for the first element whose other
+  arguments are not errors. For a later element the arrays are missing, so `UNIQUE`, and `SORTBY` with one key,
+  give a blank value. `SORT`, and `SORTBY` with more keys, give `#VALUE!`. An error in the arguments of a later
+  element comes first. Over `K1:K3`, `{=UNIQUE(A1:A3,{"x";FALSE;FALSE})}` is `#VALUE!`, A1 and 0, and
+  `{=SORT(A1:A3,1,1,{FALSE;FALSE})}` is A1, `#VALUE!` and `#N/A`. A normal and a dynamic array formula do the
+  same (#1222).
+- `INDEX` and `XLOOKUP` lifted over an array give a range or a slice for each element, which the formula
+  reduces as it reduces a range. In `K1`, `=SUM(INDEX(A1:B3,N(IF(1,{1;2})),0))` is `#VALUE!`, as no row of
+  A1:B1 meets it. Over `K1:L1` the array formula adds A1 and A2 in `K1`, and B1 and B2 in `L1`. A dynamic array
+  formula takes the top-left cell of each (#1222).
+- An array formula over several cells that is evaluated for each cell reduces no array that a lifted call gives.
+  Where one value is read, the array is `#VALUE!` in every cell: over `K1:K3`,
+  `{=INDEX(A1:A3,N(IF(1,{1;2;3})))+ISNA(A1:A3)*0}` and `{=N(LEFT("abc",N(IF(1,{1;2;3}))))+ISNA(A1:A3)*0}`. It
+  is `#VALUE!` in an IS function and `ERROR.TYPE` too, however deep in their argument the array is:
+  `{=ISERROR(INDEX(A1:A3,N(IF(1,{1;2;3})))+0)}`. `IFERROR`, and `IF` or `CHOOSE` with one condition, take the
+  element at the position of the cell instead (#1222).
+- The array of a lifted `INDEX`, `INDIRECT`, `OFFSET`, `TAKE`, `DROP` or `XLOOKUP`, in an argument that takes a
+  reference, has the formula evaluated for each cell: `{=N(INDEX(A1:A3,N(IF(1,{1;2;3}))))}` over `K1:K3` is
+  `#VALUE!`, and the same formula without `N` is A1, A2 and A3 (#1222).
+- An array formula reads the array of references `OFFSET` or `INDIRECT` gives as `#VALUE!` where one value is
+  read, in one cell too: `{=OFFSET(A1,N(IF(1,{0;1})),0)+0}` (#1222).
 
 `ROW()` and `COLUMN()` with no argument give the rows and columns of the range of the formula. In an
 evaluation for one cell they give the rows from the first row of the range to the row of the cell, and the

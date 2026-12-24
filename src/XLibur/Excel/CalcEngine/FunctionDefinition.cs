@@ -83,6 +83,18 @@ internal sealed class FunctionDefinition
     /// <summary>See <see cref="ArgumentContexts.ValueTakesReference"/>.</summary>
     internal bool ValueTakesReference { get; set; }
 
+    /// <summary>
+    /// Whether the function takes a reference only to read the value of its cell, as <c>N</c>, <c>T</c> and the
+    /// IS functions do (<see cref="CalcContext.TakesCellValue"/>).
+    /// </summary>
+    internal bool ReadsCellValue => ValueTakesReference || _flags.HasFlag(FunctionFlags.ReadsTopLeftCell);
+
+    /// <summary>Whether the function tells what kind of value it is given (<see cref="CalcContext.IsInValueTest"/>).</summary>
+    internal bool TestsValue { get; set; }
+
+    /// <summary>See <see cref="ArgumentContexts.TakesOneReference"/>.</summary>
+    internal bool TakesOneReference { get; set; }
+
     /// <summary>See <see cref="ArgumentContexts.CatchesError"/>.</summary>
     internal bool CatchesError { get; set; }
 
@@ -153,7 +165,7 @@ internal sealed class FunctionDefinition
         // {=INDEX(A1:B3,0,1)} is A1:A3 (#1432).
         var liftsOverArrayOfOne = liftsOverArray
             && (ctx.IsDynamicArrayCalculation || GivesReferencesWhenLifted(ctx, args) || liftsReferenceOverArray
-                || (ctx.IsEvaluatedWhole && _flags.HasFlag(FunctionFlags.ReturnsArray)))
+                || ((ctx.IsEvaluatedWhole || ctx.IsEvaluatedForEachCell) && _flags.HasFlag(FunctionFlags.ReturnsArray)))
             || LiftsOverReferences(args);
         if (totalRows == 1 && totalColumns == 1 && !liftsOverArrayOfOne)
         {
@@ -307,11 +319,12 @@ internal sealed class FunctionDefinition
 
         var result = new ScalarValue[totalRows, totalColumns];
         var itemArgs = new AnyValue[args.Length];
+        var arraysAreRead = false;
         for (var row = 0; row < totalRows; ++row)
         {
             for (var column = 0; column < totalColumns; ++column)
             {
-                result[row, column] = EvaluateSingleElement(ctx, args, itemArgs, row, column);
+                result[row, column] = EvaluateSingleElement(ctx, args, itemArgs, row, column, ref arraysAreRead);
             }
         }
 
@@ -326,11 +339,22 @@ internal sealed class FunctionDefinition
         var values = new ScalarValue[totalRows, totalColumns];
         var elements = new AnyValue[totalRows, totalColumns];
         var itemArgs = new AnyValue[args.Length];
+        var arraysAreRead = false;
         for (var row = 0; row < totalRows; ++row)
         {
             for (var column = 0; column < totalColumns; ++column)
             {
-                var element = CallElement(ctx, args, itemArgs, row, column);
+                var element = CallElement(ctx, args, itemArgs, row, column, arraysAreRead);
+                arraysAreRead |= ReadsArrays(itemArgs, element);
+                if (element.TryPickArray(out var given) && given is ArrayOfReferences references)
+                {
+                    // UNIQUE and the like pass on the references they are given:
+                    // =SUM(UNIQUE(INDIRECT({"A2";"A1"}),N(IF(1,{0;0})))) is A2 (#1222).
+                    values[row, column] = references.CellValueAt(0, 0);
+                    elements[row, column] = references.ElementAt(0, 0);
+                    continue;
+                }
+
                 values[row, column] = element.TryPickSingleOrMultiValue(out var scalar, out var array, ctx)
                     ? scalar
                     : array![0, 0];
@@ -362,7 +386,7 @@ internal sealed class FunctionDefinition
     /// by its element at <paramref name="row"/>, <paramref name="column"/>, and so is an array the
     /// function is lifted over (<see cref="LiftedArray"/>); other multi-value arguments are passed whole.
     /// </summary>
-    private AnyValue CallElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column)
+    private AnyValue CallElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column, bool arraysAreRead = false)
     {
         for (var i = 0; i < itemArgs.Length; ++i)
         {
@@ -375,12 +399,50 @@ internal sealed class FunctionDefinition
                 itemArgs[i] = arg;
         }
 
-        return _function(ctx, PassMissing(itemArgs));
+        return arraysAreRead ? ElementWithoutArrays(ctx, itemArgs) : _function(ctx, PassMissing(itemArgs));
     }
 
-    private ScalarValue EvaluateSingleElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column)
+    /// <summary>
+    /// Whether a function that <see cref="FunctionFlags.ReadsArraysOnce"/> read its arrays for an element,
+    /// which it does not where another argument is an error. The <c>#CALC!</c> of an empty result comes after it
+    /// read them: <c>{=UNIQUE({1;1},FALSE,{TRUE;TRUE})}</c> over K1:K2 is <c>#CALC!</c> and 0. That of an
+    /// argument does not: <c>{=UNIQUE(FILTER({1;2},{0;0}),{FALSE;FALSE})}</c> is <c>#CALC!</c> in both.
+    /// </summary>
+    private bool ReadsArrays(AnyValue[] itemArgs, in AnyValue result)
     {
-        var itemResult = CallElement(ctx, args, itemArgs, row, column);
+        if (!_flags.HasFlag(FunctionFlags.ReadsArraysOnce))
+            return false;
+
+        return !result.TryPickError(out var error)
+               || (error == XLError.Calc && !System.Array.Exists(itemArgs, static arg => arg.IsError));
+    }
+
+    /// <summary>
+    /// What a function that <see cref="FunctionFlags.ReadsArraysOnce"/> gives for an element after the one it
+    /// read its arrays for. The arrays are missing, so <c>UNIQUE</c> and <c>SORTBY</c> give a blank value. With
+    /// more than two arrays, as <c>SORT</c> has before <c>by_col</c> and <c>SORTBY</c> has with a second key,
+    /// it is <c>#VALUE!</c>. An error in the element itself comes first (#1222).
+    /// </summary>
+    private AnyValue ElementWithoutArrays(CalcContext ctx, AnyValue[] itemArgs)
+    {
+        var arrays = 0;
+        for (var i = 0; i < itemArgs.Length; ++i)
+        {
+            if (IsParameterSingleValue(i))
+                continue;
+
+            itemArgs[i] = AnyValue.Missing;
+            ++arrays;
+        }
+
+        var result = _function(ctx, itemArgs);
+        return arrays > 2 && !result.IsError ? XLError.IncompatibleValue : result;
+    }
+
+    private ScalarValue EvaluateSingleElement(CalcContext ctx, Span<AnyValue> args, AnyValue[] itemArgs, int row, int column, ref bool arraysAreRead)
+    {
+        var itemResult = CallElement(ctx, args, itemArgs, row, column, arraysAreRead);
+        arraysAreRead |= ReadsArrays(itemArgs, itemResult);
 
         if (_flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.IsDynamicArrayCalculation
             && TakesReferenceWhole(args) && !itemResult.TryPickError(out _))
@@ -394,6 +456,15 @@ internal sealed class FunctionDefinition
                 return ctx.IntersectionOf(itemResult, XLError.NoValueAvailable).TryPickScalar(out var line, out _) ? line : XLError.IncompatibleValue;
 
             ctx.KeepsReferencePerCell = true;
+        }
+
+        if (_flags.HasFlag(FunctionFlags.ReducesLiftedElement) && !ctx.ReadsTopLeftCells && ctx.Reduction != ArrayReduction.None
+            && HasManyCells(itemResult))
+        {
+            if (ctx.IsEvaluatedWhole)
+                ctx.KeepsReferencePerCell |= ctx.IsArgument && ctx.TakesReference;
+            else
+                itemResult = ReducedElement(ctx, itemResult);
         }
 
         // Excel keeps only the top-left value of each element's result: FILTERXML lifted over two
@@ -415,6 +486,19 @@ internal sealed class FunctionDefinition
     /// </summary>
     internal bool GivesReferencesWhenLifted(CalcContext ctx, Span<AnyValue> args)
         => _flags.HasFlag(FunctionFlags.NoReferenceWhenLifted) && ctx.Reduction != ArrayReduction.None && TakesReferenceWhole(args);
+
+    private static AnyValue ReducedElement(CalcContext ctx, AnyValue value)
+    {
+        if (ctx.Reduction != ArrayReduction.Element)
+            return value.ReduceReference(ctx);
+
+        return value.TryPickArray(out var array) ? ctx.ElementOf(array!) : ctx.IntersectionOf(value, XLError.NoValueAvailable);
+    }
+
+    private static bool HasManyCells(in AnyValue value)
+        => value.TryPickArray(out var array)
+            ? array is IndexSlice || array!.Width * array.Height > 1
+            : value.TryPickReference(out var reference, out _) && !reference!.IsSingleCell();
 
     private bool TakesReferenceWhole(Span<AnyValue> args)
     {

@@ -31,6 +31,8 @@ internal static class DynamicArray
 
     private const FunctionFlags Slicing = Spilling | FunctionFlags.NoReferenceWhenLifted;
 
+    private const FunctionFlags ReadingArraysOnce = Spilling | FunctionFlags.ReadsArraysOnce;
+
     /// <summary>The sort_order parameters of SORTBY, every second one after the first by_array.</summary>
     private static readonly int[] SortOrderParams = Enumerable.Range(1, 127).Select(static i => 2 * i).ToArray();
 
@@ -59,16 +61,16 @@ internal static class DynamicArray
         ce.RegisterFunction("FILTER", 2, 3, Filter, Spilling, AllowRange.All); // Filters a range or array based on criteria
         ce.RegisterFunction("HSTACK", 1, 255, HStack, Spilling, AllowRange.All); // Appends arrays side by side
         ce.RegisterFunction("SEQUENCE", 1, 4, Sequence, FunctionFlags.ReturnsArray, AllowRange.None); // Generates a list of sequential numbers
-        ce.RegisterFunction("SORT", 1, 4, Sort, Spilling, AllowRange.Except, 3); // Sorts the contents of a range or array
-        ce.RegisterFunction("SORTBY", 2, 255, SortBy, Spilling, AllowRange.Except, SortOrderParams); // Sorts a range or array based on the values in a corresponding range or array
+        ce.RegisterFunction("SORT", 1, 4, Sort, ReadingArraysOnce, AllowRange.Except, 3); // Sorts the contents of a range or array
+        ce.RegisterFunction("SORTBY", 2, 255, SortBy, ReadingArraysOnce, AllowRange.Except, SortOrderParams); // Sorts a range or array based on the values in a corresponding range or array
         ce.RegisterFunction("TAKE", 2, 3, Take, Slicing, AllowRange.Except, 1, 2); // Takes rows or columns from the start or end of an array
         ce.RegisterFunction("TOCOL", 1, 3, ToCol, Spilling, AllowRange.Except, 1, 2); // Returns the array as one column
         ce.RegisterFunction("TOROW", 1, 3, ToRow, Spilling, AllowRange.Except, 1, 2); // Returns the array as one row
-        ce.RegisterFunction("UNIQUE", 1, 3, Unique, Spilling, AllowRange.Except, 1, 2); // Returns the distinct values from a range or array
+        ce.RegisterFunction("UNIQUE", 1, 3, Unique, ReadingArraysOnce, AllowRange.Except, 1, 2); // Returns the distinct values from a range or array
         ce.RegisterFunction("VSTACK", 1, 255, VStack, Spilling, AllowRange.All); // Appends arrays one below another
         ce.RegisterFunction("WRAPCOLS", 2, 3, WrapCols, Spilling, AllowRange.Except, 1, 2); // Wraps a vector into columns of a given length
         ce.RegisterFunction("WRAPROWS", 2, 3, WrapRows, Spilling, AllowRange.Except, 1, 2); // Wraps a vector into rows of a given length
-        ce.RegisterFunction("XLOOKUP", 3, 6, XLookup, Spilling | FunctionFlags.ReturnsMissing, AllowRange.Except, 0, 4, 5); // Searches a range or array and returns the matching item(s)
+        ce.RegisterFunction("XLOOKUP", 3, 6, XLookup, Spilling | FunctionFlags.ReturnsMissing | FunctionFlags.ReducesLiftedElement, AllowRange.Except, 0, 4, 5); // Searches a range or array and returns the matching item(s)
         ce.RegisterFunction("XMATCH", 2, 4, XMatch, FunctionFlags.Range, AllowRange.Except, 0, 2, 3); // Returns the relative position of an item in a range or array
     }
 
@@ -938,15 +940,15 @@ internal static class DynamicArray
             if (!args[i].TryPickArrayArg(ctx, out var by, out error, keepBlank: true))
                 return false;
 
+            var order = 1;
+            if (i + 1 < args.Length && !TrySortOrderArg(ctx, args[i + 1], out order, out error))
+                return false;
+
             if (by.Width != 1 || by.Height != height)
             {
                 error = XLError.IncompatibleValue;
                 return false;
             }
-
-            var order = 1;
-            if (i + 1 < args.Length && !TrySortOrderArg(ctx, args[i + 1], out order, out error))
-                return false;
 
             keys.Add((by, order));
         }

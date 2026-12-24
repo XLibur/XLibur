@@ -244,6 +244,8 @@ internal sealed class FunctionRegistry
         definition.ResultContext = ArgumentContexts.ResultOf(functionName);
         definition.KeepsReferencePerCell = ArgumentContexts.KeepsReferencePerCell(functionName);
         definition.ValueTakesReference = ArgumentContexts.ValueTakesReference(functionName);
+        definition.TestsValue = ArgumentContexts.TestsValue(functionName);
+        definition.TakesOneReference = ArgumentContexts.TakesOneReference(functionName);
         definition.GivesArrayOfOne = ArgumentContexts.GivesArrayOfOne(functionName);
         definition.CatchesError = ArgumentContexts.CatchesError(functionName);
         definition.PicksArgument = ArgumentContexts.PicksArgument(functionName);

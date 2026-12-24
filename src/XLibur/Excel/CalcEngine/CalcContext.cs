@@ -308,7 +308,8 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// <summary>
     /// Whether the cell an array formula <see cref="IsEvaluatedForEachCell"/> for reduces the array of
     /// values of a <c>LET</c>, where a normal formula writes the <c>@</c> before the <c>LET</c>. The
-    /// cell shows <c>#VALUE!</c> then, whatever reads the <c>LET</c> (#1454).
+    /// cell shows <c>#VALUE!</c> then, whatever reads the <c>LET</c> (#1454). So does a cell with an IS function
+    /// that reads the array of a lifted call as one value (#1222).
     /// <see cref="CalculationVisitor"/> sets it.
     /// </summary>
     internal bool ReducesLetArray { get; set; }
@@ -325,6 +326,19 @@ internal sealed class CalcContext : IStructuredReferenceScope
     /// <see cref="CalculationVisitor"/> owns it.
     /// </summary>
     internal bool TakesReferenceAsValue { get; set; }
+
+    /// <summary>
+    /// Whether the place being evaluated reads the value of one cell: an operand of an operator, or an
+    /// argument of <c>ABS</c>, <c>N</c> or <c>ISERROR</c>. A range for each element of an array is no value
+    /// there. <c>IFERROR</c> reads an element of the array instead. <see cref="CalculationVisitor"/> owns it (#1222).
+    /// </summary>
+    internal bool TakesCellValue { get; set; }
+
+    /// <summary>
+    /// Whether the place being evaluated is in an argument of a function that tells what kind of value it is
+    /// given, <c>ERROR.TYPE</c> or an IS function. <see cref="CalculationVisitor"/> owns it (#1222).
+    /// </summary>
+    internal bool IsInValueTest { get; set; }
 
     /// <summary>
     /// Whether the place being evaluated is an argument of a function, rather than the root of the
