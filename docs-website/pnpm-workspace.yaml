@@ -21,24 +21,35 @@ allowBuilds:
 #   fast-uri              webpack > schema-utils > ajv                GHSA-7p8r-x3mc-p8w7
 #   js-yaml               @docusaurus/utils, cosmiconfig, and 3 more  GHSA-5p4m-2wfm-xmqj
 #   nanoid                postcss                                     GHSA-2v37-7h3g-55p8
+#   tinypool              @docusaurus/core                            GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr
+#   websocket-driver      webpack-dev-server > sockjs                 GHSA-v36f-rjg3-3v46 and 7 more
+#   css-what              cheerio and svgo > css-select               GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942, GHSA-9j36-46c5-8qff
+#   parse5                cheerio                                     GHSA-wp8c-jm64-5g84
 #
-# Each override is capped below the next major, because an uncapped floor resolves to the newest
+# Most overrides are capped below the next major, because an uncapped floor resolves to the newest
 # release rather than the oldest fixed one and would cross a major that no dependent here claims to
 # support. fast-uri is held below 4 because ajv declares ^3.0.1 and uses it to resolve schema $refs;
-# the advisory is fixed in 3.1.5. js-yaml is held below 5 because all five of its dependents declare
+# the advisories are fixed in 3.1.9. js-yaml is held below 5 because all five of its dependents declare
 # ^4.1.0, and nanoid below 4 because postcss declares ^3.3.16. Uncapped, those two would resolve to
 # js-yaml 5.2.3 and nanoid 6.0.1.
 #
-# image-size, reached through @docusaurus/mdx-loader, has two open high-severity advisories with no
-# fix available -- GHSA-w3rx-r6r6-pgpr (ICNS parser) and GHSA-5p2g-fcmc-qvqq (JXL and HEIF parsers),
-# both infinite loops on malformed input. Every published version including the latest, 2.0.2, is in
-# the vulnerable range, so there is no version to pin to and no entry below. Both are denial of
-# service through a crafted image, and the only images this site measures are the ones committed to
-# this repository, so nothing untrusted reaches those parsers. Add a pin here once a fix ships.
+# tinypool, websocket-driver, css-what and parse5 are fixed only outside the range their dependents
+# declare, so these four pins do cross that range. css-what 8 and parse5 8 are ES modules that
+# CommonJS dependents load with require(), which needs Node 20.19 or 22.12 and later.
+#
+# domutils (3.2.2 and 2.8.0, through cheerio, svgo and renderkid) still has open advisories and has
+# no entry below. They are fixed in 4.1.0, but domutils 4 removed isTag, which css-select calls, so
+# pinning it makes every cheerio selector throw "adapter.isTag is not a function". The advisories
+# are denial of service through crafted HTML, XML or feeds, and this site parses only its own pages.
+# Drop this note once cheerio moves to domutils 4.
 overrides:
-  serialize-javascript: '>=7.0.5'
-  brace-expansion: '>=5.0.9'
+  serialize-javascript: '>=7.1.3'
+  brace-expansion: '>=5.0.12'
   uuid: '>=11.1.1'
-  fast-uri: '>=3.1.5 <4'
-  js-yaml: '>=4.3.1 <5'
+  fast-uri: '>=3.1.9 <4'
+  js-yaml: '>=4.3.2 <5'
   nanoid: '>=3.3.17 <4'
+  tinypool: '>=2.1.2 <3'
+  websocket-driver: '>=0.8.3 <0.9'
+  css-what: '>=8.1.0 <9'
+  parse5: '>=8.1.1 <9'
