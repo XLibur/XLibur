@@ -240,6 +240,14 @@ Some rules hold in normal and array formulas alike (#1412):
   name `AddFn` of `=LAMBDA(x,SUM(x+0))`, `=SUM(BYROW(t,AddFn))` is `#VALUE!`.
 - An `@` written before such an array gives the first reference: `=SUM(@t)` and `{=SUM(@t)}` are 11 (#1507).
 - `N` and `T` read the top-left cell of each reference of such an array, wherever the formula is (#1507).
+- `AGGREGATE` is lifted over an array given after its first range or data set, and not over one given there. With
+  A1:A3 as 1, 2 and 3 and `r` for `INDIRECT({"A1";"A2"})`, `=SUM(AGGREGATE(14,6,A1:A3,r))` reads each k from its cell
+  and is 5, `=SUM(AGGREGATE(9,6,A1:A3,r))` adds two sums, and `=SUM(AGGREGATE(14,6,r,1))` is `#VALUE!`. Function 13
+  is `#VALUE!` over more than one reference. A k whose cell holds an error is `#VALUE!`, where an error given
+  directly is itself. A data set given as an error is the result, even with option 6 and an error in k. A missing one
+  is `#VALUE!`, and text or a logical is `#NUM!` (#1432).
+- A unary plus and `IFERROR` or `IFNA` give values, never a reference: `=AGGREGATE(9,6,+A1:A3)` and
+  `=AGGREGATE(9,6,IFERROR(1/0,A1:A3))` are `#VALUE!`, and `=COUNTA(+C1)` is 1 for an empty C1 (#1432).
 - A normal formula whose helper calls a `LAMBDA` with only `ROW` or `COLUMN` as its body, where the text does not
   show that the argument is one cell, gives an error for the whole result: `#VALUE!` for `BYROW`, `BYCOL` and
   `MAP`, and `#CALC!` for `REDUCE`, `SCAN` and `MAKEARRAY`. Excel shows it as `LAMBDA(x,@ROW(x))`, though

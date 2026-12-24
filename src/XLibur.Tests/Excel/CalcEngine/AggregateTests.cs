@@ -102,6 +102,93 @@ public class AggregateTests
         }
     }
 
+    /// <summary>
+    /// Measured in Excel 16.0.20625 (#1432): AGGREGATE has an answer for each reference of an array of
+    /// references given after its first range, and reads the k of functions 14 to 19 from its cell.
+    /// </summary>
+    [Test]
+    [Arguments("SUM(AGGREGATE(14,6,A1:A5,INDIRECT({\"A1\";\"A2\"})))", 9d)]
+    [Arguments("SUM(AGGREGATE(14,6,A1:A5,{1;2}))", 9d)]
+    [Arguments("SUM(AGGREGATE(9,6,A1:A5,INDIRECT({\"A1\";\"A2\"})))", 33d)]
+    [Arguments("SUM(AGGREGATE(9,6,A1:A5,INDIRECT({\"A1\";\"A2\"}),INDIRECT({\"A3\";\"A4\"})))", 40d)]
+    [Arguments("SUM(AGGREGATE(14,{6;6},A1:A5,LET(x,1,{1;2})))", 9d)]
+    public async Task Aggregate_IsLiftedOverALaterArgument(string formula, double expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            SeedNumbers(ws);
+            ws.Cell("C1").FormulaA1 = formula;
+            ws.Range("C2:C2").FormulaArrayA1 = formula;
+
+            await Assert.That((double)ws.Cell("C1").Value).IsEqualTo(expected);
+            await Assert.That((double)ws.Cell("C2").Value).IsEqualTo(expected);
+        }
+    }
+
+    [Test]
+    public async Task Aggregate_IsLiftedOverKOutsideACell()
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            SeedNumbers(ws);
+            wb.DefinedNames.Add("TopTwo", "SUM(AGGREGATE(14,6,Sheet1!$A$1:$A$5,{1;2}))");
+            ws.Cell("C1").FormulaA1 = "TopTwo";
+
+            await Assert.That((double)ws.Cell("C1").Value).IsEqualTo(9d);
+            await Assert.That((double)ws.Evaluate("SUM(AGGREGATE(14,6,A1:A5,{1;2}))")).IsEqualTo(9d);
+        }
+    }
+
+    /// <summary>
+    /// Measured in Excel 16.0.20625 (#1432): a data set that is no range or array, and a k whose cell holds
+    /// an error, where an error given directly is itself.
+    /// </summary>
+    [Test]
+    [Arguments("AGGREGATE(14,6,,1)", XLError.IncompatibleValue)]
+    [Arguments("AGGREGATE(14,6,\"5\",1)", XLError.NumberInvalid)]
+    [Arguments("AGGREGATE(14,6,TRUE,1)", XLError.NumberInvalid)]
+    [Arguments("AGGREGATE(14,6,NA(),1)", XLError.NoValueAvailable)]
+    [Arguments("AGGREGATE(14,6,NA(),1/0)", XLError.NoValueAvailable)]
+    [Arguments("AGGREGATE(14,6,A1:A5,B1)", XLError.IncompatibleValue)]
+    [Arguments("AGGREGATE(14,6,A1:A5,NA())", XLError.NoValueAvailable)]
+    [Arguments("AGGREGATE(14,6,A1:A5,1,A1:A2)", XLError.IncompatibleValue)]
+    [Arguments("SUM(AGGREGATE(14,6,INDIRECT({\"A1\";\"A2\"}),1))", XLError.IncompatibleValue)]
+    [Arguments("AGGREGATE(9,6,+A1:A3)", XLError.IncompatibleValue)]
+    [Arguments("AGGREGATE(9,6,A4,+A1:A3)", XLError.IncompatibleValue)]
+    [Arguments("AGGREGATE(9,6,IFERROR(1/0,A1:A3))", XLError.IncompatibleValue)]
+    public async Task Aggregate_ArgumentsThatAreNoRangeOrNumber(string formula, XLError expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            SeedNumbers(ws);
+            ws.Cell("B1").FormulaA1 = "NA()";
+            ws.Cell("C1").FormulaA1 = formula;
+
+            await Assert.That(ws.Cell("C1").Value).IsEqualTo(expected);
+        }
+    }
+
+    /// <summary>Measured in Excel 16.0.20625 (#1432): a unary plus gives the value of a cell, no reference.</summary>
+    [Test]
+    [Arguments("COUNTA(+B1)", 1d)]
+    [Arguments("COUNT(+B1)", 1d)]
+    [Arguments("AVERAGE(+B1)", 0d)]
+    [Arguments("ROWS(+A1:A3)", 3d)]
+    public async Task UnaryPlus_GivesAValue(string formula, double expected)
+    {
+        var ws = NewSheet(out var wb);
+        using (wb)
+        {
+            SeedNumbers(ws);
+            ws.Cell("C1").FormulaA1 = formula;
+
+            await Assert.That((double)ws.Cell("C1").Value).IsEqualTo(expected);
+        }
+    }
+
     [Test]
     public async Task Aggregate_ExclusivePercentileRejectsUnreachableRanks()
     {

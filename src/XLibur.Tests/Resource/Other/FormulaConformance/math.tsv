@@ -1022,3 +1022,313 @@ SUMXMY2	math		=SUMXMY2(IF(TRUE,{1,2,3}),{4,5,6})	27	number	array from a function
 SUMXMY2	math		=SUMXMY2({1E155,1},{1E155,1})	0	number	difference of large numbers
 SUMXMY2	math		=SUMXMY2(1E154,-1E154)	#NUM!	error	square of the difference overflows
 SUMXMY2	math		=SUMXMY2(A1,2)	#VALUE!	error	empty cell and number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,,1)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,,1)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,,)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,,)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A1";"A2"})))	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A1";"A2"})))}	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,INDIRECT({"A1";"A2"}),1))	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,INDIRECT({"A1";"A2"}),1))}	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(15,6,,1)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(15,6,,1)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(15,6,,)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(15,6,,)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(15,6,A1:A4,INDIRECT({"A1";"A2"})))	3	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(15,6,A1:A4,INDIRECT({"A1";"A2"})))}	3	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(15,6,INDIRECT({"A1";"A2"}),1))	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(15,6,INDIRECT({"A1";"A2"}),1))}	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(16,6,,1)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(16,6,,1)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(16,6,,)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(16,6,,)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(16,6,A1:A4,INDIRECT({"A1";"A2"})))	#NUM!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(16,6,A1:A4,INDIRECT({"A1";"A2"})))}	#NUM!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(16,6,INDIRECT({"A1";"A2"}),1))	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(16,6,INDIRECT({"A1";"A2"}),1))}	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(17,6,,1)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(17,6,,1)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(17,6,,)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(17,6,,)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(17,6,A1:A4,INDIRECT({"A1";"A2"})))	3.5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(17,6,A1:A4,INDIRECT({"A1";"A2"})))}	3.5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(17,6,INDIRECT({"A1";"A2"}),1))	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(17,6,INDIRECT({"A1";"A2"}),1))}	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(18,6,,1)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(18,6,,1)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(18,6,,)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(18,6,,)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(18,6,A1:A4,INDIRECT({"A1";"A2"})))	#NUM!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(18,6,A1:A4,INDIRECT({"A1";"A2"})))}	#NUM!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(18,6,INDIRECT({"A1";"A2"}),1))	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(18,6,INDIRECT({"A1";"A2"}),1))}	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(19,6,,1)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(19,6,,1)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(19,6,,)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(19,6,,)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(19,6,A1:A4,INDIRECT({"A1";"A2"})))	3	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(19,6,A1:A4,INDIRECT({"A1";"A2"})))}	3	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(19,6,INDIRECT({"A1";"A2"}),1))	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(19,6,INDIRECT({"A1";"A2"}),1))}	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,4,,1)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,4,,1)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,IF(1,),1)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,IF(1,),1)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,LET(x,,x),1)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,LET(x,,x),1)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,,1/0)	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,,1/0)}	#VALUE!	error	missing data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,5,1)	5	number	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,5,1)}	5	number	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,"5",1)	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,"5",1)}	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,"a",1)	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,"a",1)}	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,TRUE,1)	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,TRUE,1)}	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,#N/A,1)	#N/A	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,#N/A,1)}	#N/A	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,1/0,1)	#DIV/0!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,1/0,1)}	#DIV/0!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1,1)	1	number	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1,1)}	1	number	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A5,1)	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A5,1)}	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(16,6,TRUE,0.5)	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(16,6,TRUE,0.5)}	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,4,"a",1)	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,4,"a",1)}	#NUM!	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,NA(),1/0)	#N/A	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,NA(),1/0)}	#N/A	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,NA(),"a")	#N/A	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,NA(),"a")}	#N/A	error	single value as the data set
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A1","A2"})))	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A1","A2"})))}	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A1";"zz zz"})))	#REF!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A1";"zz zz"})))}	#REF!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A4";"A2"})))	#VALUE!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A4";"A2"})))}	#VALUE!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"C1";"A2"})))	#NUM!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"C1";"A2"})))}	#NUM!	error	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,A1:A4,OFFSET(A1,{0;1},0)))	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,A1:A4,OFFSET(A1,{0;1},0)))}	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,A1:A4,OFFSET(A1,0,0,{2;3})))	6	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,A1:A4,OFFSET(A1,0,0,{2;3})))}	6	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,A1:A4,SORT(INDIRECT({"A2";"A1"}))))	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,A1:A4,SORT(INDIRECT({"A2";"A1"}))))}	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,{6;6},A1:A4,INDIRECT({"A1";"A2"})))	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,{6;6},A1:A4,INDIRECT({"A1";"A2"})))}	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,{6,6},A1:A4,INDIRECT({"A1";"A2"})))	10	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,{6,6},A1:A4,INDIRECT({"A1";"A2"})))}	10	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE({14;15},6,A1:A4,INDIRECT({"A1";"A2"})))	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE({14;15},6,A1:A4,INDIRECT({"A1";"A2"})))}	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,{6;6},A1:A4,LET(x,1,{1;2})))	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,{6;6},A1:A4,LET(x,1,{1;2})))}	5	number	k in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A3,A4)	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A3,A4)}	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A3,@A4)	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A3,@A4)}	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A3,INDEX(A4,1))	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A3,INDEX(A4,1))}	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A3,INDIRECT("A4"))	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A3,INDIRECT("A4"))}	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A3,LET(x,A4,x))	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A3,LET(x,A4,x))}	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A3,A5)	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A3,A5)}	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A3,1/0)	#DIV/0!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A3,1/0)}	#DIV/0!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A3,A4+0)	#N/A	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A3,A4+0)}	#N/A	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A3,A4:A5)	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A3,A4:A5)}	#VALUE!	error	cell of k that is no number
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,INDIRECT({"A1"}),1))	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,INDIRECT({"A1"}),1))}	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,INDIRECT({"zz zz"}),1))	#NUM!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,INDIRECT({"zz zz"}),1))}	#NUM!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,OFFSET(A1,{0;1},0),1))	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,OFFSET(A1,{0;1},0),1))}	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,TAKE(A1:B3,N(IF(1,{1;2}))),1))	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,TAKE(A1:B3,N(IF(1,{1;2}))),1))}	#VALUE!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,INDIRECT({"A1";"A2"}),1/0))	#DIV/0!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,INDIRECT({"A1";"A2"}),1/0))}	#DIV/0!	error	data set in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"A2"})))	123	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"A2"})))}	123	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1:A2";"B1:B2"})))	153	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1:A2";"B1:B2"})))}	153	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"zz zz"})))	#REF!	error	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"zz zz"})))}	#REF!	error	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,B1:B3,OFFSET(A1,0,0,{2;3})))	129	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,B1:B3,OFFSET(A1,0,0,{2;3})))}	129	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,B1:B3,TAKE(A1:B3,N(IF(1,{1;2})))))	164	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,B1:B3,TAKE(A1:B3,N(IF(1,{1;2})))))}	164	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,B1:B3,LET(x,1,{1;2})))	#VALUE!	error	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,B1:B3,LET(x,1,{1;2})))}	#VALUE!	error	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"})))	126	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"})))}	126	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"A2"}),INDIRECT({"B1","B2"})))	306	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"A2"}),INDIRECT({"B1","B2"})))}	306	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"})))	#VALUE!	error	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"})))}	#VALUE!	error	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(12,6,A1:A2,INDIRECT({"A1";"A2"})))	3	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(12,6,A1:A2,INDIRECT({"A1";"A2"})))}	3	number	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"})))	#VALUE!	error	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"})))}	#VALUE!	error	later range in an array of references
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(14,6,A1:A4,1,B1:B3)	#VALUE!	error	more than four arguments
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(14,6,A1:A4,1,B1:B3)}	#VALUE!	error	more than four arguments
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(14,6,A1:A4,1,INDIRECT({"A1";"A2"})))	#VALUE!	error	more than four arguments
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(14,6,A1:A4,1,INDIRECT({"A1";"A2"})))}	#VALUE!	error	more than four arguments
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,+A1:A3)	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(9,6,+A1:A3)}	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,IFERROR(1/0,A1:A3))	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(9,6,IFERROR(1/0,A1:A3))}	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,IFNA(NA(),A1:A3))	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(9,6,IFNA(NA(),A1:A3))}	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,B1,+A1:A3)	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(9,6,B1,+A1:A3)}	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,B1,IFERROR(1/0,A1:A3))	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(9,6,B1,IFERROR(1/0,A1:A3))}	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,B1,IFNA(NA(),A1:A3))	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(9,6,B1,IFNA(NA(),A1:A3))}	#VALUE!	error	+ and IFERROR give no reference
+ISREF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=ISREF(IF(1,+A1:A3))	FALSE	bool	+ and IFERROR give no reference
+ISREF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=ISREF(IF(1,+A1:A3))}	FALSE	bool	+ and IFERROR give no reference
+ISREF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=ISREF(LET(x,+A1:A3,x))	FALSE	bool	+ and IFERROR give no reference
+ISREF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=ISREF(LET(x,+A1:A3,x))}	FALSE	bool	+ and IFERROR give no reference
+ISREF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=ISREF(LET(x,IFERROR(1/0,A1:A3),x))	FALSE	bool	+ and IFERROR give no reference
+ISREF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=ISREF(LET(x,IFERROR(1/0,A1:A3),x))}	FALSE	bool	+ and IFERROR give no reference
+ROWS	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=ROWS(IF(1,+A1:A3))	1	number	+ and IFERROR give no reference
+ROWS	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=ROWS(IF(1,+A1:A3))}	3	number	+ and IFERROR give no reference
+ROWS	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=ROWS(LET(x,+A1:A3,x))	1	number	+ and IFERROR give no reference
+ROWS	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=ROWS(LET(x,+A1:A3,x))}	3	number	+ and IFERROR give no reference
+ROWS	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=ROWS(LET(x,IFERROR(1/0,A1:A3),x))	1	number	+ and IFERROR give no reference
+ROWS	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=ROWS(LET(x,IFERROR(1/0,A1:A3),x))}	3	number	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,LET(x,+A1:A3,x))	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(9,6,LET(x,+A1:A3,x))}	#VALUE!	error	+ and IFERROR give no reference
+SUBTOTAL	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUBTOTAL(9,LET(x,+A1:A3,x))	#VALUE!	error	+ and IFERROR give no reference
+SUBTOTAL	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUBTOTAL(9,LET(x,+A1:A3,x))}	#VALUE!	error	+ and IFERROR give no reference
+COUNTIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=COUNTIF(LET(x,+A1:A3,x),2)	#VALUE!	error	+ and IFERROR give no reference
+COUNTIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=COUNTIF(LET(x,+A1:A3,x),2)}	#VALUE!	error	+ and IFERROR give no reference
+SUMIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUMIF(LET(x,+A1:A3,x),">0")	#VALUE!	error	+ and IFERROR give no reference
+SUMIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUMIF(LET(x,+A1:A3,x),">0")}	#VALUE!	error	+ and IFERROR give no reference
+RANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=RANK(2,LET(x,+A1:A3,x))	#VALUE!	error	+ and IFERROR give no reference
+RANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=RANK(2,LET(x,+A1:A3,x))}	#VALUE!	error	+ and IFERROR give no reference
+COUNTBLANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=COUNTBLANK(LET(x,+A1:A3,x))	#VALUE!	error	+ and IFERROR give no reference
+COUNTBLANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=COUNTBLANK(LET(x,+A1:A3,x))}	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,LET(x,IFERROR(1/0,A1:A3),x))	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(9,6,LET(x,IFERROR(1/0,A1:A3),x))}	#VALUE!	error	+ and IFERROR give no reference
+SUBTOTAL	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUBTOTAL(9,LET(x,IFERROR(1/0,A1:A3),x))	#VALUE!	error	+ and IFERROR give no reference
+SUBTOTAL	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUBTOTAL(9,LET(x,IFERROR(1/0,A1:A3),x))}	#VALUE!	error	+ and IFERROR give no reference
+COUNTIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=COUNTIF(LET(x,IFERROR(1/0,A1:A3),x),2)	#VALUE!	error	+ and IFERROR give no reference
+COUNTIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=COUNTIF(LET(x,IFERROR(1/0,A1:A3),x),2)}	#VALUE!	error	+ and IFERROR give no reference
+SUMIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUMIF(LET(x,IFERROR(1/0,A1:A3),x),">0")	#VALUE!	error	+ and IFERROR give no reference
+SUMIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUMIF(LET(x,IFERROR(1/0,A1:A3),x),">0")}	#VALUE!	error	+ and IFERROR give no reference
+RANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=RANK(2,LET(x,IFERROR(1/0,A1:A3),x))	#VALUE!	error	+ and IFERROR give no reference
+RANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=RANK(2,LET(x,IFERROR(1/0,A1:A3),x))}	#VALUE!	error	+ and IFERROR give no reference
+COUNTBLANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=COUNTBLANK(LET(x,IFERROR(1/0,A1:A3),x))	#VALUE!	error	+ and IFERROR give no reference
+COUNTBLANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=COUNTBLANK(LET(x,IFERROR(1/0,A1:A3),x))}	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,LET(x,IFNA(NA(),A1:A3),x))	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=AGGREGATE(9,6,LET(x,IFNA(NA(),A1:A3),x))}	#VALUE!	error	+ and IFERROR give no reference
+SUBTOTAL	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUBTOTAL(9,LET(x,IFNA(NA(),A1:A3),x))	#VALUE!	error	+ and IFERROR give no reference
+SUBTOTAL	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUBTOTAL(9,LET(x,IFNA(NA(),A1:A3),x))}	#VALUE!	error	+ and IFERROR give no reference
+COUNTIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=COUNTIF(LET(x,IFNA(NA(),A1:A3),x),2)	#VALUE!	error	+ and IFERROR give no reference
+COUNTIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=COUNTIF(LET(x,IFNA(NA(),A1:A3),x),2)}	#VALUE!	error	+ and IFERROR give no reference
+SUMIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUMIF(LET(x,IFNA(NA(),A1:A3),x),">0")	#VALUE!	error	+ and IFERROR give no reference
+SUMIF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUMIF(LET(x,IFNA(NA(),A1:A3),x),">0")}	#VALUE!	error	+ and IFERROR give no reference
+RANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=RANK(2,LET(x,IFNA(NA(),A1:A3),x))	#VALUE!	error	+ and IFERROR give no reference
+RANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=RANK(2,LET(x,IFNA(NA(),A1:A3),x))}	#VALUE!	error	+ and IFERROR give no reference
+COUNTBLANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=COUNTBLANK(LET(x,IFNA(NA(),A1:A3),x))	#VALUE!	error	+ and IFERROR give no reference
+COUNTBLANK	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=COUNTBLANK(LET(x,IFNA(NA(),A1:A3),x))}	#VALUE!	error	+ and IFERROR give no reference
+COUNT	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=COUNT(+C1)	1	number	+ of an empty cell
+COUNT	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=COUNT(+C1)}	1	number	+ of an empty cell
+COUNTA	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=COUNTA(+C1)	1	number	+ of an empty cell
+COUNTA	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=COUNTA(+C1)}	1	number	+ of an empty cell
+AVERAGE	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=AVERAGE(+C1)	0	number	+ of an empty cell
+AVERAGE	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=AVERAGE(+C1)}	0	number	+ of an empty cell
+MAX	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=MAX(+C1)	0	number	+ of an empty cell
+MAX	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=MAX(+C1)}	0	number	+ of an empty cell
+MEDIAN	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=MEDIAN(+C1)	0	number	+ of an empty cell
+MEDIAN	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=MEDIAN(+C1)}	0	number	+ of an empty cell
+AND	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=AND(+C1)	FALSE	bool	+ of an empty cell
+AND	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=AND(+C1)}	FALSE	bool	+ of an empty cell
+ISBLANK	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=ISBLANK(+C1)	TRUE	bool	+ of an empty cell
+ISBLANK	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=ISBLANK(+C1)}	TRUE	bool	+ of an empty cell
+ISREF	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=ISREF(+C1)	FALSE	bool	+ of an empty cell
+ISREF	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=ISREF(+C1)}	FALSE	bool	+ of an empty cell
+PRODUCT	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=PRODUCT(+C1)	0	number	+ of an empty cell
+PRODUCT	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=PRODUCT(+C1)}	0	number	+ of an empty cell
+SUM	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=SUM(+A1:A3)	5	number	+ of an empty cell
+SUM	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=SUM(+A1:A3)}	3	number	+ of an empty cell
+COUNT	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=COUNT(+A1:A3)	1	number	+ of an empty cell
+COUNT	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=COUNT(+A1:A3)}	1	number	+ of an empty cell
+COUNTA	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=COUNTA(+A1:A3)	1	number	+ of an empty cell
+COUNTA	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=COUNTA(+A1:A3)}	3	number	+ of an empty cell
+AND	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=AND(+A1:A3)	#VALUE!	error	+ of an empty cell
+AND	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=AND(+A1:A3)}	TRUE	bool	+ of an empty cell
+COUNTA	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	=COUNTA(IFERROR(1/0,C1:C3))	1	number	+ of an empty cell
+COUNTA	aggregate	A1="5";A2=TRUE;A3=3;A4=#N/A;A5="x";B1=10	{=COUNTA(IFERROR(1/0,C1:C3))}	3	number	+ of an empty cell
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;B1=10;B2=20;B3=30;B4=40	K1:K3{=AGGREGATE(14,6,A1:A4,INDIRECT({"A1";"A2"}))}	number:3||number:2||error:#N/A	grid	k at the position of the cell
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	K1:K3{=AGGREGATE(14,6,A1:A4,INDIRECT({"A1:A2"}))}	number:3||number:2||error:#VALUE!	grid	k at the position of the cell
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	K1:K3{=AGGREGATE(14,6,A1:A4,OFFSET(A1,0,0,{2;3}))}	number:3||number:2||error:#N/A	grid	k at the position of the cell
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;B1=10;B2=20;B3=30;B4=40	K1:K3{=AGGREGATE(14,6,A1:A4,A1:A2)}	number:3||number:3||number:3	grid	k at the position of the cell
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	K1:K3{=AGGREGATE(14,6,A1:A4,A1:A2)+SUM(INDEX(A1:A3,{1;2;3}))*0}	number:3||number:2||error:#VALUE!	grid	k at the position of the cell
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;B1=10;B2=20;B3=30;B4=40	K1:K3{=AGGREGATE(14,6,INDIRECT({"A1";"A2"}),1)}	number:1||number:2||error:#N/A	grid	k at the position of the cell
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	K1:K3{=AGGREGATE(9,6,B1:B3,INDIRECT({"A1";"A2"}))}	number:61||number:62||error:#N/A	grid	k at the position of the cell
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	K1:K3{=SUM(AGGREGATE(14,6,A1:A4,INDIRECT({"A1";"A2"})))}	number:5||number:5||number:5	grid	k at the position of the cell
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),A3))	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"})))}	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),1/0))		rejected	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1"}),A3))}	7	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),LET(x,1,{1;2})))	#VALUE!	error	several later ranges
+IF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=LAMBDA(n,TYPE(IF({1;1},n)))(+C1)	1	number	+ of a cell as a parameter
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),A3))}	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),A1:A3))	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),1/0))}		rejected	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),LET(x,1,{1;2})))}	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"})))	15	number	several later ranges
+ISREF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=ISREF(IFERROR(@INDIRECT({"A1:A3";"A4"}),A1:A3))	FALSE	bool	+ and IFERROR give no reference
+IF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=LAMBDA(n,ISBLANK(IF({1},n)))(+C1)	TRUE	bool	+ of a cell as a parameter
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),A1:A3))}	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1"}),INDIRECT({"A2"})))	1	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),A3))	15	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"})))}	15	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),1/0))		rejected	several later ranges
+IF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=LAMBDA(n,TYPE(IF({1},n)))(+A1)	1	number	+ of a cell as a parameter
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1"}),INDIRECT({"A2"})))}	1	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1"}),INDIRECT({"A1";"A2"})))	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),A3))}	15	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),A1:A3))	21	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),1/0))}		rejected	several later ranges
+ISREF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=ISREF(IFERROR(@INDIRECT({"A4";"A1"}),A1:A3))	FALSE	bool	+ and IFERROR give no reference
+IF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=LAMBDA(n,ISBLANK(IF({1;1},n)))(+A1)	FALSE	bool	+ of a cell as a parameter
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1"}),INDIRECT({"A1";"A2"})))}	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),INDIRECT({"A1","A2"})))	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),A1:A3))}	21	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1"}),INDIRECT({"A2"})))	6	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,B1,IFERROR(INDIRECT({"A1:A3";"A4"}),A1:A3))	#VALUE!	error	+ and IFERROR give no reference
+IF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=LAMBDA(n,TYPE(IF({1},n)))(+C1)	1	number	+ of a cell as a parameter
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,A3,INDIRECT({"A1";"A2"})))	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),INDIRECT({"A1","A2"})))}	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),))		rejected	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1"}),INDIRECT({"A2"})))}	6	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1"}),INDIRECT({"A1";"A2"})))	11	number	several later ranges
+IF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=LAMBDA(n,ISBLANK(IF({1;1},n)))(+C1)	TRUE	bool	+ of a cell as a parameter
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,A3,INDIRECT({"A1";"A2"})))}	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1"}),A3))	1	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),))}		rejected	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1"}),INDIRECT({"A1";"A2"})))}	11	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),INDIRECT({"A1","A2"})))	24	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,B1,IFERROR(@INDIRECT({"A1:A3";"A4"}),A1:A3))	#VALUE!	error	+ and IFERROR give no reference
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1"}),A3))}	1	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),LET(x,1,{1;2})))	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,A3,INDIRECT({"A1";"A2"})))	15	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),INDIRECT({"A1","A2"})))}	24	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),))		rejected	several later ranges
+IF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=LAMBDA(n,TYPE(IF({1;1},n)))(+A1)	1	number	+ of a cell as a parameter
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),LET(x,1,{1;2})))}	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(13,6,A1:A2,INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"}),INDIRECT({"A1";"A2"})))	#VALUE!	error	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,A3,INDIRECT({"A1";"A2"})))}	15	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1"}),A3))	7	number	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	{=SUM(AGGREGATE(9,6,A1:A2,INDIRECT({"A1";"A2"}),))}		rejected	several later ranges
+AGGREGATE	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=AGGREGATE(9,6,B1,IFERROR(@INDIRECT({"A4";"A1"}),A1:A3))	#VALUE!	error	+ and IFERROR give no reference
+ISREF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=ISREF(IFERROR(INDIRECT({"A1:A3";"A4"}),A1:A3))	FALSE	bool	+ and IFERROR give no reference
+IF	aggregate	A1=1;A2=2;A3=3;A4=#N/A;A5="x";A6=TRUE;B1=10;B2=20;B3=30;B4=40	=LAMBDA(n,ISBLANK(IF({1},n)))(+A1)	FALSE	bool	+ of a cell as a parameter

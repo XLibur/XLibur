@@ -64,7 +64,7 @@ internal static class WrittenShape
             case NameNode { Prefix: null } name when scope?.Find(name.Name) is { } binding:
                 // Kept, as names bound to IF(c,a,a) one after another would double the work each time.
                 return binding.IsOneCellOrValue ??= binding.Text is null
-                    ? !binding.Value.IsReference && !ArrayOfReferences.HoldsReference(binding.Value)
+                    ? !binding.Value.IsReference && !IsEmptyCell(binding.Value) && !ArrayOfReferences.HoldsReference(binding.Value)
                     : IsOneCellOrValue(binding.Text, binding.Outer, context);
             case NameNode name:
                 return DefinedName(context, name) is ReferenceNode { IsArea: false } or ScalarNode or ArrayNode
@@ -77,6 +77,12 @@ internal static class WrittenShape
                 return node is ScalarNode or ArrayNode;
         }
     }
+
+    /// <summary>
+    /// The value of an empty cell, given to a parameter: <c>=LAMBDA(n,ISBLANK(IF({1},n)))(+A5)</c> is TRUE, as
+    /// with <c>(A5)</c>.
+    /// </summary>
+    private static bool IsEmptyCell(in AnyValue value) => value.IsBlank && !value.IsMissing;
 
     private static bool IsOneCellOrValueCall(FunctionNode call, LetScope<AnyValue>? scope, CalcContext context)
     {

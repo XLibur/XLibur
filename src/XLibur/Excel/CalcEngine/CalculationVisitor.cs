@@ -66,7 +66,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         {
             // It keeps the type and value of a cell, and intersects a range as any operator does:
             // =SUM(+A4:A5) is =SUM(+@A4:A5).
-            UnaryOp.Add => KeptOperand(context.IntersectOperands && arg.IsReference ? arg.ReduceReference(context) : arg.UnaryPlus(), arg, arg),
+            UnaryOp.Add => KeptOperand(ValuesOf(context, context.IntersectOperands ? arg.ReduceReference(context) : arg.UnaryPlus()), arg, arg),
             UnaryOp.Subtract => KeptOperand(arg.UnaryMinus(context), arg, arg),
             UnaryOp.Percentage => KeptOperand(arg.UnaryPercent(context), arg, arg),
             UnaryOp.SpillRange => EvaluateSpillRange(context, arg),
@@ -439,7 +439,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         bool outerConstants)
     {
         if (function.ResultContext is not (CallResult.Constant or CallResult.Operand) || !IntersectsResult(function, outerRanges, outerConstants))
-            return KeptResult(context, function, result);
+            return KeptResult(context, function, function.ResultContext == CallResult.Operand ? ValuesOf(context, result) : result);
 
         // Evaluated for all its cells at once, an array formula only notes where it reduces an array.
         if (context.IsEvaluatedWhole)
@@ -454,7 +454,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     private static AnyValue ReducedOperand(CalcContext context, AnyValue result)
     {
         if (result.IsReference)
-            return result.ReduceReference(context);
+            return CellValues(context, result.ReduceReference(context));
 
         var element = Element(context, result);
         return context.Reduction == ArrayReduction.Intersection && element.IsReference
@@ -472,6 +472,18 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                                     && result.TryPickScalar(out var line, out _) && line.IsNumber
             ? new ScalarArray(line, 1, 1)
             : result;
+
+    /// <summary>
+    /// What a unary plus or <c>IFERROR</c> gives of a range: its values, as the result is no reference.
+    /// <c>=ISREF(+A1:A3)</c> is FALSE, <c>=COUNTA(+C1)</c> is 1 for an empty C1, and
+    /// <c>=AGGREGATE(9,6,IFERROR(1/0,A1:A3))</c>, which takes only references, is <c>#VALUE!</c> (#1432). A range too large for an array, such as A:XFD,
+    /// stays one, of which a function reads the used cells.
+    /// </summary>
+    private static AnyValue ValuesOf(CalcContext context, AnyValue value)
+        => value.TryPickReference(out var reference, out _) && reference!.AreaCount == 1
+                                                           && Array.IsTooLarge(reference[0].RowSpan, reference[0].ColumnSpan)
+            ? value
+            : CellValues(context, value);
 
     /// <summary>The value of the cell of a reference, or the values of its cells. Any other value is itself.</summary>
     private static AnyValue CellValues(CalcContext context, AnyValue value)
@@ -1142,6 +1154,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// </summary>
     private static bool KeepsArray(CalcContext context, FunctionDefinition function, int index, ValueNode node, bool intersectsRanges)
         => context.Reduction == ArrayReduction.Intersection && intersectsRanges && function.TakesReference(index)
+           && function.IsParameterSingleValue(index)
            && (CanReturnReference(node) || NamesReferences(context, node));
 
     /// <summary>Whether a node is a name a <c>LET</c> or a <c>LAMBDA</c> binds to an array of references.</summary>
