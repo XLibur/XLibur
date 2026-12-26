@@ -142,6 +142,12 @@ internal sealed partial class Slice<TElement> : ISlice
             return;
 
         var shiftDistance = rangeToDelete.Height;
+        if (CoversUsedColumns(rangeToDelete))
+        {
+            ShiftRowsUp(rangeToDelete.LastPoint.Row + 1, shiftDistance);
+            return;
+        }
+
         var shiftRange = rangeToDelete.BelowRange();
         var cellEnumerator = new Enumerator(this, shiftRange);
         while (cellEnumerator.MoveNext())
@@ -157,17 +163,15 @@ internal sealed partial class Slice<TElement> : ISlice
     /// Removes a set of whole rows and closes the gaps, in one pass.
     /// </summary>
     /// <remarks>
-    /// <see cref="DeleteAreaAndShiftUp"/> works a cell at a time because the area it is given can be
-    /// narrower than the sheet, so it has to move cells out from under the ones staying put. A whole
-    /// row has no such constraint: the slice stores a row's entire set of columns as one
-    /// <c>RowData</c>, so a surviving row moves by assigning that value at its new index. The cost
-    /// drops from one operation per cell below the deletion to one per used row, and — since this
-    /// takes the whole deletion at once rather than a block at a time — from once per deleted row to
-    /// once altogether.
+    /// The slice stores a row's entire set of columns as one <c>RowData</c>, so a surviving row moves
+    /// by assigning that value at its new index. <see cref="DeleteAreaAndShiftUp"/> moves whole rows
+    /// too, but walks every row below once for each block deleted. This takes the whole deletion at
+    /// once, so each used row moves at most once.
     /// <para>
     /// Rows are walked upward. Every surviving row's destination is at or above where it currently
     /// sits and destinations rise with sources, so a row is never written over one that has not been
-    /// read yet, and no temporary copy is needed.
+    /// read yet, and no temporary copy is needed. Each row's old slot is cleared as it leaves, so the
+    /// slots between the last destination and the next row are always empty.
     /// </para>
     /// </remarks>
     public void DeleteRowsAndCompact(XLRowDeletionMap map)
@@ -176,75 +180,31 @@ internal sealed partial class Slice<TElement> : ISlice
         if (lastUsedRow == 0)
             return;
 
-        var rowsEnumerator = new Lut<RowData>.LutEnumerator(_data, XLHelper.MinRowNumber - 1, lastUsedRow - 1);
+        var rows = new Lut<RowData>.LutEnumerator(_data, XLHelper.MinRowNumber - 1, lastUsedRow - 1);
+        while (rows.MoveNext())
+        {
+            var index = rows.Index;
+            var data = rows.Current;
+            if (map.IsDeleted(index + 1))
+            {
+                // The row is going away, so every cell in it stops counting toward its column.
+                ReleaseColumnUsage(in data);
+                _data.Set(index, default);
+                continue;
+            }
 
-        // The enumerator walks the same structure being written, and a write can clear the bucket it
-        // is standing on, so collect the used rows before touching anything.
-        var used = new List<(int Row, RowData Data)>();
-        while (rowsEnumerator.MoveNext())
-            used.Add((rowsEnumerator.Index + 1, rowsEnumerator.Current));
+            var target = map.MapFirst(index + 1) - 1;
+            if (target == index)
+                continue;
 
-        var claimed = MoveSurvivingRows(map, used);
-        ClearUnclaimedSlots(used, claimed);
+            _data.SetNonDefault(target, data);
+            _data.Set(index, default);
+        }
 
         if (map.Count > 0)
             _version++;
 
         RefreshMaxColumnAfterRowDeletion();
-    }
-
-    /// <summary>
-    /// Moves every surviving row to its new index and releases the column usage of deleted rows.
-    /// </summary>
-    /// <returns>
-    /// Destinations claimed by a surviving row, ascending — sources ascend and the mapping is
-    /// strictly increasing across survivors, so this list comes out sorted for free.
-    /// </returns>
-    private List<int> MoveSurvivingRows(XLRowDeletionMap map, List<(int Row, RowData Data)> used)
-    {
-        var claimed = new List<int>(used.Count);
-
-        foreach (var (row, data) in used)
-        {
-            if (map.IsDeleted(row))
-            {
-                // The row is going away, so every cell in it stops counting toward its column.
-                ReleaseColumnUsage(in data);
-                continue;
-            }
-
-            var target = map.MapFirst(row);
-            if (target != row)
-                _data.Set(target - 1, data);
-
-            claimed.Add(target);
-        }
-
-        return claimed;
-    }
-
-    /// <summary>
-    /// Clears every slot that held something and did not receive a row.
-    /// </summary>
-    /// <remarks>
-    /// Two cases look the same from here: a row that moved up and left its old slot behind, and a slot
-    /// whose new occupant is an *unused* row, which writes nothing and would otherwise leave the previous
-    /// contents in place. The second is the one that bites — a row with no explicit style or value is
-    /// invisible to the move walk, so its destination has to be cleared on its behalf.
-    /// </remarks>
-    private void ClearUnclaimedSlots(List<(int Row, RowData Data)> used, List<int> claimed)
-    {
-        var next = 0;
-        foreach (var (row, _) in used)
-        {
-            while (next < claimed.Count && claimed[next] < row)
-                next++;
-
-            if (next < claimed.Count && claimed[next] == row)
-                continue;
-
-            _data.Set(row - 1, default);
-        }
     }
 
     private void RefreshMaxColumnAfterRowDeletion()
@@ -291,9 +251,7 @@ internal sealed partial class Slice<TElement> : ISlice
             new Point(XLHelper.MaxRowNumber, range.LastPoint.Column));
         Clear(purgedRange);
 
-        var coversUsedColumns = range.FirstPoint.Column == XLHelper.MinColumnNumber
-                                && range.LastPoint.Column >= MaxColumn;
-        if (coversUsedColumns)
+        if (CoversUsedColumns(range))
         {
             ShiftRowsDown(range.FirstPoint.Row, shiftDistance);
             return;
@@ -337,6 +295,33 @@ internal sealed partial class Slice<TElement> : ISlice
 
         _version++;
     }
+
+    /// <summary>
+    /// Moves every used row from <paramref name="firstRow"/> on up by <paramref name="distance"/>
+    /// rows. The caller has already cleared the rows they move into. The mirror of
+    /// <see cref="ShiftRowsDown"/>, walked from the first row to the last for the same reason.
+    /// </summary>
+    private void ShiftRowsUp(int firstRow, int distance)
+    {
+        if (MaxRow < firstRow)
+            return;
+
+        var rows = new Lut<RowData>.LutEnumerator(_data, firstRow - 1, MaxRow - 1);
+        while (rows.MoveNext())
+        {
+            var row = rows.Current;
+            _data.SetNonDefault(rows.Index - distance, row);
+            _data.Set(rows.Index, default);
+        }
+
+        _version++;
+    }
+
+    /// <summary>
+    /// Does the area span every column the slice uses? Then a shift can move whole rows.
+    /// </summary>
+    private bool CoversUsedColumns(Area area)
+        => area.FirstPoint.Column == XLHelper.MinColumnNumber && area.LastPoint.Column >= MaxColumn;
 
     /// <inheritdoc />
     public void InsertAreaAndShiftRight(Area range)

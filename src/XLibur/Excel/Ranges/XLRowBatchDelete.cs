@@ -51,9 +51,8 @@ internal static class XLRowBatchDelete
         }
 
         // The cells move last and all at once. Everything above only touched metadata, none of which
-        // reads a cell position, so deferring the move costs nothing in correctness and turns the
-        // per-run compaction — one operation per cell below each deleted run — into one pass that
-        // moves whole rows.
+        // reads a cell position, so deferring the move costs nothing in correctness, and each row
+        // below moves once, not once for each deleted run above it.
         if (batched)
             worksheet.Internals.CellsCollection.DeleteRowsAndCompact(map);
     }

@@ -36,9 +36,8 @@ internal interface ISlice
     /// Remove a set of whole rows and close the gaps, in one pass over the slice.
     /// </summary>
     /// <remarks>
-    /// The whole-row, whole-deletion counterpart of <see cref="DeleteAreaAndShiftUp"/>. Because a row
-    /// is one stored value rather than a run of cells, and because the entire deletion is applied at
-    /// once, this costs one operation per used row instead of one per cell below each deleted row.
+    /// The whole-deletion counterpart of <see cref="DeleteAreaAndShiftUp"/>. The entire deletion is
+    /// applied at once, so each used row moves at most once, not once for each block deleted above it.
     /// </remarks>
     void DeleteRowsAndCompact(XLRowDeletionMap map);
 
