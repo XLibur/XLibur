@@ -193,6 +193,7 @@ internal sealed class XLNewZipPackage : Package
         }
         finally
         {
+            _deflater.Cancel();
             contentTypes.Release();
             foreach (var part in _parts)
                 part.Content.Release();
@@ -230,38 +231,11 @@ internal sealed class XLNewZipPackage : Package
         }
     }
 
-    private static long MaxEntryLength(string name, PartContent content)
-    {
-        var length = ZipEntryWriter.MaxHeadersLength(name);
-        for (var index = 0; index < content.BlockCount; index++)
-            length += content.Block(index).Deflated!.Length;
+    private static long MaxEntryLength(string name, PartContent content) =>
+        ZipEntryWriter.MaxHeadersLength(name) + content.DeflatedLength;
 
-        return length;
-    }
-
-    private void WriteEntry(ZipEntryWriter zip, string name, PartContent content)
-    {
-        var count = content.BlockCount;
-        var crc = 0u;
-        var compressedLength = 0L;
-        var deflated = false;
-        for (var index = 0; index < count; index++)
-        {
-            var block = content.Block(index).Deflated!;
-            crc = ZipCrc32.Combine(crc, block.Crc, block.RawLength);
-            compressedLength += block.Length;
-            deflated |= block.Data is not null;
-        }
-
-        WrittenChecksums[name] = new PartChecksum(crc, content.Length);
-        zip.BeginEntry(name, deflated, crc, compressedLength, content.Length);
-        for (var index = 0; index < count; index++)
-        {
-            var block = content.Block(index);
-            var data = block.Deflated!.Data ?? block.Raw;
-            zip.Write(data.AsSpan(0, block.Deflated.Length));
-        }
-    }
+    private void WriteEntry(ZipEntryWriter zip, string name, PartContent content) =>
+        WrittenChecksums[name] = content.WriteTo(zip, name);
 
     private sealed class NewPart(XLNewZipPackage package, Uri partUri, string normalizedName, string contentType,
         CompressionOption compressionOption, PartContent content)

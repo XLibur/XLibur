@@ -22,14 +22,19 @@ namespace XLibur.Excel.IO.Packaging;
 /// <see cref="ZipPackage"/> rewrites a part into its existing zip entry, and an entry's compression
 /// is fixed when the entry is created, so a loaded part kept the level the file gave it whatever
 /// <see cref="SaveOptions.CompressionLevel"/> said. This package deletes the entry the first time a
-/// part is opened and creates it again at the requested level.
+/// part is opened and writes the part again at the requested level.
 /// <para>
 /// A part the save never opens is never touched: <see cref="ZipArchiveMode.Update"/> moves its
 /// compressed bytes as they are. That is how a sheet the save keeps whole (#702) keeps its bytes.
-/// Opening an entry in that mode, even only to read it, makes the archive write it again, so a part
-/// that is opened is a part the save writes, and is stored at the requested level too. The package
+/// A part that is opened, even only to be read, is stored at the requested level. The package
 /// relationships and the core properties are the exception: they are stored uncompressed, as
 /// <see cref="ZipPackage"/> creates them in every package (<see cref="LevelFor"/>).
+/// </para>
+/// <para>
+/// The parts the save opens are held and compressed as those of a new workbook are
+/// (<see cref="PartContent"/>). When the package closes, the archive removes the entries they had
+/// from the stream, and the parts are added after the entries that are left. Nothing is written to
+/// the stream before every part is compressed.
 /// </para>
 /// <para>
 /// Changes from <see cref="ZipPackage"/>: only an existing package opened for reading and writing is
@@ -48,13 +53,23 @@ internal sealed class XLZipPackage : Package
 
     private static readonly Uri PackageRelationshipsPartUri = new("/_rels/.rels", UriKind.Relative);
 
+    private readonly Stream _stream;
+
+    /// <summary>The archive the entries are removed from. None is opened in it: it would write that entry again.</summary>
     private readonly ZipArchive _zipArchive;
 
-    /// <summary>
-    /// The same archive, opened to be read, when a part that is only read is to stay as the file
-    /// had it: the archive being updated writes again every entry it opens.
-    /// </summary>
-    private readonly ZipArchive? _asLoaded;
+    /// <summary>The same archive, opened to be read.</summary>
+    private readonly ZipArchive _asLoaded;
+
+    private readonly BlockDeflater _deflater = new();
+
+    /// <summary>The entries to write, in the order the save first wrote them, then the ones it only read.</summary>
+    private readonly List<WrittenEntry> _written = [];
+
+    /// <summary>Content of deleted parts. Not given back yet: a pool thread may still be compressing one of its blocks.</summary>
+    private readonly List<PartContent> _deleted = [];
+
+    private bool _closed;
 
     private readonly CompressionLevel _level;
 
@@ -62,7 +77,7 @@ internal sealed class XLZipPackage : Package
 
     private readonly IgnoredItemHelper _ignoredItemHelper;
 
-    /// <summary>Every part this package created an object for, to store the ones only read.</summary>
+    /// <summary>Every part this package created an object for.</summary>
     private readonly List<XLZipPackagePart> _parts = [];
 
     /// <summary>Each external target the SDK read through a stand-in, by the stand-in.</summary>
@@ -81,13 +96,13 @@ internal sealed class XLZipPackage : Package
         if (stream.CanSeek && stream.Length == 0)
             throw new FileFormatException("A zero-size stream is not a valid zip archive.");
 
+        _stream = stream;
         _level = level;
+        KeepsPartsOnlyRead = keepPartsOnlyRead;
         stream.Position = 0;
         try
         {
-            if (keepPartsOnlyRead)
-                _asLoaded = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
-
+            _asLoaded = new ZipArchive(stream, ZipArchiveMode.Read, leaveOpen: true);
             _zipArchive = new ZipArchive(stream, ZipArchiveMode.Update, leaveOpen: true);
         }
         catch (InvalidDataException)
@@ -98,17 +113,20 @@ internal sealed class XLZipPackage : Package
         try
         {
             _ignoredItemHelper = new IgnoredItemHelper(_zipArchive);
-            _contentTypeHelper = new ContentTypeHelper(_zipArchive, level, _ignoredItemHelper, this);
+            _contentTypeHelper = new ContentTypeHelper(_zipArchive, _ignoredItemHelper, this);
 
             // As Package.Open does for a ZipPackage: every part is read now, which GetPartCore relies on.
             GetParts();
         }
         catch
         {
+            _asLoaded.Dispose();
             _zipArchive.Dispose();
             throw;
         }
     }
+
+    internal bool KeepsPartsOnlyRead { get; }
 
     protected override PackagePart CreatePartCore(Uri partUri, string contentType, CompressionOption compressionOption)
     {
@@ -122,11 +140,11 @@ internal sealed class XLZipPackage : Package
         // The base class passes a validated part URI, whose original string is the part name.
         var zipItemName = partUri.OriginalString[1..];
         var level = ToCompressionLevel(compressionOption);
-        var entry = _zipArchive.CreateEntry(zipItemName, level);
+        var written = AddNew(zipItemName, level);
 
         _contentTypeHelper.AddContentType(partUri, normalizedName, contentType);
 
-        return Track(new XLZipPackagePart(this, entry, partUri, contentType, level, isAtLevel: true));
+        return Track(new XLZipPackagePart(this, written, partUri, contentType, level));
     }
 
     protected override PackagePart? GetPartCore(Uri partUri)
@@ -141,7 +159,7 @@ internal sealed class XLZipPackage : Package
 
         // The base class still holds the part when it calls this.
         if (PartExists(partUri) && GetPart(partUri) is XLZipPackagePart part)
-            part.DeleteEntry();
+            part.Delete();
 
         _ignoredItemHelper.Delete(normalizedName);
         _contentTypeHelper.DeleteContentType(normalizedName);
@@ -172,7 +190,7 @@ internal sealed class XLZipPackage : Package
             }
 
             parts.Add(Track(new XLZipPackagePart(this, entry, partUri, contentType,
-                LevelFor(partUri, contentType), isAtLevel: false)));
+                LevelFor(partUri, contentType))));
         }
 
         return parts.ToArray();
@@ -180,33 +198,17 @@ internal sealed class XLZipPackage : Package
 
     protected override void FlushCore()
     {
-        _contentTypeHelper.SaveToFile();
+        // The package is written once, when it closes.
     }
 
     protected override void Dispose(bool disposing)
     {
         try
         {
-            if (disposing)
+            if (disposing && !_closed)
             {
-                if (_targetsByStandIn is not null)
-                {
-                    foreach (var part in _parts)
-                        part.RestoreTargets(_targetsByStandIn);
-                }
-
-                // The base class wrote the core properties as it began to close, before this.
-                foreach (var part in _parts)
-                    part.WriteCorePropertiesLineBreaksAsCrlf();
-
-                // A part the save only read is written again by the archive all the same; it goes
-                // in at the requested level like the rest. Every part stream is closed by now.
-                foreach (var part in _parts)
-                    part.StoreAtLevelIfRead();
-
-                _contentTypeHelper.SaveToFile();
-                _asLoaded?.Dispose();
-                _zipArchive.Dispose();
+                _closed = true;
+                Write();
             }
         }
         finally
@@ -215,18 +217,72 @@ internal sealed class XLZipPackage : Package
         }
     }
 
+    private void Write()
+    {
+        try
+        {
+            if (_targetsByStandIn is not null)
+            {
+                foreach (var part in _parts)
+                    part.RestoreTargets(_targetsByStandIn);
+            }
+
+            // The base class wrote the core properties as it began to close, before this.
+            foreach (var part in _parts)
+                part.WriteCorePropertiesLineBreaksAsCrlf();
+
+            foreach (var part in _parts)
+                part.WriteIfOnlyRead();
+
+            _contentTypeHelper.Save();
+
+            foreach (var entry in _written)
+                entry.Content.RequestDeflate();
+
+            _deflater.Complete();
+
+            // An archive that lost no entry is left undisposed: .NET 10 can drop the end record of one
+            // it did not change.
+            var lostEntries = _zipArchive.Entries.Count != _asLoaded.Entries.Count;
+            _asLoaded.Dispose();
+            if (lostEntries)
+                _zipArchive.Dispose();
+
+            if (_written.Count == 0)
+                return;
+
+            var zip = ZipEntryWriter.AppendTo(_stream);
+            foreach (var entry in _written)
+                entry.Content.WriteTo(zip, entry.Name, entry.LastWriteTime);
+
+            zip.Finish();
+            _stream.SetLength(_stream.Position);
+        }
+        finally
+        {
+            _deflater.Cancel();
+            foreach (var entry in _written)
+                entry.Content.Release();
+
+            foreach (var content in _deleted)
+                content.Release();
+        }
+    }
+
     /// <summary>
     /// Lets go of the package without writing anything to the stream, for a save that threw: the
     /// stream keeps what it held.
     /// </summary>
     /// <remarks>
-    /// An archive in <see cref="ZipArchiveMode.Update"/> holds every change in memory and writes the
-    /// stream only when it is disposed, so the archive is left undisposed. Closing the package would
-    /// write it, and could throw an exception of its own over the one the save threw.
+    /// An archive in <see cref="ZipArchiveMode.Update"/> writes the stream only when it is disposed, so
+    /// the archive is left undisposed. Closing the package would write it, and could throw an exception
+    /// of its own over the one the save threw.
     /// </remarks>
     internal void Discard()
     {
-        _asLoaded?.Dispose();
+        _closed = true;
+        _deflater.Cancel();
+        _asLoaded.Dispose();
     }
 
     /// <summary>
@@ -236,52 +292,60 @@ internal sealed class XLZipPackage : Package
     /// </summary>
     internal void RestoreTargetsOf(OpenXmlPackage document) => _targetsByStandIn = StandInTargets.Of(document);
 
-    internal MemoryStream? ReadAsLoaded(ZipArchiveEntry entry)
+    /// <summary>The part or item in <paramref name="entry"/> as the file has it, in a stream that can seek.</summary>
+    internal MemoryStream ReadAsLoaded(ZipArchiveEntry entry)
     {
-        if (_asLoaded?.GetEntry(entry.FullName) is not { } asLoaded)
-            return null;
-
         // Read whole: the two archives share one stream.
         var content = new MemoryStream();
-        using (var stream = asLoaded.Open())
+        using (var stream = OpenAsLoaded(entry))
             stream.CopyTo(content);
 
         content.Position = 0;
         return content;
     }
 
+    private Stream OpenAsLoaded(ZipArchiveEntry entry) =>
+        (_asLoaded.GetEntry(entry.FullName)
+         ?? throw new InvalidOperationException($"The archive has no entry '{entry.FullName}'.")).Open();
+
     /// <summary>
-    /// Replaces <paramref name="entry"/> with an entry of the same name at <paramref name="level"/>,
-    /// with the same content when <paramref name="keepContent"/>, or empty.
+    /// Removes <paramref name="entry"/> from the archive and gives the entry that takes its place at
+    /// <paramref name="level"/>, once it is passed to <see cref="AddWritten"/>: with the same content
+    /// when <paramref name="keepContent"/>, or empty.
     /// </summary>
-    internal ZipArchiveEntry ReplaceEntry(ZipArchiveEntry entry, CompressionLevel level, bool keepContent)
+    internal WrittenEntry ReplaceEntry(ZipArchiveEntry entry, CompressionLevel level, bool keepContent)
     {
-        MemoryStream? content = null;
+        var content = new PartContent(_deflater, level);
         if (keepContent)
         {
-            // Not sized from entry.Length, which an entry already opened in update mode refuses.
-            content = new MemoryStream();
-            using var old = entry.Open();
-            old.CopyTo(content);
+            using var stream = OpenAsLoaded(entry);
+            content.Load(stream);
         }
 
-        var name = entry.FullName;
-        var lastWriteTime = entry.LastWriteTime;
-
-        // Deleted before the new entry is created, so the archive never holds the name twice.
+        var written = new WrittenEntry(entry.FullName, content, entry.LastWriteTime.DateTime);
         entry.Delete();
-        var replacement = _zipArchive.CreateEntry(name, level);
-        replacement.LastWriteTime = lastWriteTime;
-
-        if (content is not null)
-        {
-            using var stream = replacement.Open();
-            content.Position = 0;
-            content.CopyTo(stream);
-        }
-
-        return replacement;
+        return written;
     }
+
+    /// <summary>Has the package write <paramref name="entry"/>, after the ones added before.</summary>
+    internal void AddWritten(WrittenEntry entry) => _written.Add(entry);
+
+    /// <summary>Leaves out <paramref name="entry"/>, of a part since deleted.</summary>
+    internal void DeleteWritten(WrittenEntry entry)
+    {
+        _written.Remove(entry);
+        _deleted.Add(entry.Content);
+    }
+
+    private WrittenEntry AddNew(string name, CompressionLevel level)
+    {
+        var entry = new WrittenEntry(name, new PartContent(_deflater, level), LastWriteTime: null);
+        AddWritten(entry);
+        return entry;
+    }
+
+    /// <summary>An entry this package writes. A null <paramref name="LastWriteTime"/> is the time of the save.</summary>
+    internal sealed record WrittenEntry(string Name, PartContent Content, DateTime? LastWriteTime);
 
     /// <summary>
     /// The level a loaded part is written at: the save's, except for the package relationships and
@@ -340,40 +404,30 @@ internal sealed class XLZipPackage : Package
     /// </summary>
     private sealed class ContentTypeHelper
     {
-        private readonly ZipArchive _zipArchive;
-
-        private readonly CompressionLevel _level;
+        private readonly XLZipPackage _package;
 
         private readonly IgnoredItemHelper _ignoredItemHelper;
 
         private readonly OpcContentTypes _types = new();
 
-        private ZipArchiveEntry? _contentTypesEntry;
+        private readonly ZipArchiveEntry? _contentTypesEntry;
 
         private bool _dirty;
 
-        internal ContentTypeHelper(ZipArchive zipArchive, CompressionLevel level, IgnoredItemHelper ignoredItemHelper,
-            XLZipPackage package)
+        internal ContentTypeHelper(ZipArchive zipArchive, IgnoredItemHelper ignoredItemHelper, XLZipPackage package)
         {
-            _zipArchive = zipArchive;
-            _level = level;
+            _package = package;
             _ignoredItemHelper = ignoredItemHelper;
 
             _contentTypesEntry = FindContentTypesEntry(zipArchive);
             if (_contentTypesEntry is null)
                 return;
 
-            if (package.ReadAsLoaded(_contentTypesEntry) is { } asLoaded)
-            {
-                _types.Read(asLoaded);
-                return;
-            }
-
-            using (var stream = _contentTypesEntry.Open())
+            using (var stream = package.ReadAsLoaded(_contentTypesEntry))
                 _types.Read(stream);
 
-            // Reading the entry made the archive write it again, so it is written at the save's level.
-            _dirty = true;
+            // Like a part that is opened, they are stored at the level of the save.
+            _dirty = !package.KeepsPartsOnlyRead;
         }
 
         internal void AddContentType(Uri partUri, string normalizedName, string contentType)
@@ -397,20 +451,15 @@ internal sealed class XLZipPackage : Package
                 _dirty = true;
         }
 
-        internal void SaveToFile()
+        internal void Save()
         {
             if (!_dirty)
                 return;
 
-            // Created again rather than overwritten: an entry's level is fixed when it is created,
-            // and a shorter text would not truncate the old one.
             _contentTypesEntry?.Delete();
-            _contentTypesEntry = _zipArchive.CreateEntry(OpcContentTypes.FileName, _level);
-
-            using (var stream = _contentTypesEntry.Open())
-                _types.WriteTo(stream);
-
-            _dirty = false;
+            var content = _package.AddNew(OpcContentTypes.FileName, _package._level).Content;
+            using var stream = content.Open(FileAccess.Write);
+            _types.WriteTo(stream);
         }
 
         private static ZipArchiveEntry? FindContentTypesEntry(ZipArchive zipArchive)
