@@ -9,6 +9,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.ContentManagers;
 using XLibur.Excel.Coordinates;
 using XLibur.Excel.Exceptions;
+using XLibur.Excel.IO.Packaging;
 using XLibur.Excel.Tables;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
@@ -28,17 +29,31 @@ internal static class WorksheetPartWriter
         // the load or the last save describes a part that no longer exists. The save hands the next
         // one the markup of the part it leaves instead (#719).
         var loadedMarkup = xlWorksheet.TakePartWithoutSheetData();
+
+        // Another workbook or program may have written the file since the last save. Markup kept from
+        // that save could then name drawings and tables the file no longer has.
+        if (xlWorksheet.SavedPartChecksum is { } checksum && !context.FileStillHas(worksheetPart, checksum))
+            loadedMarkup = null;
+
         var worksheetDom = GetWorksheetDom(partIsEmpty, worksheetPart, xlWorksheet, loadedMarkup, options, context);
 
         // Only a part the load or the last save kept can be kept, whole or only its cells.
         if (partIsEmpty || loadedMarkup is null || !LoadedSheetData.CanKeepCells(xlWorksheet, options, context))
         {
-            var written = StreamToPart(worksheetDom, worksheetPart, xlWorksheet, null, context, options,
-                recordPart: loadedMarkup is not null);
+            var (written, writtenChecksum) = StreamToPart(worksheetDom, worksheetPart, xlWorksheet, null, context, options);
+
+            // A sheet with no kept part, such as one made in code, hands on its markup only. The next
+            // save then does not read this part back, but still writes every cell from the model. An
+            // older record of the cells may not describe the part just written, so it is dropped.
+            if (loadedMarkup is null)
+                xlWorksheet.ForgetLoadedCells();
 
             // The cells are recorded once they are written: writing them can evaluate formulas.
             if (written is not null)
-                context.PartsForNextSave.Add((xlWorksheet, written, SheetDataBaseline.Capture(xlWorksheet)));
+            {
+                var cells = xlWorksheet.HasRecordedCells ? SheetDataBaseline.Capture(xlWorksheet) : null;
+                context.PartsForNextSave.Add((xlWorksheet, written, cells, cells is null ? ChecksumOnceSaved(worksheetPart, writtenChecksum, context) : null));
+            }
 
             return;
         }
@@ -51,16 +66,28 @@ internal static class WorksheetPartWriter
         // markup that described it still does.
         if (WritesAsLoaded(worksheetDom, loadedMarkup))
         {
-            context.PartsForNextSave.Add((xlWorksheet, loadedMarkup, null));
+            context.PartsForNextSave.Add((xlWorksheet, loadedMarkup, null, null));
             return;
         }
 
         // Tier 2: read before StreamToPart replaces the part.
         using var loadedSheetData = LoadedSheetData.TryRead(worksheetPart, loadedMarkup, worksheetDom);
-        var rewritten = StreamToPart(worksheetDom, worksheetPart, xlWorksheet, loadedSheetData, context, options,
-            recordPart: true);
+        var (rewritten, _) = StreamToPart(worksheetDom, worksheetPart, xlWorksheet, loadedSheetData, context, options);
         if (rewritten is not null)
-            context.PartsForNextSave.Add((xlWorksheet, rewritten, null));
+            context.PartsForNextSave.Add((xlWorksheet, rewritten, null, null));
+    }
+
+    /// <summary>
+    /// Gives the checksum of the part once the package is closed: the one <paramref name="taken"/> as an
+    /// edited package's part was written, or the one the new package computed.
+    /// </summary>
+    private static Func<PartChecksum?> ChecksumOnceSaved(WorksheetPart part, PartChecksum? taken, SaveContext context)
+    {
+        if (context.NewPartChecksums is not { } checksums)
+            return () => taken;
+
+        var entryName = part.Uri.OriginalString.TrimStart('/');
+        return () => checksums.TryGetValue(entryName, out var checksum) ? checksum : null;
     }
 
     /// <summary>
@@ -437,20 +464,24 @@ internal static class WorksheetPartWriter
     /// had them instead of being streamed from the model.
     /// </para>
     /// <para>
-    /// When <paramref name="recordPart"/> is set, returns the part as written with its
-    /// <c>&lt;sheetData&gt;</c> emptied (<see cref="PartWithoutSheetDataRecorder"/>); otherwise null.
+    /// Returns the part as written with its <c>&lt;sheetData&gt;</c> emptied, or null when it could not
+    /// be recorded (<see cref="PartWithoutSheetDataRecorder"/>), and the checksum of the
+    /// whole part when the next save needs it and the package does not compute it.
     /// </para>
     /// </remarks>
-    private static byte[]? StreamToPart(Worksheet worksheet, WorksheetPart worksheetPart, XLWorksheet xlWorksheet,
-        LoadedSheetData? loadedSheetData, SaveContext context, SaveOptions options, bool recordPart)
+    private static (byte[]? Markup, PartChecksum? Checksum) StreamToPart(Worksheet worksheet, WorksheetPart worksheetPart, XLWorksheet xlWorksheet,
+        LoadedSheetData? loadedSheetData, SaveContext context, SaveOptions options)
     {
         // The worksheet part might have stale content; FileMode.Create truncates it. The stream is
         // held here, not left to the writer, so kept cells can be copied to it directly.
         using var partStream = worksheetPart.GetStream(FileMode.Create);
-        using var recorder = recordPart ? new PartWithoutSheetDataRecorder(partStream) : null;
-        var output = (Stream?)recorder ?? partStream;
 
-        using (var xml = PartXmlWriter.Create(output, closeOutput: false))
+        // The zip writer of a new package computes the checksum itself (ChecksumOnceSaved), and a sheet
+        // with recorded cells needs none.
+        var takeChecksum = context.NewPartChecksums is null && !xlWorksheet.HasRecordedCells;
+        using var recorder = new PartWithoutSheetDataRecorder(partStream, takeChecksum);
+
+        using (var xml = PartXmlWriter.Create(recorder, closeOutput: false))
         {
             xml.WriteStartDocument(true);
             WriteRootStartTag(xml, worksheet);
@@ -463,20 +494,20 @@ internal static class WorksheetPartWriter
                     continue;
                 }
 
-                recorder?.SheetDataStarts(xml);
+                recorder.SheetDataStarts(xml);
                 if (loadedSheetData is not null)
-                    loadedSheetData.WriteTo(xml, output);
+                    loadedSheetData.WriteTo(xml, recorder);
                 else
-                    SheetDataWriter.StreamSheetData(xml, output, xlWorksheet, context, options);
+                    SheetDataWriter.StreamSheetData(xml, recorder, xlWorksheet, context, options);
 
-                recorder?.SheetDataEnded(xml);
+                recorder.SheetDataEnded(xml);
             }
 
             xml.WriteEndElement(); // worksheet
             xml.WriteEndDocument();
         }
 
-        return recorder?.ToPartWithoutSheetData();
+        return (recorder.ToPartWithoutSheetData(), recorder.Checksum);
     }
 
     /// <summary>

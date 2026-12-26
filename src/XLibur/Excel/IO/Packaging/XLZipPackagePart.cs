@@ -134,6 +134,13 @@ internal sealed class XLZipPackagePart : PackagePart
         CorePropertiesLineBreaks.WriteAsCrlf(stream);
     }
 
+    /// <summary>
+    /// The checksum of the part as the file has it, or null once the save has opened the part: an
+    /// entry opened in update mode refuses its length.
+    /// </summary>
+    internal PartChecksum? ChecksumInFile =>
+        _entry is null || _isAtLevel || _wasRead ? null : new PartChecksum(_entry.Crc32, _entry.Length);
+
     /// <summary>Stores the part at the level of the save if it was only read.</summary>
     internal void StoreAtLevelIfRead()
     {

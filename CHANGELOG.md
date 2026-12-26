@@ -40,6 +40,7 @@
 - **Deleting rows from a large sheet is much faster and allocates far less.** `Row(n).Delete()` moves the rows below as whole rows, as an insert does. On a sheet of 50,000 rows and 3 columns, it takes about 80% less time, and it no longer allocates a new array for each row. `Rows(...).Delete()`, which already moved whole rows, now moves them in place and allocates about 70% less.
 - **A row with one styled cell or one formula takes less memory.** The row holds that style or formula itself, where it used to hold an array for it. This applies to the first 32 columns. A date gives its cell a style, so a sheet with one date column gains. A sheet of 50,000 rows with a text, a number and a date in each allocates about 20% less as it is filled, and keeps about 30% less in memory. With a formula in each row as well, the fill is about 25% faster.
 - **A workbook with many different texts allocates less as it is filled.** The shared string table grows in small blocks, where it used to copy itself into an array twice the size. With the row insert change above, XLBench's "write + insert a row + save" scenario allocates about 30% less.
+- **Saving a new workbook a second time is about 40% faster.** Each save after the first used to read every sheet of the last save back, to find the markup around its cells. Each save now keeps that markup for the next one. The same goes for a sheet added to a loaded workbook.
 
 ## v0.961.0 - 2026-12-23
 
