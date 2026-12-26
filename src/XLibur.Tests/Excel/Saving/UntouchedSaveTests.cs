@@ -135,6 +135,100 @@ public class UntouchedSaveTests
             .IsEqualTo(new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc));
     }
 
+    public enum ArchiveLayout
+    {
+        CorePropertiesFirst,
+        CorePropertiesLast,
+        ArchiveComment,
+        DataDescriptors,
+        NoCoreProperties,
+    }
+
+    [Test]
+    [Arguments(ArchiveLayout.CorePropertiesFirst)]
+    [Arguments(ArchiveLayout.CorePropertiesLast)]
+    [Arguments(ArchiveLayout.ArchiveComment)]
+    [Arguments(ArchiveLayout.DataDescriptors)]
+    [Arguments(ArchiveLayout.NoCoreProperties)]
+    public async Task A_change_of_properties_keeps_every_other_part_whatever_the_layout_of_the_archive(ArchiveLayout layout)
+    {
+        using var workbook = NewWorkbook();
+        var source = WithLayout(workbook.ToArray(), layout);
+        var before = ReadContent(source);
+
+        using var first = new MemoryStream();
+        using var second = new MemoryStream();
+        using (var wb = new XLWorkbook(new MemoryStream(source)))
+        {
+            wb.Properties.Title = "First";
+            wb.SaveAs(first);
+            wb.Properties.Title = "A second title, longer than the first";
+            wb.SaveAs(second);
+            await Assert.That(wb.UntouchedSaves).IsEqualTo(2);
+        }
+
+        foreach (var (saved, title) in new[] { (first, "First"), (second, "A second title, longer than the first") })
+        {
+            var after = ReadContent(saved.ToArray());
+            var untouched = before.Keys.Where(name => !IsCoreProperties(name)
+                && (layout != ArchiveLayout.NoCoreProperties || name is not ("_rels/.rels" or "[Content_Types].xml")));
+            foreach (var name in untouched)
+                await Assert.That(after[name]).IsEqualTo(before[name]).Because(name);
+
+            await Assert.That(after.Keys.Count(IsCoreProperties)).IsEqualTo(1);
+            using var reloaded = new XLWorkbook(saved);
+            await Assert.That(reloaded.Properties.Title).IsEqualTo(title);
+            await Assert.That(reloaded.Worksheet("Data").Cell("A2").GetDouble()).IsEqualTo(1.5);
+        }
+    }
+
+    private static bool IsCoreProperties(string name) =>
+        name == "docProps/core.xml" || name.EndsWith(".psmdcp", StringComparison.Ordinal);
+
+    private static Dictionary<string, string> ReadContent(byte[] zip)
+    {
+        using var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
+        var content = new Dictionary<string, string>();
+        foreach (var entry in archive.Entries)
+        {
+            using var stream = entry.Open();
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            content.Add(entry.FullName, Convert.ToHexString(copy.ToArray()));
+        }
+
+        return content;
+    }
+
+    private static byte[] WithLayout(byte[] package, ArchiveLayout layout)
+    {
+        using var source = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read);
+        var entries = source.Entries.OrderBy(entry => IsCoreProperties(entry.FullName) == (layout != ArchiveLayout.CorePropertiesFirst));
+        using var seekable = new MemoryStream();
+        var streamed = new WriteOnlyStream();
+        using (var target = new ZipArchive(layout == ArchiveLayout.DataDescriptors ? streamed : seekable, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var entry in entries)
+            {
+                if (layout == ArchiveLayout.NoCoreProperties && IsCoreProperties(entry.FullName))
+                    continue;
+
+                using var read = new StreamReader(entry.Open());
+                var text = read.ReadToEnd();
+                if (layout == ArchiveLayout.NoCoreProperties && entry.FullName == "_rels/.rels")
+                    text = System.Text.RegularExpressions.Regex.Replace(text, "<Relationship [^>]*core-properties\"[^>]*/>", "");
+
+                using var write = new StreamWriter(target.CreateEntry(entry.FullName).Open());
+                write.Write(text);
+            }
+
+            if (layout == ArchiveLayout.ArchiveComment)
+                target.Comment = "A comment after the end record";
+        }
+
+        return (layout == ArchiveLayout.DataDescriptors ? streamed.Written : seekable).ToArray();
+    }
+
     [Test]
     public async Task A_date_that_is_not_set_is_stamped_with_the_time_of_each_save()
     {

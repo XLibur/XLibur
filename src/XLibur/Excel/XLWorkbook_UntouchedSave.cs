@@ -79,20 +79,31 @@ public partial class XLWorkbook
         var bytes = loaded.Bytes;
         if (properties != loaded.Properties || properties.StampsDates)
         {
-            // Sized for the package, which the rewrite of one small part barely changes, and kept
-            // as written rather than copied out to an array of the exact length.
-            using var package = new MemoryStream(bytes.Length);
-            package.Write(bytes.Span);
-            using (var zip = new XLZipPackage(package, options.CompressionLevel, keepPartsOnlyRead: true))
-                SetPackageProperties(zip.PackageProperties);
-
-            bytes = package.GetBuffer().AsMemory(0, (int)package.Length);
+            bytes = loaded.CorePropertiesEntry is { } entry && ZipEntrySplice.Find(bytes, entry) is { } splice
+                ? splice.Replace(CorePropertiesPackage.Rewrite(splice.Read(), SetPackageProperties).Span)
+                : WithCorePropertiesWrittenByPackage(bytes, options);
             KeepPackage(loaded with { Bytes = bytes, Properties = properties });
         }
 
         destination.Write(bytes.Span);
         destination.Flush();
         UntouchedSaves++;
+    }
+
+    /// <summary>
+    /// As <see cref="ZipEntrySplice"/> writes them, for a package that has no core properties yet or
+    /// that it does not take.
+    /// </summary>
+    private ReadOnlyMemory<byte> WithCorePropertiesWrittenByPackage(ReadOnlyMemory<byte> bytes, SaveOptions options)
+    {
+        // With room for the part to grow: a buffer of the exact length doubles, onto the large
+        // object heap for any package over 42 KB.
+        using var package = new MemoryStream(bytes.Length + 4096);
+        package.Write(bytes.Span);
+        using (var zip = new XLZipPackage(package, options.CompressionLevel, keepPartsOnlyRead: true))
+            SetPackageProperties(zip.PackageProperties);
+
+        return package.GetBuffer().AsMemory(0, (int)package.Length);
     }
 
     /// <summary>Keeps <paramref name="saved"/> for the next save, unless a read of the workbook let go of the package.</summary>
