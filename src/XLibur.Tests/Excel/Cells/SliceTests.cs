@@ -472,6 +472,116 @@ public class SliceTests
     }
 
     [Test]
+    public async Task A_Row_With_One_Reference_Allocates_No_Array()
+    {
+        const int rows = 5_000;
+        var slice = new Slice<string?>();
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        for (var row = 1; row <= rows; row++)
+            slice.Set(row, 3, "x");
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        await Assert.That(slice[rows, 3]).IsEqualTo("x");
+        await Assert.That(allocated / rows).IsLessThan(40);
+    }
+
+    [Test]
+    public async Task Slice_Of_References_Matches_A_Dictionary_Over_Random_Edits()
+    {
+        int[] columns = [1, 2, 3, 5, 31, 32, 33, 40];
+        for (var seed = 0; seed < 300; seed++)
+        {
+            var random = new Random(seed);
+            var slice = new Slice<string?>();
+            var model = new Dictionary<Point, string>();
+            for (var step = 0; step < 60; step++)
+            {
+                var point = new Point(random.Next(1, 40), columns[random.Next(columns.Length)]);
+                var value = $"{seed}-{step}";
+                var count = random.Next(1, 4);
+                switch (random.Next(12))
+                {
+                    case 0:
+                        slice.Set(point, null);
+                        model.Remove(point);
+                        break;
+                    case 1:
+                        slice.SetNonDefault(point, value);
+                        model[point] = value;
+                        break;
+                    case 2:
+                        slice.InsertAreaAndShiftDown(new Area(point.Row, 1, point.Row + count - 1, XLHelper.MaxColumnNumber));
+                        model = model.ToDictionary(x => x.Key.Row < point.Row ? x.Key : new Point(x.Key.Row + count, x.Key.Column), x => x.Value);
+                        break;
+                    case 3:
+                        slice.DeleteAreaAndShiftUp(new Area(point.Row, 1, point.Row + count - 1, XLHelper.MaxColumnNumber));
+                        model = model.Where(x => x.Key.Row < point.Row || x.Key.Row >= point.Row + count)
+                            .ToDictionary(x => x.Key.Row < point.Row ? x.Key : new Point(x.Key.Row - count, x.Key.Column), x => x.Value);
+                        break;
+                    case 4:
+                        slice.InsertAreaAndShiftRight(new Area(point.Row, point.Column, point.Row, point.Column + count - 1));
+                        model = model.ToDictionary(x => x.Key.Row != point.Row || x.Key.Column < point.Column ? x.Key : new Point(x.Key.Row, x.Key.Column + count), x => x.Value);
+                        break;
+                    case 5:
+                        var other = new Point(random.Next(1, 40), columns[random.Next(columns.Length)]);
+                        slice.Swap(point, other);
+                        var hadPoint = model.Remove(point, out var atPoint);
+                        var hadOther = model.Remove(other, out var atOther);
+                        if (point == other)
+                            hadOther = false;
+                        if (hadPoint)
+                            model[other] = atPoint!;
+                        if (hadOther)
+                            model[point] = atOther!;
+                        break;
+                    case 6:
+                        slice.DeleteAreaAndShiftLeft(new Area(point.Row, point.Column, point.Row, point.Column + count - 1));
+                        model = model.Where(x => x.Key.Row != point.Row || x.Key.Column < point.Column || x.Key.Column >= point.Column + count)
+                            .ToDictionary(x => x.Key.Row != point.Row || x.Key.Column < point.Column ? x.Key : new Point(x.Key.Row, x.Key.Column - count), x => x.Value);
+                        break;
+                    case 7:
+                        slice.DeleteRowsAndCompact(XLRowDeletionMap.Create(Enumerable.Range(point.Row, count))!);
+                        model = model.Where(x => x.Key.Row < point.Row || x.Key.Row >= point.Row + count)
+                            .ToDictionary(x => x.Key.Row < point.Row ? x.Key : new Point(x.Key.Row - count, x.Key.Column), x => x.Value);
+                        break;
+                    case 8:
+                        slice.Clear(new Area(point.Row, point.Column, point.Row + count - 1, point.Column + count - 1));
+                        model = model.Where(x => x.Key.Row < point.Row || x.Key.Row >= point.Row + count
+                                                 || x.Key.Column < point.Column || x.Key.Column >= point.Column + count)
+                            .ToDictionary(x => x.Key, x => x.Value);
+                        break;
+                    default:
+                        slice.Set(point, value);
+                        model[point] = value;
+                        break;
+                }
+            }
+
+            foreach (var reverse in new[] { false, true })
+            {
+                var seen = new Dictionary<Point, string?>();
+                using var points = slice.GetEnumerator(Area.Full, reverse);
+                while (points.MoveNext())
+                    seen.Add(points.Current, slice[points.Current]);
+
+                var same = seen.Count == model.Count && model.All(x => seen.TryGetValue(x.Key, out var v) && v == x.Value);
+                await Assert.That(same).IsTrue().Because($"seed {seed}, reverse {reverse}");
+            }
+
+            var values = new Slice<string?>.Enumerator(slice, Area.Full);
+            while (values.MoveNext())
+            {
+                if (values.Current != model[values.Point])
+                    Assert.Fail($"seed {seed}: enumerator value at {values.Point}");
+            }
+
+            await Assert.That(slice.MaxColumn).IsEqualTo(model.Count == 0 ? 0 : model.Keys.Max(x => x.Column));
+            await Assert.That(slice.MaxRow).IsEqualTo(model.Count == 0 ? 0 : model.Keys.Max(x => x.Row));
+        }
+    }
+
+    [Test]
     public async Task DeleteAreaAndShiftUp_Moves_Area_Cells_Up()
     {
         var slice = new Slice<int>();

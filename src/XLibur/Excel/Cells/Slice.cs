@@ -12,9 +12,8 @@ namespace XLibur.Excel;
 /// of the permitted range, they are gone.
 /// </summary>
 /// <remarks>
-/// This is a ref return, so if the underlaying value
-/// changes, the returned value also changes. To avoid,
-/// just don't use <c>ref</c> and structs will be copied.
+/// <see cref="RefAt"/> is a ref return, so if the underlying value changes, the returned value
+/// also changes. The indexer returns a copy.
 /// </remarks>
 /// <typeparam name="TElement">The type of data stored in the slice.</typeparam>
 internal sealed partial class Slice<TElement> : ISlice
@@ -47,18 +46,25 @@ internal sealed partial class Slice<TElement> : ISlice
     /// <summary>
     /// Get the slice value at the specified point of the sheet.
     /// </summary>
-    internal ref readonly TElement this[Point point] => ref this[point.Row, point.Column];
+    internal TElement this[Point point] => this[point.Row, point.Column];
 
     /// <summary>
     /// Get the slice value at the specified point of the sheet.
     /// </summary>
-    internal ref readonly TElement this[int row, int column]
+    internal TElement this[int row, int column] => _data.Get(row - 1).Get(column - 1);
+
+    /// <summary>
+    /// The value at the point by reference, which saves copying a large struct. Only for a slice of
+    /// value types: a row of a slice of references can hold its only element outside an array, where
+    /// a reference to it could turn into one to something else when the row changes.
+    /// </summary>
+    /// <exception cref="NotSupportedException">The slice holds references.</exception>
+    internal ref readonly TElement RefAt(Point point)
     {
-        get
-        {
-            ref readonly var rowData = ref _data.Get(row - 1);
-            return ref rowData.Get(column - 1);
-        }
+        if (!typeof(TElement).IsValueType)
+            throw new NotSupportedException("A slice of references gives its values by value.");
+
+        return ref _data.Get(point.Row - 1).GetRef(point.Column - 1);
     }
 
     /// <inheritdoc />
@@ -483,7 +489,7 @@ internal sealed partial class Slice<TElement> : ISlice
     /// followed by one of the same width. Without the hint, a 15-column row grows its array from 4 to
     /// 8 to 16 slots and throws the first two away. A sparse row above gives no hint, and neither does
     /// a dense row above a row that starts to its right, so a sparse row is sized by its own first
-    /// column, as before.
+    /// column, or needs no array while it holds one reference.
     /// </remarks>
     private int NarrowLengthFromRowAbove(int row, int column)
         => row > 1 ? _data.Get(row - 2).NarrowLengthForRowBelow(column - 1) : 0;

@@ -103,7 +103,7 @@ internal sealed class ValueSlice : ISlice
 
     public void Swap(Point sp1, Point sp2) => _values.Swap(sp1, sp2);
 
-    internal XLCellValue GetCellValue(Point point) => ToCellValue(in _values[point]);
+    internal XLCellValue GetCellValue(Point point) => ToCellValue(in _values.RefAt(point));
 
     private XLCellValue ToCellValue(in XLValueSliceContent entry)
     {
@@ -128,7 +128,7 @@ internal sealed class ValueSlice : ISlice
     /// </summary>
     internal ScalarValue GetFormulaValue(Point point, DateSystem dateSystem)
     {
-        ref readonly var entry = ref _values[point];
+        ref readonly var entry = ref _values.RefAt(point);
         return entry.Type == XLDataType.DateTime
             ? entry.DateSerial(dateSystem.Is1904)
             : ScalarValue.FromCell(ToCellValue(in entry), dateSystem);
@@ -139,7 +139,7 @@ internal sealed class ValueSlice : ISlice
     /// </summary>
     internal bool TryGetFormulaText(Point point, [NotNullWhen(true)] out string? text)
     {
-        ref readonly var entry = ref _values[point];
+        ref readonly var entry = ref _values.RefAt(point);
         text = entry.Type == XLDataType.Text ? _sst[(int)entry.Value] : null;
         return text is not null;
     }
@@ -150,7 +150,7 @@ internal sealed class ValueSlice : ISlice
     /// </summary>
     internal bool TryGetFormulaNumber(Point point, DateSystem dateSystem, out double number)
     {
-        ref readonly var entry = ref _values[point];
+        ref readonly var entry = ref _values.RefAt(point);
         switch (entry.Type)
         {
             case XLDataType.Number or XLDataType.TimeSpan:
@@ -174,7 +174,7 @@ internal sealed class ValueSlice : ISlice
     /// </param>
     internal void SetCellValue(Point point, XLCellValue cellValue, bool? inline = null)
     {
-        ref readonly var original = ref _values[point];
+        ref readonly var original = ref _values.RefAt(point);
         var isInline = inline ?? original.Inline;
 
         var originalIsText = original.Type == XLDataType.Text;
@@ -222,7 +222,7 @@ internal sealed class ValueSlice : ISlice
     /// </summary>
     private bool Holds(Point point, XLCellValue cellValue)
     {
-        ref readonly var original = ref _values[point];
+        ref readonly var original = ref _values.RefAt(point);
         if (original.Type != cellValue.Type)
             return false;
 
@@ -302,7 +302,7 @@ internal sealed class ValueSlice : ISlice
     /// </summary>
     internal void CountDateFrom1904DuringLoad(Point point)
     {
-        ref readonly var loaded = ref _values[point];
+        ref readonly var loaded = ref _values.RefAt(point);
         var content = new XLValueSliceContent(loaded.Value, XLDataType.DateTime, loaded.Inline, counts1904: true);
         _values.Set(point, in content);
     }
@@ -327,14 +327,14 @@ internal sealed class ValueSlice : ISlice
     /// </summary>
     internal void RecordSharedTextFileIndex(Point point, int fileIndex)
     {
-        ref readonly var cellValue = ref _values[point];
+        ref readonly var cellValue = ref _values.RefAt(point);
         if (cellValue.Type == XLDataType.Text && !cellValue.Inline)
             _sst.RecordFileIndex((int)cellValue.Value, fileIndex);
     }
 
     internal XLImmutableRichText? GetRichText(Point point)
     {
-        ref readonly var cellValue = ref _values[point];
+        ref readonly var cellValue = ref _values.RefAt(point);
         if (cellValue.Type != XLDataType.Text)
             return null;
 
@@ -346,7 +346,7 @@ internal sealed class ValueSlice : ISlice
     {
         ArgumentNullException.ThrowIfNull(richText);
 
-        ref readonly var original = ref _values[point];
+        ref readonly var original = ref _values.RefAt(point);
 
         // If original value was a text (no matter if plain or rich text),
         // dereference because it's being replaced.
@@ -367,7 +367,7 @@ internal sealed class ValueSlice : ISlice
     /// </summary>
     internal XLCellValue GetCellValueAndShareString(Point point, out bool shareString)
     {
-        ref readonly var cellValue = ref _values[point];
+        ref readonly var cellValue = ref _values.RefAt(point);
         shareString = !cellValue.Inline;
         return ToCellValue(in cellValue);
     }
@@ -376,7 +376,7 @@ internal sealed class ValueSlice : ISlice
     /// The cell's stored entry, uninterpreted: a text holds its id in the shared string table and a
     /// date its serial.
     /// </summary>
-    internal ref readonly XLValueSliceContent GetEntry(Point point) => ref _values[point];
+    internal ref readonly XLValueSliceContent GetEntry(Point point) => ref _values.RefAt(point);
 
     internal Slice<XLValueSliceContent>.Enumerator GetForwardEnumerator(Area range) => new(_values, range);
 
@@ -388,7 +388,7 @@ internal sealed class ValueSlice : ISlice
     internal void SetShareString(Point point, bool shareString)
     {
         var inlineString = !shareString;
-        ref readonly var original = ref _values[point];
+        ref readonly var original = ref _values.RefAt(point);
         if (original.Inline == inlineString)
             return;
 
@@ -419,7 +419,7 @@ internal sealed class ValueSlice : ISlice
 
     internal int GetShareStringId(Point point)
     {
-        ref readonly var value = ref _values[point];
+        ref readonly var value = ref _values.RefAt(point);
         if (value.Type != XLDataType.Text)
             throw new InvalidOperationException($"Asking for a shared string id of a non-text cell {point}.");
 
@@ -437,7 +437,7 @@ internal sealed class ValueSlice : ISlice
         using var e = _values.GetEnumerator(range);
         while (e.MoveNext())
         {
-            ref readonly var value = ref _values[e.Current];
+            ref readonly var value = ref _values.RefAt(e.Current);
             if (value.Type == XLDataType.Text)
             {
                 _sst.DecreaseRef((int)value.Value);

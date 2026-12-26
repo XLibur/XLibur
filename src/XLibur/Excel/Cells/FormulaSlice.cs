@@ -119,7 +119,6 @@ internal sealed class FormulaSlice : ISlice
 
     internal void Set(Point point, XLCellFormula? formula)
     {
-        // Can't ref, because it is an alias for a memory and thus wouldn't hold old formula.
         var original = _formulas[point];
         if (ReferenceEquals(original, formula))
             return;
