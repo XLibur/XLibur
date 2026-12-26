@@ -40,6 +40,10 @@
 - **Deleting rows from a large sheet is much faster and allocates far less.** `Row(n).Delete()` moves the rows below as whole rows, as an insert does. On a sheet of 50,000 rows and 3 columns, it takes about 80% less time, and it no longer allocates a new array for each row. `Rows(...).Delete()`, which already moved whole rows, now moves them in place and allocates about 70% less.
 - **A workbook with many different texts allocates less as it is filled.** The shared string table grows in small blocks, where it used to copy itself into an array twice the size. With the change above, the same scenario allocates about 30% less.
 
+### 🐛 Bug Fixes
+
+- **A loaded workbook no longer keeps a formula without its value after the formula is calculated.** A save writes a formula that waits for a calculation without its cached value. When the calculation then gave the value the formula had before, the next save took the sheet as unchanged and left the value out again, even with `EvaluateFormulasBeforeSaving`. A program that reads cached values, and does not calculate, saw an empty cell. The next save now writes the value.
+
 ## v0.961.0 - 2026-12-23
 
 ### ⚡ Performance
