@@ -34,25 +34,46 @@ public class KeepNewWorkbookPartTests
     [Arguments(2)]
     public async Task A_later_save_does_not_read_the_sheet_back(int savesBefore)
     {
-        await Assert.That(AllocatedByNextSave(savesBefore, dropMarkup: true) - AllocatedByNextSave(savesBefore, dropMarkup: false))
-            .IsGreaterThan(500_000);
+        var (withoutMarkup, sheetLength) = ReadByNextSave(savesBefore, dropMarkup: true);
+        var (withMarkup, _) = ReadByNextSave(savesBefore, dropMarkup: false);
+        await Assert.That(withoutMarkup - withMarkup).IsGreaterThanOrEqualTo(sheetLength);
 
-        static long AllocatedByNextSave(int savesBefore, bool dropMarkup)
+        static (long Read, long SheetLength) ReadByNextSave(int savesBefore, bool dropMarkup)
         {
             using var wb = new XLWorkbook();
             var sheet = (XLWorksheet)wb.AddWorksheet("Data");
             for (var row = 1; row <= 20_000; row++)
                 sheet.SetCellValue(row, 1, row + 0.5);
 
+            var saved = new MemoryStream();
             for (var i = 0; i < savesBefore; i++)
-                wb.SaveAs(new MemoryStream());
+                wb.SaveAs(saved = new MemoryStream());
+
+            using var zip = new ZipArchive(new MemoryStream(saved.ToArray()), ZipArchiveMode.Read);
+            var sheetLength = zip.GetEntry("xl/worksheets/sheet1.xml")!.CompressedLength;
 
             if (dropMarkup)
                 sheet.TakePartWithoutSheetData();
 
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            wb.SaveAs(new MemoryStream(4_000_000));
-            return GC.GetAllocatedBytesForCurrentThread() - before;
+            var destination = new ReadCountingStream();
+            wb.SaveAs(destination);
+            return (destination.BytesRead, sheetLength);
+        }
+    }
+
+    /// <summary>A save edits the copy of the last package that it makes in its destination.</summary>
+    private sealed class ReadCountingStream : MemoryStream
+    {
+        internal long BytesRead { get; private set; }
+
+        public override int Read(byte[] buffer, int offset, int count) => Count(base.Read(buffer, offset, count));
+
+        public override int Read(Span<byte> buffer) => Count(base.Read(buffer));
+
+        private int Count(int read)
+        {
+            BytesRead += read;
+            return read;
         }
     }
 

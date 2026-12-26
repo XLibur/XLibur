@@ -46,12 +46,19 @@ internal sealed class ZipEntryWriter
 
     private readonly uint _dosTime;
 
+    /// <summary>The directory records of the entries an archive appended to already had, as they were.</summary>
+    private readonly byte[] _keptRecords = [];
+
+    private readonly long _keptCount;
+
+    private readonly byte[] _comment = [];
+
     private long _position;
 
     private long _entryEnd;
 
-    private readonly record struct Entry(byte[] Name, ushort Flags, ushort Method, uint Crc, long CompressedLength,
-        long Length, long Offset);
+    private readonly record struct Entry(byte[] Name, ushort Flags, ushort Method, uint DosTime, uint Crc,
+        long CompressedLength, long Length, long Offset);
 
     /// <summary>
     /// With <paramref name="forceZip64"/>, every size and offset is written in Zip64 form, as an
@@ -64,11 +71,30 @@ internal sealed class ZipEntryWriter
         _dosTime = ToDosTime(DateTime.Now);
     }
 
+    private ZipEntryWriter(Stream archive, ZipDirectory directory)
+        : this(archive)
+    {
+        _keptRecords = directory.Records;
+        _keptCount = directory.Count;
+        _comment = directory.Comment;
+        _position = directory.AppendAt;
+        _entryEnd = _position;
+        archive.Position = _position;
+    }
+
+    /// <summary>
+    /// Adds entries to the archive in <paramref name="archive"/>, after the ones it has. The first
+    /// entry goes over its directory, so <see cref="Finish"/> has to follow.
+    /// </summary>
+    internal static ZipEntryWriter AppendTo(Stream archive) => new(archive, ZipDirectory.Read(archive));
+
     /// <summary>
     /// Starts an entry. Exactly <paramref name="compressedLength"/> bytes must follow through
-    /// <see cref="Write"/> before the next entry or <see cref="Finish"/>.
+    /// <see cref="Write"/> before the next entry or <see cref="Finish"/>. Without a
+    /// <paramref name="lastWriteTime"/>, the entry has the time the writer was created.
     /// </summary>
-    internal void BeginEntry(string name, bool deflated, uint crc, long compressedLength, long length)
+    internal void BeginEntry(string name, bool deflated, uint crc, long compressedLength, long length,
+        DateTime? lastWriteTime = null)
     {
         CheckEntryComplete();
 
@@ -77,8 +103,8 @@ internal sealed class ZipEntryWriter
             throw new ArgumentException("The entry name is too long for a zip archive.", nameof(name));
 
         var flags = nameBytes.Length == name.Length ? (ushort)0 : Utf8NameFlag;
-        var entry = new Entry(nameBytes, flags, deflated ? MethodDeflate : MethodStored, crc, compressedLength,
-            length, _position);
+        var entry = new Entry(nameBytes, flags, deflated ? MethodDeflate : MethodStored,
+            lastWriteTime is { } time ? ToDosTime(time) : _dosTime, crc, compressedLength, length, _position);
         _entries.Add(entry);
 
         var zip64 = _forceZip64 || compressedLength >= uint.MaxValue || length >= uint.MaxValue;
@@ -88,7 +114,7 @@ internal sealed class ZipEntryWriter
         BinaryPrimitives.WriteUInt16LittleEndian(header[4..], zip64 ? VersionZip64 : VersionDeflate);
         BinaryPrimitives.WriteUInt16LittleEndian(header[6..], flags);
         BinaryPrimitives.WriteUInt16LittleEndian(header[8..], entry.Method);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[10..], _dosTime);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[10..], entry.DosTime);
         BinaryPrimitives.WriteUInt32LittleEndian(header[14..], crc);
         BinaryPrimitives.WriteUInt32LittleEndian(header[18..], zip64 ? uint.MaxValue : (uint)compressedLength);
         BinaryPrimitives.WriteUInt32LittleEndian(header[22..], zip64 ? uint.MaxValue : (uint)length);
@@ -123,6 +149,7 @@ internal sealed class ZipEntryWriter
         CheckEntryComplete();
 
         var directoryStart = _position;
+        Put(_keptRecords);
         Span<byte> header = stackalloc byte[CentralHeaderLength + CentralZip64ExtraLength];
         foreach (var entry in _entries)
             WriteCentralHeader(entry, header);
@@ -147,7 +174,7 @@ internal sealed class ZipEntryWriter
         BinaryPrimitives.WriteUInt16LittleEndian(header[6..], version);
         BinaryPrimitives.WriteUInt16LittleEndian(header[8..], entry.Flags);
         BinaryPrimitives.WriteUInt16LittleEndian(header[10..], entry.Method);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[12..], _dosTime);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[12..], entry.DosTime);
         BinaryPrimitives.WriteUInt32LittleEndian(header[16..], entry.Crc);
         BinaryPrimitives.WriteUInt32LittleEndian(header[20..], zip64Lengths ? uint.MaxValue : (uint)entry.CompressedLength);
         BinaryPrimitives.WriteUInt32LittleEndian(header[24..], zip64Lengths ? uint.MaxValue : (uint)entry.Length);
@@ -182,22 +209,25 @@ internal sealed class ZipEntryWriter
     /// <summary>Writes the end of central directory record, after the Zip64 ones when the archive needs them.</summary>
     private void WriteEnd(long directoryStart, long directoryLength)
     {
-        var zip64End = _forceZip64 || _entries.Count >= ushort.MaxValue || directoryStart >= uint.MaxValue
+        var entryCount = _keptCount + _entries.Count;
+        var zip64End = _forceZip64 || entryCount >= ushort.MaxValue || directoryStart >= uint.MaxValue
                        || directoryLength >= uint.MaxValue;
         if (zip64End)
-            WriteZip64End(directoryStart, directoryLength);
+            WriteZip64End(entryCount, directoryStart, directoryLength);
 
         Span<byte> end = stackalloc byte[EndLength];
-        var count = zip64End ? ushort.MaxValue : (ushort)_entries.Count;
+        var count = zip64End ? ushort.MaxValue : (ushort)entryCount;
         BinaryPrimitives.WriteUInt32LittleEndian(end, EndOfCentralDirectorySignature);
         BinaryPrimitives.WriteUInt16LittleEndian(end[8..], count);
         BinaryPrimitives.WriteUInt16LittleEndian(end[10..], count);
         BinaryPrimitives.WriteUInt32LittleEndian(end[12..], zip64End ? uint.MaxValue : (uint)directoryLength);
         BinaryPrimitives.WriteUInt32LittleEndian(end[16..], zip64End ? uint.MaxValue : (uint)directoryStart);
+        BinaryPrimitives.WriteUInt16LittleEndian(end[20..], (ushort)_comment.Length);
         Put(end);
+        Put(_comment);
     }
 
-    private void WriteZip64End(long directoryStart, long directoryLength)
+    private void WriteZip64End(long entryCount, long directoryStart, long directoryLength)
     {
         var recordStart = _position;
 
@@ -206,8 +236,8 @@ internal sealed class ZipEntryWriter
         BinaryPrimitives.WriteInt64LittleEndian(record[4..], 44);
         BinaryPrimitives.WriteUInt16LittleEndian(record[12..], VersionZip64);
         BinaryPrimitives.WriteUInt16LittleEndian(record[14..], VersionZip64);
-        BinaryPrimitives.WriteInt64LittleEndian(record[24..], _entries.Count);
-        BinaryPrimitives.WriteInt64LittleEndian(record[32..], _entries.Count);
+        BinaryPrimitives.WriteInt64LittleEndian(record[24..], entryCount);
+        BinaryPrimitives.WriteInt64LittleEndian(record[32..], entryCount);
         BinaryPrimitives.WriteInt64LittleEndian(record[40..], directoryLength);
         BinaryPrimitives.WriteInt64LittleEndian(record[48..], directoryStart);
         Put(record);
@@ -229,6 +259,73 @@ internal sealed class ZipEntryWriter
     {
         _output.Write(bytes);
         _position += bytes.Length;
+    }
+
+    /// <summary>What the end of an archive says about its directory.</summary>
+    /// <param name="Records">The directory records, as the archive has them.</param>
+    /// <param name="Count">The number of records.</param>
+    /// <param name="Comment">The comment of the archive.</param>
+    /// <param name="AppendAt">Where an entry can be added without writing over another.</param>
+    private readonly record struct ZipDirectory(byte[] Records, long Count, byte[] Comment, long AppendAt)
+    {
+        internal static ZipDirectory Read(Stream archive)
+        {
+            var tail = new byte[(int)Math.Min(archive.Length, EndLength + ushort.MaxValue)];
+            var tailStart = archive.Length - tail.Length;
+            ReadAt(archive, tailStart, tail);
+
+            // The last signature there is, as the zip reader takes it.
+            Span<byte> signature = stackalloc byte[4];
+            BinaryPrimitives.WriteUInt32LittleEndian(signature, EndOfCentralDirectorySignature);
+            var at = tail.AsSpan(0, Math.Max(0, tail.Length - EndLength + signature.Length)).LastIndexOf(signature);
+            if (at < 0)
+                throw new InvalidDataException("The zip archive has no end of central directory record.");
+
+            var end = tail.AsSpan(at);
+            long count = BinaryPrimitives.ReadUInt16LittleEndian(end[10..]);
+            long length = BinaryPrimitives.ReadUInt32LittleEndian(end[12..]);
+            long start = BinaryPrimitives.ReadUInt32LittleEndian(end[16..]);
+            var recordsEnd = tailStart + at;
+            var isZip64 = count == ushort.MaxValue || length == uint.MaxValue || start == uint.MaxValue;
+            if (isZip64 && ReadZip64End(archive, recordsEnd) is { } zip64)
+                (count, length, start, recordsEnd) = zip64;
+
+            var commentLength = Math.Min(BinaryPrimitives.ReadUInt16LittleEndian(end[20..]), end.Length - EndLength);
+            var records = new byte[length];
+            ReadAt(archive, start, records);
+
+            // A directory that is not just before the end can have entries after it.
+            var appendAt = start + length == recordsEnd ? start : archive.Length;
+            return new ZipDirectory(records, count, end.Slice(EndLength, commentLength).ToArray(), appendAt);
+        }
+
+        /// <summary>The Zip64 form of the end record at <paramref name="end"/>, or null when there is none.</summary>
+        private static (long Count, long Length, long Start, long RecordsEnd)? ReadZip64End(Stream archive, long end)
+        {
+            if (end < Zip64LocatorLength)
+                return null;
+
+            Span<byte> locator = stackalloc byte[Zip64LocatorLength];
+            ReadAt(archive, end - Zip64LocatorLength, locator);
+            if (BinaryPrimitives.ReadUInt32LittleEndian(locator) != Zip64LocatorSignature)
+                return null;
+
+            var recordStart = BinaryPrimitives.ReadInt64LittleEndian(locator[8..]);
+            Span<byte> record = stackalloc byte[Zip64EndLength];
+            ReadAt(archive, recordStart, record);
+            if (BinaryPrimitives.ReadUInt32LittleEndian(record) != Zip64EndOfCentralDirectorySignature)
+                return null;
+
+            return (BinaryPrimitives.ReadInt64LittleEndian(record[32..]),
+                BinaryPrimitives.ReadInt64LittleEndian(record[40..]),
+                BinaryPrimitives.ReadInt64LittleEndian(record[48..]), recordStart);
+        }
+
+        private static void ReadAt(Stream archive, long position, Span<byte> buffer)
+        {
+            archive.Position = position;
+            archive.ReadExactly(buffer);
+        }
     }
 
     /// <summary>The MS-DOS date and time of a zip header, which starts in 1980 and ends in 2107.</summary>

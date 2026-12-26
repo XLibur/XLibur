@@ -115,23 +115,26 @@ internal sealed class BlockDeflater
             while (TryTake(out var job))
                 Run(job);
         }
-        catch
-        {
-            lock (_gate)
-                _queue.Clear();
-
-            throw;
-        }
         finally
         {
-            lock (_gate)
-            {
-                while (_inFlight > 0)
-                    Monitor.Wait(_gate);
-            }
+            Cancel();
         }
 
         _failure?.Throw();
+    }
+
+    /// <summary>
+    /// Drops every block not yet compressed. When it returns, no pool thread is reading a block, so
+    /// the blocks can be released.
+    /// </summary>
+    internal void Cancel()
+    {
+        lock (_gate)
+        {
+            _queue.Clear();
+            while (_inFlight > 0)
+                Monitor.Wait(_gate);
+        }
     }
 
     internal static void Release(PartBlock block)
