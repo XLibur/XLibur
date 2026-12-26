@@ -42,6 +42,7 @@
 - **A workbook with many different texts allocates less as it is filled.** The shared string table grows in small blocks, where it used to copy itself into an array twice the size. With the row insert change above, XLBench's "write + insert a row + save" scenario allocates about 30% less.
 - **Saving a new workbook a second time is about 40% faster.** Each save after the first used to read every sheet of the last save back, to find the markup around its cells. Each save now keeps that markup for the next one. The same goes for a sheet added to a loaded workbook.
 - **Adding a column of formulas and saving is about 25% faster and allocates about 25% less.** Setting a formula no longer searches text such as `B2*1.1`, which names only cells, for function names, and the save writes the list of formula cells (`calcChain.xml`) without a general XML writer. Measured on XLBench's "write + formula column + save" scenario, with 50,000 formulas. The saved file is the same.
+- **Saving a new workbook with many different texts is faster on a machine with more than one core.** The texts are written on a pool thread while the save writes the sheets. A save of 25,000 rows with four text columns takes about 25% less time, and a sheet with one text column in four about 5% less. A workbook with fewer than 2,000 different texts, or with formatted text, is written as before, and so is a save of a loaded workbook. The saved file is the same.
 
 ### 🐛 Bug Fixes
 

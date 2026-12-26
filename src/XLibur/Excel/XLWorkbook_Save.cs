@@ -452,7 +452,33 @@ public partial class XLWorkbook
         SlicerCacheWriter.PrepareSlicerCaches(workbookPart, this, context);
         TimelineCacheWriter.PrepareTimelineCaches(workbookPart, this, context);
 
-        GenerateWorkbookLevelParts(document, workbookPart, options, context);
+        var sharedStrings = GenerateWorkbookLevelParts(document, workbookPart, options, context);
+        BackgroundWork.FinishAfter(sharedStrings, () => GenerateSheets(workbookPart, options, context));
+
+        GenerateSupplementaryParts(document, workbookPart, options, context);
+
+        // After the worksheets: a pivot slicer cache quotes the identifier its pivot cache was
+        // written with.
+        SlicerCacheWriter.WriteSlicerCaches(workbookPart, this, context);
+        TimelineCacheWriter.WriteTimelineCaches(workbookPart, this, context);
+
+        // The SDK writes each loaded root when the package closes, with the namespace bindings the root
+        // declares. A part nothing loaded is not rewritten, so it keeps the bytes it had.
+        foreach (var part in document.GetAllParts())
+        {
+            if (part.IsRootElementLoaded && part.RootElement is { } root)
+                ExcelNamespaceConvention.Apply(root);
+        }
+
+        // Clear list of deleted worksheets to prevent errors on multiple saves
+        worksheets.Deleted.Clear();
+
+        _unkeptSave = (context.SstMap, context.PartsForNextSave, context.PictureIdsForNextSave, context.KeepAfterSave);
+    }
+
+    /// <summary>Writes the worksheet parts, and the parts whose content the sheets decide or number.</summary>
+    private void GenerateSheets(WorkbookPart workbookPart, SaveOptions options, SaveContext context)
+    {
         PreparePivotCaches(workbookPart, context);
         EnsureDynamicArrayMetadata(workbookPart, context);
         PlanRichValues(workbookPart, context);
@@ -491,26 +517,6 @@ public partial class XLWorkbook
             if (!KeepsLoadedRichData)
                 ErrorRichValues = richValues.ErrorsByIndex;
         }
-
-        GenerateSupplementaryParts(document, workbookPart, options, context);
-
-        // After the worksheets: a pivot slicer cache quotes the identifier its pivot cache was
-        // written with.
-        SlicerCacheWriter.WriteSlicerCaches(workbookPart, this, context);
-        TimelineCacheWriter.WriteTimelineCaches(workbookPart, this, context);
-
-        // The SDK writes each loaded root when the package closes, with the namespace bindings the root
-        // declares. A part nothing loaded is not rewritten, so it keeps the bytes it had.
-        foreach (var part in document.GetAllParts())
-        {
-            if (part.IsRootElementLoaded && part.RootElement is { } root)
-                ExcelNamespaceConvention.Apply(root);
-        }
-
-        // Clear list of deleted worksheets to prevent errors on multiple saves
-        worksheets.Deleted.Clear();
-
-        _unkeptSave = (context.SstMap, context.PartsForNextSave, context.PictureIdsForNextSave, context.KeepAfterSave);
     }
 
     /// <summary>
@@ -655,7 +661,8 @@ public partial class XLWorkbook
             workbookPart.Workbook.PivotCaches.RemoveChild(c);
     }
 
-    private void GenerateWorkbookLevelParts(SpreadsheetDocument document, WorkbookPart workbookPart,
+    /// <returns>The writing of the shared strings, when it goes on in the background.</returns>
+    private BackgroundWork? GenerateWorkbookLevelParts(SpreadsheetDocument document, WorkbookPart workbookPart,
         SaveOptions options, SaveContext context)
     {
         var extendedFilePropertiesPart = document.ExtendedFilePropertiesPart ??
@@ -684,7 +691,7 @@ public partial class XLWorkbook
         // name their font by its id (#801). Written first, the texts registered that font before
         // the default font, which then lost index 0 (#802).
         WorkbookStylesPartWriter.GenerateContent(workbookStylesPart.Stylesheet, this, context);
-        SharedStringTableWriter.GenerateSharedStringTablePartContent(this, sharedStringTablePart, context);
+        return SharedStringTableWriter.GenerateSharedStringTablePartContent(this, sharedStringTablePart, context);
     }
 
     /// <summary>
