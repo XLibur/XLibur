@@ -392,7 +392,7 @@ internal static class SheetDataWriter
             w.Attribute("t"u8, "array");
             var spillRange = formula.Range == default ? new Area(point) : formula.Range;
             w.Attribute("ref"u8, ArrayRef(spillRange));
-            w.Text(formula.A1);
+            w.FormulaText(formula.A1);
             w.EndElement(Element.F);
         }
         else if (formula.Type == FormulaType.Array)
@@ -403,7 +403,7 @@ internal static class SheetDataWriter
                 w.StartElement(Element.F);
                 w.Attribute("t"u8, "array");
                 w.Attribute("ref"u8, ArrayRef(formula.Range));
-                w.Text(formula.A1);
+                w.FormulaText(formula.A1);
                 w.EndElement(Element.F);
             }
         }
@@ -424,7 +424,7 @@ internal static class SheetDataWriter
 
             // A later cell of a shared formula holds no text: Excel ignores it and reads the master's.
             if (role != SharedFormulaRole.Follower)
-                w.Text(formula.A1);
+                w.FormulaText(formula.A1);
 
             w.EndElement(Element.F);
         }

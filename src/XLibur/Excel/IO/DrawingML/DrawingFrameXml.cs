@@ -3,6 +3,7 @@ using System.Linq;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.Drawings;
+using XLibur.Utils;
 using A = DocumentFormat.OpenXml.Drawing;
 using Xdr = DocumentFormat.OpenXml.Drawing.Spreadsheet;
 
@@ -36,12 +37,12 @@ internal static class DrawingFrameXml
         // The SDK has no typed class for sle:slicer or tsle:timeslicer, so it is built as an unknown
         // element — which is also how it comes back when a file carrying one is read.
         var child = new OpenXmlUnknownElement(spec.Prefix, spec.LocalName, spec.ChildNamespace);
-        child.SetAttribute(new OpenXmlAttribute(string.Empty, "name", string.Empty, name));
+        child.SetAttribute(new OpenXmlAttribute(string.Empty, "name", string.Empty, XmlEncoder.EncodeString(name)));
         child.AddNamespaceDeclaration(spec.Prefix, spec.ChildNamespace);
 
         return new Xdr.GraphicFrame(
             new Xdr.NonVisualGraphicFrameProperties(
-                new Xdr.NonVisualDrawingProperties { Id = NextFrameId(worksheetDrawing), Name = name },
+                new Xdr.NonVisualDrawingProperties { Id = NextFrameId(worksheetDrawing), Name = XmlEncoder.RemoveInvalidCharacters(name) },
                 new Xdr.NonVisualGraphicFrameDrawingProperties()),
 
             // Zero, as Excel writes it: the anchor decides where the frame goes and these are
@@ -180,7 +181,7 @@ internal static class DrawingFrameXml
 
             var name = child.GetAttribute("name", string.Empty).Value;
             if (!string.IsNullOrEmpty(name))
-                return name;
+                return XmlEncoder.DecodeString(name);
         }
 
         return null;

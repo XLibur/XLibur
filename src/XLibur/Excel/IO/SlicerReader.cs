@@ -5,6 +5,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.IO.DrawingML;
 using XLibur.Excel.Tables;
+using XLibur.Utils;
 using static XLibur.Excel.IO.ControlPartReading;
 using X14 = DocumentFormat.OpenXml.Office2010.Excel;
 using X15 = DocumentFormat.OpenXml.Office2013.Excel;
@@ -60,7 +61,7 @@ internal static class SlicerReader
         foreach (var cachePart in workbookPart.SlicerCacheParts)
         {
             var definition = ReadDetached<X14.SlicerCacheDefinition>(cachePart);
-            var name = definition?.Name?.Value;
+            var name = XmlEncoder.DecodeOrNull(definition?.Name?.Value);
             if (name is null)
                 continue;
 
@@ -76,7 +77,7 @@ internal static class SlicerReader
         // The source name is the pivot cache field or the table column the slicer draws its buttons
         // from. Excel always writes it; a file that does not is treated as binding to nothing rather
         // than as a reason to refuse the whole workbook.
-        var sourceName = definition.SourceName?.Value ?? string.Empty;
+        var sourceName = XmlEncoder.DecodeString(definition.SourceName?.Value);
 
         // The two binding paths are told apart by which one the part carries. A table slicer's cache
         // holds an x15:tableSlicerCache extension and no tabular element; a pivot slicer's cache is
@@ -102,7 +103,7 @@ internal static class SlicerReader
         foreach (var pivotTable in definition.SlicerCachePivotTables?.Elements<X14.SlicerCachePivotTable>()
                      ?? [])
         {
-            if (pivotTable.Name?.Value is { } pivotTableName)
+            if (XmlEncoder.DecodeOrNull(pivotTable.Name?.Value) is { } pivotTableName)
                 cache.PivotTableNames.Add(pivotTableName);
         }
 
@@ -236,8 +237,8 @@ internal static class SlicerReader
     private static void AddSlicer(
         X14.Slicer slicer, string relId, XLWorksheet worksheet, Dictionary<string, XLSlicerCache> caches)
     {
-        var name = slicer.Name?.Value;
-        var cacheName = slicer.Cache?.Value;
+        var name = XmlEncoder.DecodeOrNull(slicer.Name?.Value);
+        var cacheName = XmlEncoder.DecodeOrNull(slicer.Cache?.Value);
         if (name is null || cacheName is null || !caches.TryGetValue(cacheName, out var cache))
             return;
 
@@ -247,9 +248,9 @@ internal static class SlicerReader
         // as edited and bring parts nobody touched in for patching. Excel omits the caption when it
         // matches the name, and shows the name in that case.
         xlSlicer.SeedLoadedFormat(
-            slicer.Caption?.Value ?? name,
+            XmlEncoder.DecodeOrNull(slicer.Caption?.Value) ?? name,
             slicer.ShowCaption?.Value ?? true,
-            slicer.Style?.Value,
+            XmlEncoder.DecodeOrNull(slicer.Style?.Value),
             slicer.ColumnCount?.Value ?? 1,
             slicer.RowHeight?.Value is { } rowHeight ? rowHeight / DrawingUnits.EmuPerPoint : null);
 

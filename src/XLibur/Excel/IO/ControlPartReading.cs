@@ -3,6 +3,7 @@ using System.Linq;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -46,7 +47,7 @@ internal static class ControlPartReading
             // A sheet with an empty relationship id comes from a non-Excel producer, and the
             // relationship may point at a chartsheet rather than a worksheet.
             if (string.IsNullOrEmpty(sheet.Id?.Value)
-                || sheet.Name?.Value is not { } sheetName
+                || XmlEncoder.DecodeOrNull(sheet.Name?.Value) is not { } sheetName
                 || workbookPart.GetPartById(sheet.Id.Value) is not WorksheetPart worksheetPart
                 || !worksheets.TryGetWorksheet(sheetName, out var worksheet))
             {

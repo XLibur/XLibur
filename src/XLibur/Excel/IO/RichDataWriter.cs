@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using System.Xml;
 using DocumentFormat.OpenXml.Packaging;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -255,7 +256,7 @@ internal static class RichDataWriter
             // Key 1: CalcOrigin
             w.WriteElementString("v", OpenXmlConst.RichDataNs, "5");
             // Key 2: Text (alt text)
-            w.WriteElementString("v", OpenXmlConst.RichDataNs, entry.AltText);
+            w.WriteElementString("v", OpenXmlConst.RichDataNs, XmlEncoder.EncodeString(entry.AltText));
 
             w.WriteEndElement(); // rv
         }

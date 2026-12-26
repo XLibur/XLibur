@@ -4,6 +4,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.IO.DrawingML;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
 using X15 = DocumentFormat.OpenXml.Office2013.Excel;
@@ -139,8 +140,8 @@ internal static class TimelineCacheWriter
     {
         var definition = new X15.TimelineCacheDefinition
         {
-            Name = cache.Name,
-            SourceName = cache.SourceName,
+            Name = XmlEncoder.EncodeString(cache.Name),
+            SourceName = XmlEncoder.EncodeString(cache.SourceName),
         };
 
         var pivotTables = new X15.TimelineCachePivotTables();
@@ -152,7 +153,7 @@ internal static class TimelineCacheWriter
             pivotTables.AppendChild(new X15.TimelineCachePivotTable
             {
                 TabId = sheetId,
-                Name = pivotTable.Name,
+                Name = XmlEncoder.EncodeString(pivotTable.Name),
             });
         }
 

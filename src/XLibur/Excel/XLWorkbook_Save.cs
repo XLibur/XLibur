@@ -18,6 +18,7 @@ using XLibur.Excel.IO;
 using XLibur.Excel.IO.Packaging;
 using XLibur.Excel.Tables;
 using XLibur.Extensions;
+using XLibur.Utils;
 using Path = System.IO.Path;
 
 namespace XLibur.Excel;
@@ -1316,14 +1317,14 @@ public partial class XLWorkbook
         if (Properties.Comments == null) document.PackageProperties.Description = "";
         if (Properties.Status == null) document.PackageProperties.ContentStatus = "";
 
-        document.PackageProperties.LastModifiedBy = Properties.LastModifiedBy;
-        document.PackageProperties.Creator = Properties.Author;
-        document.PackageProperties.Title = Properties.Title;
-        document.PackageProperties.Subject = Properties.Subject;
-        document.PackageProperties.Category = Properties.Category;
-        document.PackageProperties.Keywords = Properties.Keywords;
-        document.PackageProperties.Description = Properties.Comments;
-        document.PackageProperties.ContentStatus = Properties.Status;
+        document.PackageProperties.LastModifiedBy = XmlEncoder.EncodeString(Properties.LastModifiedBy);
+        document.PackageProperties.Creator = XmlEncoder.EncodeString(Properties.Author);
+        document.PackageProperties.Title = XmlEncoder.EncodeString(Properties.Title);
+        document.PackageProperties.Subject = XmlEncoder.EncodeString(Properties.Subject);
+        document.PackageProperties.Category = XmlEncoder.EncodeString(Properties.Category);
+        document.PackageProperties.Keywords = XmlEncoder.EncodeString(Properties.Keywords);
+        document.PackageProperties.Description = XmlEncoder.EncodeString(Properties.Comments);
+        document.PackageProperties.ContentStatus = XmlEncoder.EncodeString(Properties.Status);
     }
 
     /// <summary>
@@ -1347,14 +1348,14 @@ public partial class XLWorkbook
         if (Properties.Comments == null) properties.Description = "";
         if (Properties.Status == null) properties.ContentStatus = "";
 
-        properties.LastModifiedBy = Properties.LastModifiedBy;
-        properties.Creator = Properties.Author;
-        properties.Title = Properties.Title;
-        properties.Subject = Properties.Subject;
-        properties.Category = Properties.Category;
-        properties.Keywords = Properties.Keywords;
-        properties.Description = Properties.Comments;
-        properties.ContentStatus = Properties.Status;
+        properties.LastModifiedBy = XmlEncoder.EncodeString(Properties.LastModifiedBy);
+        properties.Creator = XmlEncoder.EncodeString(Properties.Author);
+        properties.Title = XmlEncoder.EncodeString(Properties.Title);
+        properties.Subject = XmlEncoder.EncodeString(Properties.Subject);
+        properties.Category = XmlEncoder.EncodeString(Properties.Category);
+        properties.Keywords = XmlEncoder.EncodeString(Properties.Keywords);
+        properties.Description = XmlEncoder.EncodeString(Properties.Comments);
+        properties.ContentStatus = XmlEncoder.EncodeString(Properties.Status);
     }
 
     private static void SynchronizePivotTableParts(WorkbookPart workbookPart,

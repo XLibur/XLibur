@@ -259,7 +259,7 @@ internal static class StreamingReaderParts
             else if (attributes.Namespace == XmlNs.None)
             {
                 if (localName.SequenceEqual("name"u8))
-                    name = Decode(scanner, attributes.RawValue, ref scratch);
+                    name = XmlEncoder.DecodeString(Decode(scanner, attributes.RawValue, ref scratch));
                 else if (localName.SequenceEqual("state"u8))
                     visibility = Decode(scanner, attributes.RawValue, ref scratch) switch
                     {
@@ -306,7 +306,7 @@ internal static class StreamingReaderParts
             if (attributes.LocalName.SequenceEqual("numFmtId"u8))
                 id = ParseUInt(Decode(scanner, attributes.RawValue, ref scratch));
             else if (attributes.LocalName.SequenceEqual("formatCode"u8))
-                code = Decode(scanner, attributes.RawValue, ref scratch);
+                code = XmlEncoder.DecodeString(Decode(scanner, attributes.RawValue, ref scratch));
         }
 
         StylesheetData.AddCustomNumberFormat(customFormats, checked((int?)id), code);

@@ -5,6 +5,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.IO.Charts;
 using XLibur.Extensions;
+using XLibur.Utils;
 using C = DocumentFormat.OpenXml.Drawing.Charts;
 using Cx = DocumentFormat.OpenXml.Office2016.Drawing.ChartDrawing;
 
@@ -43,7 +44,13 @@ internal static class ChartPatcher
             return;
 
         var part = ResolvePart(worksheetPart, xlChart);
+        PatchPart(part, xlChart);
+        if (part?.RootElement is { } root)
+            XmlEncoder.RemoveInvalidCharacters(root);
+    }
 
+    private static void PatchPart(OpenXmlPart? part, XLChart xlChart)
+    {
         // Extended (ChartEx) charts model their series in the cx namespace and have none of the
         // formatting properties below, so the title and the series' references are all there is to
         // carry back into one.

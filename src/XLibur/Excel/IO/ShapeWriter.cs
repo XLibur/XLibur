@@ -3,6 +3,7 @@ using System.Linq;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.Drawings;
 using XLibur.Excel.IO.DrawingML;
+using XLibur.Utils;
 using static XLibur.Excel.XLWorkbook;
 using A = DocumentFormat.OpenXml.Drawing;
 using Xdr = DocumentFormat.OpenXml.Drawing.Spreadsheet;
@@ -118,7 +119,7 @@ internal static class ShapeWriter
             return null;
 
         properties.Id = id;
-        properties.Name = shape.Name;
+        properties.Name = XmlEncoder.RemoveInvalidCharacters(shape.Name);
         DrawingTemplate.DropRelationshipReferences(element);
 
         if (element.ShapeProperties?.Transform2D is { } transform)
@@ -190,7 +191,7 @@ internal static class ShapeWriter
 
         return new Xdr.Shape(
             new Xdr.NonVisualShapeProperties(
-                new Xdr.NonVisualDrawingProperties { Id = id, Name = shape.Name },
+                new Xdr.NonVisualDrawingProperties { Id = id, Name = XmlEncoder.RemoveInvalidCharacters(shape.Name) },
                 new Xdr.NonVisualShapeDrawingProperties { TextBox = shape.IsTextBox ? true : null }),
             shapeProperties,
             shape.IsTextBox ? TextBoxStyle() : PresetStyle(shape.PresetGeometry),

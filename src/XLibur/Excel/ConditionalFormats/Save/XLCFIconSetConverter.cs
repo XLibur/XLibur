@@ -1,5 +1,6 @@
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.IO;
+using XLibur.Utils;
 
 namespace XLibur.Excel;
 
@@ -31,7 +32,7 @@ internal sealed class XLCFIconSetConverter : IXLCFConverter
                     cf.IconSetOperators[i] == XLCFIconSetOperator.EqualOrGreaterThan, true)
             };
             if (val != null)
-                conditionalFormatValueObject.Val = val;
+                conditionalFormatValueObject.Val = XmlEncoder.EncodeString(val);
             iconSet.Append(conditionalFormatValueObject);
         }
         conditionalFormattingRule.Append(iconSet);

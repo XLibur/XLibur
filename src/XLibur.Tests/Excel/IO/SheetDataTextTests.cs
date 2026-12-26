@@ -120,28 +120,61 @@ public class SheetDataTextTests
     [Test]
     [Arguments("\"a\u0001b\"")]
     [Arguments("\"a\ud800b\"")]
-    public async Task AFormulaWithACharacterXmlCannotHoldFailsTheSave(string formula)
+    public async Task AFormulaWithACharacterXmlCannotHoldLoadsBack(string formula)
     {
-        using var wb = new XLWorkbook();
-        wb.AddWorksheet("S").Cell("A1").FormulaA1 = formula;
+        using var ms = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            wb.AddWorksheet("S").Cell("A1").FormulaA1 = formula;
+            wb.SaveAs(ms);
+        }
 
-        await Assert.That(() => wb.SaveAs(new MemoryStream())).Throws<ArgumentException>();
+        ms.Position = 0;
+        using var loaded = new XLWorkbook(ms);
+        await Assert.That(loaded.Worksheet("S").Cell("A1").FormulaA1).IsEqualTo(formula);
     }
 
     [Test]
-    [Arguments("\"a\u0001b\"")]
-    [Arguments("\"a\ud800b\"")]
-    [Arguments("\"a￿b\"")]
-    public async Task AStreamingSheetCannotFinishAfterAWriteFailedPartway(string formula)
+    public async Task AStreamingSheetCannotFinishAfterAWriteFailedPartway()
     {
-        using var ms = new MemoryStream();
-        using var wb = XLStreamingWorkbook.Create(ms);
+        using var ms = new FullDiskStream();
+        var wb = XLStreamingWorkbook.Create(ms);
         var ws = wb.AddWorksheet("S");
         ws.AddRow().Cell(1);
+        ms.IsFull = true;
 
-        await Assert.That(() => ws.AddRow().Formula(formula)).Throws<ArgumentException>();
+        // The rows are compressed on another thread, which reports the failure to a later write.
+        await Assert.That(() =>
+        {
+            for (var i = 0; i < 100_000; i++)
+                ws.AddRow().Formula($"\"{Guid.NewGuid()}\"");
+        }).Throws<IOException>();
         await Assert.That(() => ws.AddRow().Cell(2)).Throws<InvalidOperationException>();
         await Assert.That(wb.Finish).Throws<InvalidOperationException>();
+        await Assert.That(wb.Dispose).Throws<IOException>();
+    }
+
+    private sealed class FullDiskStream : MemoryStream
+    {
+        internal volatile bool IsFull;
+
+        public override void Write(byte[] buffer, int offset, int count)
+        {
+            ThrowIfFull();
+            base.Write(buffer, offset, count);
+        }
+
+        public override void Write(ReadOnlySpan<byte> buffer)
+        {
+            ThrowIfFull();
+            base.Write(buffer);
+        }
+
+        private void ThrowIfFull()
+        {
+            if (IsFull)
+                throw new IOException("The disk is full.");
+        }
     }
 
     [Test]

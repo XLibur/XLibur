@@ -344,7 +344,7 @@ public sealed class XLStreamingWorksheet
         WriteCellStart(cells, rowNumber, column, dataType, styleId);
 
         cells.StartElement(Element.F);
-        cells.Text(formula);
+        cells.FormulaText(formula);
         cells.EndElement(Element.F);
 
         switch (cachedValue.Type)

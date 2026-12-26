@@ -7,6 +7,7 @@ using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.Drawings;
 using XLibur.Excel.IO.DrawingML;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.XLWorkbook;
 using Xdr = DocumentFormat.OpenXml.Drawing.Spreadsheet;
 
@@ -212,7 +213,7 @@ internal static class GroupedPictureWriter
 
         var picElement = new Xdr.Picture(
             new Xdr.NonVisualPictureProperties(
-                new Xdr.NonVisualDrawingProperties { Id = newId, Name = pic.Name },
+                new Xdr.NonVisualDrawingProperties { Id = newId, Name = XmlEncoder.RemoveInvalidCharacters(pic.Name) },
                 new Xdr.NonVisualPictureDrawingProperties(new PictureLocks { NoChangeAspect = true })
             ),
             new Xdr.BlipFill(

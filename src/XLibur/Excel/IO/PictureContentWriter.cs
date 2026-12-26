@@ -7,6 +7,7 @@ using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.Drawings;
 using XLibur.Excel.IO.DrawingML;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
 using Xdr = DocumentFormat.OpenXml.Drawing.Spreadsheet;
@@ -62,7 +63,7 @@ internal static class PictureContentWriter
         foreach (var properties in anchor.Descendants<Xdr.NonVisualDrawingProperties>())
         {
             if (properties.Id?.Value == id)
-                properties.Name = name;
+                properties.Name = XmlEncoder.RemoveInvalidCharacters(name);
         }
     }
 

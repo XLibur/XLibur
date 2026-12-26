@@ -55,11 +55,11 @@ public class BackgroundSharedStringsTests
         var ws = Fill(wb);
         var validation = ws.Cell("D1").CreateDataValidation();
         validation.WholeNumber.Between(1, 2);
-        validation.InputTitle = "\u0001";
+        validation.ErrorStyle = (XLErrorStyle)99;
 
         await Assert.That(() => wb.SaveAs(new MemoryStream())).Throws<ArgumentException>();
 
-        validation.InputTitle = "Title";
+        validation.ErrorStyle = XLErrorStyle.Stop;
         using var saved = new MemoryStream();
         wb.SaveAs(saved);
         await Assert.That(SharedStrings(saved).Length).IsEqualTo(Rows);

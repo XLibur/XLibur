@@ -3,6 +3,7 @@ using System.Xml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.RichText;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 
 namespace XLibur.Excel.IO;
@@ -38,7 +39,7 @@ internal static class CommentPartWriter
 
         xml.WriteStartElement("authors", Main2006SsNs);
         foreach (var author in authorsDict)
-            xml.WriteElementString("author", Main2006SsNs, author.Key);
+            xml.WriteElementString("author", Main2006SsNs, XmlEncoder.EncodeString(author.Key));
 
         xml.WriteEndElement(); // authors
 

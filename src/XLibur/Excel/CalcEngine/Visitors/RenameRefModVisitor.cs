@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using XLibur.Parser;
+using XLibur.Utils;
 
 namespace XLibur.Excel.CalcEngine.Visitors;
 
@@ -25,6 +26,13 @@ internal sealed class RenameRefModVisitor : FormulaModifier, IInjectsText
                     if (newName is not null)
                         yield return newName;
                 }
+
+                // A 3D reference that loses an end takes the name of the sheet next to it.
+                if (_tabOrder is not null && _sheets.ContainsValue(null))
+                {
+                    foreach (var name in _tabOrder)
+                        yield return name;
+                }
             }
 
             if (_tables is null)
@@ -34,6 +42,43 @@ internal sealed class RenameRefModVisitor : FormulaModifier, IInjectsText
                 yield return newName;
         }
     }
+
+    public bool InjectsHiddenCharacter
+    {
+        get
+        {
+            if (TabOrderHasHiddenCharacter)
+                return true;
+
+            if (_sheets is not null)
+            {
+                foreach (var (_, newName) in _sheets)
+                {
+                    if (newName is not null && XmlEncoder.HasInvalidCharacter(newName))
+                        return true;
+                }
+            }
+
+            if (_tables is not null)
+            {
+                foreach (var (_, newName) in _tables)
+                {
+                    if (XmlEncoder.HasInvalidCharacter(newName))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether a name in <see cref="TabOrder"/> has a character to hide from the parser. The caller
+    /// works it out once for all the formulas it rewrites.
+    /// </summary>
+    internal bool TabOrderHasHiddenCharacter { private get; init; }
+
+    public HiddenCharacters? Hidden { private get; set; }
 
     private readonly Dictionary<string, string?>? _sheets;
     private readonly Dictionary<string, string>? _tables;
@@ -75,8 +120,8 @@ internal sealed class RenameRefModVisitor : FormulaModifier, IInjectsText
 
     protected override string? ModifySheet(ModContext ctx, string sheetName)
     {
-        if (_sheets is not null && _sheets.TryGetValue(sheetName, out var newName))
-            return newName;
+        if (_sheets is not null && _sheets.TryGetValue(Restore(sheetName), out var newName))
+            return newName is null ? null : Hide(newName);
 
         return sheetName;
     }
@@ -110,8 +155,8 @@ internal sealed class RenameRefModVisitor : FormulaModifier, IInjectsText
         // end lies. The ends differ, because only one of them is the deleted sheet.
         var inwards = firstIndex < lastIndex ? 1 : -1;
         var narrowed = firstDeleted
-            ? new SheetRange(_tabOrder[firstIndex + inwards], lastSheet)
-            : new SheetRange(firstSheet, _tabOrder[lastIndex - inwards]);
+            ? new SheetRange(Hide(_tabOrder[firstIndex + inwards]), lastSheet)
+            : new SheetRange(firstSheet, Hide(_tabOrder[lastIndex - inwards]));
 
         if (XLHelper.SheetComparer.Equals(narrowed.FirstSheet, narrowed.LastSheet))
             NarrowedToOneSheet = true;
@@ -120,10 +165,15 @@ internal sealed class RenameRefModVisitor : FormulaModifier, IInjectsText
     }
 
     private bool IsDeleted(string sheetName)
-        => _sheets is not null && _sheets.TryGetValue(sheetName, out var newName) && newName is null;
+        => _sheets is not null && _sheets.TryGetValue(Restore(sheetName), out var newName) && newName is null;
+
+    private string Restore(string name) => Hidden is null ? name : Hidden.Restore(name);
+
+    private string Hide(string name) => Hidden is null ? name : Hidden.HideInName(name);
 
     private int IndexInTabOrder(string sheetName)
     {
+        sheetName = Restore(sheetName);
         for (var i = 0; i < _tabOrder!.Count; i++)
         {
             if (XLHelper.SheetComparer.Equals(_tabOrder[i], sheetName))
@@ -135,8 +185,8 @@ internal sealed class RenameRefModVisitor : FormulaModifier, IInjectsText
 
     protected override string? ModifyTable(ModContext ctx, string table)
     {
-        if (_tables is not null && _tables.TryGetValue(table, out var newName))
-            return newName;
+        if (_tables is not null && _tables.TryGetValue(Restore(table), out var newName))
+            return Hide(newName);
 
         return table;
     }

@@ -4,6 +4,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.IO.DrawingML;
 using XLibur.Extensions;
+using XLibur.Utils;
 using X14 = DocumentFormat.OpenXml.Office2010.Excel;
 
 namespace XLibur.Excel.IO;
@@ -59,7 +60,7 @@ internal static class SlicerPatcher
 
         var slicer = slicers
             .Elements<X14.Slicer>()
-            .FirstOrDefault(s => string.Equals(s.Name?.Value, xlSlicer.Name, StringComparison.Ordinal));
+            .FirstOrDefault(s => string.Equals(XmlEncoder.DecodeOrNull(s.Name?.Value), xlSlicer.Name, StringComparison.Ordinal));
         if (slicer is null)
             return;
 
@@ -85,7 +86,7 @@ internal static class SlicerPatcher
             // setting the caption back to the name removes the attribute rather than restating it.
             slicer.Caption = string.Equals(xlSlicer.Caption, xlSlicer.Name, StringComparison.Ordinal)
                 ? (StringValue?)null
-                : xlSlicer.Caption;
+                : XmlEncoder.EncodeString(xlSlicer.Caption);
         }
 
         // showCaption and columnCount default to true and 1. Writing a value that is already the
@@ -103,7 +104,7 @@ internal static class SlicerPatcher
     private static void ApplyLayout(X14.Slicer slicer, XLSlicer xlSlicer, XLSlicerFormat assigned)
     {
         if (assigned.HasFlag(XLSlicerFormat.Style))
-            slicer.Style = xlSlicer.Style is { } style ? style : (StringValue?)null;
+            slicer.Style = xlSlicer.Style is { } style ? XmlEncoder.EncodeString(style) : (StringValue?)null;
 
         if (assigned.HasFlag(XLSlicerFormat.ColumnCount))
             slicer.ColumnCount = xlSlicer.ColumnCount == 1 ? (UInt32Value?)null : xlSlicer.ColumnCount;

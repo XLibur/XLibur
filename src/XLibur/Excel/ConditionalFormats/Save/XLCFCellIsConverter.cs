@@ -1,4 +1,5 @@
 using DocumentFormat.OpenXml.Spreadsheet;
+using XLibur.Utils;
 
 namespace XLibur.Excel;
 
@@ -12,12 +13,12 @@ internal sealed class XLCFCellIsConverter : IXLCFConverter
 
         conditionalFormattingRule.Operator = cf.Operator.ToOpenXml();
 
-        var formula = new Formula(val);
+        var formula = new Formula(XmlEncoder.EncodeString(val));
         conditionalFormattingRule.Append(formula);
 
         if (cf.Operator == XLCFOperator.Between || cf.Operator == XLCFOperator.NotBetween)
         {
-            var formula2 = new Formula { Text = GetQuoted(cf.Values[2]) };
+            var formula2 = new Formula { Text = XmlEncoder.EncodeString(GetQuoted(cf.Values[2])) };
             conditionalFormattingRule.Append(formula2);
         }
 

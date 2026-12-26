@@ -6,6 +6,7 @@ using System.Text;
 using System.Xml;
 using XLibur.Excel.Coordinates;
 using XLibur.Excel.RichText;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 
 namespace XLibur.Excel.IO;
@@ -225,6 +226,8 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         _buffer[at] = value ? (byte)'1' : (byte)'0';
         EndValueCell(at + 1);
     }
+
+    internal void FormulaText(string formula) => Text(XmlEncoder.EncodeString(formula));
 
     internal void Text(string text)
     {

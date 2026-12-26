@@ -62,7 +62,7 @@ internal sealed class XLCFDataBarConverter : IXLCFConverter
 
         if (cf.Values.TryGetValue(index, out var value1) && value1?.Value != null)
         {
-            conditionalFormatValueObject.Val = value1.Value;
+            conditionalFormatValueObject.Val = XmlEncoder.EncodeString(value1.Value);
         }
 
         return conditionalFormatValueObject;
