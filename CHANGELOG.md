@@ -54,6 +54,7 @@
 ### 🔧 Dependencies
 
 - System.IO.Hashing 10.0.16 is a new dependency, from Microsoft. The save uses it for checksums.
+- XLibur.ExcelNumberFormat 1.2.5 to 1.3.0. It shows more dates, elapsed times, fractions and locale codes as Excel does, and rejects more of the formats Excel rejects.
 
 ### 🐛 Bug Fixes
 
@@ -61,6 +62,7 @@
 - **A workbook opened with `XLWorkbook.OpenFromTemplate` can be saved when the template has newer errors.** With a cell holding an error newer than Excel 2007, such as `#CALC!`, Excel refused the saved file, and after an edit the cell could load as another cell's error. The cells pointed at metadata the new file does not have. The save now writes each error as the template had it, and drops the pointers of cube functions and of in-cell data XLibur does not know. A save made after one that threw had the same fault, and is fixed too.
 - **Text with a control character no longer stops a workbook from saving.** Cell text and comments could hold a character XML cannot carry, such as `\u0001` or half of a surrogate pair. In most other places, such as a sheet name, formula, validation message, number format, header, table column or document property, the save threw an `ArgumentException`. The save now writes the escape Excel writes, `_x0001_`, and loading turns it back into the character. A file from Excel with such an escape in one of these places now loads with the character, where it used to load with the text `_x0001_`. Text that looks like an escape, such as `_x0041_`, is now escaped in these places too, so Excel no longer shows it as `A`. The address of a link gets `%01`, as in Excel. The file format has no escape for the name and alternative text of a drawing, a chart title, the text of a "contains" conditional format or the name of a custom property. The save leaves the character out there, as Excel does. A chart cannot refer to a sheet with such a character in its name, and its reference is saved with `\uFFFD` in place of the character.
 - **A formula can hold such a character in a string, a quoted sheet name or a column name.** The calculation used to refuse it.
+- **`TEXT` of a number is `#VALUE!` when Excel does not accept the format.** `TEXT(0.5,"[h] AM/PM")` used to be `12 AM/PM`, and `TEXT(0.5,"[Red")` used to be `0.5`.
 
 ## v0.961.0 - 2026-12-23
 

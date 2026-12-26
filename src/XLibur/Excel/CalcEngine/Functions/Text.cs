@@ -1205,7 +1205,10 @@ internal static class Text
         if (string.IsNullOrWhiteSpace(format))
             return format;
 
+        // The library shows a value under an invalid format as plain text. TEXT is #VALUE! in Excel.
         var nf = new NumberFormat(format);
+        if (!nf.IsValid)
+            return XLError.IncompatibleValue;
 
         try
         {
