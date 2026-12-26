@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.IO.Hashing;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 
@@ -214,7 +215,7 @@ internal sealed class BlockDeflater
     private static DeflatedBlock Deflate(Job job)
     {
         var raw = job.Block.Raw.AsSpan(0, job.Length);
-        var crc = ZipCrc32.Compute(raw);
+        var crc = Crc32.HashToUInt32(raw);
         if (job.Level == CompressionLevel.NoCompression)
             return new DeflatedBlock(crc, job.Length, Data: null, job.Length);
 

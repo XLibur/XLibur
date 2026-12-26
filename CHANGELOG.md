@@ -46,6 +46,11 @@
 - **Saving a new workbook with many different texts is faster on a machine with more than one core.** The texts are written on a pool thread while the save writes the sheets. A save of 25,000 rows with four text columns takes about 25% less time, and a sheet with one text column in four about 5% less. A workbook with fewer than 2,000 different texts, or with formatted text, is written as before, and so is a save of a loaded workbook. The saved file is the same.
 - **Recalculating a whole workbook is faster and allocates less.** `RecalculateAllFormulas` no longer builds the dependency tree, which only an edit needs. The first edit after the recalculation builds it. Many exact lookups (`VLOOKUP`, `MATCH`) in one column of another sheet now share an index of that column, where each one used to read the column from the top. In XLBench's "change prices + recalculate lookups and SUMIFS" scenario, the total is about 45% faster and allocates about 25% less.
 - **Saving a large sheet is faster on a machine with three or more cores.** Pool threads write the XML of blocks of rows while the save compresses the blocks before them. The save uses more CPU in total. Sheets with fewer than about 32,000 cells are written as before, and so are sheets with formulas when `EvaluateFormulasBeforeSaving` is set. The saved file is the same. Writing cells and inserting rows is faster too. In XLBench's "write + insert a row + save" scenario, the total is about 40% faster.
+- **The checksum of each part of the saved file takes about 75% less time.** The save computes it with the vectorised CRC-32 of `System.IO.Hashing`. In XLBench's "write + insert a row + save" scenario, the save is about 5% faster. The saved file is the same.
+
+### 🔧 Dependencies
+
+- System.IO.Hashing 10.0.16 is a new dependency, from Microsoft. The save uses it for checksums.
 
 ### 🐛 Bug Fixes
 

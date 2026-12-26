@@ -141,6 +141,8 @@ Other notes:
   (`using XLibur.Parser;`), so it loads side by side with upstream ClosedXML ([source](https://github.com/XLibur/ClosedXML.Parser),
   [upstream](https://github.com/ClosedXML/ClosedXML.Parser))
 - **XLibur.RBush** 6.0.0 - Spatial indexing; our fork of RBush (namespace is still `RBush`)
+- **System.IO.Hashing** 10.0.16 - Vectorised CRC-32 for the zip entries a save writes. Do not move it to
+  11.0.x while XLibur targets net8.0: that version warns every net8.0 consumer at build
 
 ## Shell Commands
 

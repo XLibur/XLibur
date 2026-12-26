@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Hashing;
 using System.Xml;
 using XLibur.Excel.IO.Packaging;
 
@@ -35,9 +36,8 @@ internal sealed class PartWithoutSheetDataRecorder : Stream
 
     private bool _failed;
 
-    private readonly bool _takeChecksum;
-
-    private uint _crc;
+    /// <summary>The running checksum, or null when none was asked for.</summary>
+    private readonly Crc32? _crc;
 
     private long _length;
 
@@ -46,7 +46,7 @@ internal sealed class PartWithoutSheetDataRecorder : Stream
     internal PartWithoutSheetDataRecorder(Stream part, bool takeChecksum)
     {
         _part = part;
-        _takeChecksum = takeChecksum;
+        _crc = takeChecksum ? new Crc32() : null;
     }
 
     private enum Mode
@@ -92,14 +92,14 @@ internal sealed class PartWithoutSheetDataRecorder : Stream
         _failed || _mode != Mode.Copy || !_startTagCopied ? null : _copy.ToArray();
 
     /// <summary>The checksum of the whole part, cells included, or null when none was asked for.</summary>
-    internal PartChecksum? Checksum => _takeChecksum ? new PartChecksum(_crc, _length) : null;
+    internal PartChecksum? Checksum => _crc is null ? null : new PartChecksum(_crc.GetCurrentHashAsUInt32(), _length);
 
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         _part.Write(buffer);
-        if (_takeChecksum)
+        if (_crc is not null)
         {
-            _crc = ZipCrc32.Append(_crc, buffer);
+            _crc.Append(buffer);
             _length += buffer.Length;
         }
 
