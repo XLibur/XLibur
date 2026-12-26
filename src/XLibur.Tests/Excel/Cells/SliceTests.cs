@@ -1,4 +1,6 @@
 using System;
+using System.Collections.Generic;
+using System.Linq;
 using XLibur.Excel;
 using XLibur.Excel.Coordinates;
 using System.Threading.Tasks;
@@ -326,6 +328,58 @@ public class SliceTests
         await Assert.That(slice[5, 1]).IsEqualTo(2);
         await Assert.That(slice[XLHelper.MaxRowNumber, 2]).IsEqualTo(0);
         await Assert.That(slice[outsideAddress]).IsEqualTo(4);
+    }
+
+    [Test]
+    [Arguments(1)]
+    [Arguments(3)]
+    [Arguments(32)]
+    [Arguments(70)]
+    public async Task InsertAreaAndShiftDown_Over_Whole_Rows_Moves_Every_Cell_Below(int count)
+    {
+        const int insertAt = 5;
+        const int wideColumn = 40;
+        var slice = new Slice<int>();
+        var expected = new Dictionary<Point, int>();
+        for (var row = 1; row <= 200; row += row % 7 == 0 ? 40 : 1)
+        {
+            foreach (var column in row % 5 == 0 ? new[] { 1, wideColumn } : new[] { 2, 3 })
+            {
+                var value = row * 100 + column;
+                slice.Set(row, column, value);
+                expected.Add(new Point(row < insertAt ? row : row + count, column), value);
+            }
+        }
+
+        slice.Set(XLHelper.MaxRowNumber, wideColumn + 1, 1);
+
+        slice.InsertAreaAndShiftDown(new Area(insertAt, 1, insertAt + count - 1, XLHelper.MaxColumnNumber));
+
+        var actual = new Dictionary<Point, int>();
+        using var points = slice.GetEnumerator(Area.Full);
+        while (points.MoveNext())
+            actual.Add(points.Current, slice[points.Current]);
+
+        await Assert.That(actual.OrderBy(x => x.Value)).IsEquivalentTo(expected.OrderBy(x => x.Value));
+        await Assert.That(slice.MaxRow).IsEqualTo(expected.Keys.Max(p => p.Row));
+        await Assert.That(slice.MaxColumn).IsEqualTo(wideColumn);
+        await Assert.That(slice.UsedColumns.Order()).IsEquivalentTo(new[] { 1, 2, 3, wideColumn });
+    }
+
+    [Test]
+    public async Task InsertAreaAndShiftDown_Over_Whole_Rows_Does_Not_Allocate_Per_Row()
+    {
+        const int rows = 5_000;
+        var slice = new Slice<int>();
+        for (var row = 1; row <= rows; row++)
+            slice.Set(row, 1, row);
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        slice.InsertAreaAndShiftDown(new Area(2, 1, 2, XLHelper.MaxColumnNumber));
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        await Assert.That(slice[rows + 1, 1]).IsEqualTo(rows);
+        await Assert.That(allocated).IsLessThan(rows);
     }
 
     [Test]
