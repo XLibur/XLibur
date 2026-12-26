@@ -104,5 +104,19 @@ internal enum FunctionFlags
     /// an <see cref="ArrayOfReferences"/>, where <c>SUM</c> reads the cell the formula reduces the range to
     /// (<see cref="ArrayOfReferences.CellValuesIn"/>): <c>N</c> and <c>T</c> do (#1507).
     /// </summary>
-    ReadsTopLeftCell = 2048
+    ReadsTopLeftCell = 2048,
+
+    /// <summary>
+    /// Lifted over an array, the function reads the arrays it takes once, for the first element that is no
+    /// error (<see cref="FunctionDefinition.ElementWithoutArrays"/>): over K1:K3, <c>{=UNIQUE(A1:A3,{"x";FALSE;FALSE})}</c>
+    /// is <c>#VALUE!</c>, A1 and 0 (#1222).
+    /// </summary>
+    ReadsArraysOnce = 4096,
+
+    /// <summary>
+    /// Lifted over an array, the function gives a range or a slice for each element, which the formula reduces
+    /// as it reduces a range: in K1 <c>=SUM(INDEX(A1:B3,N(IF(1,{1;2})),0))</c> is <c>#VALUE!</c>, and over K1:L1
+    /// the array formula adds A1:A2 and B1:B2 (#1222).
+    /// </summary>
+    ReducesLiftedElement = 8192
 }

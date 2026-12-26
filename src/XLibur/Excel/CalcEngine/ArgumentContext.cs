@@ -478,6 +478,24 @@ internal static class ArgumentContexts
     public static bool ValueTakesReference(string functionName) => ValuesTakingReferences.Contains(functionName);
 
     /// <summary>
+    /// Whether a function tells what kind of value it is given: <c>ERROR.TYPE</c> and the IS functions
+    /// (<see cref="CalcContext.IsInValueTest"/>).
+    /// </summary>
+    public static bool TestsValue(string functionName)
+        => ValueTakesReference(functionName) || functionName.Equals("ERROR.TYPE", StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// The functions that read one thing of a reference, and so take one reference, as a parameter that
+    /// rejects a range does: over K1:K3 <c>{=ROW(OFFSET(A1,N(IF(1,{0;1;2})),0))}</c> is <c>#VALUE!</c>, where
+    /// <c>ROWS</c> there is 1 (#1222).
+    /// </summary>
+    private static readonly HashSet<string> OneReferenceFunctions =
+        new("CELL COLUMN ROW".Split(' '), StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>Whether <paramref name="functionName"/> takes one reference (<see cref="OneReferenceFunctions"/>).</summary>
+    public static bool TakesOneReference(string functionName) => OneReferenceFunctions.Contains(functionName);
+
+    /// <summary>
     /// Whether the number a function gives is an array of one element: <c>ROW(A4)</c> is <c>{4}</c>, as
     /// <c>ROW(A4:A5)</c> is <c>{4;5}</c>.
     /// </summary>

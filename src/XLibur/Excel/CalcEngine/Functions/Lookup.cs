@@ -21,7 +21,7 @@ internal static class Lookup
         //ce.RegisterFunction("GETPIVOTDATA", , Getpivotdata); // Returns data stored in a PivotTable report
         ce.RegisterFunction("HLOOKUP", 3, 4, AdaptLastOptional(Hlookup, true), FunctionFlags.Range | FunctionFlags.ReturnsMissing, AllowRange.Only, 1); // Looks in the top row of an array and returns the value of the indicated cell
         ce.RegisterFunction("HYPERLINK", 1, 2, Adapt(Hyperlink), FunctionFlags.Scalar | FunctionFlags.SideEffect); // Creates a shortcut or jump that opens a document stored on a network server, an intranet, or the Internet
-        ce.RegisterFunction("INDEX", 2, 4, AdaptIndex(Index), FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.ReturnsMissing, AllowRange.Only, 0); // Uses an index to choose a value from a reference or array
+        ce.RegisterFunction("INDEX", 2, 4, AdaptIndex(Index), FunctionFlags.Range | FunctionFlags.ReturnsArray | FunctionFlags.ReturnsMissing | FunctionFlags.ReducesLiftedElement, AllowRange.Only, 0); // Uses an index to choose a value from a reference or array
         ce.RegisterFunction("INDIRECT", 1, 2, Indirect, FunctionFlags.Range | FunctionFlags.Volatile | FunctionFlags.ReturnsReference); // Returns a reference indicated by a text value
         ce.RegisterFunction("LOOKUP", 2, 3, LookupVectorOrArray, FunctionFlags.Range | FunctionFlags.ReturnsMissing, AllowRange.Only, 1, 2); // Looks up values in a vector or array
         ce.RegisterTakingReferences("MATCH", 2, 3, Match, [2], FunctionFlags.Range, AllowRange.Only, 1); // Looks up values in a reference or array
