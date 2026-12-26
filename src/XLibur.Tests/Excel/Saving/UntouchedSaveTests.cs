@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using XLibur.Excel;
+using XLibur.Excel.IO.Packaging;
 using XLibur.Tests.Utils;
 using LoadOptions = XLibur.Excel.LoadOptions;
 using SaveOptions = XLibur.Excel.SaveOptions;
@@ -176,10 +177,104 @@ public class UntouchedSaveTests
                 await Assert.That(after[name]).IsEqualTo(before[name]).Because(name);
 
             await Assert.That(after.Keys.Count(IsCoreProperties)).IsEqualTo(1);
+
+            // The archive path moves the entry it writes to the end, so the order says which path ran.
+            if (layout != ArchiveLayout.NoCoreProperties)
+                await Assert.That(after.Keys.SequenceEqual(before.Keys)).IsTrue();
+
             using var reloaded = new XLWorkbook(saved);
             await Assert.That(reloaded.Properties.Title).IsEqualTo(title);
             await Assert.That(reloaded.Worksheet("Data").Cell("A2").GetDouble()).IsEqualTo(1.5);
         }
+    }
+
+    [Test]
+    public async Task Core_properties_the_workbook_does_not_model_are_kept()
+    {
+        using var source = NewWorkbook();
+        var part = CorePropertiesPart(ZipEntry.ReadAll(source.ToArray()));
+        source.RewritePart(part, xml => xml.Replace("</coreProperties>",
+            "<revision>7</revision><version>1.2</version><dc:language>en-AU</dc:language></coreProperties>"));
+        source.Position = 0;
+
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook(source))
+        {
+            wb.Properties.Title = "A new title";
+            wb.SaveAs(saved);
+            await Assert.That(wb.UntouchedSaves).IsEqualTo(1);
+        }
+
+        using var package = System.IO.Packaging.Package.Open(saved, FileMode.Open, FileAccess.Read);
+        await Assert.That(package.PackageProperties.Title).IsEqualTo("A new title");
+        await Assert.That(package.PackageProperties.Revision).IsEqualTo("7");
+        await Assert.That(package.PackageProperties.Version).IsEqualTo("1.2");
+        await Assert.That(package.PackageProperties.Language).IsEqualTo("en-AU");
+    }
+
+    [Test]
+    public async Task A_workbook_with_a_strict_relationship_below_the_root_writes_the_model()
+    {
+        using var source = NewWorkbook();
+        source.RewritePart("xl/_rels/workbook.xml.rels", xml => xml.Replace(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/theme"));
+        source.Position = 0;
+        using var wb = new XLWorkbook(source);
+
+        await AssertWritesTheModel(wb);
+    }
+
+    [Test]
+    public async Task An_archive_that_is_not_plain_is_not_spliced()
+    {
+        var zip = TwoEntries();
+        const int secondLocal = 30 + 1 + 4;
+        const int directory = 2 * secondLocal;
+        const int secondCentral = directory + 46 + 1;
+        await Assert.That(ZipEntrySplice.Find(zip, "b")).IsNotNull();
+        await Assert.That(ZipEntrySplice.Find(zip, "c")).IsNull();
+
+        var damaged = new Dictionary<string, byte[]>
+        {
+            ["duplicate name"] = With(zip, directory + 46, (byte)'b'),
+            ["encrypted"] = With(zip, directory + 8, 1),
+            ["zip64 size"] = With(zip, directory + 20, 0xFF, 0xFF, 0xFF, 0xFF),
+            ["zip64 offset"] = With(zip, directory + 42, 0xFF, 0xFF, 0xFF, 0xFF),
+            ["same offset"] = With(zip, directory + 42, secondLocal),
+            ["size over the next entry"] = With(zip, directory + 20, 5),
+            ["extra field over the next entry"] = With(zip, 28, 1),
+            ["damaged header of another entry"] = With(zip, 0, 0),
+            ["unknown method"] = With(zip, secondCentral + 10, 12),
+            ["content over the limit"] = With(With(zip, secondCentral + 10, 8), secondCentral + 24, 1, 0, 16),
+            ["truncated"] = zip[..^1],
+            ["bytes after the end"] = [.. zip, 0],
+            ["end record in the comment"] = [.. With(zip, zip.Length - 2, 25), .. zip[^22..], 1, 2, 3],
+        };
+        foreach (var (name, bytes) in damaged)
+            await Assert.That(ZipEntrySplice.Find(bytes, "b")).IsNull().Because(name);
+    }
+
+    private static byte[] TwoEntries()
+    {
+        using var zip = new MemoryStream();
+        using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var name in new[] { "a", "b" })
+            {
+                using var stream = archive.CreateEntry(name, CompressionLevel.NoCompression).Open();
+                stream.Write("text"u8);
+            }
+        }
+
+        return zip.ToArray();
+    }
+
+    private static byte[] With(byte[] zip, int at, params byte[] values)
+    {
+        var changed = (byte[])zip.Clone();
+        values.CopyTo(changed, at);
+        return changed;
     }
 
     private static bool IsCoreProperties(string name) =>

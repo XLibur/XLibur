@@ -27,11 +27,10 @@ internal sealed class ZipEntrySplice
     private const ushort EncryptedFlag = 0x0001;
     private const ushort Utf8NameFlag = 0x0800;
     private const ushort Stored = 0;
+    private const ushort Deflated = 8;
 
     /// <summary>The most content an entry may declare: <see cref="Read"/> allocates it before it reads any.</summary>
     private const uint MaxContentLength = 1024 * 1024;
-
-    private const ushort Deflated = 8;
 
     private readonly ReadOnlyMemory<byte> _zip;
 
@@ -88,22 +87,16 @@ internal sealed class ZipEntrySplice
             return null;
 
         var local = (int)U32(bytes, found + 42);
-        if (!TryFindLocalEnd(bytes, directory, end, found, local, out var localEnd))
-            return null;
-
-        var splice = new ZipEntrySplice(zip, directory, end, found, local, localEnd);
-        return U32(bytes, local) == LocalSignature && splice.DataStart + (long)U32(bytes, found + 20) <= localEnd
-            ? splice
+        return TryFindLocalEnd(bytes, directory, end, found, local, out var localEnd)
+            ? new ZipEntrySplice(zip, directory, end, found, local, localEnd)
             : null;
     }
-
-    private int DataStart => _local + LocalLength + U16(_zip.Span, _local + 26) + U16(_zip.Span, _local + 28);
 
     /// <summary>The content of the entry as the archive has it.</summary>
     internal byte[] Read()
     {
         var bytes = _zip.Span;
-        var data = _zip.Slice(DataStart, (int)U32(bytes, _central + 20));
+        var data = _zip.Slice(DataStart(bytes, _local), (int)U32(bytes, _central + 20));
         if (U16(bytes, _central + 10) == Stored)
             return data.ToArray();
 
@@ -198,11 +191,13 @@ internal sealed class ZipEntrySplice
         directory = 0;
         for (end = bytes.Length - EndLength; end >= 0 && end >= bytes.Length - EndLength - ushort.MaxValue; end--)
         {
-            if (U32(bytes, end) == EndSignature && end + EndLength + U16(bytes, end + 20) == bytes.Length)
+            if (U32(bytes, end) == EndSignature)
                 break;
         }
 
-        if (end < 0 || U32(bytes, end) != EndSignature || U32(bytes, end + 4) != 0)
+        // The zip reader takes the last signature there is, even one inside a comment.
+        if (end < 0 || U32(bytes, end) != EndSignature || U32(bytes, end + 4) != 0
+            || end + EndLength + U16(bytes, end + 20) != bytes.Length)
             return false;
 
         var start = U32(bytes, end + 16);
@@ -242,24 +237,35 @@ internal sealed class ZipEntrySplice
         };
     }
 
-    /// <summary>Where the entry after the one at <paramref name="local"/> starts, or false when another shares its bytes.</summary>
+    /// <summary>
+    /// Where the entry after the one at <paramref name="local"/> starts, or false when another shares
+    /// its bytes or any entry is not where the directory says, which the archive path refuses to save.
+    /// </summary>
     private static bool TryFindLocalEnd(ReadOnlySpan<byte> bytes, int directory, int end, int found, int local, out int localEnd)
     {
         localEnd = directory;
         for (var at = directory; at < end; at += CentralRecordLength(bytes, at))
         {
-            if (at == found)
-                continue;
-
-            var other = U32(bytes, at + 42);
-            if (other > local)
-                localEnd = Math.Min(localEnd, (int)other);
-            else if (other + (long)LocalLength + U16(bytes, at + 28) + U32(bytes, at + 20) > local)
+            var other = (int)U32(bytes, at + 42);
+            if (U32(bytes, other) != LocalSignature)
                 return false;
+
+            var limit = other < local || (other == local && at != found) ? local : directory;
+            if (DataEnd(bytes, at, other) > limit)
+                return false;
+
+            if (other > local)
+                localEnd = Math.Min(localEnd, other);
         }
 
-        return true;
+        return DataEnd(bytes, found, local) <= localEnd;
     }
+
+    private static int DataStart(ReadOnlySpan<byte> bytes, int local) =>
+        local + LocalLength + U16(bytes, local + 26) + U16(bytes, local + 28);
+
+    private static long DataEnd(ReadOnlySpan<byte> bytes, int central, int local) =>
+        DataStart(bytes, local) + (long)U32(bytes, central + 20);
 
     private static int CentralRecordLength(ReadOnlySpan<byte> bytes, int at) =>
         CentralLength + U16(bytes, at + 28) + U16(bytes, at + 30) + U16(bytes, at + 32);

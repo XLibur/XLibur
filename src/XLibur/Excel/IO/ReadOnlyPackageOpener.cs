@@ -98,8 +98,9 @@ internal static class ReadOnlyPackageOpener
     /// SDK would not rewrite is read as the package reader reads it, so one it cannot read is
     /// refused here. The SDK rewrites none of the package's own relationships.
     /// <para>
-    /// A part the package reader takes is not read again: its relationships hold every target and
-    /// type the part does. Only the markup of one it refuses says whether the SDK would rewrite it.
+    /// A part the package reader takes is not read again: its relationships are checked, which are
+    /// all it holds but for markup compatibility choices the reader did not take. Only the markup of
+    /// a part it refuses says whether the SDK would rewrite it.
     /// </para>
     /// </remarks>
     private static bool NeedsUriRewriting(Package package, out bool hasStrictRelationship)
