@@ -39,7 +39,9 @@ namespace XLibur.Excel;
 /// that value recalculated or dropped by the save. Editing another sheet can make it dirty without
 /// writing to this one, and so can a structural edit anywhere in the workbook, which marks every
 /// formula dirty. A formula that is dirty with no cached value is written as the file had it, without
-/// one.
+/// one. The part a save leaves then lacks a value the model holds, and calculating the formula can give
+/// that same value, which no version counts. So a record taken after such a save matches nothing
+/// (<see cref="Capture"/>), and the next save writes the cells.
 /// </para>
 /// <para>
 /// Not tracked, because the tiers of #702 exclude these sheets: the <c>cm</c> index the save gives a dynamic-array formula
@@ -63,6 +65,11 @@ internal sealed class SheetDataBaseline
     private readonly bool _rowsHiddenByDefault;
 
     /// <summary>
+    /// Did the save that wrote these cells leave out the cached value of a dirty formula?
+    /// </summary>
+    private bool _lacksCachedValue;
+
+    /// <summary>
     /// Every row that writes an attribute or passes a style to its cells, ordered by row number.
     /// </summary>
     private RowAttributes[] _rows = [];
@@ -81,7 +88,7 @@ internal sealed class SheetDataBaseline
     }
 
     /// <summary>
-    /// Records the cells of <paramref name="sheet"/> as they are now.
+    /// Records the cells of <paramref name="sheet"/> as the load has read them.
     /// </summary>
     /// <remarks>
     /// For a sheet whose cells are still in the file's bytes, this records what is outside them and
@@ -89,12 +96,22 @@ internal sealed class SheetDataBaseline
     /// date system. A change to one of those before the cells are read is then a change at save.
     /// <see cref="RecordCells"/> adds the rest once the cells are read.
     /// </remarks>
-    internal static SheetDataBaseline Capture(XLWorksheet sheet)
+    internal static SheetDataBaseline CaptureLoaded(XLWorksheet sheet)
     {
         var baseline = new SheetDataBaseline(sheet);
         if (!sheet.Internals.CellsCollection.IsPending)
             baseline.RecordCells(sheet);
 
+        return baseline;
+    }
+
+    /// <summary>
+    /// Records the cells of <paramref name="sheet"/> as the save that has just written them left them.
+    /// </summary>
+    internal static SheetDataBaseline Capture(XLWorksheet sheet)
+    {
+        var baseline = CaptureLoaded(sheet);
+        baseline._lacksCachedValue = HasStaleCachedValue(sheet.Internals.CellsCollection);
         return baseline;
     }
 
@@ -125,6 +142,9 @@ internal sealed class SheetDataBaseline
     /// </summary>
     internal bool Matches(XLWorksheet sheet)
     {
+        if (_lacksCachedValue)
+            return false;
+
         var cells = sheet.Internals.CellsCollection;
         if (cells.ValueSlice.Version != _valueVersion
             || cells.FormulaSlice.Version != _formulaVersion
@@ -224,7 +244,7 @@ internal sealed class SheetDataBaseline
     /// formula without it, where the file has it.
     /// </summary>
     /// <remarks>
-    /// Called once the slice versions match, so each cell holds the value it held when the baseline
+    /// <see cref="Matches"/> calls it once the slice versions match, so each cell holds the value it held when the baseline
     /// was captured. A formula that is dirty with no value had none then either, as the loader
     /// leaves a formula whose cell has no <c>&lt;v&gt;</c>, and the save writes it without one too.
     /// A save that calculates it first writes a value, which changes the value slice's version.

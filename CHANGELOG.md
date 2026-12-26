@@ -42,6 +42,10 @@
 - **A workbook with many different texts allocates less as it is filled.** The shared string table grows in small blocks, where it used to copy itself into an array twice the size. With the row insert change above, XLBench's "write + insert a row + save" scenario allocates about 30% less.
 - **Saving a new workbook a second time is about 40% faster.** Each save after the first used to read every sheet of the last save back, to find the markup around its cells. Each save now keeps that markup for the next one. The same goes for a sheet added to a loaded workbook.
 
+### 🐛 Bug Fixes
+
+- **A loaded workbook no longer keeps a formula without its value after the formula is calculated.** A save writes a formula that waits for a calculation without its cached value. When the calculation then gave the value the formula had before, the next save took the sheet as unchanged and left the value out again, even with `EvaluateFormulasBeforeSaving`. A program that reads cached values, and does not calculate, saw an empty cell. The next save now writes the value.
+
 ## v0.961.0 - 2026-12-23
 
 ### ⚡ Performance

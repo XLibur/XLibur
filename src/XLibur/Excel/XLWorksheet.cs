@@ -286,7 +286,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     internal void RecordLoadedCells()
     {
         if (_partWithoutSheetData is not null)
-            _loadedCells = SheetDataBaseline.Capture(this);
+            _loadedCells = SheetDataBaseline.CaptureLoaded(this);
     }
 
     /// <summary>

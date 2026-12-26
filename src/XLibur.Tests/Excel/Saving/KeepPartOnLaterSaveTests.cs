@@ -215,6 +215,66 @@ public class KeepPartOnLaterSaveTests
         await AssertValues(second);
     }
 
+    /// <summary>
+    /// A formula that waits for a calculation is saved without its value. Calculating it can give the
+    /// value it already held, which changes nothing in the model, but the last save's part lacks it.
+    /// </summary>
+    [Test]
+    [MatrixDataSource]
+    public async Task A_formula_saved_without_its_value_gets_it_once_calculated(
+        [Matrix("same value set", "row inserted")] string edit,
+        [Matrix("save", "recalculate", "read")] string calculatedBy,
+        [Matrix(1, 2)] int savesBefore)
+    {
+        using var source = SourceWithFormula();
+        using var wb = new XLWorkbook(source);
+        var ws = wb.Worksheet("Data");
+        if (edit == "row inserted")
+            ws.Row(10).InsertRowsAbove(1);
+        else
+            ws.Cell("A2").Value = 1.5;
+
+        using var saved = new MemoryStream();
+        for (var i = 0; i < savesBefore; i++)
+        {
+            wb.SaveAs(saved);
+            await Assert.That(CachedFormulaValue(saved).IsBlank).IsTrue();
+        }
+
+        if (calculatedBy == "recalculate")
+            wb.RecalculateAllFormulas();
+        else if (calculatedBy == "read")
+            await Assert.That(ws.Cell("C2").Value.GetNumber()).IsEqualTo(3);
+
+        using var last = new MemoryStream();
+        wb.SaveAs(last, new SaveOptions { EvaluateFormulasBeforeSaving = calculatedBy == "save" });
+        await Assert.That(CachedFormulaValue(last)).IsEqualTo((XLCellValue)3);
+
+        // The part is whole again, so the next save leaves it.
+        Mark(last, Data);
+        using var next = new MemoryStream();
+        wb.SaveAs(next);
+        await Assert.That(IsMarked(next, Data)).IsTrue();
+        await Assert.That(CachedFormulaValue(next)).IsEqualTo((XLCellValue)3);
+    }
+
+    /// <summary><see cref="Source"/> with <c>A2*2</c> and its value 3 in C2 of Data.</summary>
+    private static MemoryStream SourceWithFormula()
+    {
+        using var source = Source();
+        using var wb = new XLWorkbook(source);
+        wb.Worksheet("Data").Cell("C2").FormulaA1 = "A2*2";
+        var stream = new MemoryStream();
+        wb.SaveAs(stream, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+        return stream;
+    }
+
+    private static XLCellValue CachedFormulaValue(MemoryStream package)
+    {
+        using var wb = Reload(package);
+        return wb.Worksheet("Data").Cell("C2").CachedValue;
+    }
+
     [Test]
     public async Task A_save_that_fails_leaves_nothing_for_the_next_save()
     {
