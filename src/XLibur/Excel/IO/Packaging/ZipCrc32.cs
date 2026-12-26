@@ -1,47 +1,14 @@
 using System;
-using System.Buffers.Binary;
 
 namespace XLibur.Excel.IO.Packaging;
 
 /// <summary>
-/// The CRC-32 a zip entry carries, computed a block at a time so the blocks of a part can be
-/// hashed on different threads and their checksums joined afterwards.
+/// Joins the CRC-32 checksums of the blocks of a zip entry, so the blocks can be hashed on
+/// different threads. <see cref="System.IO.Hashing.Crc32"/> computes them, and cannot join two.
 /// </summary>
 internal static class ZipCrc32
 {
     private const uint Polynomial = 0xEDB88320u;
-
-    private const int Slices = 8;
-
-    private static readonly uint[] Table = BuildTable();
-
-    internal static uint Compute(ReadOnlySpan<byte> data) => Append(0, data);
-
-    /// <summary>The checksum of the bytes <paramref name="crc"/> covers, followed by <paramref name="data"/>.</summary>
-    internal static uint Append(uint crc, ReadOnlySpan<byte> data)
-    {
-        var table = Table;
-        crc = ~crc;
-        while (data.Length >= Slices)
-        {
-            var low = BinaryPrimitives.ReadUInt32LittleEndian(data) ^ crc;
-            var high = BinaryPrimitives.ReadUInt32LittleEndian(data[4..]);
-            crc = table[7 * 256 + (int)(low & 0xFF)]
-                  ^ table[6 * 256 + (int)((low >> 8) & 0xFF)]
-                  ^ table[5 * 256 + (int)((low >> 16) & 0xFF)]
-                  ^ table[4 * 256 + (int)(low >> 24)]
-                  ^ table[3 * 256 + (int)(high & 0xFF)]
-                  ^ table[2 * 256 + (int)((high >> 8) & 0xFF)]
-                  ^ table[256 + (int)((high >> 16) & 0xFF)]
-                  ^ table[(int)(high >> 24)];
-            data = data[Slices..];
-        }
-
-        foreach (var value in data)
-            crc = table[(int)((crc ^ value) & 0xFF)] ^ (crc >> 8);
-
-        return ~crc;
-    }
 
     /// <summary>
     /// The checksum of two runs of bytes joined, from the checksum of each and the length of the
@@ -105,30 +72,5 @@ internal static class ZipCrc32
     {
         for (var bit = 0; bit < 32; bit++)
             square[bit] = Multiply(matrix, matrix[bit]);
-    }
-
-    private static uint[] BuildTable()
-    {
-        var table = new uint[Slices * 256];
-        for (var value = 0u; value < 256; value++)
-        {
-            var crc = value;
-            for (var bit = 0; bit < 8; bit++)
-                crc = (crc & 1) != 0 ? Polynomial ^ (crc >> 1) : crc >> 1;
-
-            table[value] = crc;
-        }
-
-        for (var value = 0; value < 256; value++)
-        {
-            var crc = table[value];
-            for (var slice = 1; slice < Slices; slice++)
-            {
-                crc = table[crc & 0xFF] ^ (crc >> 8);
-                table[slice * 256 + value] = crc;
-            }
-        }
-
-        return table;
     }
 }

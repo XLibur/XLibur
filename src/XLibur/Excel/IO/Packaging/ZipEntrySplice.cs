@@ -2,6 +2,7 @@ using System;
 using System.Buffers.Binary;
 using System.IO;
 using System.IO.Compression;
+using System.IO.Hashing;
 using System.Text;
 
 namespace XLibur.Excel.IO.Packaging;
@@ -175,7 +176,7 @@ internal sealed class ZipEntrySplice
         BinaryPrimitives.WriteUInt16LittleEndian(fields[2..], (ushort)(U16(old, 2) & Utf8NameFlag));
         BinaryPrimitives.WriteUInt16LittleEndian(fields[4..], Stored);
         old.Slice(6, 4).CopyTo(fields[6..]);
-        BinaryPrimitives.WriteUInt32LittleEndian(fields[10..], ZipCrc32.Compute(content));
+        BinaryPrimitives.WriteUInt32LittleEndian(fields[10..], Crc32.HashToUInt32(content));
         BinaryPrimitives.WriteUInt32LittleEndian(fields[14..], (uint)content.Length);
         BinaryPrimitives.WriteUInt32LittleEndian(fields[18..], (uint)content.Length);
         BinaryPrimitives.WriteUInt16LittleEndian(fields[22..], (ushort)name.Length);
