@@ -318,7 +318,7 @@ internal sealed partial class Slice<TElement> : ISlice
     /// </summary>
     /// <remarks>
     /// A row moves as its one <c>RowData</c> value, as in <see cref="DeleteRowsAndCompact"/>, so the
-    /// cost is per used row and the row keeps its storage. Rows are walked upward from the last, so
+    /// cost is per used row and the row keeps its storage. Rows are walked from the last to the first, so
     /// a row is never written over one that has not moved yet. Every cell keeps its column, so the
     /// column usage does not change.
     /// </remarks>

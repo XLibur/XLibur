@@ -61,7 +61,7 @@ internal sealed class SharedStringTable
 
     /// <summary>
     /// Prepares the table for a load whose file lists <paramref name="fileTextCount"/> shared
-    /// texts: pre-sizes it for them, and starts the map <see cref="IncreaseRefForFileText"/> keeps.
+    /// texts: pre-sizes its index for them, and starts the map <see cref="IncreaseRefForFileText"/> keeps.
     /// <see cref="TrimExcess"/> ends the load.
     /// </summary>
     internal void BeginLoad(int fileTextCount)
