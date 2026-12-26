@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Diagnostics.CodeAnalysis;
 using System.Numerics;
 using System.Runtime.InteropServices;
 using XLibur.Extensions;
@@ -382,7 +383,8 @@ internal sealed partial class Slice<TElement>
         private static readonly TElement ElementDefault = default!;
 
         /// <summary>
-        /// Discriminated storage: null (empty), TElement[] (narrow), or Lut&lt;TElement&gt; (wide).
+        /// Discriminated storage: null (empty), TElement[] (narrow), Lut&lt;TElement&gt; (wide), or,
+        /// when <see cref="_isSingle"/>, the row's only element.
         /// </summary>
         private object? _storage;
 
@@ -390,6 +392,12 @@ internal sealed partial class Slice<TElement>
         /// In narrow mode, bit i set means column i is used. Unused in wide mode.
         /// </summary>
         private uint _bitmap;
+
+        /// <summary>
+        /// The row holds one element, of a reference type, in <see cref="_storage"/> itself. It costs
+        /// no array. In a 64-bit process the flag sits in what would be padding.
+        /// </summary>
+        private bool _isSingle;
 
         internal readonly bool IsEmpty => _storage is null;
 
@@ -406,7 +414,23 @@ internal sealed partial class Slice<TElement>
             }
         }
 
-        internal readonly ref readonly TElement Get(int columnIndex)
+        /// <remarks>
+        /// A single element is read once and its type checked. A thread that wrongly reads while
+        /// another writes can see the flag of one state and the storage of the other, and then gets
+        /// the default, never an array taken for an element.
+        /// </remarks>
+        internal readonly TElement Get(int columnIndex)
+        {
+            if (_isSingle)
+                return IsUsed(columnIndex) && _storage is TElement single ? single : ElementDefault;
+
+            return GetRef(columnIndex);
+        }
+
+        /// <summary>
+        /// <see cref="Get"/> without the copy, for a row that is not <see cref="_isSingle"/>.
+        /// </summary>
+        internal readonly ref readonly TElement GetRef(int columnIndex)
         {
             if (_storage is TElement[] nodes)
             {
@@ -432,6 +456,19 @@ internal sealed partial class Slice<TElement>
 
         internal void Set(int columnIndex, TElement value)
         {
+            if (_isSingle)
+            {
+                if (EqualityComparer<TElement>.Default.Equals(value, ElementDefault))
+                {
+                    if (IsUsed(columnIndex))
+                        this = default;
+                    return;
+                }
+
+                SetNonDefaultInSingle(columnIndex, value);
+                return;
+            }
+
             if (_storage is Lut<TElement> lut)
             {
                 lut.Set(columnIndex, value);
@@ -466,6 +503,12 @@ internal sealed partial class Slice<TElement>
         /// </summary>
         internal void SetNonDefault(int columnIndex, TElement value)
         {
+            if (_isSingle)
+            {
+                SetNonDefaultInSingle(columnIndex, value);
+                return;
+            }
+
             if (_storage is Lut<TElement> lut)
             {
                 lut.SetNonDefault(columnIndex, value);
@@ -482,6 +525,27 @@ internal sealed partial class Slice<TElement>
             var nodes = EnsureNarrowNodes(columnIndex);
             nodes[columnIndex] = value;
             _bitmap |= 1u << columnIndex;
+        }
+
+        /// <summary>
+        /// Replaces the only element, or moves it to an array to make room for a second one.
+        /// </summary>
+        private void SetNonDefaultInSingle(int columnIndex, TElement value)
+        {
+            if (IsUsed(columnIndex))
+            {
+                _storage = value;
+                return;
+            }
+
+            var existingIndex = BitOperations.TrailingZeroCount(_bitmap);
+            // A second element past the bitmap makes the row wide, so the array only carries the first.
+            var lastNarrowIndex = columnIndex < 32 ? Math.Max(existingIndex, columnIndex) : existingIndex;
+            var nodes = new TElement[DoubleToFit(4, lastNarrowIndex)];
+            nodes[existingIndex] = (TElement)_storage!;
+            _storage = nodes;
+            _isSingle = false;
+            SetNonDefault(columnIndex, value);
         }
 
         /// <summary>
@@ -551,6 +615,10 @@ internal sealed partial class Slice<TElement>
                 return new RowData { _storage = lut };
             }
 
+            // A dense row above hints that this row gets more elements, so it starts with their array.
+            if (!typeof(TElement).IsValueType && narrowLength == 0)
+                return new RowData { _storage = value, _bitmap = 1u << columnIndex, _isSingle = true };
+
             var nodes = new TElement[Math.Max(DoubleToFit(4, columnIndex), narrowLength)];
             nodes[columnIndex] = value;
             return new RowData { _storage = nodes, _bitmap = 1u << columnIndex };
@@ -558,6 +626,9 @@ internal sealed partial class Slice<TElement>
 
         internal readonly ColumnEnumerator GetColumnEnumerator(int startCol, int endCol)
         {
+            if (_isSingle)
+                return new ColumnEnumerator(Get(BitOperations.TrailingZeroCount(_bitmap)), _bitmap, startCol, endCol);
+
             if (_storage is TElement[] nodes)
                 return new ColumnEnumerator(nodes, _bitmap, startCol, endCol);
 
@@ -569,6 +640,9 @@ internal sealed partial class Slice<TElement>
 
         internal readonly ReverseColumnEnumerator GetReverseColumnEnumerator(int startCol, int endCol)
         {
+            if (_isSingle)
+                return new ReverseColumnEnumerator(Get(BitOperations.TrailingZeroCount(_bitmap)), _bitmap, startCol, endCol);
+
             if (_storage is TElement[] nodes)
                 return new ReverseColumnEnumerator(nodes, _bitmap, startCol, endCol);
 
@@ -615,13 +689,25 @@ internal sealed partial class Slice<TElement>
     private struct ColumnEnumerator
     {
         private readonly TElement[]? _nodes;
+        private TElement _single;
         private uint _remainingBits;
         private Lut<TElement>.LutEnumerator _lutEnumerator;
         private int _idx;
         private readonly bool _isWide;
 
+        internal ColumnEnumerator(TElement single, uint bitmap, int startCol, int endCol)
+        {
+            _single = single;
+            _nodes = null;
+            _isWide = false;
+            _idx = -1;
+            _lutEnumerator = default;
+            _remainingBits = bitmap & NarrowColumnMask(startCol, endCol);
+        }
+
         internal ColumnEnumerator(TElement[] nodes, uint bitmap, int startCol, int endCol)
         {
+            _single = default!;
             _nodes = nodes;
             _isWide = false;
             _idx = -1;
@@ -631,6 +717,7 @@ internal sealed partial class Slice<TElement>
 
         internal ColumnEnumerator(Lut<TElement> lut, int startCol, int endCol)
         {
+            _single = default!;
             _isWide = true;
             _nodes = null;
             _remainingBits = 0;
@@ -638,6 +725,7 @@ internal sealed partial class Slice<TElement>
             _lutEnumerator = new Lut<TElement>.LutEnumerator(lut, startCol, endCol);
         }
 
+        [UnscopedRef]
         public ref readonly TElement Current
         {
             get
@@ -645,7 +733,10 @@ internal sealed partial class Slice<TElement>
                 if (_isWide)
                     return ref _lutEnumerator.Current;
 
-                return ref _nodes![_idx];
+                if (_nodes is null)
+                    return ref _single;
+
+                return ref _nodes[_idx];
             }
         }
 
@@ -680,13 +771,25 @@ internal sealed partial class Slice<TElement>
     private struct ReverseColumnEnumerator
     {
         private readonly TElement[]? _nodes;
+        private TElement _single;
         private uint _remainingBits;
         private Lut<TElement>.ReverseLutEnumerator _lutEnumerator;
         private int _idx;
         private readonly bool _isWide;
 
+        internal ReverseColumnEnumerator(TElement single, uint bitmap, int startCol, int endCol)
+        {
+            _single = single;
+            _nodes = null;
+            _isWide = false;
+            _idx = -1;
+            _lutEnumerator = default;
+            _remainingBits = bitmap & NarrowColumnMask(startCol, endCol);
+        }
+
         internal ReverseColumnEnumerator(TElement[] nodes, uint bitmap, int startCol, int endCol)
         {
+            _single = default!;
             _nodes = nodes;
             _isWide = false;
             _idx = -1;
@@ -696,6 +799,7 @@ internal sealed partial class Slice<TElement>
 
         internal ReverseColumnEnumerator(Lut<TElement> lut, int startCol, int endCol)
         {
+            _single = default!;
             _isWide = true;
             _nodes = null;
             _remainingBits = 0;
@@ -703,6 +807,7 @@ internal sealed partial class Slice<TElement>
             _lutEnumerator = new Lut<TElement>.ReverseLutEnumerator(lut, startCol, endCol);
         }
 
+        [UnscopedRef]
         public ref TElement Current
         {
             get
@@ -710,7 +815,10 @@ internal sealed partial class Slice<TElement>
                 if (_isWide)
                     return ref _lutEnumerator.Current;
 
-                return ref _nodes![_idx];
+                if (_nodes is null)
+                    return ref _single;
+
+                return ref _nodes[_idx];
             }
         }
 

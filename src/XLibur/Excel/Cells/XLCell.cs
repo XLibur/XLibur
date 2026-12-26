@@ -91,7 +91,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         get => _cellsCollection.MiscSlice[_point].Comment;
         set
         {
-            ref readonly var original = ref _cellsCollection.MiscSlice[_point];
+            ref readonly var original = ref _cellsCollection.MiscSlice.RefAt(_point);
             if (original.Comment != value)
             {
                 var modified = original;
@@ -106,7 +106,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         get => _cellsCollection.MiscSlice[_point].ThreadedComment;
         set
         {
-            ref readonly var original = ref _cellsCollection.MiscSlice[_point];
+            ref readonly var original = ref _cellsCollection.MiscSlice.RefAt(_point);
             if (original.ThreadedComment != value)
             {
                 var modified = original;
@@ -121,7 +121,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         get => _cellsCollection.MiscSlice[_point].CellMetaIndex;
         set
         {
-            ref readonly var original = ref _cellsCollection.MiscSlice[_point];
+            ref readonly var original = ref _cellsCollection.MiscSlice.RefAt(_point);
             if (original.CellMetaIndex != value)
             {
                 var modified = original;
@@ -136,7 +136,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         get => _cellsCollection.MiscSlice[_point].ValueMetaIndex;
         set
         {
-            ref readonly var original = ref _cellsCollection.MiscSlice[_point];
+            ref readonly var original = ref _cellsCollection.MiscSlice.RefAt(_point);
             if (original.ValueMetaIndex != value)
             {
                 var modified = original;
@@ -151,7 +151,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         get => _cellsCollection.MiscSlice[_point].CellImage;
         set
         {
-            ref readonly var original = ref _cellsCollection.MiscSlice[_point];
+            ref readonly var original = ref _cellsCollection.MiscSlice.RefAt(_point);
             if (original.CellImage != value)
             {
                 var modified = original;
@@ -1059,7 +1059,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         get => _cellsCollection.MiscSlice[_point].HasPhonetic;
         set
         {
-            ref readonly var original = ref _cellsCollection.MiscSlice[_point];
+            ref readonly var original = ref _cellsCollection.MiscSlice.RefAt(_point);
             if (original.HasPhonetic != value)
             {
                 var modified = original;
