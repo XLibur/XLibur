@@ -52,6 +52,11 @@
 
 - **A workbook opened with `XLWorkbook.OpenFromTemplate` can be saved when the template has newer errors.** With a cell holding an error newer than Excel 2007, such as `#CALC!`, Excel refused the saved file, and after an edit the cell could load as another cell's error. The cells pointed at metadata the new file does not have. The save now writes each error as the template had it, and drops the pointers of cube functions and of in-cell data XLibur does not know. A save made after one that threw had the same fault, and is fixed too.
 
+### 🐛 Bug Fixes
+
+- **Text with a control character no longer stops a workbook from saving.** Cell text and comments could hold a character XML cannot carry, such as `\u0001` or half of a surrogate pair. Anywhere else, such as in a sheet name, formula, validation message, number format, header, table column or document property, the save threw an `ArgumentException`. The save now writes the escape Excel writes, `_x0001_`, and loading turns it back into the character. So a file from Excel that has such an escape in one of these places now loads with the character, where it used to load with the text `_x0001_`. Text that looks like an escape, such as `_x0041_`, is now kept in these places too: Excel used to show it as `A`. The file format has no escape for the name and alternative text of a drawing, a chart title, the text of a "contains" conditional format or the name of a custom property. The save leaves the character out there, as Excel does.
+- **A formula can hold such a character in a string, a quoted sheet name or a column name.** The calculation used to refuse it.
+
 ## v0.961.0 - 2026-12-23
 
 ### ⚡ Performance

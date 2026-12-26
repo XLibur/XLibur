@@ -4,6 +4,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.ContentManagers;
 using XLibur.Excel.IO.DrawingML;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
 using X15 = DocumentFormat.OpenXml.Office2013.Excel;
@@ -66,9 +67,9 @@ internal static class TimelineWriter
 
         var timeline = new X15.Timeline
         {
-            Name = xlTimeline.Name,
-            Cache = xlTimeline.Cache.Name,
-            Caption = xlTimeline.Caption,
+            Name = XmlEncoder.EncodeString(xlTimeline.Name),
+            Cache = XmlEncoder.EncodeString(xlTimeline.Cache.Name),
+            Caption = XmlEncoder.EncodeString(xlTimeline.Caption),
         };
 
         // Attributes at their schema default are left off, which is what Excel writes and what keeps

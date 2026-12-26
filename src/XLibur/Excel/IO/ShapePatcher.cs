@@ -3,6 +3,7 @@ using System.Linq;
 using DocumentFormat.OpenXml;
 using XLibur.Excel.Drawings;
 using XLibur.Excel.IO.DrawingML;
+using XLibur.Utils;
 using A = DocumentFormat.OpenXml.Drawing;
 using Xdr = DocumentFormat.OpenXml.Drawing.Spreadsheet;
 
@@ -30,7 +31,7 @@ internal static class ShapePatcher
         }
 
         if (shape.IsNameChanged && element.NonVisualShapeProperties?.NonVisualDrawingProperties is { } properties)
-            properties.Name = shape.Name;
+            properties.Name = XmlEncoder.RemoveInvalidCharacters(shape.Name);
 
         PatchContent(element, shape);
     }

@@ -6,6 +6,7 @@ using System.Text.RegularExpressions;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Extensions;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -23,7 +24,8 @@ internal static class DefinedNameReader
         var sheetsByPosition = SheetsByPosition(workbook, xlWorkbook);
         foreach (var definedName in workbook.DefinedNames.OfType<DefinedName>())
         {
-            var name = definedName.Name;
+            var name = XmlEncoder.DecodeOrNull(definedName.Name?.Value);
+            var text = XmlEncoder.DecodeString(definedName.Text);
             var visible = true;
             if (definedName.Hidden != null) visible = !BooleanValue.ToBoolean(definedName.Hidden);
 
@@ -33,15 +35,15 @@ internal static class DefinedNameReader
 
             if (name == "_xlnm.Print_Area")
             {
-                LoadPrintAreaSafe(definedName, xlWorkbook, SheetAt(sheetsByPosition, localSheetId));
+                LoadPrintAreaSafe(text, xlWorkbook, SheetAt(sheetsByPosition, localSheetId));
             }
             else if (name == "_xlnm.Print_Titles")
             {
-                LoadPrintTitles(definedName, xlWorkbook);
+                LoadPrintTitles(text, xlWorkbook);
             }
             else
             {
-                LoadNamedRange(definedName, xlWorkbook, name!, visible, localSheetId, sheetsByPosition);
+                LoadNamedRange(definedName, text, xlWorkbook, name!, visible, localSheetId, sheetsByPosition);
             }
         }
     }
@@ -85,11 +87,11 @@ internal static class DefinedNameReader
             yield return sb.ToString();
     }
 
-    private static void LoadPrintAreaSafe(DefinedName definedName, XLWorkbook xlWorkbook, XLWorksheet? sheet)
+    private static void LoadPrintAreaSafe(string text, XLWorkbook xlWorkbook, XLWorksheet? sheet)
     {
         try
         {
-            LoadPrintAreas(definedName, xlWorkbook, sheet);
+            LoadPrintAreas(text, xlWorkbook, sheet);
         }
         catch
         {
@@ -97,15 +99,14 @@ internal static class DefinedNameReader
             // resolved to simple range references. Store the raw text so it
             // can be round-tripped on save.
             if (sheet != null)
-                ((XLPrintAreas)sheet.PageSetup.PrintAreas).FormulaReference = definedName.Text;
+                ((XLPrintAreas)sheet.PageSetup.PrintAreas).FormulaReference = text;
         }
     }
 
-    private static void LoadNamedRange(DefinedName definedName, XLWorkbook xlWorkbook, string name, bool visible,
-        int localSheetId, List<XLWorksheet?> sheetsByPosition)
+    private static void LoadNamedRange(DefinedName definedName, string text, XLWorkbook xlWorkbook, string name,
+        bool visible, int localSheetId, List<XLWorksheet?> sheetsByPosition)
     {
-        var text = definedName.Text;
-        var comment = definedName.Comment;
+        var comment = XmlEncoder.DecodeOrNull(definedName.Comment?.Value);
         XLDefinedNames names;
         if (localSheetId == -1)
         {
@@ -139,9 +140,9 @@ internal static class DefinedNameReader
             .Select(a => KeyValuePair.Create(a.LocalName, a.Value ?? string.Empty))
             .ToArray();
 
-    private static void LoadPrintAreas(DefinedName definedName, XLWorkbook xlWorkbook, XLWorksheet? sheet)
+    private static void LoadPrintAreas(string text, XLWorkbook xlWorkbook, XLWorksheet? sheet)
     {
-        var fixedNames = ValidateDefinedNames(definedName.Text.Split(','));
+        var fixedNames = ValidateDefinedNames(text.Split(','));
         foreach (var area in fixedNames)
         {
             if (area.Contains('['))
@@ -158,9 +159,9 @@ internal static class DefinedNameReader
         }
     }
 
-    private static void LoadPrintTitles(DefinedName definedName, XLWorkbook xlWorkbook)
+    private static void LoadPrintTitles(string text, XLWorkbook xlWorkbook)
     {
-        var areas = ValidateDefinedNames(definedName.Text.Split(','));
+        var areas = ValidateDefinedNames(text.Split(','));
         foreach (var item in areas)
         {
             if (xlWorkbook.Range(item) != null)

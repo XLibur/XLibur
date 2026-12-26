@@ -342,8 +342,8 @@ internal static class ConditionalFormattingWriter
 
         for (var i = 0; i < formulas.Length; i++)
         {
-            if (elements[i].Text != formulas[i])
-                elements[i].Text = formulas[i];
+            if (XmlEncoder.DecodeString(elements[i].Text) != formulas[i])
+                elements[i].Text = XmlEncoder.EncodeString(formulas[i]);
         }
     }
 
@@ -623,8 +623,8 @@ internal static class ConditionalFormattingWriter
             .Select(xlSparkline => new X14.Sparkline
             {
                 // A sparkline loaded with a data reference that named no range has no source data.
-                Formula = new OfficeExcel.Formula(
-                    xlSparkline.SourceData?.RangeAddress.ToString(XLReferenceStyle.A1, true) ?? "#REF!"),
+                Formula = new OfficeExcel.Formula(XmlEncoder.EncodeString(
+                    xlSparkline.SourceData?.RangeAddress.ToString(XLReferenceStyle.A1, true) ?? "#REF!")),
                 ReferenceSequence =
                     new OfficeExcel.ReferenceSequence(xlSparkline.Location.Address.ToString())
             })

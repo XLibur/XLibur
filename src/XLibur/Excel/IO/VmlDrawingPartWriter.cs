@@ -9,6 +9,7 @@ using DocumentFormat.OpenXml.Vml.Office;
 using DocumentFormat.OpenXml.Vml.Spreadsheet;
 using XLibur.Extensions;
 using XLibur.Graphics;
+using XLibur.Utils;
 using Anchor = DocumentFormat.OpenXml.Vml.Spreadsheet.Anchor;
 using Locked = DocumentFormat.OpenXml.Vml.Spreadsheet.Locked;
 using Vml = DocumentFormat.OpenXml.Vml;
@@ -139,7 +140,7 @@ internal static class VmlDrawingPartWriter
             InsetMode = comment.Style.Margins.Automatic ? InsetMarginValues.Auto : InsetMarginValues.Custom
         };
         if (!string.IsNullOrWhiteSpace(comment.Style.Web.AlternateText))
-            shape.Alternate = comment.Style.Web.AlternateText;
+            shape.Alternate = XmlEncoder.RemoveInvalidCharacters(comment.Style.Web.AlternateText);
 
         return shape;
     }

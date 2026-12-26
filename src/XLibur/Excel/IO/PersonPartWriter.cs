@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Xml;
 using DocumentFormat.OpenXml.Packaging;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -76,16 +77,16 @@ internal static class PersonPartWriter
         foreach (var person in CollectReferencedPersons(workbook))
         {
             xml.WriteStartElement("person", ThreadedCommentsNs);
-            xml.WriteAttributeString("displayName", person.DisplayName);
+            xml.WriteAttributeString("displayName", XmlEncoder.EncodeString(person.DisplayName));
             xml.WriteAttributeString("id", CommentWriteSource.FormatId(person.Id));
 
             // Excel omits both attributes for a person with no identity provider rather than
             // writing them empty.
             if (person.UserId is not null)
-                xml.WriteAttributeString("userId", person.UserId);
+                xml.WriteAttributeString("userId", XmlEncoder.EncodeString(person.UserId));
 
             if (person.ProviderId is not null)
-                xml.WriteAttributeString("providerId", person.ProviderId);
+                xml.WriteAttributeString("providerId", XmlEncoder.EncodeString(person.ProviderId));
 
             xml.WriteEndElement(); // person
         }

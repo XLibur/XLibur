@@ -5,6 +5,7 @@ using System.Xml;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.IO;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.Streaming.StreamingPackageWriter;
 using static XLibur.Excel.XLWorkbook;
@@ -255,7 +256,7 @@ public sealed class XLStreamingWorkbook : IDisposable
         foreach (var worksheet in _worksheets)
         {
             xml.WriteStartElement("sheet", Main2006SsNs);
-            xml.WriteAttributeString("name", worksheet.Name);
+            xml.WriteAttributeString("name", XmlEncoder.EncodeString(worksheet.Name));
             xml.WriteAttribute("sheetId", (uint)worksheet.Index);
             xml.WriteAttributeString("id", RelationshipsNs, WorksheetRelationshipId(worksheet.Index));
             xml.WriteEndElement(); // sheet

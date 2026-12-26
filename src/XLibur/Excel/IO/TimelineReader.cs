@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
+using XLibur.Utils;
 using static XLibur.Excel.IO.ControlPartReading;
 using X15 = DocumentFormat.OpenXml.Office2013.Excel;
 
@@ -45,7 +46,7 @@ internal static class TimelineReader
         foreach (var cachePart in workbookPart.TimeLineCacheParts)
         {
             var definition = ReadDetached<X15.TimelineCacheDefinition>(cachePart);
-            var name = definition?.Name?.Value;
+            var name = XmlEncoder.DecodeOrNull(definition?.Name?.Value);
             if (name is null)
                 continue;
 
@@ -58,7 +59,7 @@ internal static class TimelineReader
     private static XLTimelineCache ReadCache(
         X15.TimelineCacheDefinition definition, string name, string relId)
     {
-        var cache = new XLTimelineCache(name, definition.SourceName?.Value ?? string.Empty)
+        var cache = new XLTimelineCache(name, XmlEncoder.DecodeString(definition.SourceName?.Value))
         {
             WorkbookRelId = relId,
         };
@@ -66,7 +67,7 @@ internal static class TimelineReader
         foreach (var pivotTable in definition.TimelineCachePivotTables?
                      .Elements<X15.TimelineCachePivotTable>() ?? [])
         {
-            if (pivotTable.Name?.Value is { } pivotTableName)
+            if (XmlEncoder.DecodeOrNull(pivotTable.Name?.Value) is { } pivotTableName)
                 cache.PivotTableNames.Add(pivotTableName);
         }
 
@@ -152,8 +153,8 @@ internal static class TimelineReader
         XLWorksheet worksheet,
         Dictionary<string, XLTimelineCache> caches)
     {
-        var name = timeline.Name?.Value;
-        var cacheName = timeline.Cache?.Value;
+        var name = XmlEncoder.DecodeOrNull(timeline.Name?.Value);
+        var cacheName = XmlEncoder.DecodeOrNull(timeline.Cache?.Value);
         if (name is null || cacheName is null || !caches.TryGetValue(cacheName, out var cache))
             return;
 
@@ -168,12 +169,12 @@ internal static class TimelineReader
         // as edited and bring parts nobody touched in for patching. The four booleans default to
         // true, which is what Excel means by omitting them.
         xlTimeline.SeedLoadedFormat(
-            timeline.Caption?.Value ?? name,
+            XmlEncoder.DecodeOrNull(timeline.Caption?.Value) ?? name,
             timeline.ShowHeader?.Value ?? true,
             timeline.ShowSelectionLabel?.Value ?? true,
             timeline.ShowTimeLevel?.Value ?? true,
             timeline.ShowHorizontalScrollbar?.Value ?? true,
-            timeline.Style?.Value,
+            XmlEncoder.DecodeOrNull(timeline.Style?.Value),
             timeline.Level?.Value ?? 0);
 
         worksheet.TimelinesInternal.Add(xlTimeline);

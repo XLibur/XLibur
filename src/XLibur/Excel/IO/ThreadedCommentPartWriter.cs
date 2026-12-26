@@ -2,6 +2,7 @@ using System;
 using System.Globalization;
 using System.Xml;
 using DocumentFormat.OpenXml.Packaging;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -59,7 +60,7 @@ internal static class ThreadedCommentPartWriter
         if (isRoot && comment.Resolved)
             xml.WriteAttributeString("done", OpenXmlConst.TrueValue);
 
-        xml.WriteElementString("text", PersonPartWriter.ThreadedCommentsNs, comment.Text);
+        xml.WriteElementString("text", PersonPartWriter.ThreadedCommentsNs, XmlEncoder.EncodeString(comment.Text));
 
         // Mentions are preserved verbatim from the file they were loaded from. There is no API to
         // build or inspect them, and editing the text drops them because their offsets index into

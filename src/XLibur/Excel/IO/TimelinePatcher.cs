@@ -3,6 +3,7 @@ using System.Linq;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Extensions;
+using XLibur.Utils;
 using X15 = DocumentFormat.OpenXml.Office2013.Excel;
 
 namespace XLibur.Excel.IO;
@@ -48,7 +49,7 @@ internal static class TimelinePatcher
 
         var timeline = timelines
             .Elements<X15.Timeline>()
-            .FirstOrDefault(t => string.Equals(t.Name?.Value, xlTimeline.Name, StringComparison.Ordinal));
+            .FirstOrDefault(t => string.Equals(XmlEncoder.DecodeOrNull(t.Name?.Value), xlTimeline.Name, StringComparison.Ordinal));
         if (timeline is null)
             return;
 
@@ -72,7 +73,7 @@ internal static class TimelinePatcher
             // setting the caption back to the name removes the attribute rather than restating it.
             timeline.Caption = string.Equals(xlTimeline.Caption, xlTimeline.Name, StringComparison.Ordinal)
                 ? (StringValue?)null
-                : xlTimeline.Caption;
+                : XmlEncoder.EncodeString(xlTimeline.Caption);
         }
 
         ApplyDisplayToggles(timeline, xlTimeline, assigned);

@@ -162,10 +162,10 @@ internal static class DataValidationMapping
         };
 
         if (Attribute(element, "showDropDown") is { } dropDown) settings = settings with { InCellDropdown = !ParseFlag(dropDown) };
-        if (Attribute(element, "promptTitle") is { } promptTitle) settings = settings with { InputTitle = promptTitle };
-        if (Attribute(element, "prompt") is { } prompt) settings = settings with { InputMessage = prompt };
-        if (Attribute(element, "errorTitle") is { } errorTitle) settings = settings with { ErrorTitle = errorTitle };
-        if (Attribute(element, "error") is { } error) settings = settings with { ErrorMessage = error };
+        if (Attribute(element, "promptTitle") is { } promptTitle) settings = settings with { InputTitle = XmlEncoder.DecodeString(promptTitle) };
+        if (Attribute(element, "prompt") is { } prompt) settings = settings with { InputMessage = XmlEncoder.DecodeString(prompt) };
+        if (Attribute(element, "errorTitle") is { } errorTitle) settings = settings with { ErrorTitle = XmlEncoder.DecodeString(errorTitle) };
+        if (Attribute(element, "error") is { } error) settings = settings with { ErrorMessage = XmlEncoder.DecodeString(error) };
         if (Attribute(element, "errorStyle") is { } style)
             settings = settings with { ErrorStyle = ParseEnum<DataValidationErrorStyleValues>(style).ToXLibur() };
         if (Attribute(element, "type") is { } type)
@@ -188,7 +188,7 @@ internal static class DataValidationMapping
     private static void SetText(OpenXmlElement element, string name, string text)
     {
         if (!string.IsNullOrEmpty(text))
-            SetAttribute(element, name, text);
+            SetAttribute(element, name, XmlEncoder.EncodeString(text));
     }
 
     private static void SetEnum<T>(OpenXmlElement element, string name, T value, T schemaDefault)
@@ -232,13 +232,13 @@ internal static class DataValidationMapping
             {
                 formula1 = alternateContent.Descendants<Formula1>().FirstOrDefault()?.Text;
                 if (alternateContent.Descendants<ExcelAc.List>().FirstOrDefault()?.Text is { } items && formula1 is not null)
-                    quotedItems = new QuotedItemList(items, formula1);
+                    quotedItems = new QuotedItemList(XmlEncoder.DecodeString(items), XmlEncoder.DecodeString(formula1));
             }
 
             return settings with
             {
-                MinValue = formula1 ?? settings.MinValue,
-                MaxValue = element.Formula2 is null ? settings.MaxValue : element.Formula2.Text,
+                MinValue = XmlEncoder.DecodeOrNull(formula1) ?? settings.MinValue,
+                MaxValue = element.Formula2 is null ? settings.MaxValue : XmlEncoder.DecodeString(element.Formula2.Text),
                 QuotedItems = quotedItems,
             };
         }
@@ -249,9 +249,9 @@ internal static class DataValidationMapping
             if (settings.QuotedItems is { } quotedItems && quotedItems.StillMatches(settings))
                 element.AppendChild(QuotedItemsElement(quotedItems));
             else if (FormulaOrNull(settings.MinValue) is { } min)
-                element.Formula1 = new Formula1(min);
+                element.Formula1 = new Formula1(XmlEncoder.EncodeString(min));
 
-            if (FormulaOrNull(settings.MaxValue) is { } max) element.Formula2 = new Formula2(max);
+            if (FormulaOrNull(settings.MaxValue) is { } max) element.Formula2 = new Formula2(XmlEncoder.EncodeString(max));
             element.SequenceOfReferences = new ListValue<StringValue> { InnerText = sqref };
             return element;
         }
@@ -262,8 +262,8 @@ internal static class DataValidationMapping
             alternateContent.AddNamespaceDeclaration("x12ac", OpenXmlConst.X12Ac2011SsNs);
             alternateContent.AddNamespaceDeclaration("mc", OpenXmlConst.MarkupCompatibilityNs);
             alternateContent.Append(
-                new AlternateContentChoice(new ExcelAc.List(quotedItems.Items)) { Requires = "x12ac" },
-                new AlternateContentFallback(new Formula1(quotedItems.Fallback)));
+                new AlternateContentChoice(new ExcelAc.List(XmlEncoder.EncodeString(quotedItems.Items))) { Requires = "x12ac" },
+                new AlternateContentFallback(new Formula1(XmlEncoder.EncodeString(quotedItems.Fallback))));
             return alternateContent;
         }
     }
@@ -278,8 +278,8 @@ internal static class DataValidationMapping
             var settings = ReadAttributes(element);
             return settings with
             {
-                MinValue = element.DataValidationForumla1 is null ? settings.MinValue : element.DataValidationForumla1.InnerText,
-                MaxValue = element.DataValidationForumla2 is null ? settings.MaxValue : element.DataValidationForumla2.InnerText,
+                MinValue = element.DataValidationForumla1 is null ? settings.MinValue : XmlEncoder.DecodeString(element.DataValidationForumla1.InnerText),
+                MaxValue = element.DataValidationForumla2 is null ? settings.MaxValue : XmlEncoder.DecodeString(element.DataValidationForumla2.InnerText),
             };
         }
 
@@ -287,9 +287,9 @@ internal static class DataValidationMapping
         {
             var element = WriteAttributes(new X14.DataValidation(), settings);
             if (FormulaOrNull(settings.MinValue) is { } min)
-                element.DataValidationForumla1 = new X14.DataValidationForumla1(new OfficeExcel.Formula(min));
+                element.DataValidationForumla1 = new X14.DataValidationForumla1(new OfficeExcel.Formula(XmlEncoder.EncodeString(min)));
             if (FormulaOrNull(settings.MaxValue) is { } max)
-                element.DataValidationForumla2 = new X14.DataValidationForumla2(new OfficeExcel.Formula(max));
+                element.DataValidationForumla2 = new X14.DataValidationForumla2(new OfficeExcel.Formula(XmlEncoder.EncodeString(max)));
             element.ReferenceSequence = new OfficeExcel.ReferenceSequence { Text = sqref };
             return element;
         }

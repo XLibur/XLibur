@@ -112,8 +112,8 @@ internal static class PivotTableDefinitionPartReader
                 var field = pageField.Field?.Value ?? throw PartStructureException.MissingAttribute();
                 var itemIndex = checked((int?)pageField.Item?.Value);
                 var hierarchyIndex = pageField.Hierarchy?.Value;
-                var hierarchyUniqueName = pageField.Name;
-                var hierarchyDisplayName = pageField.Caption;
+                var hierarchyUniqueName = XmlEncoder.DecodeOrNull(pageField.Name?.Value);
+                var hierarchyDisplayName = XmlEncoder.DecodeOrNull(pageField.Caption?.Value);
                 var xlPageField = new XLPivotPageField(field)
                 {
                     ItemIndex = itemIndex,
@@ -155,7 +155,7 @@ internal static class PivotTableDefinitionPartReader
 
         foreach (var dataField in dataFields.Elements<DataField>())
         {
-            var name = dataField.Name?.Value;
+            var name = XmlEncoder.DecodeOrNull(dataField.Name?.Value);
             var field = dataField.Field?.Value ?? throw PartStructureException.MissingAttribute();
             var subtotal = dataField.Subtotal?.Value.ToXLibur() ?? XLPivotSummary.Sum;
             var showDataAsFormat = dataField.ShowDataAs?.Value.ToXLibur() ?? XLPivotCalculation.Normal;
@@ -267,10 +267,10 @@ internal static class PivotTableDefinitionPartReader
                 MemberPropertyField = pivotFilter.MemberPropertyFieldId?.Value,
                 MeasureHierarchy = pivotFilter.MeasureHierarchy?.Value,
                 MeasureField = pivotFilter.MeasureField?.Value,
-                Name = pivotFilter.Name?.Value,
-                Description = pivotFilter.Description?.Value,
-                StringValue1 = pivotFilter.StringValue1?.Value,
-                StringValue2 = pivotFilter.StringValue2?.Value,
+                Name = XmlEncoder.DecodeOrNull(pivotFilter.Name?.Value),
+                Description = XmlEncoder.DecodeOrNull(pivotFilter.Description?.Value),
+                StringValue1 = XmlEncoder.DecodeOrNull(pivotFilter.StringValue1?.Value),
+                StringValue2 = XmlEncoder.DecodeOrNull(pivotFilter.StringValue2?.Value),
             };
             xlPivotTable.AddPivotFilter(xlPivotFilter);
         }
@@ -326,7 +326,7 @@ internal static class PivotTableDefinitionPartReader
     private static XLPivotTable LoadPivotTableAttributes(PivotTableDefinition pivotTable, XLWorksheet sheet,
         XLPivotCache cache)
     {
-        var name = pivotTable.Name?.Value ?? throw PartStructureException.MissingAttribute();
+        var name = XmlEncoder.DecodeOrNull(pivotTable.Name?.Value) ?? throw PartStructureException.MissingAttribute();
         _ = pivotTable.CacheId?.Value ?? throw PartStructureException.MissingAttribute();
 
         // DataPosition is skipped because it basically represents a field on one of the axes.
@@ -345,13 +345,13 @@ internal static class PivotTableDefinitionPartReader
     private static XLPivotTableField LoadPivotField(PivotField pivotField, XLPivotTable xlPivotTable,
         LoadContext context)
     {
-        var customName = pivotField.Name?.Value;
+        var customName = XmlEncoder.DecodeOrNull(pivotField.Name?.Value);
         var axis = pivotField.Axis?.Value.ToXLibur();
         var dataField = pivotField.DataField?.Value ?? false;
-        var subtotalCaption = pivotField.SubtotalCaption?.Value;
+        var subtotalCaption = XmlEncoder.DecodeOrNull(pivotField.SubtotalCaption?.Value);
         var showDropDowns = pivotField.ShowDropDowns?.Value ?? true;
         var hiddenLevel = pivotField.HiddenLevel?.Value ?? false;
-        var uniqueMemberProperty = pivotField.UniqueMemberProperty?.Value;
+        var uniqueMemberProperty = XmlEncoder.DecodeOrNull(pivotField.UniqueMemberProperty?.Value);
         var compact = pivotField.Compact?.Value ?? true;
         var allDrilled = pivotField.AllDrilled?.Value ?? false;
         var numberFormatId = checked((int?)pivotField.NumberFormatId?.Value);
@@ -439,7 +439,7 @@ internal static class PivotTableDefinitionPartReader
                 var calculatedMember = item.Calculated?.Value ?? false;
                 var hidden = item.Hidden?.Value ?? false;
                 var missing = item.Missing?.Value ?? false;
-                var itemUserCaption = item.ItemName;
+                var itemUserCaption = XmlEncoder.DecodeOrNull(item.ItemName?.Value);
                 var valueIsString = item.HasStringVlue?.Value ?? false;
                 var showDetails = item.HideDetails?.Value ?? true;
                 var itemIndex = item.Index?.Value;
@@ -592,7 +592,7 @@ internal static class PivotTableDefinitionPartReader
     {
         if (pivotTableStyle is not null)
         {
-            if (pivotTableStyle.Name?.Value is not { } styleName)
+            if (XmlEncoder.DecodeOrNull(pivotTableStyle.Name?.Value) is not { } styleName)
                 xlPivotTable.Theme = XLPivotTableTheme.None;
             else if (Enum.TryParse<XLPivotTableTheme>(styleName, out var xlPivotTableTheme))
                 xlPivotTable.Theme = xlPivotTableTheme;
@@ -668,8 +668,8 @@ internal static class PivotTableDefinitionPartReader
 
         if (ptExt2010 is not null)
         {
-            xlPivotTable.Title = ptExt2010.AltText?.Value ?? string.Empty;
-            xlPivotTable.Description = ptExt2010.AltTextSummary?.Value ?? string.Empty;
+            xlPivotTable.Title = XmlEncoder.DecodeString(ptExt2010.AltText?.Value);
+            xlPivotTable.Description = XmlEncoder.DecodeString(ptExt2010.AltTextSummary?.Value);
             xlPivotTable.EnableCellEditing = ptExt2010.EnableEdit?.Value ?? false;
             xlPivotTable.FillDownLabelsDefault = ptExt2010.FillDownLabelsDefault?.Value ?? false;
             var hideValuesRow = ptExt2010.HideValuesRow?.Value ?? false;

@@ -7,6 +7,7 @@ using DocumentFormat.OpenXml.Drawing;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.Drawings;
 using XLibur.Excel.IO.DrawingML;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
 using Xdr = DocumentFormat.OpenXml.Drawing.Spreadsheet;
@@ -96,7 +97,7 @@ internal static class PictureAnchorWriter
             return null;
 
         properties.Id = drawingId;
-        properties.Name = pic.Name;
+        properties.Name = XmlEncoder.RemoveInvalidCharacters(pic.Name);
         blip.Link = null;
         blip.Embed = embedId;
         DrawingTemplate.DropRelationshipReferences(picture, keep: blip);
@@ -124,7 +125,7 @@ internal static class PictureAnchorWriter
         var wb = pic.Worksheet.Workbook;
         return new Xdr.Picture(
             new Xdr.NonVisualPictureProperties(
-                new Xdr.NonVisualDrawingProperties { Id = drawingId, Name = pic.Name },
+                new Xdr.NonVisualDrawingProperties { Id = drawingId, Name = XmlEncoder.RemoveInvalidCharacters(pic.Name) },
                 new Xdr.NonVisualPictureDrawingProperties(new PictureLocks { NoChangeAspect = true })
             ),
             new Xdr.BlipFill(

@@ -4,6 +4,7 @@ using System.Linq;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.IO.Charts;
+using XLibur.Utils;
 using A = DocumentFormat.OpenXml.Drawing;
 using C = DocumentFormat.OpenXml.Drawing.Charts;
 using Cx = DocumentFormat.OpenXml.Office2016.Drawing.ChartDrawing;
@@ -610,12 +611,12 @@ internal static class ChartReader
         if (seriesText == null) return string.Empty;
 
         var literal = seriesText.Elements<C.NumericValue>().FirstOrDefault()?.Text;
-        if (literal != null) return literal;
+        if (literal != null) return XmlEncoder.DecodeString(literal);
 
         var strRef = seriesText.Elements<C.StringReference>().FirstOrDefault();
         var strCache = strRef?.Elements<C.StringCache>().FirstOrDefault();
         var pt = strCache?.Elements<C.StringPoint>().FirstOrDefault();
-        return pt?.Elements<C.NumericValue>().FirstOrDefault()?.Text ?? string.Empty;
+        return XmlEncoder.DecodeString(pt?.Elements<C.NumericValue>().FirstOrDefault()?.Text);
     }
 
     // ── Position reading ────────────────────────────────────────────────

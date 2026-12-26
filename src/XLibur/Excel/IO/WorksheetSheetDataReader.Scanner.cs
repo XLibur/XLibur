@@ -495,7 +495,7 @@ internal static partial class WorksheetSheetDataReader
     {
         var attrs = ScanFormulaAttributes(scan);
         var length = scan.Scanner.ReadElementText(ref scan.Text, TextMode.FormulaText);
-        var formulaText = new string(scan.Text, 0, length);
+        var formulaText = XmlEncoder.DecodeString(scan.Text.AsSpan(0, length));
         return SetCellFormula(in attrs, formulaText, context.Worksheet, cellAddress, context.SharedFormulas,
             cellMetaIndex, context.DynamicArrayCmIndexes);
     }

@@ -1,5 +1,6 @@
 using System.Globalization;
 using DocumentFormat.OpenXml.Spreadsheet;
+using XLibur.Utils;
 
 namespace XLibur.Excel;
 
@@ -49,14 +50,14 @@ internal sealed class XLCFTemplateConverter : IXLCFConverter
         {
             text = cf.Values[1].Value;
             conditionalFormattingRule.Operator = textOperator;
-            conditionalFormattingRule.Text = text;
+            conditionalFormattingRule.Text = XmlEncoder.RemoveInvalidCharacters(text);
         }
 
         // {1} sits inside a formula string literal, so a quote in the text is doubled there (as
         // Excel writes it); the text attribute keeps the raw text, and {2} is the raw text's length.
         var formulaText = string.Format(CultureInfo.InvariantCulture, _template,
             XLCFBaseConverter.AnchorAddress(cf), text?.Replace("\"", "\"\""), text?.Length);
-        conditionalFormattingRule.Append(new Formula { Text = formulaText });
+        conditionalFormattingRule.Append(new Formula { Text = XmlEncoder.EncodeString(formulaText) });
 
         return conditionalFormattingRule;
     }

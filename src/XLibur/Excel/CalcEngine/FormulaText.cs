@@ -92,6 +92,12 @@ internal interface IInjectsText
 {
     /// <summary>Every text the modifier can write into the formula, such as a new sheet name.</summary>
     IEnumerable<string> InjectedText { get; }
+
+    /// <summary>
+    /// The characters hidden from the parser while it runs the modifier, or <c>null</c> for none. The
+    /// modifier gets each name with them hidden, and has to give each name back the same way.
+    /// </summary>
+    HiddenCharacters? Hidden { set; }
 }
 
 /// <summary>
@@ -104,6 +110,8 @@ internal interface IInjectsText
 /// <item>A colon inside a table column name, as in <c>Table1[Start: Date]</c>, is hidden from the
 /// parser, which would read it as a range operator. It is put back in every column name the parser
 /// reports and in every text it produces.</item>
+/// <item>A character XML cannot carry is hidden the same way, where Excel takes one
+/// (<see cref="HiddenCharacters"/>).</item>
 /// <item>A future function gets its prefix on the way in (<see cref="AddFuturePrefixes"/>). On the way
 /// to evaluation the prefix comes off, in any case (<see cref="TryStripFuturePrefix"/>).</item>
 /// <item>Formula text has no leading <c>=</c>. Where a caller's text can have one, it comes off here
@@ -186,12 +194,13 @@ internal static class FormulaText
         [MaybeNullWhen(false)] out TNode root,
         out FormulaRefusal refusal)
     {
-        var parseable = ProtectStructuredRefColons(text, out var placeholder);
+        var hidden = HiddenCharacters.Find(text);
+        var parseable = ProtectStructuredRefColons(hidden?.HideInFormula(text) ?? text, out var placeholder);
 
-        // Only text that had a colon hidden needs the column names restored. Everything else goes to
-        // the caller's factory directly, so it costs no allocation.
-        if (placeholder != NoPlaceholder)
-            factory = new ColonRestoringFactory<TScalar, TNode, TContext>(factory, placeholder);
+        // Only text that had something hidden needs it restored. Everything else goes to the caller's
+        // factory directly, so it costs no allocation.
+        if (placeholder != NoPlaceholder || hidden is not null)
+            factory = new RestoringFactory<TScalar, TNode, TContext>(factory, placeholder, hidden);
 
         return TryParse(
             text,
@@ -218,7 +227,12 @@ internal static class FormulaText
         out string rewritten, out FormulaRefusal refusal)
     {
         // A modifier writes names of its own into the result, so the placeholder must avoid those too.
-        var parseable = ProtectStructuredRefColons(text, out var placeholder, modifier as IInjectsText);
+        var injected = modifier as IInjectsText;
+        var hidden = HiddenCharacters.Find(text, injected);
+        if (injected is not null)
+            injected.Hidden = hidden;
+
+        var parseable = ProtectStructuredRefColons(hidden?.HideInFormula(text) ?? text, out var placeholder, injected);
         if (!TryParse(
                 text,
                 (Text: parseable, Sheet: sheetName, Origin: origin, Modifier: modifier),
@@ -231,6 +245,7 @@ internal static class FormulaText
         }
 
         rewritten = RestoreColons(result, placeholder);
+        rewritten = hidden?.Restore(rewritten) ?? rewritten;
         return true;
     }
 
@@ -247,7 +262,8 @@ internal static class FormulaText
     internal static bool TryConvert(string text, Point origin, FormulaNotation to,
         out string converted, out FormulaRefusal refusal)
     {
-        var parseable = ProtectStructuredRefColons(text, out var placeholder);
+        var hidden = HiddenCharacters.Find(text);
+        var parseable = ProtectStructuredRefColons(hidden?.HideInFormula(text) ?? text, out var placeholder);
         if (!TryParse(
                 text,
                 (Text: parseable, Origin: origin, To: to),
@@ -262,6 +278,7 @@ internal static class FormulaText
         }
 
         converted = RestoreColons(result, placeholder);
+        converted = hidden?.Restore(converted) ?? converted;
         return true;
     }
 
@@ -272,8 +289,8 @@ internal static class FormulaText
     /// </summary>
     /// <param name="text">The formula text, in R1C1 notation.</param>
     /// <param name="template">
-    /// The template, or <c>null</c> when the text calls a cell as a function, as in <c>R1C1(5)</c>,
-    /// which the template does not take. Then convert the text at each cell with
+    /// The template, or <c>null</c> when the text calls a cell as a function, as in <c>R1C1(5)</c>, or
+    /// has a character to hide (<see cref="HiddenCharacters"/>), which the template does not take. Then convert the text at each cell with
     /// <see cref="TryConvert"/>.
     /// </param>
     /// <param name="refusal">
@@ -283,6 +300,13 @@ internal static class FormulaText
     /// <returns><c>false</c> when the parser refused the text.</returns>
     internal static bool TryCreateA1Template(string text, out A1Template? template, out FormulaRefusal refusal)
     {
+        if (HiddenCharacters.Find(text) is not null)
+        {
+            // The conversion of the first cell says whether the parser refuses the text.
+            template = null;
+            return TryConvert(text, new Point(1, 1), FormulaNotation.A1, out _, out refusal);
+        }
+
         var parseable = ProtectStructuredRefColons(text, out var placeholder);
         var builder = new A1Template.Builder(parseable);
         if (!TryParse(
@@ -675,15 +699,16 @@ internal static class FormulaText
     }
 
     /// <summary>
-    /// Hands the caller's factory every column name with its colon put back. The parser read the text
+    /// Hands the caller's factory every text with its hidden characters put back, and every column name
+    /// with its colon put back too. The parser read the text
     /// with <paramref name="placeholder"/> in place of each colon inside a single-bracket column name,
     /// and a column name is the only part of a formula that can hold one: a colon in a string, or in a
     /// quoted sheet name, was never replaced. The placeholder is a character the text does not hold
     /// itself, so a column name that really holds that character keeps it (#557).
     /// </summary>
 #pragma warning disable S2436 // Forwards every member of IAstFactory<TScalar, TNode, TContext>, so it takes the same three type parameters
-    private sealed class ColonRestoringFactory<TScalar, TNode, TContext>(
-        IAstFactory<TScalar, TNode, TContext> inner, char placeholder)
+    private sealed class RestoringFactory<TScalar, TNode, TContext>(
+        IAstFactory<TScalar, TNode, TContext> inner, char placeholder, HiddenCharacters? hidden)
         : IAstFactory<TScalar, TNode, TContext>
 #pragma warning restore S2436
     {
@@ -693,11 +718,11 @@ internal static class FormulaText
 
         public TNode StructureReference(TContext context, SymbolRange range, string table,
             StructuredReferenceArea area, string? firstColumn, string? lastColumn)
-            => inner.StructureReference(context, range, table, area, Restore(firstColumn), Restore(lastColumn));
+            => inner.StructureReference(context, range, Text(table), area, Restore(firstColumn), Restore(lastColumn));
 
         public TNode ExternalStructureReference(TContext context, SymbolRange range, int workbookIndex,
             string table, StructuredReferenceArea area, string? firstColumn, string? lastColumn)
-            => inner.ExternalStructureReference(context, range, workbookIndex, table, area, Restore(firstColumn),
+            => inner.ExternalStructureReference(context, range, workbookIndex, Text(table), area, Restore(firstColumn),
                 Restore(lastColumn));
 
         public TScalar LogicalValue(TContext context, SymbolRange range, bool value)
@@ -707,7 +732,7 @@ internal static class FormulaText
             => inner.NumberValue(context, range, value);
 
         public TScalar TextValue(TContext context, SymbolRange range, string text)
-            => inner.TextValue(context, range, text);
+            => inner.TextValue(context, range, Text(text));
 
         public TScalar ErrorValue(TContext context, SymbolRange range, ReadOnlySpan<char> error)
             => inner.ErrorValue(context, range, error);
@@ -727,34 +752,34 @@ internal static class FormulaText
 
         public TNode SheetErrorNode(TContext context, SymbolRange range, int? workbookIndex, string sheet,
             ReadOnlySpan<char> error)
-            => inner.SheetErrorNode(context, range, workbookIndex, sheet, error);
+            => inner.SheetErrorNode(context, range, workbookIndex, Text(sheet), error);
 
         public TNode NumberNode(TContext context, SymbolRange range, double value)
             => inner.NumberNode(context, range, value);
 
         public TNode TextNode(TContext context, SymbolRange range, string text)
-            => inner.TextNode(context, range, text);
+            => inner.TextNode(context, range, Text(text));
 
         public TNode Reference(TContext context, SymbolRange range, ReferenceArea reference)
             => inner.Reference(context, range, reference);
 
         public TNode SheetReference(TContext context, SymbolRange range, string sheet, ReferenceArea reference)
-            => inner.SheetReference(context, range, sheet, reference);
+            => inner.SheetReference(context, range, Text(sheet), reference);
 
         public TNode BangReference(TContext context, SymbolRange range, ReferenceArea reference)
             => inner.BangReference(context, range, reference);
 
         public TNode Reference3D(TContext context, SymbolRange range, string firstSheet, string lastSheet,
             ReferenceArea reference)
-            => inner.Reference3D(context, range, firstSheet, lastSheet, reference);
+            => inner.Reference3D(context, range, Text(firstSheet), Text(lastSheet), reference);
 
         public TNode ExternalSheetReference(TContext context, SymbolRange range, int workbookIndex, string sheet,
             ReferenceArea reference)
-            => inner.ExternalSheetReference(context, range, workbookIndex, sheet, reference);
+            => inner.ExternalSheetReference(context, range, workbookIndex, Text(sheet), reference);
 
         public TNode ExternalReference3D(TContext context, SymbolRange range, int workbookIndex, string firstSheet,
             string lastSheet, ReferenceArea reference)
-            => inner.ExternalReference3D(context, range, workbookIndex, firstSheet, lastSheet, reference);
+            => inner.ExternalReference3D(context, range, workbookIndex, Text(firstSheet), Text(lastSheet), reference);
 
         public TNode FunctionSpan(TContext context, SymbolRange range, ReadOnlySpan<char> functionName,
             ReadOnlySpan<TNode> arguments)
@@ -766,11 +791,11 @@ internal static class FormulaText
 
         public TNode Function(TContext context, SymbolRange range, string sheetName, ReadOnlySpan<char> functionName,
             IReadOnlyList<TNode> args)
-            => inner.Function(context, range, sheetName, functionName, args);
+            => inner.Function(context, range, Text(sheetName), functionName, args);
 
         public TNode ExternalFunction(TContext context, SymbolRange range, int workbookIndex, string sheetName,
             ReadOnlySpan<char> functionName, IReadOnlyList<TNode> arguments)
-            => inner.ExternalFunction(context, range, workbookIndex, sheetName, functionName, arguments);
+            => inner.ExternalFunction(context, range, workbookIndex, Text(sheetName), functionName, arguments);
 
         public TNode ExternalFunction(TContext context, SymbolRange range, int workbookIndex,
             ReadOnlySpan<char> functionName, IReadOnlyList<TNode> arguments)
@@ -783,27 +808,27 @@ internal static class FormulaText
             => inner.ExpressionCall(context, range, target, arguments);
 
         public TNode Name(TContext context, SymbolRange range, string name)
-            => inner.Name(context, range, name);
+            => inner.Name(context, range, Text(name));
 
         public TNode SheetName(TContext context, SymbolRange range, string sheet, string name)
-            => inner.SheetName(context, range, sheet, name);
+            => inner.SheetName(context, range, Text(sheet), Text(name));
 
         public TNode BangName(TContext context, SymbolRange range, string name)
-            => inner.BangName(context, range, name);
+            => inner.BangName(context, range, Text(name));
 
         public TNode ExternalName(TContext context, SymbolRange range, int workbookIndex, string name)
-            => inner.ExternalName(context, range, workbookIndex, name);
+            => inner.ExternalName(context, range, workbookIndex, Text(name));
 
         public TNode ExternalSheetName(TContext context, SymbolRange range, int workbookIndex, string sheet,
             string name)
-            => inner.ExternalSheetName(context, range, workbookIndex, sheet, name);
+            => inner.ExternalSheetName(context, range, workbookIndex, Text(sheet), Text(name));
 
         public TNode ExternalDynamicDataExchange(TContext context, SymbolRange range, int workbookIndex, string item)
-            => inner.ExternalDynamicDataExchange(context, range, workbookIndex, item);
+            => inner.ExternalDynamicDataExchange(context, range, workbookIndex, Text(item));
 
         public TNode DynamicDataExchange(TContext context, SymbolRange range, string application, string topic,
             string item)
-            => inner.DynamicDataExchange(context, range, application, topic, item);
+            => inner.DynamicDataExchange(context, range, Text(application), Text(topic), Text(item));
 
         public TNode BinaryNode(TContext context, SymbolRange range, BinaryOperation operation, TNode leftNode,
             TNode rightNode)
@@ -815,7 +840,11 @@ internal static class FormulaText
         public TNode Nested(TContext context, SymbolRange range, TNode node)
             => inner.Nested(context, range, node);
 
-        private string? Restore(string? column) => column?.Replace(placeholder, ':');
+        private string? Restore(string? column)
+            => Text(placeholder == NoPlaceholder ? column : column?.Replace(placeholder, ':'));
+
+        [return: NotNullIfNotNull(nameof(text))]
+        private string? Text(string? text) => hidden is null ? text : hidden.Restore(text);
     }
 
     /// <summary>
