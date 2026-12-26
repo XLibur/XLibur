@@ -479,6 +479,28 @@ internal sealed class XLCellsCollection : IWorkbookListener
         return points;
     }
 
+    /// <summary>
+    /// Clears the <c>cm</c> index of every cell, for a save to a package without the metadata part it
+    /// names a record of. The save gives a dynamic array the index of the record it writes.
+    /// </summary>
+    internal void ClearCellMetaIndexes()
+    {
+        // A sheet with a cm index is never pending (CellDeferral), so a pending one is not read.
+        if (IsPending || MiscSlice.IsEmpty)
+            return;
+
+        var points = new List<Point>();
+        var enumerator = new Slice<XLMiscSliceContent>.Enumerator(MiscSlice, Area.Full);
+        while (enumerator.MoveNext())
+        {
+            if (enumerator.Current.CellMetaIndex is not null)
+                points.Add(enumerator.Point);
+        }
+
+        foreach (var point in points)
+            GetCell(point).CellMetaIndex = null;
+    }
+
     internal List<Point> GetCellImagePoints()
     {
         var points = new List<Point>();

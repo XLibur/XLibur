@@ -46,6 +46,10 @@
 
 - **A loaded workbook no longer keeps a formula without its value after the formula is calculated.** A save writes a formula that waits for a calculation without its cached value. When the calculation then gave the value the formula had before, the next save took the sheet as unchanged and left the value out again, even with `EvaluateFormulasBeforeSaving`. A program that reads cached values, and does not calculate, saw an empty cell. The next save now writes the value.
 
+### 🐛 Bug Fixes
+
+- **A workbook opened with `XLWorkbook.OpenFromTemplate` can be saved when the template has newer errors.** With a cell holding an error newer than Excel 2007, such as `#CALC!`, Excel refused the saved file, and after an edit the cell could load as another cell's error. The cells pointed at metadata the new file does not have. The save now writes each error as the template had it, and drops the pointers of cube functions and of in-cell data XLibur does not know. A save made after one that threw had the same fault, and is fixed too.
+
 ## v0.961.0 - 2026-12-23
 
 ### ⚡ Performance

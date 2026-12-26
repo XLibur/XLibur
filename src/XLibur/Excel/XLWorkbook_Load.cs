@@ -303,11 +303,16 @@ public partial class XLWorkbook
         foreach (var pc in PivotCachesInternal)
             pc.WorkbookCacheRelId = null;
 
+        // The new package has no metadata or rich data part of the template. The save writes the rich
+        // values of the images and errors that were loaded, and gives their cells' vm indexes again.
+        KeepsLoadedRichData = false;
+
         foreach (var ws in WorksheetsInternal)
         {
             ws.RelId = null;
             ws.TakePartWithoutSheetData();
             ws.ForgetLoadedCells();
+            ws.Internals.CellsCollection.ClearCellMetaIndexes();
 
             foreach (var pt in ws.PivotTables.Cast<XLPivotTable>())
             {

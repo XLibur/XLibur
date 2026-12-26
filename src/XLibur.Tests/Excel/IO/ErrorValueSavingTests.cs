@@ -333,4 +333,258 @@ public class ErrorValueSavingTests
         await Assert.That(reloaded.Worksheet("Errors").Cell("A1").Value).IsEqualTo(XLError.Calc);
         await Assert.That(((XLCell)reloaded.Worksheet("Other").Cell("A1")!).CellImage).IsNotNull();
     }
+
+    /// <summary>
+    /// A workbook opened from a template is saved to a new package, which has none of the template's value
+    /// metadata. The cells kept the template's vm indexes, which named no record of the first save, or
+    /// another error's once an edit gave that record to it.
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task Errors_of_a_template_are_the_errors_they_were_after_each_save(bool edited)
+    {
+        using var file = new TemporaryFile();
+        using (var wb = new XLWorkbook())
+        {
+            wb.AddWorksheet("Data").Cell("G1").Value = XLError.Calc;
+            wb.AddWorksheet("Other").Cell("B2").Value = XLError.Busy;
+            wb.AddWorksheet("Empty");
+            wb.SaveAs(file.Path);
+        }
+
+        using var fromTemplate = XLWorkbook.OpenFromTemplate(file.Path);
+        XLError[] added = [XLError.Field, XLError.SpillRange, XLError.Connect];
+        for (var save = 0; save < 3; save++)
+        {
+            // On the last sheet, so it is written after the cells that had the template's indexes.
+            if (edited)
+                fromTemplate.Worksheet("Empty").Cell(1, save + 1).Value = added[save];
+
+            // Not disposed: the next save starts from the package this one wrote.
+            var output = new MemoryStream();
+            fromTemplate.SaveAs(output);
+            await AssertMetadataIndexesNameRecords(output);
+
+            using var reloaded = new XLWorkbook(output);
+            await Assert.That(reloaded.Worksheet("Data").Cell("G1").Value).IsEqualTo(XLError.Calc);
+            await Assert.That(reloaded.Worksheet("Other").Cell("B2").Value).IsEqualTo(XLError.Busy);
+            for (var i = 0; edited && i <= save; i++)
+                await Assert.That(reloaded.Worksheet("Empty").Cell(1, i + 1).Value).IsEqualTo(added[i]);
+        }
+    }
+
+    /// <summary>
+    /// The errors of a template keep what their rich values say beyond the error, as those of a loaded
+    /// workbook do (#954).
+    /// </summary>
+    [Test]
+    public async Task A_templates_errors_keep_their_rich_values()
+    {
+        using var original = TestHelper.OpenResource(LambdaFormulas);
+        using var file = new TemporaryFile();
+        using (var copy = File.Create(file.Path))
+            await original.CopyToAsync(copy);
+
+        using var wb = XLWorkbook.OpenFromTemplate(file.Path);
+        for (var save = 0; save < 2; save++)
+        {
+            var output = new MemoryStream(); // the next save starts from this package
+            wb.SaveAs(output);
+
+            await AssertMetadataIndexesNameRecords(output);
+            foreach (var cell in LambdaErrorCells)
+                await Assert.That(ErrorRichValueOf(output, cell)).IsEqualTo(ErrorRichValueOf(original, cell)).Because(cell);
+
+            wb.Worksheet(1).Cell("Z1").Value = save;
+        }
+    }
+
+    /// <summary>An error of a template that the cell no longer holds has no rich value in the save.</summary>
+    [Test]
+    public async Task A_templates_error_that_is_replaced_does_not_keep_its_rich_value()
+    {
+        using var file = new TemporaryFile();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Cell("A1").Value = XLError.Calc;
+            ws.Cell("A2").Value = XLError.Busy;
+            wb.SaveAs(file.Path);
+        }
+
+        using var output = new MemoryStream();
+        using (var wb = XLWorkbook.OpenFromTemplate(file.Path))
+        {
+            wb.Worksheet(1).Cell("A1").Value = 5;
+            wb.Worksheet(1).Cell("A2").Value = XLError.DivisionByZero;
+            wb.SaveAs(output);
+        }
+
+        await Assert.That(output.Sheet1Xml()).DoesNotContain("vm=");
+    }
+
+    /// <summary>
+    /// The new package does not have the rich data of a template that XLibur does not know, nor the
+    /// metadata of its cube functions, so no cell names either, and the rich data XLibur does know
+    /// can be written.
+    /// </summary>
+    [Test]
+    public async Task A_template_with_unknown_rich_data_is_saved_without_the_indexes_of_it()
+    {
+        using var source = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            using var png = new MemoryStream(XLCellImageTests.CreateTestPng());
+            ws.Cell("B1").SetCellImage(png, XLPictureFormat.Png);
+            ws.Cell("C1").Value = XLError.Calc;
+            wb.SaveAs(source);
+        }
+
+        source.RewritePart(RichDataPartName(source, RichDataWriter.RichValueStructureRelType),
+            xml => xml.Replace("_localImage", "_webImage"));
+        using var file = new TemporaryFile();
+        await File.WriteAllBytesAsync(file.Path, source.ToArray());
+
+        using var output = new MemoryStream();
+        using (var wb = XLWorkbook.OpenFromTemplate(file.Path))
+        {
+            using var png = new MemoryStream(XLCellImageTests.CreateTestPng());
+            wb.Worksheet(1).Cell("A1").SetCellImage(png, XLPictureFormat.Png);
+            wb.SaveAs(output);
+        }
+
+        await AssertMetadataIndexesNameRecords(output);
+        using var reloaded = new XLWorkbook(output);
+        var sheet = reloaded.Worksheet(1);
+        await Assert.That(((XLCell)sheet.Cell("A1")!).CellImage).IsNotNull();
+        await Assert.That(((XLCell)sheet.Cell("B1")!).CellImage).IsNull();
+        await Assert.That(sheet.Cell("B1").Value).IsEqualTo(XLError.IncompatibleValue);
+        await Assert.That(sheet.Cell("C1").Value).IsEqualTo(XLError.Calc);
+    }
+
+    [Test]
+    public async Task A_template_with_cube_functions_is_saved_without_the_indexes_of_their_metadata()
+    {
+        using var file = new TemporaryFile();
+        using (var wb = TestHelper.LoadWorkbook(@"Other\Cubes\CubeFromRange-Input.xlsx"))
+        {
+            wb.Worksheet("Data").Cell("Z1").Value = XLError.Calc;
+            wb.SaveAs(file.Path);
+        }
+
+        using var output = new MemoryStream();
+        using (var wb = XLWorkbook.OpenFromTemplate(file.Path))
+            wb.SaveAs(output);
+
+        await AssertMetadataIndexesNameRecords(output);
+        using var reloaded = new XLWorkbook(output);
+        await Assert.That(reloaded.Worksheet("Data").Cell("Z1").Value).IsEqualTo(XLError.Calc);
+    }
+
+    /// <summary>A template's in-cell image and dynamic array are saved with an error's rich value.</summary>
+    [Test]
+    public async Task A_templates_image_and_dynamic_array_are_saved_with_its_error()
+    {
+        using var source = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet();
+            ws.Cell("A1").Value = XLError.Calc;
+            using var png = new MemoryStream(XLCellImageTests.CreateTestPng());
+            ws.Cell("B1").SetCellImage(png, XLPictureFormat.Png);
+            ws.Cell("C1").SetDynamicFormulaA1("SEQUENCE(3)");
+            wb.SaveAs(source);
+        }
+
+        // A file may have other cell metadata before a dynamic array's, which the new package does not.
+        source.RewritePart(MetadataPartName(source), xml => Regex.Replace(xml, @"<((?:\w+:)?)cellMetadata count=""1"">(.*?)</\1cellMetadata>",
+            "<$1cellMetadata count=\"2\">$2$2</$1cellMetadata>"));
+        source.RewritePart("xl/worksheets/sheet1.xml", xml => xml.Replace("cm=\"1\"", "cm=\"2\""));
+        await Assert.That(source.Sheet1Xml()).Contains("cm=\"2\"");
+        await AssertMetadataIndexesNameRecords(source);
+        using var file = new TemporaryFile();
+        await File.WriteAllBytesAsync(file.Path, source.ToArray());
+
+        using var output = new MemoryStream();
+        using (var wb = XLWorkbook.OpenFromTemplate(file.Path))
+            wb.SaveAs(output);
+
+        await AssertMetadataIndexesNameRecords(output);
+        await Assert.That(output.Sheet1Xml()).Contains("cm=\"1\"");
+        using var reloaded = new XLWorkbook(output);
+        var sheet = reloaded.Worksheet(1);
+        await Assert.That(sheet.Cell("A1").Value).IsEqualTo(XLError.Calc);
+        await Assert.That(((XLCell)sheet.Cell("B1")!).CellImage).IsNotNull();
+        await Assert.That(((XLCell)sheet.Cell("C1")!).Formula!.IsDynamicArray).IsTrue();
+    }
+
+    /// <summary>
+    /// A save that throws has already given the cells the vm indexes of the metadata it did not write.
+    /// The next save gives them their own again.
+    /// </summary>
+    [Test]
+    public async Task A_save_after_one_that_threw_keeps_the_errors()
+    {
+        using var source = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            wb.AddWorksheet().Cell("A1").Value = XLError.Calc;
+            wb.SaveAs(source);
+        }
+
+        using var output = new MemoryStream();
+        using (var wb = new XLWorkbook(source))
+        {
+            // The image takes the first index, so the error's moves past the records the file has.
+            var ws = wb.Worksheet(1);
+            using var png = new MemoryStream(XLCellImageTests.CreateTestPng());
+            ws.Cell("B1").SetCellImage(png, XLPictureFormat.Png);
+            using var pictureStream = new MemoryStream(XLCellImageTests.CreateTestPng());
+            var picture = ws.AddPicture(pictureStream);
+            picture.ImageStream.Dispose();
+            await Assert.That(() => wb.SaveAs(new MemoryStream())).Throws<System.ObjectDisposedException>();
+
+            picture.Delete();
+            ((XLCell)ws.Cell("B1")!).CellImage = null;
+            wb.SaveAs(output);
+        }
+
+        await AssertMetadataIndexesNameRecords(output);
+        using var reloaded = new XLWorkbook(output);
+        await Assert.That(reloaded.Worksheet(1).Cell("A1").Value).IsEqualTo(XLError.Calc);
+    }
+
+    private static string MetadataPartName(Stream package)
+    {
+        package.Position = 0;
+        using var document = SpreadsheetDocument.Open(package, false);
+        return document.WorkbookPart!.CellMetadataPart!.Uri.OriginalString.TrimStart('/');
+    }
+
+    /// <summary>
+    /// Every <c>vm</c> and <c>cm</c> index of a cell names a record the metadata part has. Excel refuses a
+    /// file where one is past the end.
+    /// </summary>
+    private static async Task AssertMetadataIndexesNameRecords(Stream package)
+    {
+        package.Position = 0;
+        using var document = SpreadsheetDocument.Open(package, false);
+        var metadata = document.WorkbookPart!.CellMetadataPart is { } part ? Root(part) : null;
+        foreach (var (attribute, records) in new[] { ("vm", "valueMetadata"), ("cm", "cellMetadata") })
+        {
+            var count = metadata?.Elements().SingleOrDefault(e => e.Name.LocalName == records)?.Elements().Count() ?? 0;
+            var past = document.WorkbookPart.WorksheetParts.SelectMany(p => Root(p).Descendants())
+                .Where(e => e.Name.LocalName == "c" && (int?)e.Attribute(attribute) > count)
+                .Select(e => $"{(string?)e.Attribute("r")} {attribute}={(string?)e.Attribute(attribute)}, {count} records");
+            await Assert.That(past).IsEmpty();
+        }
+
+        static XElement Root(OpenXmlPart part)
+        {
+            using var stream = part.GetStream(FileMode.Open, FileAccess.Read);
+            return XDocument.Load(stream).Root!;
+        }
+    }
 }

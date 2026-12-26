@@ -53,7 +53,14 @@ public partial class XLWorkbook
 
         private readonly Dictionary<ErrorRichValue, uint> _errorIndexes = [];
         private readonly List<(XLCellsCollection Cells, Point Point, uint? Index)> _corrections = [];
-        private readonly HashSet<uint> _richValueIndexes;
+
+        /// <summary>
+        /// The vm indexes of the records of other kinds, which stay as they are. Every other index is a
+        /// rich value's: the metadata part's, or one the part does not have, as that of a cell of a
+        /// template, whose first save writes a new package.
+        /// </summary>
+        private readonly HashSet<uint> _otherIndexes;
+
         private uint _richValueTypeIndex;
         private ValueMetadata? _valueMetadata;
 
@@ -84,7 +91,7 @@ public partial class XLWorkbook
             _context = context;
             _keepsLoadedRichData = keepsLoadedRichData;
             _savedErrors = savedErrors;
-            _richValueIndexes = RichValueIndexesOf(workbookPart.CellMetadataPart);
+            _otherIndexes = OtherIndexesOf(workbookPart.CellMetadataPart);
             if (keepsLoadedRichData)
             {
                 _keptRichValuePart = FindPart(workbookPart, RichDataWriter.RichValueRelType);
@@ -126,7 +133,7 @@ public partial class XLWorkbook
                 {
                     ref readonly var misc = ref cellsCollection.MiscSlice.RefAt(point);
                     var index = misc.ValueMetaIndex!.Value;
-                    if (misc.CellImage is not null || !_richValueIndexes.Contains(index))
+                    if (misc.CellImage is not null || _otherIndexes.Contains(index))
                         continue;
 
                     var value = cellsCollection.ValueSlice.GetCellValue(point);
@@ -168,7 +175,7 @@ public partial class XLWorkbook
         /// </summary>
         internal uint? IndexFor(in XLMiscSliceContent misc, in XLCellValue value, XLCellsCollection cells, Point point)
         {
-            if (misc.CellImage is not null || (misc.ValueMetaIndex is { } other && (_keepsLoadedRichData || !_richValueIndexes.Contains(other))))
+            if (misc.CellImage is not null || (misc.ValueMetaIndex is { } other && (_keepsLoadedRichData || _otherIndexes.Contains(other))))
                 return misc.ValueMetaIndex;
 
             // A cell with an index was given it by NumberCellsWithIndexes, so it names this save's rich value.
@@ -323,9 +330,7 @@ public partial class XLWorkbook
             block.Append(new MetadataRecord { TypeIndex = _richValueTypeIndex, Val = (uint)richValueIndex });
             _valueMetadata!.Append(block);
             _valueMetadata.Count = (_valueMetadata.Count ?? 0) + 1;
-            var index = _valueMetadata.Count.Value;
-            _richValueIndexes.Add(index);
-            return index;
+            return _valueMetadata.Count.Value;
         }
 
         private void PrepareValueMetadata()
@@ -361,22 +366,22 @@ public partial class XLWorkbook
         }
 
         /// <summary>
-        /// The vm indexes, 1-based, of the value metadata records of rich values in the metadata part,
-        /// as the file or the last save wrote them.
+        /// The vm indexes, 1-based, of the value metadata records in the metadata part that are not
+        /// of rich values, as the file or the last save wrote them.
         /// </summary>
         /// <remarks>
         /// The part is read as text unless something has loaded its elements already: loading them
         /// makes the save write the part again from them, and a part this save does not change should
         /// stay as it was.
         /// </remarks>
-        private static HashSet<uint> RichValueIndexesOf(CellMetadataPart? part)
+        private static HashSet<uint> OtherIndexesOf(CellMetadataPart? part)
         {
             var indexes = new HashSet<uint>();
             if (part is null)
                 return indexes;
 
             if (part.IsRootElementLoaded)
-                return RichValueIndexesOf(part.Metadata);
+                return OtherIndexesOf(part.Metadata);
 
             using var stream = part.GetStream(FileMode.Open, FileAccess.Read);
             var metadata = XDocument.Load(stream).Root;
@@ -388,25 +393,26 @@ public partial class XLWorkbook
             foreach (var block in blocks)
             {
                 index++;
-                if ((string?)block.Element(main + "rc")?.Attribute("t") == typeIndex.ToString(CultureInfo.InvariantCulture))
+                if ((string?)block.Element(main + "rc")?.Attribute("t") != typeIndex.ToString(CultureInfo.InvariantCulture))
                     indexes.Add(index);
             }
 
             return indexes;
         }
 
-        private static HashSet<uint> RichValueIndexesOf(Metadata? metadata)
+        private static HashSet<uint> OtherIndexesOf(Metadata? metadata)
         {
             var indexes = new HashSet<uint>();
-            if (metadata?.MetadataTypes is not { } types || metadata.GetFirstChild<ValueMetadata>() is not { } values)
+            if (metadata?.GetFirstChild<ValueMetadata>() is not { } values)
                 return indexes;
 
-            var typeIndex = types.Elements<MetadataType>().ToList().FindIndex(t => t.Name?.Value == RichValueMetadataName) + 1;
+            var typeIndex = (metadata.MetadataTypes?.Elements<MetadataType>() ?? [])
+                .ToList().FindIndex(t => t.Name?.Value == RichValueMetadataName) + 1;
             uint index = 0;
             foreach (var block in values.Elements<MetadataBlock>())
             {
                 index++;
-                if (block.GetFirstChild<MetadataRecord>()?.TypeIndex?.Value == typeIndex)
+                if (block.GetFirstChild<MetadataRecord>()?.TypeIndex?.Value != typeIndex)
                     indexes.Add(index);
             }
 
