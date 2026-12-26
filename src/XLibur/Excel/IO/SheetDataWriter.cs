@@ -55,7 +55,7 @@ internal static class SheetDataWriter
 
             WriteIntermediateRows(w, xlWorksheet, rows, currentRowNumber, maxColumn, context, ref rowState);
 
-            if (cell.Value.Type == XLDataType.Blank && IsEmpty(cellCtx.CellsCollection, point))
+            if (cell.Value.Type == XLDataType.Blank && cell.Formula is null && IsEmpty(cellCtx.CellsCollection, point))
                 continue;
 
             if (rowState.OpenedRowNumber != currentRowNumber)
@@ -154,8 +154,12 @@ internal static class SheetDataWriter
     /// </remarks>
     private static List<XLCellFormula>? CollectCachedResultFormulas(XLWorksheet xlWorksheet)
     {
+        var formulaSlice = xlWorksheet.Internals.CellsCollection.FormulaSlice;
+        if (!formulaSlice.MayHoldDynamicArray && !formulaSlice.MayHoldDataTable)
+            return null;
+
         List<XLCellFormula>? formulas = null;
-        using var enumerator = xlWorksheet.Internals.CellsCollection.FormulaSlice.GetForwardEnumerator(Area.Full);
+        using var enumerator = formulaSlice.GetForwardEnumerator(Area.Full);
         while (enumerator.MoveNext())
         {
             var formula = enumerator.Current;

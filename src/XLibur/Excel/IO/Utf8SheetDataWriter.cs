@@ -329,7 +329,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         return _rowDigits.AsSpan(0, _rowDigitCount);
     }
 
-    private static int WriteColumnLetters(Span<byte> destination, int column)
+    internal static int WriteColumnLetters(Span<byte> destination, int column)
     {
         const int Letters = 26;
         const int FirstTwoLetterColumn = Letters + 1;
