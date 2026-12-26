@@ -247,8 +247,9 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     /// </summary>
     /// <param name="markup">The part as the save left it, with <c>&lt;sheetData&gt;</c> emptied.</param>
     /// <param name="cells">
-    /// The cells as saved, or null when the save kept cells that had not changed since they were
-    /// recorded, so the record still describes them.
+    /// The cells as saved. Null when the save kept cells that had not changed since they were
+    /// recorded, so the record still describes them, or when it recorded none: the first save of a
+    /// sheet with no kept part.
     /// </param>
     internal void KeepSavedPart(byte[] markup, SheetDataBaseline? cells)
     {

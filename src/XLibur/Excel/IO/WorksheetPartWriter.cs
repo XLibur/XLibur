@@ -34,11 +34,21 @@ internal static class WorksheetPartWriter
         if (partIsEmpty || loadedMarkup is null || !LoadedSheetData.CanKeepCells(xlWorksheet, options, context))
         {
             var written = StreamToPart(worksheetDom, worksheetPart, xlWorksheet, null, context, options,
-                recordPart: loadedMarkup is not null);
+                recordPart: true);
+
+            // Most workbooks made in code are saved once, so the first save keeps the markup only: the
+            // record of the cells holds an entry for each row with attributes. The next save then does
+            // not read this part back, and records the cells it writes. An older record is dropped,
+            // since it may not describe the part just written.
+            if (loadedMarkup is null)
+                xlWorksheet.ForgetLoadedCells();
 
             // The cells are recorded once they are written: writing them can evaluate formulas.
             if (written is not null)
-                context.PartsForNextSave.Add((xlWorksheet, written, SheetDataBaseline.Capture(xlWorksheet)));
+            {
+                var cells = loadedMarkup is null ? null : SheetDataBaseline.Capture(xlWorksheet);
+                context.PartsForNextSave.Add((xlWorksheet, written, cells));
+            }
 
             return;
         }
