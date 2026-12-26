@@ -163,13 +163,10 @@ internal sealed partial class Slice<TElement> : ISlice
     /// Removes a set of whole rows and closes the gaps, in one pass.
     /// </summary>
     /// <remarks>
-    /// <see cref="DeleteAreaAndShiftUp"/> works a cell at a time because the area it is given can be
-    /// narrower than the sheet, so it has to move cells out from under the ones staying put. A whole
-    /// row has no such constraint: the slice stores a row's entire set of columns as one
-    /// <c>RowData</c>, so a surviving row moves by assigning that value at its new index. The cost
-    /// drops from one operation per cell below the deletion to one per used row, and — since this
-    /// takes the whole deletion at once rather than a block at a time — from once per deleted row to
-    /// once altogether.
+    /// The slice stores a row's entire set of columns as one <c>RowData</c>, so a surviving row moves
+    /// by assigning that value at its new index. <see cref="DeleteAreaAndShiftUp"/> moves whole rows
+    /// too, but walks every row below once for each block deleted. This takes the whole deletion at
+    /// once, so each used row moves at most once.
     /// <para>
     /// Rows are walked upward. Every surviving row's destination is at or above where it currently
     /// sits and destinations rise with sources, so a row is never written over one that has not been
@@ -321,7 +318,7 @@ internal sealed partial class Slice<TElement> : ISlice
     }
 
     /// <summary>
-    /// Does the area hold every used cell of each row it spans? Then those rows can move whole.
+    /// Does the area span every column the slice uses? Then a shift can move whole rows.
     /// </summary>
     private bool CoversUsedColumns(Area area)
         => area.FirstPoint.Column == XLHelper.MinColumnNumber && area.LastPoint.Column >= MaxColumn;
