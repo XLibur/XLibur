@@ -65,14 +65,6 @@ internal sealed class DependencyTree
     private bool _creating;
 
     /// <summary>
-    /// Set during a <see cref="CreateFrom"/> that a recalculation asked for. A recalculation evaluates
-    /// every dirty formula next, which needs its AST anyway, so the tree reads a dirty formula through
-    /// the AST it keeps for evaluation and the formula is parsed once, not twice (#1482). A tree built
-    /// for an edit keeps no AST, because nothing may ever evaluate those formulas (#513).
-    /// </summary>
-    private bool _keepDirtyAsts;
-
-    /// <summary>
     /// Visitor to extract precedents of formulas.
     /// </summary>
     private readonly DependenciesVisitor _visitor;
@@ -100,9 +92,9 @@ internal sealed class DependencyTree
 
     internal bool IsEmpty => _sheetTrees.All(sheetTree => sheetTree.Value.IsEmpty) && _dependencies.Count == 0;
 
-    internal static DependencyTree CreateFrom(XLWorkbook workbook, bool forRecalculation = false)
+    internal static DependencyTree CreateFrom(XLWorkbook workbook)
     {
-        var tree = new DependencyTree { _keepDirtyAsts = forRecalculation };
+        var tree = new DependencyTree();
 
         // Add tree before adding formulas, because formula can reference any sheet.
         foreach (var sheet in workbook.WorksheetsInternal)
@@ -129,7 +121,6 @@ internal sealed class DependencyTree
             sheetTree.EndBulkLoad();
 
         tree._creating = false;
-        tree._keepDirtyAsts = false;
         return tree;
     }
 
@@ -467,16 +458,10 @@ internal sealed class DependencyTree
             return;
         }
 
-        // A formula that keeps an AST is read through it, and so is a dirty one when a recalculation
-        // builds the tree (see _keepDirtyAsts). A formula the parser refuses goes straight to the
-        // refusal below.
-        if (formula.HasAst || (_keepDirtyAsts && formula.IsDirty()))
+        // A formula that keeps an AST is read through it.
+        if (formula.HasAst && formula.TryGetAst(workbook.CalcEngine, out var kept))
         {
-            if (formula.TryGetAst(workbook.CalcEngine, out var kept))
-                VisitAst(context, kept);
-            else
-                MarkRefused(precedents);
-
+            VisitAst(context, kept);
             return;
         }
 

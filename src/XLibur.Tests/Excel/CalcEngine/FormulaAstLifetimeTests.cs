@@ -91,32 +91,10 @@ public class FormulaAstLifetimeTests
     }
 
     /// <summary>
-    /// A recalculation builds the dependency tree, then evaluates every dirty formula. The tree reads a
-    /// dirty formula through the AST that evaluation uses and keeps it, so the formula is parsed once
-    /// (#1482).
+    /// The dependency tree keeps no AST of a dirty formula, because nothing may ever evaluate it (#513).
     /// </summary>
     [Test]
-    public async Task BuildingTheDependencyTree_KeepsTheTreeOfADirtyFormula()
-    {
-        using var wb = new XLWorkbook();
-        var ws = wb.AddWorksheet();
-        ws.Cell("A1").Value = 5;
-        var cell = (XLCell)ws.Cell("B1");
-        cell.FormulaA1 = "A1*2";
-
-        DependencyTree.CreateFrom(wb, forRecalculation: true);
-
-        await Assert.That(cell.Formula!.TryGetAst(wb.CalcEngine, out var kept)).IsTrue();
-        await Assert.That(cell.Formula!.GetAst(wb.CalcEngine, cell.SheetPoint)).IsSameReferenceAs(kept);
-        await Assert.That(cell.Value.GetNumber()).IsEqualTo(10d);
-    }
-
-    /// <summary>
-    /// A tree that an edit builds keeps no AST of a dirty formula, because nothing may ever evaluate
-    /// it (#513).
-    /// </summary>
-    [Test]
-    public async Task BuildingTheDependencyTreeForAnEdit_KeepsNoTreeOfADirtyFormula()
+    public async Task BuildingTheDependencyTree_KeepsNoTreeOfADirtyFormula()
     {
         using var wb = new XLWorkbook();
         var ws = wb.AddWorksheet();
@@ -168,33 +146,11 @@ public class FormulaAstLifetimeTests
         var cell = (XLCell)ws.Cell("B1");
         cell.FormulaA1 = "'[Book2.xlsx]Sheet1'!A1";
 
-        DependencyTree.CreateFrom(wb, forRecalculation: true);
+        DependencyTree.CreateFrom(wb);
 
         await Assert.That(cell.Formula!.HasAst).IsFalse();
         await Assert.That(cell.Formula!.TryGetAst(wb.CalcEngine, out _)).IsFalse();
         await Assert.That(() => cell.Formula!.GetAst(wb.CalcEngine, cell.SheetPoint)).Throws<ExpressionParseException>();
     }
 
-    /// <summary>
-    /// The tree that the dependency tree kept goes when a rename rewrites the formula's text before it
-    /// is evaluated, as the tree an evaluation kept does.
-    /// </summary>
-    [Test]
-    public async Task RenamingAReferencedSheet_DropsTheTreeTheDependencyTreeKept()
-    {
-        using var wb = new XLWorkbook();
-        var data = wb.AddWorksheet("Data");
-        data.Cell("A1").Value = 5;
-        var cell = (XLCell)wb.AddWorksheet("Calc").Cell("A1");
-        cell.FormulaA1 = "Data!A1*2";
-        DependencyTree.CreateFrom(wb, forRecalculation: true);
-        await Assert.That(cell.Formula!.TryGetAst(wb.CalcEngine, out var kept)).IsTrue();
-
-        data.Name = "Source";
-        wb.AddWorksheet("Data").Cell("A1").Value = 100;
-
-        await Assert.That(cell.FormulaA1).IsEqualTo("Source!A1*2");
-        await Assert.That(cell.Formula!.GetAst(wb.CalcEngine, cell.SheetPoint)).IsNotSameReferenceAs(kept);
-        await Assert.That(cell.Value.GetNumber()).IsEqualTo(10d);
-    }
 }

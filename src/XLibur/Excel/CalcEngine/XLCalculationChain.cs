@@ -30,31 +30,46 @@ namespace XLibur.Excel.CalcEngine;
 internal sealed class XLCalculationChain
 {
     /// <summary>
-    /// Key to the <see cref="_nodeMap"/> that is the head of the chain.
-    /// Null, when chain is empty.
+    /// No link: the head and tail of an empty chain, and the current link outside a traversal.
     /// </summary>
-    private SheetPoint? _head;
-
-    /// <summary>
-    /// Key to the <see cref="_nodeMap"/> that is the tail of the chain.
-    /// Null, when chain is empty.
-    /// </summary>
-    private SheetPoint? _tail;
+    private const int None = -1;
 
     /// <summary>
     /// <para>
     /// Doubly circular linked list containing all points with value
-    /// calculated by a formula. The chain is "looped", so it doesn't
-    /// have to deal with nulls for <see cref="SheetPoint"/>.
+    /// calculated by a formula. The chain is "looped", so a link in it always
+    /// has a previous and a next one. Links refer to each other by their index here,
+    /// so a traversal that finds every formula in order never looks up a point.
     /// </para>
     /// <para>
     /// There is always exactly one loop, no cycles. The formulas might
     /// cause cycles due to dependencies, but that is manifested by
     /// constantly switching the links in a loop.</para>
     /// </summary>
-    private readonly Dictionary<SheetPoint, Link> _nodeMap = new();
+    private Link[] _links = [];
 
-    private SheetPoint? _current;
+    /// <summary>
+    /// The number of slots of <see cref="_links"/> ever used, removed links included.
+    /// </summary>
+    private int _used;
+
+    /// <summary>
+    /// The first slot of <see cref="_links"/> freed by a removal, or <see cref="None"/>. A free slot
+    /// holds the index of the next one in <see cref="Link.Next"/>.
+    /// </summary>
+    private int _free = None;
+
+    /// <summary>
+    /// The slot of each point in the chain. It is <c>null</c> until a point has to be found, because
+    /// a chain whose formulas are already in calculation order never needs it.
+    /// </summary>
+    private Dictionary<SheetPoint, int>? _slots;
+
+    private int _head = None;
+
+    private int _tail = None;
+
+    private int _current = None;
 
     /// <summary>
     /// 1 based position of <see cref="_current"/>, if there is a traversal
@@ -65,7 +80,9 @@ internal sealed class XLCalculationChain
     /// <summary>
     /// The address of a current of the chain.
     /// </summary>
-    internal SheetPoint Current => _current!.Value;
+    internal SheetPoint Current => _current != None
+        ? _links[_current].Point
+        : throw new InvalidOperationException("Enumerator not at a link.");
 
     /// <summary>
     /// Is there a cycle in the chain? Detected when a link has appeared
@@ -82,32 +99,27 @@ internal sealed class XLCalculationChain
         var chain = new XLCalculationChain();
         foreach (var sheet in wb.WorksheetsInternal)
         {
+            // A cell is met once, so its point needs no check for one already in the chain.
             var formulaSlice = sheet.Internals.CellsCollection.FormulaSlice;
             using var e = formulaSlice.GetForwardEnumerator(Area.Full);
             while (e.MoveNext())
-                chain.AddLast(new SheetPoint(sheet.SheetId, e.Point));
+                chain.Append(new SheetPoint(sheet.SheetId, e.Point));
         }
 
         return chain;
     }
 
     /// <summary>
-    /// Add a new link at the beginning of a chain.
+    /// Append formula at the end of the chain.
     /// </summary>
-    private void AddFirst(SheetPoint point, int lastPosition)
+    /// <exception cref="ArgumentException">If chain already contains the point.</exception>
+    internal void AddLast(SheetPoint point)
     {
-        if (_head is null || _tail is null)
-        {
-            Init(point);
-            return;
-        }
-
-        Insert(point, lastPosition, _tail.Value, _head.Value);
-        _head = point;
+        // The chain takes the point first: a point it already has must leave it as it was.
+        var slots = GetSlots();
+        slots.Add(point, None);
+        slots[point] = Append(point);
     }
-
-    /// <inheritdoc cref="AddLast(SheetPoint,int)"/>
-    internal void AddLast(SheetPoint point) => AddLast(point, 0);
 
     /// <summary>
     /// Add all cells from the area to the end of the chain.
@@ -124,46 +136,92 @@ internal sealed class XLCalculationChain
         }
     }
 
-    /// <summary>
-    /// Append formula at the end of the chain.
-    /// </summary>
-    private void AddLast(SheetPoint point, int lastPosition)
+    private int Append(SheetPoint point)
     {
-        if (_head is null || _tail is null)
+        var slot = TakeSlot(point, 0);
+        if (_head == None)
         {
-            Init(point);
-            return;
+            _links[slot].Previous = _links[slot].Next = slot;
+            _head = _tail = slot;
+            return slot;
         }
 
-        Insert(point, lastPosition, _tail.Value, _head.Value);
-        _tail = point;
+        LinkAfter(_tail, slot);
+        _tail = slot;
+        return slot;
     }
 
     /// <summary>
-    /// Initialize empty chain with a single link chain.
-    /// </summary>
-    private void Init(SheetPoint point)
-    {
-        Debug.Assert(_nodeMap.Count == 0 && _head is null && _tail is null);
-        _nodeMap.Add(point, new Link(point, point, 0));
-        _head = _tail = point;
-    }
-
-    /// <summary>
-    /// Insert a link into the <see cref="_nodeMap"/> between
-    /// <paramref name="prev"/> and <paramref name="next"/>.
+    /// Put the link in <paramref name="slot"/> between <paramref name="anchor"/> and the one after it.
     /// Don't update head or tail.
     /// </summary>
-    private void Insert(SheetPoint point, int lastPosition, SheetPoint prev, SheetPoint next)
+    private void LinkAfter(int anchor, int slot)
     {
-        _nodeMap.Add(point, new Link(prev, next, lastPosition));
-
-        var prevLink = _nodeMap[prev];
-        _nodeMap[prev] = new Link(prevLink.Previous, point, prevLink.LastPosition);
-
-        var nextLink = _nodeMap[next];
-        _nodeMap[next] = new Link(point, nextLink.Next, nextLink.LastPosition);
+        var next = _links[anchor].Next;
+        _links[slot].Previous = anchor;
+        _links[slot].Next = next;
+        _links[anchor].Next = slot;
+        _links[next].Previous = slot;
     }
+
+    /// <summary>
+    /// Take the link in <paramref name="slot"/> out of the loop, which has at least one other link.
+    /// </summary>
+    private void Unlink(int slot)
+    {
+        ref readonly var link = ref _links[slot];
+        if (slot == _head)
+            _head = link.Next;
+
+        if (slot == _tail)
+            _tail = link.Previous;
+
+        _links[link.Previous].Next = link.Next;
+        _links[link.Next].Previous = link.Previous;
+    }
+
+    private int TakeSlot(SheetPoint point, int lastPosition)
+    {
+        int slot;
+        if (_free != None)
+        {
+            slot = _free;
+            _free = _links[slot].Next;
+        }
+        else
+        {
+            if (_used == _links.Length)
+                System.Array.Resize(ref _links, Math.Max(16, _links.Length * 2));
+
+            slot = _used++;
+        }
+
+        _links[slot] = new Link { Point = point, LastPosition = lastPosition };
+        return slot;
+    }
+
+    private Dictionary<SheetPoint, int> GetSlots()
+    {
+        if (_slots is not null)
+            return _slots;
+
+        var slots = new Dictionary<SheetPoint, int>();
+        if (_head != None)
+        {
+            slots.EnsureCapacity(_used);
+            var slot = _head;
+            do
+            {
+                slots.Add(_links[slot].Point, slot);
+                slot = _links[slot].Next;
+            } while (slot != _head);
+        }
+
+        return _slots = slots;
+    }
+
+    private int GetSlot(SheetPoint point)
+        => GetSlots().TryGetValue(point, out var slot) ? slot : throw PointNotInChain(point);
 
     /// <summary>
     /// Add a link for <paramref name="point"/> after the link for
@@ -176,12 +234,13 @@ internal sealed class XLCalculationChain
     /// <param name="lastPosition">The last position of the point in the chain.</param>
     internal void AddAfter(SheetPoint anchor, SheetPoint point, int lastPosition)
     {
-        var prevLink = _nodeMap[anchor];
-        var next = prevLink.Next;
-        Insert(point, lastPosition, anchor, next);
-
-        if (anchor == _tail!.Value)
-            _tail = point;
+        var anchorSlot = GetSlot(anchor);
+        GetSlots().Add(point, None);
+        var slot = TakeSlot(point, lastPosition);
+        GetSlots()[point] = slot;
+        LinkAfter(anchorSlot, slot);
+        if (anchorSlot == _tail)
+            _tail = slot;
     }
 
     /// <summary>
@@ -192,32 +251,21 @@ internal sealed class XLCalculationChain
     /// <exception cref="InvalidOperationException">Point is not a part of the chain.</exception>
     internal int Remove(SheetPoint point)
     {
-        if (!_nodeMap.TryGetValue(point, out var pointLink))
-            throw PointNotInChain(point);
+        var slot = GetSlot(point);
+        var lastPosition = _links[slot].LastPosition;
 
         // Point is in the chain and there is exactly one link -> clear all.
-        if (_nodeMap.Count == 1)
+        if (_links[slot].Next == slot)
         {
             Clear();
-            return pointLink.LastPosition;
+            return lastPosition;
         }
 
-        if (point == _head!.Value)
-            _head = pointLink.Next;
-
-        if (point == _tail!.Value)
-            _tail = pointLink.Previous;
-
-        var prevLink = _nodeMap[pointLink.Previous];
-        Debug.Assert(prevLink.Next == point);
-        _nodeMap[pointLink.Previous] = new Link(prevLink.Previous, pointLink.Next, prevLink.LastPosition);
-
-        var nextLink = _nodeMap[pointLink.Next];
-        Debug.Assert(nextLink.Previous == point);
-        _nodeMap[pointLink.Next] = new Link(pointLink.Previous, nextLink.Next, nextLink.LastPosition);
-
-        _nodeMap.Remove(point);
-        return pointLink.LastPosition;
+        Unlink(slot);
+        _links[slot] = new Link { Next = _free };
+        _free = slot;
+        _slots!.Remove(point);
+        return lastPosition;
     }
 
     /// <summary>
@@ -225,9 +273,11 @@ internal sealed class XLCalculationChain
     /// </summary>
     internal void Clear()
     {
-        _nodeMap.Clear();
-        _head = null;
-        _tail = null;
+        _links = [];
+        _used = 0;
+        _free = None;
+        _slots = null;
+        _head = _tail = _current = None;
     }
 
     /// <summary>
@@ -235,16 +285,15 @@ internal sealed class XLCalculationChain
     /// </summary>
     internal IEnumerable<(SheetPoint Point, int LastPosition)> GetLinks()
     {
-        if (_head is null)
+        if (_head == None)
             yield break;
 
-        var current = _head.Value;
+        var slot = _head;
         do
         {
-            var link = _nodeMap[current];
-            yield return new ValueTuple<SheetPoint, int>(current, link.LastPosition);
-            current = link.Next;
-        } while (current != _head.Value);
+            yield return new ValueTuple<SheetPoint, int>(_links[slot].Point, _links[slot].LastPosition);
+            slot = _links[slot].Next;
+        } while (slot != _head);
     }
 
     internal void Reset()
@@ -253,19 +302,13 @@ internal sealed class XLCalculationChain
         // the next traversal takes its first link for part of a cycle.
         IsCurrentInCycle = false;
 
-        if (_current is null)
+        if (_current == None)
             return;
 
-        var point = _current.Value;
-        var link = _nodeMap[point];
-        while (link.LastPosition != 0)
-        {
-            _nodeMap[point] = new Link(link.Previous, link.Next, 0);
-            point = link.Next;
-            link = _nodeMap[point];
-        }
+        for (var slot = _current; _links[slot].LastPosition != 0; slot = _links[slot].Next)
+            _links[slot].LastPosition = 0;
 
-        _current = null;
+        _current = None;
         _currentPosition = 0;
     }
 
@@ -279,9 +322,9 @@ internal sealed class XLCalculationChain
     internal bool MoveAhead()
     {
         // First move
-        if (_current is null)
+        if (_current == None)
         {
-            var isChainEmpty = _head is null;
+            var isChainEmpty = _head == None;
             if (isChainEmpty)
                 return false;
 
@@ -293,18 +336,14 @@ internal sealed class XLCalculationChain
         }
 
         // Subsequent move
-        var currentPoint = _current.Value;
-        if (!_nodeMap.TryGetValue(currentPoint, out var currentLink))
-            throw PointNotInChain(currentPoint);
-
         // Clear up the last position, the current point is being moved to done
         // and clearing will ensure next traversal won't be affected.
-        if (currentLink.LastPosition != 0)
-            _nodeMap[currentPoint] = new Link(currentLink.Previous, currentLink.Next, 0);
+        ref var currentLink = ref _links[_current];
+        currentLink.LastPosition = 0;
 
-        var nextPoint = currentLink.Next;
-        Debug.Assert(_nodeMap[nextPoint].Previous == currentPoint);
-        if (nextPoint == _head!.Value)
+        var next = currentLink.Next;
+        Debug.Assert(_links[next].Previous == _current);
+        if (next == _head)
         {
             // Whole chain has been calculated.
             return false;
@@ -313,7 +352,7 @@ internal sealed class XLCalculationChain
         // Since we moved, the new last position is greater than all others
         // and thus can't be in the cycle.
         IsCurrentInCycle = false;
-        _current = nextPoint;
+        _current = next;
         _currentPosition++;
         return true;
     }
@@ -328,15 +367,14 @@ internal sealed class XLCalculationChain
     /// </param>
     internal void MoveToCurrent(SheetPoint pointToMove)
     {
-        if (_current is null)
+        if (_current == None)
             throw new InvalidOperationException("Enumerator not at a link.");
 
-        var currentPoint = _current.Value;
-
-        // If we are not moving anything, adding and removing doesn't
+        // If we are not moving anything, unlinking and linking doesn't
         // change chain, plus we avoid problems with moving in a
         // single/double link chain.
-        if (currentPoint == pointToMove)
+        var slot = GetSlot(pointToMove);
+        if (slot == _current)
         {
             // But it basically means that currentPoint depends on pointToMove
             // thus cell depends on itself and that is a cycle.
@@ -344,38 +382,34 @@ internal sealed class XLCalculationChain
             return;
         }
 
-        // If head is also current, moving before the current means moving before head
-        var pointToMoveLastPosition = Remove(pointToMove);
-        if (_head == currentPoint)
-        {
-            AddFirst(pointToMove, pointToMoveLastPosition);
-        }
-        else
-        {
-            // Current is not a head = move a link after prev of current.
-            var anchor = _nodeMap[currentPoint].Previous;
-            AddAfter(anchor, pointToMove, pointToMoveLastPosition);
-        }
+        // The link keeps its slot, so the point is found where it was. If head is also current,
+        // moving before the current means moving before head.
+        Unlink(slot);
+        LinkAfter(_links[_current].Previous, slot);
+        if (_head == _current)
+            _head = slot;
 
-        var shiftedLink = _nodeMap[currentPoint];
-        _nodeMap[currentPoint] = new Link(shiftedLink.Previous, shiftedLink.Next, _currentPosition);
-
-        IsCurrentInCycle = _currentPosition == pointToMoveLastPosition;
-        _current = pointToMove;
+        _links[_current].LastPosition = _currentPosition;
+        IsCurrentInCycle = _currentPosition == _links[slot].LastPosition;
+        _current = slot;
     }
 
     private InvalidOperationException PointNotInChain(SheetPoint point)
     {
         var exception = new InvalidOperationException($"Book point {point} is not in the chain.");
-        exception.Data.Add("Chain", string.Join(", ", _nodeMap.Select(n => $"{n.Key}(prev:{n.Value.Previous},next:{n.Value.Next})")));
+        exception.Data.Add("Chain", string.Join(", ", GetLinks().Select(link => link.Point)));
         return exception;
     }
 
-    private readonly struct Link
+    private struct Link
     {
-        internal readonly SheetPoint Previous;
+        internal SheetPoint Point;
 
-        internal readonly SheetPoint Next;
+        /// <summary>The slot of the link before this one in <see cref="_links"/>.</summary>
+        internal int Previous;
+
+        /// <summary>The slot of the link after this one in <see cref="_links"/>.</summary>
+        internal int Next;
 
         /// <summary>
         /// <para>
@@ -405,13 +439,6 @@ internal sealed class XLCalculationChain
         /// </para>
         /// </summary>
         /// <remarks>Used for cycle detection.</remarks>
-        internal readonly int LastPosition;
-
-        public Link(SheetPoint previous, SheetPoint next, int lastPosition)
-        {
-            Previous = previous;
-            Next = next;
-            LastPosition = lastPosition;
-        }
+        internal int LastPosition;
     }
 }

@@ -44,6 +44,13 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     private XLCalculationChain? _chain;
 
     /// <summary>
+    /// The indexes of the columns that exact lookups search, during <see cref="Recalculate"/>. Outside
+    /// one it is <c>null</c>: a read that calculates a few formulas would keep the indexes, and the
+    /// memory they take, for searches that may never come.
+    /// </summary>
+    internal ColumnIndexCache? ColumnIndexes { get; private set; }
+
+    /// <summary>
     /// Set when a formula is clean while the engine has no dependency tree: a load left it with the
     /// cached value Excel saved (<see cref="EndLoad"/>), or <see cref="TryEvaluateSingleCell"/>
     /// calculated it on its own. A clean formula keeps its value until an edit marks it dirty, and
@@ -701,15 +708,19 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     {
         PassCount++;
 
-        // Lazy, so initialize chain from wb, if it is empty. A tree that an edit built without the
-        // chain is built again with it, not kept: keeping it is safe only if every path that adds a
-        // formula keeps the tree complete, and that is not shown (#504 review).
-        if (_chain is null || _dependencyTree is null)
+        // Lazy, so initialize chain from wb, if it is empty. The pass only needs the chain: which
+        // formulas an edit reaches is not its question, so the tree waits for the edit that asks
+        // (see _needsDependencyTree). A tree that an edit built without the chain is dropped, not
+        // kept: keeping it is safe only if every path that adds a formula keeps the tree complete,
+        // and that is not shown (#504 review).
+        if (_chain is null)
         {
             _chain = XLCalculationChain.CreateFrom(wb);
-            _dependencyTree = DependencyTree.CreateFrom(wb, forRecalculation: true);
+            _dependencyTree = null;
             RebuildSpillOwners(wb);
         }
+
+        _needsDependencyTree = true;
 
         var sheetIdMap = wb.WorksheetsInternal
             .ToDictionary<XLWorksheet, uint, (XLWorksheet Sheet, ValueSlice ValueSlice, FormulaSlice FormulaSlice)>(
@@ -721,6 +732,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         // leaves dirty, with that failure. Allocated only when there is one.
         Dictionary<SheetPoint, StoppedBy>? leftDirty = null;
 
+        ColumnIndexes = new ColumnIndexCache();
         try
         {
             // Each outer loop moves chain one cell ahead.
@@ -738,6 +750,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             // that carried on from where this one stopped could start at a link no longer in the
             // chain.
             _chain.Reset();
+            ColumnIndexes = null;
         }
 
         return leftDirty;
