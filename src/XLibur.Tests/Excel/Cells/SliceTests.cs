@@ -403,6 +403,75 @@ public class SliceTests
     }
 
     [Test]
+    [Arguments(1, true)]
+    [Arguments(3, true)]
+    [Arguments(32, true)]
+    [Arguments(70, true)]
+    [Arguments(1, false)]
+    [Arguments(3, false)]
+    [Arguments(32, false)]
+    [Arguments(70, false)]
+    public async Task Deleting_Whole_Rows_Moves_Every_Cell_Below(int count, bool shiftArea)
+    {
+        const int deleteAt = 5;
+        const int wideColumn = 40;
+        var slice = new Slice<int>();
+        var expected = new Dictionary<Point, int>();
+        for (var row = 1; row <= 300; row += row % 7 == 0 ? 40 : 1)
+        {
+            foreach (var column in row % 5 == 0 ? new[] { 1, wideColumn } : new[] { 2, 3 })
+            {
+                var value = row * 100 + column;
+                slice.Set(row, column, value);
+                if (row < deleteAt)
+                    expected.Add(new Point(row, column), value);
+                else if (row >= deleteAt + count)
+                    expected.Add(new Point(row - count, column), value);
+            }
+        }
+
+        // The only cell of the last column is deleted, so the slice gets narrower.
+        slice.Set(deleteAt, wideColumn + 1, 1);
+
+        if (shiftArea)
+            slice.DeleteAreaAndShiftUp(new Area(deleteAt, 1, deleteAt + count - 1, XLHelper.MaxColumnNumber));
+        else
+            slice.DeleteRowsAndCompact(XLRowDeletionMap.Create(Enumerable.Range(deleteAt, count))!);
+
+        var actual = new Dictionary<Point, int>();
+        using var points = slice.GetEnumerator(Area.Full);
+        while (points.MoveNext())
+            actual.Add(points.Current, slice[points.Current]);
+
+        await Assert.That(actual.OrderBy(x => x.Value)).IsEquivalentTo(expected.OrderBy(x => x.Value));
+        await Assert.That(slice.MaxRow).IsEqualTo(expected.Keys.Max(p => p.Row));
+        await Assert.That(slice.MaxColumn).IsEqualTo(wideColumn);
+        await Assert.That(slice.UsedColumns.Order()).IsEquivalentTo(new[] { 1, 2, 3, wideColumn });
+    }
+
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task Deleting_A_Whole_Row_Does_Not_Allocate_Per_Row(bool shiftArea)
+    {
+        const int rows = 5_000;
+        var slice = new Slice<int>();
+        for (var row = 1; row <= rows; row++)
+            slice.Set(row, 1, row);
+        var map = XLRowDeletionMap.Create([2])!;
+
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        if (shiftArea)
+            slice.DeleteAreaAndShiftUp(new Area(2, 1, 2, XLHelper.MaxColumnNumber));
+        else
+            slice.DeleteRowsAndCompact(map);
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+        await Assert.That(slice[rows - 1, 1]).IsEqualTo(rows);
+        await Assert.That(allocated).IsLessThan(rows);
+    }
+
+    [Test]
     public async Task DeleteAreaAndShiftUp_Moves_Area_Cells_Up()
     {
         var slice = new Slice<int>();
