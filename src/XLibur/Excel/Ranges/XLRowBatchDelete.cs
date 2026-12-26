@@ -44,10 +44,9 @@ internal static class XLRowBatchDelete
             {
                 var range = worksheet.Range(firstRow, 1, lastRow, XLHelper.MaxColumnNumber);
                 range.Delete(XLShiftDeletedCells.ShiftCellsUp, shiftFormulas: !batched, moveCells: !batched);
-
-                for (var row = lastRow; row >= firstRow; row--)
-                    worksheet.DeleteRow(row);
             }
+
+            worksheet.Internals.RowsCollection.DeleteRows(map);
         }
 
         // The cells move last and all at once. Everything above only touched metadata, none of which

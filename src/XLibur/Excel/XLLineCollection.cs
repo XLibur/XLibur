@@ -37,6 +37,19 @@ internal abstract class XLLineCollection<TLine, TAxis> : IDictionary<int, TLine>
     /// removes the sort and the allocation on top of it.
     /// </remarks>
     public void ShiftLines(int startingIndex, int shift)
+        => Renumber(startingIndex, index => index + shift <= default(TAxis).MaxIndex ? index + shift : null);
+
+    /// <summary>
+    /// Removes the line at <paramref name="index"/> and moves each line after it back by one.
+    /// </summary>
+    internal void DeleteLine(int index)
+        => Renumber(index, moved => moved == index ? null : moved - 1);
+
+    /// <summary>
+    /// Gives every materialised line at or after <paramref name="startingIndex"/> the number
+    /// <paramref name="newIndexOf"/> returns for its own, and drops a line it returns null for.
+    /// </summary>
+    protected void Renumber(int startingIndex, Func<int, int?> newIndexOf)
     {
         if (_dictionary.Count == 0)
             return;
@@ -54,11 +67,9 @@ internal abstract class XLLineCollection<TLine, TAxis> : IDictionary<int, TLine>
             for (var i = 0; i < count; i++)
                 _dictionary.Remove(moving[i].Key);
 
-            var maxIndex = default(TAxis).MaxIndex;
             for (var i = 0; i < count; i++)
             {
-                var newIndex = moving[i].Key + shift;
-                if (newIndex > maxIndex)
+                if (newIndexOf(moving[i].Key) is not { } newIndex)
                     continue;
 
                 var line = moving[i].Value;

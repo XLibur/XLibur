@@ -1,3 +1,4 @@
+using System;
 using System.Linq;
 using System.Threading.Tasks;
 using XLibur.Excel;
@@ -211,6 +212,91 @@ public class BatchRowDeleteTests
         // Row 7 loses two rows above it and becomes row 5.
         await Assert.That(ws.Cell(5, 1).GetValue<int>()).IsEqualTo(7);
         await Assert.That(ws.Row(5).Height).IsEqualTo(33);
+    }
+
+    /// <summary>
+    /// Every other row has a row object here, and the deleted rows include some with one and some
+    /// without, at the top, in a run and at the bottom.
+    /// </summary>
+    [Test]
+    public async Task RowObjectsMatchRowAtATimeDelete()
+    {
+        using var perRow = Build(60, out var a);
+        using var batched = Build(60, out var b);
+        foreach (var sheet in new[] { a, b })
+        {
+            for (var row = 1; row <= 60; row += 2)
+            {
+                sheet.Row(row).Height = 20 + row;
+                sheet.Row(row).OutlineLevel = row % 4;
+            }
+        }
+
+        var held = b.Row(31);
+        var targets = new[] { 60, 45, 44, 43, 42, 30, 17, 9, 2, 1 };
+
+        foreach (var row in targets)
+            a.Row(row).Delete();
+
+        b.Rows(Spec(targets)).Delete();
+
+        await Assert.That(held.RowNumber()).IsEqualTo(31 - 5);
+        await Assert.That(held.Height).IsEqualTo(51);
+        for (var row = 1; row <= 60; row++)
+        {
+            await Assert.That(b.Row(row).RowNumber()).IsEqualTo(row);
+            await Assert.That(b.Row(row).Height).IsEqualTo(a.Row(row).Height).Because($"height of row {row}");
+            await Assert.That(b.Row(row).OutlineLevel).IsEqualTo(a.Row(row).OutlineLevel).Because($"outline of row {row}");
+        }
+    }
+
+    /// <summary>
+    /// The row objects below a deleted row used to be listed, sorted and put back for each deleted
+    /// row, so twice the rows allocated four times as much.
+    /// </summary>
+    [Test]
+    public async Task DeletingRowsWithRowObjectsAllocatesInProportionToTheRows()
+    {
+        Measure(300);
+        var small = Measure(1500);
+        var large = Measure(6000);
+
+        await Assert.That(large).IsLessThan(small * 7);
+
+        static long Measure(int rows)
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.AddWorksheet();
+            for (var row = 1; row <= rows; row++)
+            {
+                ws.Cell(row, 1).Value = row;
+                ws.Row(row).Height = 18;
+            }
+
+            var deleted = ws.Rows(Spec(Enumerable.Range(1, rows / 3).Select(i => i * 3)));
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            deleted.Delete();
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
+    [Test]
+    public async Task ColumnObjectsFollowTheSurvivingColumns()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        foreach (var column in new[] { 8, 2, 5, 3, 6 })
+            ws.Column(column).Width = 10 + column;
+
+        var held = ws.Column(6);
+        ws.Columns("3,5").Delete();
+
+        await Assert.That(held.ColumnNumber()).IsEqualTo(4);
+        await Assert.That(ws.Column(2).Width).IsEqualTo(12);
+        await Assert.That(ws.Column(4).Width).IsEqualTo(16);
+        await Assert.That(ws.Column(6).Width).IsEqualTo(18);
+        await Assert.That(ws.Column(3).Width).IsEqualTo(ws.ColumnWidth);
+        await Assert.That(ws.Column(5).Width).IsEqualTo(ws.ColumnWidth);
     }
 
     [Test]
