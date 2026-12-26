@@ -17,7 +17,7 @@ public class ColumnIndexCacheTests
 
     private static readonly string[] Texts =
     [
-        "apple", "APPLE", "Kiwi", "\u212Aiwi", "sun", "\u017Fun", "\u0130", "\u0131", "i", "I", "stra\u00DFe", "STRASSE",
+        "apple", "APPLE", "Kiwi", "\u212Aiwi", "sun", "\u0130", "\u0131", "i", "I", "stra\u00DFe", "STRASSE",
         "a*", "a?c", "abc", "~", "5", "", " apple",
     ];
 
@@ -66,6 +66,22 @@ public class ColumnIndexCacheTests
             var formula = formulas[i % formulas.Count];
             await Assert.That(lookups.Cell(i + 1, 5).CachedValue).IsEqualTo(ws.Evaluate(formula)).Because($"{formula}, round {i / formulas.Count}");
         }
+    }
+
+    [Test]
+    public async Task AWildcardLookupFindsALongSHoweverOftenItRuns()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("A3").Value = "\u017Fun";
+        var lookups = wb.AddWorksheet();
+        for (var row = 1; row <= 200; row++)
+            lookups.Cell(row, 1).FormulaA1 = "MATCH(\"sun\",Sheet1!A1:A10,0)";
+
+        wb.RecalculateAllFormulas();
+
+        for (var row = 1; row <= 200; row++)
+            await Assert.That(lookups.Cell(row, 1).CachedValue).IsEqualTo((XLCellValue)3);
     }
 
     [Test]

@@ -65,6 +65,33 @@ public class RecalculationTreeTests
         await Assert.That(ws.Cell("B4").Value.GetNumber()).IsEqualTo(4d);
     }
 
+    /// <summary>
+    /// The first reader of a table rewrites a header that is a number as text. The formulas that read
+    /// the header must see the text, and must not be dirty after the recalculation.
+    /// </summary>
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task ReadersOfARewrittenTableHeader_AreCalculatedFromItsText(bool recalculatedBefore)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("B3").Value = 2023;
+        ws.Cell("C3").Value = 2024;
+        ws.Cell("C4").Value = 2;
+        ws.Cell("A1").FormulaA1 = "ISNUMBER(C3)";
+        if (recalculatedBefore)
+            wb.RecalculateAllFormulas();
+
+        ws.Range("B3:C5").CreateTable("Years");
+        ws.Cell("E9").FormulaA1 = "SUM(Years[2024])";
+        wb.RecalculateAllFormulas();
+
+        await Assert.That(ws.Cell("E9").CachedValue).IsEqualTo((XLCellValue)2);
+        await Assert.That(ws.Cell("A1").CachedValue).IsEqualTo((XLCellValue)false);
+        await Assert.That(ws.Cell("A1").NeedsRecalculation).IsFalse();
+    }
+
     [Test]
     public async Task AnEditAfterRecalculatingOneSheet_ReachesTheOtherSheet()
     {

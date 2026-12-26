@@ -13,8 +13,8 @@ namespace XLibur.Excel.CalcEngine.Functions;
 /// <remarks>
 /// A column is indexed only once the searches of it have read several times its length, so a column
 /// searched a few times costs nothing more. A write to the sheet, or a formula set in it, makes its
-/// indexes and counts out of date, and a column that holds a formula is never indexed: reading the
-/// formula can calculate it.
+/// indexes and counts out of date. A column that holds a formula is never indexed, because reading
+/// the formula can calculate it.
 /// </remarks>
 internal sealed class ColumnIndexCache
 {
@@ -26,6 +26,9 @@ internal sealed class ColumnIndexCache
     /// </summary>
     private const int SearchedLengthsBeforeIndexing = 8;
 
+    /// <summary>The one character that is not ASCII and has an ASCII upper case, which is <c>S</c>.</summary>
+    private const char LongS = '\u017F';
+
     private readonly List<Column> _columns = new(MaxColumns);
 
     private int _oldest;
@@ -36,8 +39,8 @@ internal sealed class ColumnIndexCache
     /// <returns><c>false</c> if the column has no index, and has to be searched.</returns>
     internal bool TryFindText(XLCellsCollection cells, Area area, DateSystem dateSystem, string text, out int index)
     {
-        // A search compares a wildcard one character at a time, and the index by whole text. The two
-        // agree on ASCII text.
+        // A wildcard search compares one upper-case character at a time, and the index whole texts. The
+        // two agree when the lookup text is ASCII and the column holds no LongS.
         if (Ascii.IsValid(text) && GetIndexed(cells, area, dateSystem) is { } column)
         {
             index = column.Texts!.GetValueOrDefault(text, -1);
@@ -90,7 +93,7 @@ internal sealed class ColumnIndexCache
         if (column.ValueVersion != valueVersion || column.FormulaVersion != formulaVersion)
             column.StartAgain(valueVersion, formulaVersion);
 
-        if (column.Texts is null && !column.HoldsFormula
+        if (column.Texts is null && !column.CannotBeIndexed
             && column.CellsRead > (long)SearchedLengthsBeforeIndexing * area.Height)
             column.Build(dateSystem);
 
@@ -120,7 +123,7 @@ internal sealed class ColumnIndexCache
 
         internal long CellsRead;
 
-        internal bool HoldsFormula;
+        internal bool CannotBeIndexed;
 
         internal Dictionary<string, int>? Texts;
 
@@ -131,7 +134,7 @@ internal sealed class ColumnIndexCache
             ValueVersion = valueVersion;
             FormulaVersion = formulaVersion;
             CellsRead = 0;
-            HoldsFormula = false;
+            CannotBeIndexed = false;
             Texts = null;
             Numbers = null;
         }
@@ -142,7 +145,7 @@ internal sealed class ColumnIndexCache
             {
                 if (formulas.MoveNext())
                 {
-                    HoldsFormula = true;
+                    CannotBeIndexed = true;
                     return;
                 }
             }
@@ -156,7 +159,15 @@ internal sealed class ColumnIndexCache
             {
                 var point = used.Point;
                 if (values.TryGetFormulaText(point, out var text))
+                {
+                    if (text.Contains(LongS))
+                    {
+                        CannotBeIndexed = true;
+                        return;
+                    }
+
                     texts.TryAdd(text, point.Row - top);
+                }
                 else if (values.TryGetFormulaNumber(point, dateSystem, out var number))
                     numbers.TryAdd(number, point.Row - top);
             }

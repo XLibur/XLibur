@@ -9,6 +9,7 @@ using System.Threading;
 using XLibur.Excel.CalcEngine.Exceptions;
 using XLibur.Excel.CalcEngine.Functions;
 using XLibur.Excel.Coordinates;
+using XLibur.Excel.Tables;
 
 namespace XLibur.Excel.CalcEngine;
 
@@ -569,6 +570,34 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <summary>Whether the engine holds a dependency tree. Read by tests.</summary>
     internal bool HasDependencyTree => _dependencyTree is not null;
 
+    /// <summary>
+    /// Has a table a header that is not a text, which <see cref="XLTable.FieldNames"/> rewrites as
+    /// one, or the same header twice, which it refuses?
+    /// </summary>
+    private static bool AnyTableHeaderToRewrite(XLWorkbook workbook)
+    {
+        foreach (var sheet in workbook.WorksheetsInternal)
+        {
+            foreach (var table in sheet.Tables.Cast<XLTable>())
+            {
+                if (!table.ShowHeaderRow)
+                    continue;
+
+                var values = sheet.Internals.CellsCollection.ValueSlice;
+                var area = table.Area;
+                var names = new HashSet<string>(XLHelper.NameComparer);
+                for (var column = area.LeftColumn; column <= area.RightColumn; column++)
+                {
+                    var header = values.GetCellValue(new Point(area.TopRow, column));
+                    if (!header.IsText || header.GetText() is not { Length: > 0 } name || !names.Add(name))
+                        return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Whether the engine holds a calculation chain. Read by tests.</summary>
     internal bool HasCalculationChain => _chain is not null;
 
@@ -719,6 +748,12 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             _dependencyTree = null;
             RebuildSpillOwners(wb);
         }
+
+        // The first formula that reads such a table writes its header cells, which makes the formulas
+        // that read them dirty. Building the tree reads the tables, so that happens before the pass
+        // and not to formulas the pass has already calculated.
+        if (_dependencyTree is null && AnyTableHeaderToRewrite(wb))
+            _dependencyTree = DependencyTree.CreateFrom(wb);
 
         _needsDependencyTree = true;
 
