@@ -6,6 +6,7 @@ using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.Coordinates;
 using XLibur.Excel.Drawings;
 using XLibur.Excel.IO;
+using XLibur.Excel.IO.Packaging;
 using XLibur.Excel.Tables;
 
 namespace XLibur.Excel;
@@ -119,10 +120,20 @@ public partial class XLWorkbook
         /// <summary>
         /// Each worksheet part this save wrote or left as it was, with the part minus its cells and
         /// the cells as saved, for the next save to compare against (#719). The cells are null when
-        /// the sheet's record of them still holds. The workbook takes these only once the destination
+        /// the sheet's record of them still holds or it has none, and the checksum is null when the part
+        /// needs no check (<see cref="XLWorksheet.SavedPartChecksum"/>). The workbook takes these only once the destination
         /// of this save is the source of the next one (<see cref="KeepWhatTheSaveWrote"/>).
         /// </summary>
-        internal List<(XLWorksheet Sheet, byte[] Markup, SheetDataBaseline? Cells)> PartsForNextSave { get; } = [];
+        internal List<(XLWorksheet Sheet, byte[] Markup, SheetDataBaseline? Cells, PartChecksum? Checksum)>
+            PartsForNextSave { get; } = [];
+
+        /// <summary>The package this save edits, or null when it writes a new one.</summary>
+        internal XLZipPackage? EditedPackage { get; init; }
+
+        /// <summary>Does the package being edited still have <paramref name="part"/> as <paramref name="checksum"/> records it?</summary>
+        internal bool FileStillHas(OpenXmlPart part, PartChecksum checksum) =>
+            EditedPackage is { } package && package.PartExists(part.Uri)
+            && package.GetPart(part.Uri) is XLZipPackagePart inFile && inFile.ChecksumInFile == checksum;
 
         /// <summary>
         /// Each free-floating picture this save wrote, with the drawing id and image link it was

@@ -164,7 +164,7 @@ public partial class XLWorkbook
             }
 
             package.CompressionOption = ToCompressionOption(level);
-            CreateParts(package, options, new SaveContext());
+            CreateParts(package, options, new SaveContext { EditedPackage = zip });
             if (options.ValidatePackage) Validate(package);
 
             zip.RestoreTargetsOf(package);
@@ -387,7 +387,8 @@ public partial class XLWorkbook
     /// <see cref="KeepWhatTheSaveWrote"/> takes it. Only that, not the whole save, so a save that
     /// fails afterwards leaves little behind.
     /// </summary>
-    private (int[] SstMap, List<(XLWorksheet Sheet, byte[] Markup, SheetDataBaseline? Cells)> Parts,
+    private (int[] SstMap,
+        List<(XLWorksheet Sheet, byte[] Markup, SheetDataBaseline? Cells, PartChecksum? Checksum)> Parts,
         List<(Drawings.XLPicture Picture, int Id, string RelId, string PictureXml)> PictureIds,
         List<Action> AfterSave)? _unkeptSave;
 
@@ -406,8 +407,8 @@ public partial class XLWorkbook
 
         _unkeptSave = null;
         SharedStringTable.RecordSavedIndices(save.SstMap);
-        foreach (var (sheet, markup, cells) in save.Parts)
-            sheet.KeepSavedPart(markup, cells);
+        foreach (var (sheet, markup, cells, checksum) in save.Parts)
+            sheet.KeepSavedPart(markup, cells, checksum);
 
         foreach (var (picture, id, relId, pictureXml) in save.PictureIds)
             picture.KeepSavedIds(id, relId, pictureXml);

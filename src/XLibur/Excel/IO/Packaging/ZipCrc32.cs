@@ -15,10 +15,13 @@ internal static class ZipCrc32
 
     private static readonly uint[] Table = BuildTable();
 
-    internal static uint Compute(ReadOnlySpan<byte> data)
+    internal static uint Compute(ReadOnlySpan<byte> data) => Append(0, data);
+
+    /// <summary>The checksum of the bytes <paramref name="crc"/> covers, followed by <paramref name="data"/>.</summary>
+    internal static uint Append(uint crc, ReadOnlySpan<byte> data)
     {
         var table = Table;
-        var crc = 0xFFFFFFFFu;
+        crc = ~crc;
         while (data.Length >= Slices)
         {
             var low = BinaryPrimitives.ReadUInt32LittleEndian(data) ^ crc;

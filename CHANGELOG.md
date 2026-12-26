@@ -38,8 +38,8 @@
 
 - **Inserting rows into a large sheet is much faster and allocates far less.** The rows below the insert each move as a whole, where every cell used to move on its own into a new row array. On a sheet of 50,000 rows and 3 columns, the insert itself takes about 85% less time. In XLBench's "write + insert a row + save" scenario, the total is about 25% faster. An insert into a range gains the same when the range starts in column A and spans every used column.
 - **Deleting rows from a large sheet is much faster and allocates far less.** `Row(n).Delete()` moves the rows below as whole rows, as an insert does. On a sheet of 50,000 rows and 3 columns, it takes about 80% less time, and it no longer allocates a new array for each row. `Rows(...).Delete()`, which already moved whole rows, now moves them in place and allocates about 70% less.
-- **Saving a new workbook a second time is about 40% faster.** Each save after the first used to read every sheet of the last save back, to find the markup around its cells. Each save now keeps that markup for the next one. The same goes for a sheet added to a loaded workbook.
 - **A workbook with many different texts allocates less as it is filled.** The shared string table grows in small blocks, where it used to copy itself into an array twice the size. With the change above, the same scenario allocates about 30% less.
+- **Saving a new workbook a second time is about 40% faster.** Each save after the first used to read every sheet of the last save back, to find the markup around its cells. Each save now keeps that markup for the next one. The same goes for a sheet added to a loaded workbook.
 
 ## v0.961.0 - 2026-12-23
 

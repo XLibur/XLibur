@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Xml;
+using XLibur.Excel.IO.Packaging;
 
 namespace XLibur.Excel.IO;
 
@@ -33,6 +34,10 @@ internal sealed class PartWithoutSheetDataRecorder : Stream
     private bool _startTagCopied;
 
     private bool _failed;
+
+    private uint _crc;
+
+    private long _length;
 
     internal PartWithoutSheetDataRecorder(Stream part) => _part = part;
 
@@ -78,9 +83,14 @@ internal sealed class PartWithoutSheetDataRecorder : Stream
     internal byte[]? ToPartWithoutSheetData() =>
         _failed || _mode != Mode.Copy || !_startTagCopied ? null : _copy.ToArray();
 
+    /// <summary>The checksum of the whole part, cells included.</summary>
+    internal PartChecksum Checksum => new(_crc, _length);
+
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         _part.Write(buffer);
+        _crc = ZipCrc32.Append(_crc, buffer);
+        _length += buffer.Length;
 
         switch (_mode)
         {

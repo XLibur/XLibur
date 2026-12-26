@@ -219,6 +219,12 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     private (byte[] Markup, string? RelId)? _partWithoutSheetData;
 
     /// <summary>
+    /// The part the last save wrote, when the markup it kept may be used only while the file still has
+    /// that part. Null for a loaded sheet, whose part is taken as the one the load read.
+    /// </summary>
+    internal IO.Packaging.PartChecksum? SavedPartChecksum { get; private set; }
+
+    /// <summary>
     /// Keeps the loaded part minus its cells, so the first save can rebuild the part's DOM without
     /// reading the part and skipping over every cell again.
     /// </summary>
@@ -251,9 +257,11 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     /// recorded, so the record still describes them, or when the sheet has no record
     /// (<see cref="HasRecordedCells"/>).
     /// </param>
-    internal void KeepSavedPart(byte[] markup, SheetDataBaseline? cells)
+    /// <param name="checksum">The part to check for before the markup is used, or null to use it unchecked.</param>
+    internal void KeepSavedPart(byte[] markup, SheetDataBaseline? cells, IO.Packaging.PartChecksum? checksum)
     {
         _partWithoutSheetData = (markup, RelId);
+        SavedPartChecksum = checksum;
         if (cells is not null)
             _loadedCells = cells;
     }

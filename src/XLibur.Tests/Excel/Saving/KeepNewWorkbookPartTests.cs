@@ -44,6 +44,82 @@ public class KeepNewWorkbookPartTests
     }
 
     [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task A_picture_keeps_its_part_after_another_workbook_wrote_the_same_stream(bool otherHasPicture)
+    {
+        // Same sheet and same relationship id, but the file's drawings are the other workbook's.
+        using var shared = new MemoryStream();
+        using var one = NewWorkbook();
+        using var two = NewWorkbook();
+        AddPicture(one, "Data");
+        if (otherHasPicture)
+            AddPicture(two, "Data");
+        two.Worksheet("Data").Range("E1:F3").CreateTable();
+        two.Worksheet("Data").Cell("B2").GetComment().AddText("note");
+
+        foreach (var wb in new[] { one, two, one })
+            wb.SaveAs(shared);
+
+        await AssertDrawingsExist(shared);
+        using var reloaded = new XLWorkbook(shared);
+        await Assert.That(reloaded.Worksheet("Data").Pictures.Count).IsGreaterThanOrEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_picture_another_program_added_between_saves_is_kept()
+    {
+        using var file = new MemoryStream();
+        using var wb = NewWorkbook();
+        wb.SaveAs(file);
+        using (var other = new XLWorkbook(file))
+        {
+            AddPicture(other, "Data");
+            other.Save();
+        }
+
+        wb.Save();
+
+        await AssertDrawingsExist(file);
+        using var reloaded = new XLWorkbook(file);
+        await Assert.That(reloaded.Worksheet("Data").Pictures.Count).IsEqualTo(1);
+    }
+
+    [Test]
+    public async Task A_save_that_read_the_sheet_back_forgets_the_loaded_cells()
+    {
+        using var source = new MemoryStream();
+        using (var created = NewWorkbook())
+            created.SaveAs(source);
+
+        using var wb = new XLWorkbook(source);
+        var sheet = (XLWorksheet)wb.Worksheet("Data");
+        await Assert.That(sheet.HasRecordedCells).IsTrue();
+        sheet.TakePartWithoutSheetData();
+        wb.SaveAs(new MemoryStream());
+
+        await Assert.That(sheet.HasRecordedCells).IsFalse();
+    }
+
+    private static void AddPicture(XLWorkbook wb, string sheet)
+    {
+        using var image = new MemoryStream(Convert.FromBase64String(
+            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg=="));
+        wb.Worksheet(sheet).AddPicture(image).MoveTo(wb.Worksheet(sheet).Cell("H2"));
+    }
+
+    private static async Task AssertDrawingsExist(Stream package)
+    {
+        package.Position = 0;
+        using var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(package, false);
+        foreach (var part in document.WorkbookPart!.WorksheetParts)
+        {
+            if (part.Worksheet!.GetFirstChild<DocumentFormat.OpenXml.Spreadsheet.Drawing>() is { } drawing)
+                await Assert.That(part.GetPartById(drawing.Id!.Value!)).IsNotNull();
+        }
+    }
+
+    [Test]
     public async Task A_formula_saved_without_its_value_gets_it_once_calculated()
     {
         using var wb = NewWorkbook();
