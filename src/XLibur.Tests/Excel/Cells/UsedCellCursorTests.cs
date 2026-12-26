@@ -26,7 +26,7 @@ public class UsedCellCursorTests
 
         var visited = new List<Point>();
         var different = new List<Point>();
-        var cursor = new UsedCellCursor(cells);
+        var cursor = new UsedCellCursor(cells, Area.Full);
         while (cursor.MoveNext())
         {
             visited.Add(cursor.Point);
@@ -50,7 +50,7 @@ public class UsedCellCursorTests
         ws.Cell("B2").Value = 4;
         var cells = ((XLWorksheet)ws).Internals.CellsCollection;
 
-        var cursor = new UsedCellCursor(cells);
+        var cursor = new UsedCellCursor(cells, Area.Full);
         await Assert.That(cursor.MoveNext()).IsTrue();
 
         // The first write grows row 1 past the array the cursor walks, and the others change cells
@@ -88,7 +88,7 @@ public class UsedCellCursorTests
         var cells = ws.Internals.CellsCollection;
 
         var enumerator = new XLCellsCollection.SlicesEnumerator(Area.Full, cells);
-        var cursor = new UsedCellCursor(cells);
+        var cursor = new UsedCellCursor(cells, Area.Full);
         enumerator.MoveNext();
         cursor.MoveNext();
         cells.ValueSlice.SetCellValue(new Point(1, 40), Blank.Value);

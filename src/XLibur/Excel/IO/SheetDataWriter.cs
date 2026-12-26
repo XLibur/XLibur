@@ -46,8 +46,63 @@ internal static class SheetDataWriter
             Use1904DateSystem = xlWorksheet.Workbook.Use1904DateSystem,
         };
         var styleIds = new RecentStyleIds(context);
+
+        using (var runs = RowRunsAhead.TryStart(w, xlWorksheet, context, options, cachedResultFormulas, maxColumn))
+        {
+            if (runs is null)
+            {
+                WriteRows(w, ref cellCtx, Area.Full, rows, maxColumn, ref styleIds, ref rowState);
+            }
+            else
+            {
+                var rowNumbers = rows.ConvertAll(static row => row.Number);
+                while (runs.Next(rowNumbers) is { } run)
+                {
+                    using (run)
+                        WriteRun(w, run, xlWorksheet, rows, maxColumn, context, ref rowState);
+
+                    if (run.EndRow <= run.LastRow)
+                    {
+                        var rest = new Area(run.EndRow, 1, run.LastRow, XLHelper.MaxColumnNumber);
+                        WriteRows(w, ref cellCtx, rest, rows, maxColumn, ref styleIds, ref rowState);
+                    }
+                }
+            }
+        }
+
+        if (rowState.IsRowOpened)
+            w.EndElement(Element.Row);
+
+        WriteTrailingRows(w, xlWorksheet, rows, rowState.RowPropIndex, context);
+
+        w.End();
+    }
+
+    private static void WriteRun(Utf8SheetDataWriter w, RowRunsAhead.Run run, XLWorksheet xlWorksheet,
+        List<RowToWrite> rows, int maxColumn, SaveContext context, ref RowWriterState rowState)
+    {
+        if (run.Xml.IsEmpty)
+            return;
+
+        WriteIntermediateRows(w, xlWorksheet, rows, run.FirstRow, maxColumn, context, ref rowState);
+        if (rowState.IsRowOpened)
+            w.EndElement(Element.Row);
+
+        rowState.IsRowOpened = false;
+        w.Rows(run.Xml);
+    }
+
+    /// <summary>
+    /// Writes the rows of <paramref name="range"/> that have a cell to write, and the rows without one
+    /// before them that have attributes. The last row is left open.
+    /// </summary>
+    private static void WriteRows(Utf8SheetDataWriter w, ref CellWriteContext cellCtx, Area range,
+        List<RowToWrite> rows, int maxColumn, ref RecentStyleIds styleIds, ref RowWriterState rowState)
+    {
+        var xlWorksheet = cellCtx.CellsCollection.Worksheet;
+        var context = cellCtx.SaveContext;
         var values = cellCtx.CellsCollection.ValueSlice;
-        var cell = new UsedCellCursor(cellCtx.CellsCollection);
+        var cell = new UsedCellCursor(cellCtx.CellsCollection, range);
         while (cell.MoveNext())
         {
             var point = cell.Point;
@@ -72,22 +127,15 @@ internal static class SheetDataWriter
 
             var cellStyleId = styleIds.IdOf(cell.Style ?? xlWorksheet.GetInheritedStyleValue(point.Row, point.Column));
 
-            if (IsPlainCell(cell, cachedResultFormulas))
+            if (IsPlainCell(cell, cellCtx.CachedResultFormulas))
             {
-                WritePlainCell(w, ref cellCtx, in cell.Value, point, cellStyleId);
+                WritePlainCell(w, context, cellCtx.Use1904DateSystem, in cell.Value, point, cellStyleId);
                 continue;
             }
 
             var cellValue = values.GetCellValueAndShareString(point, out var shareString);
             WriteCellAtPoint(w, ref cellCtx, point, cellStyleId, cellValue, shareString);
         }
-
-        if (rowState.IsRowOpened)
-            w.EndElement(Element.Row);
-
-        WriteTrailingRows(w, xlWorksheet, rows, rowState.RowPropIndex, context);
-
-        w.End();
     }
 
     /// <summary>
@@ -257,7 +305,7 @@ internal static class SheetDataWriter
     /// in its <c>c</c> element: no formula, no cached result of another cell's formula, and no
     /// <c>ph</c>, <c>cm</c> or <c>vm</c>. Every other cell takes <see cref="WriteCellAtPoint"/>.
     /// </summary>
-    private static bool IsPlainCell(UsedCellCursor cell, List<XLCellFormula>? cachedResultFormulas)
+    internal static bool IsPlainCell(UsedCellCursor cell, List<XLCellFormula>? cachedResultFormulas)
     {
         ref readonly var entry = ref cell.Value;
         var type = entry.Type;
@@ -275,19 +323,19 @@ internal static class SheetDataWriter
         return !IsCachedResultCell(cachedResultFormulas, cell.Point);
     }
 
-    private static void WritePlainCell(Utf8SheetDataWriter w, ref CellWriteContext ctx,
+    internal static void WritePlainCell(Utf8SheetDataWriter w, SaveContext context, bool use1904DateSystem,
         in ValueSlice.XLValueSliceContent entry, Point point, uint cellStyleId)
     {
         switch (entry.Type)
         {
             case XLDataType.Text:
-                w.SharedStringCell(point, cellStyleId, ctx.SaveContext.GetSharedStringId((int)entry.Value, point));
+                w.SharedStringCell(point, cellStyleId, context.GetSharedStringId((int)entry.Value, point));
                 break;
             case XLDataType.Boolean:
                 w.BooleanCell(point, cellStyleId, entry.Value != 0);
                 break;
             case XLDataType.DateTime:
-                w.NumberCell(point, cellStyleId, entry.DateSerial(ctx.Use1904DateSystem));
+                w.NumberCell(point, cellStyleId, entry.DateSerial(use1904DateSystem));
                 break;
             default:
                 w.NumberCell(point, cellStyleId, entry.Value);
@@ -744,7 +792,7 @@ internal static class SheetDataWriter
     /// The style ids of the last few styles the sheet's cells had. The rows of a table repeat the
     /// same few styles, so a cell finds its id here by reference, without hashing the style.
     /// </summary>
-    private struct RecentStyleIds(SaveContext context)
+    internal struct RecentStyleIds(SaveContext context)
     {
         private const int Count = 8;
 
