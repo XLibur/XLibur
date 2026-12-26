@@ -43,6 +43,12 @@ internal sealed class FormulaSlice : ISlice
     /// </summary>
     internal bool MayHoldDynamicArray { get; private set; }
 
+    /// <summary>
+    /// Has a data table formula been set in this slice since it was made or reset? Like
+    /// <see cref="MayHoldDynamicArray"/>, it may be true without one.
+    /// </summary>
+    internal bool MayHoldDataTable { get; private set; }
+
     public int MaxColumn => _formulas.MaxColumn;
 
     public int MaxRow => _formulas.MaxRow;
@@ -63,6 +69,7 @@ internal sealed class FormulaSlice : ISlice
     {
         _formulas.Reset();
         MayHoldDynamicArray = false;
+        MayHoldDataTable = false;
     }
 
     public void DeleteAreaAndShiftLeft(Area rangeToDelete)
@@ -124,7 +131,7 @@ internal sealed class FormulaSlice : ISlice
             return;
 
         _formulas.Set(point, formula);
-        NoteDynamicArray(formula);
+        NoteKind(formula);
 
         // Remove first, so calc chain doesn't choke on two formulas
         // in one cell when changing a formula of a cell.
@@ -145,13 +152,16 @@ internal sealed class FormulaSlice : ISlice
     internal void SetDuringLoad(Point point, XLCellFormula formula)
     {
         _formulas.SetNonDefault(point, formula);
-        NoteDynamicArray(formula);
+        NoteKind(formula);
     }
 
-    private void NoteDynamicArray(XLCellFormula? formula)
+    private void NoteKind(XLCellFormula? formula)
     {
         if (formula is { IsDynamicArray: true })
             MayHoldDynamicArray = true;
+
+        if (formula is { Type: FormulaType.DataTable })
+            MayHoldDataTable = true;
     }
 
     /// <summary>
@@ -162,7 +172,7 @@ internal sealed class FormulaSlice : ISlice
     /// </remarks>
     internal void SetArray(Area range, XLCellFormula? arrayFormula)
     {
-        NoteDynamicArray(arrayFormula);
+        NoteKind(arrayFormula);
         for (var row = range.TopRow; row <= range.BottomRow; ++row)
         {
             for (var col = range.LeftColumn; col <= range.RightColumn; ++col)

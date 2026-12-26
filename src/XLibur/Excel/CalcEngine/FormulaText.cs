@@ -345,6 +345,9 @@ internal static class FormulaText
     internal static string AddFuturePrefixes(string typed, string sheetName, Point origin,
         Func<string, bool>? isDefinedName = null)
     {
+        if (NamesOnlyCells(typed))
+            return typed;
+
         // A string check first. It is far cheaper than a parse, and most formulas have no future
         // function. A function passed by its name, =SUM, gets its prefix whatever else the formula
         // has, and LambdaParameterPrefixes makes a check of its own first (#869).
@@ -625,6 +628,40 @@ internal static class FormulaText
     /// </summary>
     private static string RestoreColons(string text, char placeholder)
         => placeholder == NoPlaceholder ? text : text.Replace(placeholder, ':');
+
+    /// <summary>
+    /// Whether every name in <paramref name="formula"/> reads as a cell in the columns A to ZZ, as in
+    /// <c>B2*1.1</c>: one or two letters and then a row number. No function has such a name, so the
+    /// formula has nothing to prefix. <c>false</c> says nothing: the text of a string counts too.
+    /// </summary>
+    internal static bool NamesOnlyCells(ReadOnlySpan<char> formula)
+    {
+        var i = 0;
+        while (i < formula.Length)
+        {
+            var c = formula[i];
+            if (c == '_' || !char.IsAscii(c))
+                return false;
+
+            if (!char.IsAsciiLetter(c))
+            {
+                i++;
+                continue;
+            }
+
+            i++;
+            if (i < formula.Length && char.IsAsciiLetter(formula[i]))
+                i++;
+
+            if (i < formula.Length && formula[i] == '$')
+                i++;
+
+            if (i >= formula.Length || !char.IsAsciiDigit(formula[i]))
+                return false;
+        }
+
+        return true;
+    }
 
     private static bool MightContainFutureFunction(ReadOnlySpan<char> formula)
     {

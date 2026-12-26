@@ -703,7 +703,7 @@ public partial class XLWorkbook
         foreach (var worksheet in WorksheetsInternal)
         {
             var formulas = worksheet.Internals.CellsCollection.FormulaSlice;
-            if (formulas.IsEmpty)
+            if (!formulas.MayHoldDynamicArray)
                 continue;
 
             using var formulaEnumerator = formulas.GetForwardEnumerator(Area.Full);

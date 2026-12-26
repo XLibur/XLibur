@@ -44,6 +44,30 @@ public class CalculationChainSaveTests
     }
 
     [Test]
+    public async Task A_chain_of_many_formulas_lists_every_one_in_order()
+    {
+        const int rows = 6000;
+        using var wb = new XLWorkbook();
+        foreach (var name in new[] { "One", "Two" })
+        {
+            var ws = wb.AddWorksheet(name);
+            for (var row = 1; row <= rows; row++)
+            {
+                ws.Cell(row, 2).FormulaA1 = $"A{row}*2";
+                ws.Cell(row, 28).FormulaA1 = $"A{row}*3";
+            }
+        }
+
+        using var saved = new MemoryStream();
+        wb.SaveAs(saved);
+
+        var expected = string.Concat(Enumerable.Range(1, 2).SelectMany(sheet =>
+            Enumerable.Range(1, rows).Select(row => $"""<c r="B{row}" i="{sheet}" /><c r="AB{row}" i="{sheet}" />""")));
+        await Assert.That(CalculationChainXml(saved) == """<?xml version="1.0" encoding="utf-8"?><calcChain xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">"""
+            + expected + "</calcChain>").IsTrue();
+    }
+
+    [Test]
     public async Task A_workbook_without_formulas_has_no_calculation_chain()
     {
         using var wb = new XLWorkbook();
