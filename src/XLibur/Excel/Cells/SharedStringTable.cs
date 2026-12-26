@@ -16,7 +16,7 @@ internal sealed class SharedStringTable
     /// Table of <c>Id</c> to text. Some ids are empty (<c>entry.RefCount = 0</c>) and
     /// are tracked in <see cref="_freeIds"/>.
     /// </summary>
-    private readonly List<Entry> _table = new();
+    private readonly EntryTable _table = new();
 
     /// <summary>
     /// List of indexes in <see cref="_table"/> that are unused.
@@ -61,12 +61,11 @@ internal sealed class SharedStringTable
 
     /// <summary>
     /// Prepares the table for a load whose file lists <paramref name="fileTextCount"/> shared
-    /// texts: pre-sizes it for them, and starts the map <see cref="IncreaseRefForFileText"/> keeps.
+    /// texts: pre-sizes its index for them, and starts the map <see cref="IncreaseRefForFileText"/> keeps.
     /// <see cref="TrimExcess"/> ends the load.
     /// </summary>
     internal void BeginLoad(int fileTextCount)
     {
-        _table.EnsureCapacity(fileTextCount);
         if (fileTextCount > _links.Length)
             ResizeIndex(fileTextCount);
         _idsByFileIndex = new int[fileTextCount];
@@ -78,7 +77,6 @@ internal sealed class SharedStringTable
     internal void TrimExcess()
     {
         _idsByFileIndex = null;
-        _table.TrimExcess();
         ResizeIndex(_table.Count);
         _freeIds.TrimExcess();
     }
@@ -320,8 +318,9 @@ internal sealed class SharedStringTable
     /// </remarks>
     internal IEnumerable<XLFontValue> GetPhoneticFonts()
     {
-        foreach (var entry in _table)
+        for (var i = 0; i < _table.Count; i++)
         {
+            var entry = _table[i];
             if (entry.RefCount > 0 && entry.Text.Value is XLImmutableRichText { PhoneticsProperties: { } properties })
                 yield return properties.Font;
         }
@@ -483,6 +482,61 @@ internal sealed class SharedStringTable
         internal int Hash;
 
         internal int NextPlusOne;
+    }
+
+    /// <summary>
+    /// A list of entries that grows a chunk at a time once it is past its first chunk, so a large
+    /// table is not copied as it grows and its arrays stay out of the large object heap.
+    /// </summary>
+    private sealed class EntryTable
+    {
+        private const int ChunkBits = 10;
+        private const int ChunkSize = 1 << ChunkBits;
+        private const int ChunkMask = ChunkSize - 1;
+
+        private Entry[][] _chunks = [];
+
+        internal int Count { get; private set; }
+
+        internal Entry this[int index]
+        {
+            get
+            {
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)Count, nameof(index));
+                return _chunks[index >> ChunkBits][index & ChunkMask];
+            }
+            set
+            {
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)Count, nameof(index));
+                _chunks[index >> ChunkBits][index & ChunkMask] = value;
+            }
+        }
+
+        internal void Add(Entry entry)
+        {
+            var chunk = Count >> ChunkBits;
+            var slot = Count & ChunkMask;
+            if (chunk == _chunks.Length || _chunks[chunk] is null || slot == _chunks[chunk].Length)
+                Grow(chunk, slot);
+
+            _chunks[chunk][slot] = entry;
+            Count++;
+        }
+
+        internal void Clear()
+        {
+            _chunks = [];
+            Count = 0;
+        }
+
+        private void Grow(int chunk, int slot)
+        {
+            if (chunk == _chunks.Length)
+                Array.Resize(ref _chunks, Math.Max(1, chunk * 2));
+
+            var length = chunk == 0 ? Math.Clamp(slot * 2, 4, ChunkSize) : ChunkSize;
+            Array.Resize(ref _chunks[chunk], length);
+        }
     }
 
     [DebuggerDisplay("{Text.Value}:{RefCount} (Shared:{!Text.Inline})")]

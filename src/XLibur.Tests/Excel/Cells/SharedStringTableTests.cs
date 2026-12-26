@@ -38,6 +38,29 @@ public class SharedStringTableTests
     }
 
     [Test]
+    [Arguments(1023)]
+    [Arguments(1024)]
+    [Arguments(1025)]
+    [Arguments(5000)]
+    public async Task ManyTextsKeepTheirIdsAndReuseFreedOnes(int count)
+    {
+        var sst = new SharedStringTable();
+        var ids = Enumerable.Range(0, count).Select(i => sst.IncreaseRef($"text {i}", false)).ToArray();
+
+        var texts = ids.Select(id => sst[id]).ToArray();
+        await Assert.That(texts.SequenceEqual(Enumerable.Range(0, count).Select(i => $"text {i}"))).IsTrue();
+
+        var last = ids[count - 1];
+        sst.DecreaseRef(last);
+        await Assert.That(sst.Count).IsEqualTo(count - 1);
+        await Assert.That(sst.GetConsecutiveMap()[last]).IsEqualTo(-1);
+        await Assert.That(sst.IncreaseRef("reused", false)).IsEqualTo(last);
+        await Assert.That(sst[last]).IsEqualTo("reused");
+        await Assert.That(sst.IncreaseRef("text 0", false)).IsEqualTo(ids[0]);
+        await Assert.That(() => sst[count]).Throws<ArgumentOutOfRangeException>();
+    }
+
+    [Test]
     public async Task TextsWithoutReferenceAreRemoved()
     {
         var sst = new SharedStringTable();

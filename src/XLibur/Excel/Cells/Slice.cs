@@ -291,6 +291,14 @@ internal sealed partial class Slice<TElement> : ISlice
             new Point(XLHelper.MaxRowNumber, range.LastPoint.Column));
         Clear(purgedRange);
 
+        var coversUsedColumns = range.FirstPoint.Column == XLHelper.MinColumnNumber
+                                && range.LastPoint.Column >= MaxColumn;
+        if (coversUsedColumns)
+        {
+            ShiftRowsDown(range.FirstPoint.Row, shiftDistance);
+            return;
+        }
+
         var shiftedRange = new Area(
             range.FirstPoint,
             new Point(XLHelper.MaxRowNumber - shiftDistance, range.LastPoint.Column));
@@ -302,6 +310,32 @@ internal sealed partial class Slice<TElement> : ISlice
             Set(dstPoint, in cellEnumerator.Current);
             Set(srcPoint, in _defaultValue);
         }
+    }
+
+    /// <summary>
+    /// Moves every used row from <paramref name="firstRow"/> on down by <paramref name="distance"/>
+    /// rows. The caller has already cleared the rows that would leave the sheet.
+    /// </summary>
+    /// <remarks>
+    /// A row moves as its one <c>RowData</c> value, as in <see cref="DeleteRowsAndCompact"/>, so the
+    /// cost is per used row and the row keeps its storage. Rows are walked from the last to the first, so
+    /// a row is never written over one that has not moved yet. Every cell keeps its column, so the
+    /// column usage does not change.
+    /// </remarks>
+    private void ShiftRowsDown(int firstRow, int distance)
+    {
+        if (MaxRow < firstRow)
+            return;
+
+        var rows = new Lut<RowData>.ReverseLutEnumerator(_data, firstRow - 1, MaxRow - 1);
+        while (rows.MoveNext())
+        {
+            var row = rows.Current;
+            _data.SetNonDefault(rows.Index + distance, row);
+            _data.Set(rows.Index, default);
+        }
+
+        _version++;
     }
 
     /// <inheritdoc />
