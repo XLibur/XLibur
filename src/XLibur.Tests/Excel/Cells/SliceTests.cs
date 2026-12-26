@@ -382,6 +382,43 @@ public class SliceTests
         await Assert.That(allocated).IsLessThan(rows);
     }
 
+    /// <summary>
+    /// Rows move a run at a time, so the runs must join up wherever the insert, its height and the
+    /// gaps between used rows fall against the blocks of 32 rows.
+    /// </summary>
+    [Test]
+    public async Task InsertAreaAndShiftDown_Over_Whole_Rows_Moves_Sparse_And_Dense_Rows()
+    {
+        int[] counts = [1, 2, 31, 32, 33, 64, 100, 700];
+        for (var seed = 0; seed < 400; seed++)
+        {
+            var random = new Random(seed);
+            var slice = new Slice<int>();
+            var model = new Dictionary<int, int>();
+            var density = random.NextDouble();
+            for (var row = 1; row <= 300; row++)
+            {
+                if (random.NextDouble() > density || (seed % 3 == 0 && row / 32 % 3 == 1))
+                    continue;
+
+                slice.Set(row, 2, row);
+                model[row] = row;
+            }
+
+            for (var insert = 0; insert < 3; insert++)
+            {
+                var insertAt = random.Next(1, 330);
+                var count = counts[random.Next(counts.Length)];
+                slice.InsertAreaAndShiftDown(new Area(insertAt, 1, insertAt + count - 1, XLHelper.MaxColumnNumber));
+                model = model.ToDictionary(x => x.Key < insertAt ? x.Key : x.Key + count, x => x.Value);
+            }
+
+            await Assert.That(slice.UsedRows.SequenceEqual(model.Keys.Order())).IsTrue().Because($"seed {seed}");
+            await Assert.That(model.All(x => slice[x.Key, 2] == x.Value)).IsTrue().Because($"seed {seed}");
+            await Assert.That(slice.MaxRow).IsEqualTo(model.Count == 0 ? 0 : model.Keys.Max());
+        }
+    }
+
     [Test]
     public async Task InsertAreaAndShiftRight_Moves_Area_Cells_Down_And_Purges_Values_Outside_Worksheet()
     {

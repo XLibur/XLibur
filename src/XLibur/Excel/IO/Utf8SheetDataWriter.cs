@@ -31,8 +31,9 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     /// <summary>Room for the reference, <c>s</c> and <c>t</c> attributes of a cell, with their quotes.</summary>
     private const int MaxCellAttributesLength = 40;
 
-    private readonly XmlWriter _xml;
-    private readonly Stream _output;
+    /// <summary>Both are null in a writer of rows alone. See <see cref="ForRows"/>.</summary>
+    private readonly XmlWriter? _xml;
+    private readonly Stream? _output;
     private readonly string _prefix;
     private readonly byte[][] _startTags;
     private readonly byte[][] _endTags;
@@ -73,6 +74,44 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         _valueCellEnd = Encoding.ASCII.GetBytes("</" + qualifier + "v></" + qualifier + "c>");
         _maxValueCellLength = _cellStart.Length + MaxCellAttributesLength + _valueStart.Length + MaxNumberLength
                               + _valueCellEnd.Length;
+    }
+
+    private Utf8SheetDataWriter(Utf8SheetDataWriter sheetData)
+    {
+        _prefix = sheetData._prefix;
+        _startTags = sheetData._startTags;
+        _endTags = sheetData._endTags;
+        _rowStart = sheetData._rowStart;
+        _cellStart = sheetData._cellStart;
+        _valueStart = sheetData._valueStart;
+        _valueCellEnd = sheetData._valueCellEnd;
+        _maxValueCellLength = sheetData._maxValueCellLength;
+        _started = true;
+    }
+
+    /// <summary>
+    /// A writer of whole rows of this element, which keeps them in <see cref="Written"/> until
+    /// <see cref="Rows"/> adds them here. Another thread can use it while this one is in use.
+    /// </summary>
+    internal Utf8SheetDataWriter ForRows() => new(this);
+
+    /// <summary>What a writer from <see cref="ForRows"/> holds.</summary>
+    internal ReadOnlySpan<byte> Written => _buffer.AsSpan(0, _length);
+
+    /// <summary>Drops what a writer from <see cref="ForRows"/> holds after <paramref name="length"/> bytes.</summary>
+    internal void Truncate(int length)
+    {
+        _length = length;
+        _startTagOpen = false;
+    }
+
+    /// <summary>Adds whole rows that a writer from <see cref="ForRows"/> wrote.</summary>
+    internal void Rows(ReadOnlySpan<byte> rows)
+    {
+        CloseStartTag();
+        Reserve(0);
+        WriteBuffer();
+        _output!.Write(rows);
     }
 
     internal enum Element
@@ -181,7 +220,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     internal void X14AcAttribute(ReadOnlySpan<byte> name, double value, string format)
     {
         _x14AcQualifier ??= Encoding.ASCII.GetBytes(
-            (_xml.LookupPrefix(X14Ac2009SsNs)
+            (_xml!.LookupPrefix(X14Ac2009SsNs)
              ?? throw new InvalidOperationException("The x14ac namespace is not declared on the worksheet.")) + ":");
 
         Append((byte)' ');
@@ -252,7 +291,7 @@ internal sealed class Utf8SheetDataWriter : IDisposable
     internal void End()
     {
         WriteBuffer();
-        _xml.WriteEndElement();
+        _xml!.WriteEndElement();
     }
 
     public void Dispose()
@@ -445,13 +484,19 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         {
             // Closes the <sheetData> start tag and hands what the writer holds to the stream, ahead
             // of the first byte written here.
-            _xml.WriteString(string.Empty);
+            _xml!.WriteString(string.Empty);
             _xml.Flush();
             _started = true;
         }
 
         if (_buffer.Length - _length >= count)
             return;
+
+        if (_output is null)
+        {
+            Grow(count);
+            return;
+        }
 
         WriteBuffer();
         if (_buffer.Length >= count)
@@ -461,9 +506,17 @@ internal sealed class Utf8SheetDataWriter : IDisposable
         _buffer = ArrayPool<byte>.Shared.Rent(count);
     }
 
+    private void Grow(int count)
+    {
+        var larger = ArrayPool<byte>.Shared.Rent(Math.Max(_buffer.Length * 2, _length + count));
+        _buffer.AsSpan(0, _length).CopyTo(larger);
+        ArrayPool<byte>.Shared.Return(_buffer);
+        _buffer = larger;
+    }
+
     private void WriteBuffer()
     {
-        _output.Write(_buffer, 0, _length);
+        _output!.Write(_buffer, 0, _length);
         _length = 0;
     }
 }

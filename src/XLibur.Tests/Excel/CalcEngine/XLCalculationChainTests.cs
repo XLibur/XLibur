@@ -73,6 +73,55 @@ public class XLCalculationChainTests
     }
 
     [Test]
+    public async Task Adding_a_point_twice_throws_and_leaves_the_chain_as_it_was()
+    {
+        var chain = new XLCalculationChain();
+        var a1 = new SheetPoint(1, new Point(1, 1));
+        var b1 = new SheetPoint(1, new Point(1, 2));
+        chain.AddLast(a1);
+        chain.AddLast(b1);
+
+        await Assert.That(() => chain.AddLast(a1)).Throws<ArgumentException>();
+        await Assert.That(() => chain.AddAfter(a1, b1, 0)).Throws<ArgumentException>();
+
+        await Assert.That(GetPoints(chain)).IsEquivalentTo([a1, b1], CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task Chain_matches_a_list_over_random_edits()
+    {
+        for (var seed = 0; seed < 200; seed++)
+        {
+            var random = new Random(seed);
+            var chain = new XLCalculationChain();
+            var expected = new List<SheetPoint>();
+            for (var step = 0; step < 80; step++)
+            {
+                var point = new SheetPoint(1, new Point(1, random.Next(1, 25)));
+                var index = expected.IndexOf(point);
+                if (index >= 0)
+                {
+                    chain.Remove(point);
+                    expected.RemoveAt(index);
+                }
+                else if (expected.Count > 0 && random.Next(2) == 0)
+                {
+                    var anchor = random.Next(expected.Count);
+                    chain.AddAfter(expected[anchor], point, 0);
+                    expected.Insert(anchor + 1, point);
+                }
+                else
+                {
+                    chain.AddLast(point);
+                    expected.Add(point);
+                }
+            }
+
+            await Assert.That(GetPoints(chain).SequenceEqual(expected)).IsTrue().Because($"seed {seed}");
+        }
+    }
+
+    [Test]
     public async Task Remove_link_from_chain()
     {
         var chain = new XLCalculationChain();

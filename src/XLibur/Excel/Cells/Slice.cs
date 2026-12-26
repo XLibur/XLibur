@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 using XLibur.Excel.Coordinates;
 
 namespace XLibur.Excel;
@@ -282,23 +283,14 @@ internal sealed partial class Slice<TElement> : ISlice
     /// </summary>
     /// <remarks>
     /// A row moves as its one <c>RowData</c> value, as in <see cref="DeleteRowsAndCompact"/>, so the
-    /// cost is per used row and the row keeps its storage. Rows are walked from the last to the first, so
-    /// a row is never written over one that has not moved yet. Every cell keeps its column, so the
-    /// column usage does not change.
+    /// row keeps its storage. Every cell keeps its column, so the column usage does not change.
     /// </remarks>
     private void ShiftRowsDown(int firstRow, int distance)
     {
         if (MaxRow < firstRow)
             return;
 
-        var rows = new Lut<RowData>.ReverseLutEnumerator(_data, firstRow - 1, MaxRow - 1);
-        while (rows.MoveNext())
-        {
-            var row = rows.Current;
-            _data.SetNonDefault(rows.Index + distance, row);
-            _data.Set(rows.Index, default);
-        }
-
+        _data.ShiftUpFrom(firstRow - 1, distance);
         _version++;
     }
 
@@ -379,40 +371,29 @@ internal sealed partial class Slice<TElement> : ISlice
 
     internal void Set(int row, int column, in TElement value)
     {
+        if (EqualityComparer<TElement>.Default.Equals(value, _defaultValue))
+            ClearElement(row, column);
+        else
+            SetNonDefault(row, column, in value);
+    }
+
+    private void ClearElement(int row, int column)
+    {
         ref readonly var existing = ref _data.Get(row - 1);
         if (existing.IsEmpty)
-        {
-            SetInEmptyRow(row, column, in value);
             return;
-        }
 
         // Copy the struct so we can mutate it.
         var rd = existing;
         var wasUsed = rd.IsUsed(column - 1);
-        rd.Set(column - 1, value);
-        var isUsed = rd.IsUsed(column - 1);
+        rd.Set(column - 1, _defaultValue);
 
         // Write back (outer Lut detects default RowData and clears its bitmap).
         _data.Set(row - 1, rd);
 
-        if (wasUsed && !isUsed)
+        if (wasUsed)
             ReleaseColumn(column);
 
-        if (!wasUsed && isUsed)
-            ClaimColumn(column);
-
-        _version++;
-    }
-
-    private void SetInEmptyRow(int row, int column, in TElement value)
-    {
-        // Don't allocate a row just to store the default value.
-        if (EqualityComparer<TElement>.Default.Equals(value, _defaultValue))
-            return;
-
-        var rowData = RowData.CreateForSet(column - 1, value, NarrowLengthFromRowAbove(row, column));
-        _data.Set(row - 1, rowData);
-        ClaimColumn(column);
         _version++;
     }
 
@@ -421,7 +402,7 @@ internal sealed partial class Slice<TElement> : ISlice
     /// </summary>
     private void ClaimColumn(int column)
     {
-        IncrementColumnUsage(column);
+        CollectionsMarshal.GetValueRefOrAddDefault(_columnUsage, column, out _)++;
         if (column > MaxColumn)
             MaxColumn = column;
     }
@@ -450,34 +431,21 @@ internal sealed partial class Slice<TElement> : ISlice
     /// <inheritdoc cref="SetNonDefault(Point, in TElement)"/>
     internal void SetNonDefault(int row, int column, in TElement value)
     {
-        ref readonly var existing = ref _data.Get(row - 1);
-        if (existing.IsEmpty)
+        _version++;
+        if (!_data.IsUsed(row - 1))
         {
             var rowData = RowData.CreateForSet(column - 1, value, NarrowLengthFromRowAbove(row, column));
             _data.SetNonDefault(row - 1, rowData);
-            IncrementColumnUsage(column);
-            if (column > MaxColumn)
-                MaxColumn = column;
-            _version++;
+            ClaimColumn(column);
             return;
         }
 
-        // Copy the struct so we can mutate it.
-        var rd = existing;
-        var wasUsed = rd.IsUsed(column - 1);
-        rd.SetNonDefault(column - 1, value);
-
-        // Write back — value is non-default so RowData is always non-empty.
-        _data.SetNonDefault(row - 1, rd);
-
+        // A used row stays used when it gets a value, so it can change in place.
+        ref var existing = ref _data.GetUsedForUpdate(row - 1);
+        var wasUsed = existing.IsUsed(column - 1);
+        existing.SetNonDefault(column - 1, value);
         if (!wasUsed)
-        {
-            IncrementColumnUsage(column);
-            if (column > MaxColumn)
-                MaxColumn = column;
-        }
-
-        _version++;
+            ClaimColumn(column);
     }
 
     /// <summary>
@@ -514,14 +482,6 @@ internal sealed partial class Slice<TElement> : ISlice
 
         _columnUsage.Remove(column);
         return 0;
-    }
-
-    private void IncrementColumnUsage(int column)
-    {
-        if (_columnUsage.TryGetValue(column, out var value))
-            _columnUsage[column] = value + 1;
-        else
-            _columnUsage.Add(column, 1);
     }
 
     /// <summary>

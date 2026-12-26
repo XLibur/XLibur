@@ -9,6 +9,7 @@ using System.Threading;
 using XLibur.Excel.CalcEngine.Exceptions;
 using XLibur.Excel.CalcEngine.Functions;
 using XLibur.Excel.Coordinates;
+using XLibur.Excel.Tables;
 
 namespace XLibur.Excel.CalcEngine;
 
@@ -42,6 +43,13 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
 
     private DependencyTree? _dependencyTree;
     private XLCalculationChain? _chain;
+
+    /// <summary>
+    /// The indexes of the columns that exact lookups search, during <see cref="Recalculate"/>. Outside
+    /// one it is <c>null</c>: a read that calculates a few formulas would keep the indexes, and the
+    /// memory they take, for searches that may never come.
+    /// </summary>
+    internal ColumnIndexCache? ColumnIndexes { get; private set; }
 
     /// <summary>
     /// Set when a formula is clean while the engine has no dependency tree: a load left it with the
@@ -562,6 +570,34 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <summary>Whether the engine holds a dependency tree. Read by tests.</summary>
     internal bool HasDependencyTree => _dependencyTree is not null;
 
+    /// <summary>
+    /// Has a table a header that is not a text, which <see cref="XLTable.FieldNames"/> rewrites as
+    /// one, or the same header twice, which it refuses?
+    /// </summary>
+    private static bool AnyTableHeaderToRewrite(XLWorkbook workbook)
+    {
+        foreach (var sheet in workbook.WorksheetsInternal)
+        {
+            foreach (var table in sheet.Tables.Cast<XLTable>())
+            {
+                if (!table.ShowHeaderRow)
+                    continue;
+
+                var values = sheet.Internals.CellsCollection.ValueSlice;
+                var area = table.Area;
+                var names = new HashSet<string>(XLHelper.NameComparer);
+                for (var column = area.LeftColumn; column <= area.RightColumn; column++)
+                {
+                    var header = values.GetCellValue(new Point(area.TopRow, column));
+                    if (!header.IsText || header.GetText() is not { Length: > 0 } name || !names.Add(name))
+                        return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
     /// <summary>Whether the engine holds a calculation chain. Read by tests.</summary>
     internal bool HasCalculationChain => _chain is not null;
 
@@ -701,15 +737,25 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     {
         PassCount++;
 
-        // Lazy, so initialize chain from wb, if it is empty. A tree that an edit built without the
-        // chain is built again with it, not kept: keeping it is safe only if every path that adds a
-        // formula keeps the tree complete, and that is not shown (#504 review).
-        if (_chain is null || _dependencyTree is null)
+        // Lazy, so initialize chain from wb, if it is empty. The pass only needs the chain: which
+        // formulas an edit reaches is not its question, so the tree waits for the edit that asks
+        // (see _needsDependencyTree). A tree that an edit built without the chain is dropped, not
+        // kept: keeping it is safe only if every path that adds a formula keeps the tree complete,
+        // and that is not shown (#504 review).
+        if (_chain is null)
         {
             _chain = XLCalculationChain.CreateFrom(wb);
-            _dependencyTree = DependencyTree.CreateFrom(wb, forRecalculation: true);
+            _dependencyTree = null;
             RebuildSpillOwners(wb);
         }
+
+        // The first formula that reads such a table writes its header cells, which makes the formulas
+        // that read them dirty. Building the tree reads the tables, so that happens before the pass
+        // and not to formulas the pass has already calculated.
+        if (_dependencyTree is null && AnyTableHeaderToRewrite(wb))
+            _dependencyTree = DependencyTree.CreateFrom(wb);
+
+        _needsDependencyTree = true;
 
         var sheetIdMap = wb.WorksheetsInternal
             .ToDictionary<XLWorksheet, uint, (XLWorksheet Sheet, ValueSlice ValueSlice, FormulaSlice FormulaSlice)>(
@@ -721,6 +767,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         // leaves dirty, with that failure. Allocated only when there is one.
         Dictionary<SheetPoint, StoppedBy>? leftDirty = null;
 
+        ColumnIndexes = new ColumnIndexCache();
         try
         {
             // Each outer loop moves chain one cell ahead.
@@ -738,6 +785,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             // that carried on from where this one stopped could start at a link no longer in the
             // chain.
             _chain.Reset();
+            ColumnIndexes = null;
         }
 
         return leftDirty;
