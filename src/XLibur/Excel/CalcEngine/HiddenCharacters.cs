@@ -39,28 +39,16 @@ internal sealed class HiddenCharacters
     /// <param name="injected">The text a rewrite writes into the formula, if it does.</param>
     internal static HiddenCharacters? Find(string formula, IInjectsText? injected = null)
     {
-        List<string>? texts = null;
-        if (XmlEncoder.HasInvalidCharacter(formula))
-            texts = [formula];
-
-        if (injected is not null)
-        {
-            foreach (var text in injected.InjectedText)
-            {
-                if (XmlEncoder.HasInvalidCharacter(text))
-                    (texts ??= []).Add(text);
-            }
-        }
-
-        if (texts is null)
+        if (!XmlEncoder.HasInvalidCharacter(formula) && injected is not { InjectsHiddenCharacter: true })
             return null;
 
-        var used = new HashSet<char>(formula);
+        List<string> texts = [formula];
         if (injected is not null)
-        {
-            foreach (var text in injected.InjectedText)
-                used.UnionWith(text);
-        }
+            texts.AddRange(injected.InjectedText);
+
+        var used = new HashSet<char>();
+        foreach (var text in texts)
+            used.UnionWith(text);
 
         var hidden = new HiddenCharacters();
         var standIn = FirstStandIn;

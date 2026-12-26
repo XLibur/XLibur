@@ -5,6 +5,7 @@ using System.Text;
 using XLibur.Parser;
 using XLibur.Excel.Coordinates;
 using XLibur.Extensions;
+using XLibur.Utils;
 
 namespace XLibur.Excel.CalcEngine.Visitors;
 
@@ -42,6 +43,7 @@ internal sealed class SheetRewrite
     private readonly string? _newSheetName;
     private readonly IReadOnlySet<string> _outlivingNames;
     private IReadOnlyList<string>? _tabOrder;
+    private bool? _tabOrderHasHiddenCharacter;
 
     private SheetRewrite(XLWorkbook? workbook, string sheetName, string? newSheetName,
         IReadOnlySet<string> outlivingNames)
@@ -79,6 +81,9 @@ internal sealed class SheetRewrite
             ? []
             : _workbook.WorksheetsInternal.OrderBy<XLWorksheet, int>(s => s.Position).Select(s => s.Name).ToList();
 
+    private bool TabOrderHasHiddenCharacter
+        => _tabOrderHasHiddenCharacter ??= TabOrder.Any(XmlEncoder.HasInvalidCharacter);
+
     /// <summary>
     /// Rewrites <paramref name="text"/>.
     /// </summary>
@@ -104,6 +109,7 @@ internal sealed class SheetRewrite
         {
             Sheets = new Dictionary<string, string?> { { _sheetName, _newSheetName } },
             TabOrder = TabOrder,
+            TabOrderHasHiddenCharacter = TabOrderHasHiddenCharacter,
         };
         if (!FormulaText.TryRewrite(source, formulaSheetName, origin, modifier, out var result, out _))
             return false;

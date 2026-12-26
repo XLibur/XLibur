@@ -73,7 +73,7 @@ internal static class PageSetupWriter
             if (address.GetType() != typeof(Uri))
                 context.WroteStandIn = true;
 
-            worksheetPart.AddHyperlinkRelationship(address, true, rId);
+            worksheetPart.AddHyperlinkRelationship(XmlEncoder.PercentEncodeInvalidCharacters(address), true, rId);
             hl.RelId = rId;
         }
         else

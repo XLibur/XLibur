@@ -320,14 +320,6 @@ internal static class WorkbookPartWriter
             AppendDefinedName(definedNames, definedName, xlDefinedName);
         }
 
-        foreach (var definedName in definedNames.Elements<DefinedName>())
-        {
-            definedName.Name = XmlEncoder.EncodeString(definedName.Name!.Value!);
-            definedName.Text = XmlEncoder.EncodeString(definedName.Text);
-            if (definedName.Comment?.Value is { } comment)
-                definedName.Comment = XmlEncoder.EncodeString(comment);
-        }
-
         return definedNames;
     }
 
@@ -342,7 +334,7 @@ internal static class WorkbookPartWriter
                 LocalSheetId = sheetId,
                 Text = printAreas.FormulaReference
             };
-            definedNames.AppendChild(definedName);
+            AppendDefinedName(definedNames, definedName);
         }
         else if (worksheet.PageSetup.PrintAreas.Any())
         {
@@ -361,7 +353,7 @@ internal static class WorkbookPartWriter
                              XLReferenceStyle.A1) +
                      ","));
             definedName.Text = definedNameText.Substring(0, definedNameText.Length - 1);
-            definedNames.AppendChild(definedName);
+            AppendDefinedName(definedNames, definedName);
         }
     }
 
@@ -381,7 +373,7 @@ internal static class WorkbookPartWriter
                            XLReferenceStyle.A1),
                 Hidden = BooleanValue.FromBoolean(true)
             };
-            definedNames.AppendChild(definedName);
+            AppendDefinedName(definedNames, definedName);
         }
     }
 
@@ -409,6 +401,16 @@ internal static class WorkbookPartWriter
     {
         foreach (var (name, value) in xlDefinedName.UnmodelledAttributes)
             definedName.SetAttribute(new OpenXmlAttribute(name, string.Empty, value));
+
+        AppendDefinedName(definedNames, definedName);
+    }
+
+    private static void AppendDefinedName(DefinedNames definedNames, DefinedName definedName)
+    {
+        definedName.Name = XmlEncoder.EncodeString(definedName.Name?.Value);
+        definedName.Text = XmlEncoder.EncodeString(definedName.Text);
+        if (definedName.Comment?.Value is { } comment)
+            definedName.Comment = XmlEncoder.EncodeString(comment);
 
         definedNames.AppendChild(definedName);
     }
@@ -450,7 +452,7 @@ internal static class WorkbookPartWriter
             Text = titles
         };
 
-        definedNames.AppendChild(definedName2);
+        AppendDefinedName(definedNames, definedName2);
     }
 
     private static void WriteCalculationProperties(Workbook workbook, XLWorkbook xlWorkbook)

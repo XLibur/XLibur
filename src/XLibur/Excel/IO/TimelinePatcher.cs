@@ -79,7 +79,7 @@ internal static class TimelinePatcher
         ApplyDisplayToggles(timeline, xlTimeline, assigned);
 
         if (assigned.HasFlag(XLTimelineFormat.Style))
-            timeline.Style = xlTimeline.Style is { } style ? style : (StringValue?)null;
+            timeline.Style = xlTimeline.Style is { } style ? XmlEncoder.EncodeString(style) : (StringValue?)null;
 
         // level defaults to 0, so a timeline set back to Years drops the attribute.
         if (assigned.HasFlag(XLTimelineFormat.Level))

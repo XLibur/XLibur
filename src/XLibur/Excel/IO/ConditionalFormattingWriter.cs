@@ -689,8 +689,8 @@ internal static class ConditionalFormattingWriter
         sparklineGroup.RightToLeft = SchemaDefault.Bool(null, xlSparklineGroup.HorizontalAxis.RightToLeft, false);
         sparklineGroup.DateAxis = SchemaDefault.Bool(null, xlSparklineGroup.HorizontalAxis.DateAxis, false);
         if (xlSparklineGroup.HorizontalAxis.DateAxis)
-            sparklineGroup.Formula = new OfficeExcel.Formula(
-                xlSparklineGroup.DateRange!.RangeAddress.ToString(XLReferenceStyle.A1, true));
+            sparklineGroup.Formula = new OfficeExcel.Formula(XmlEncoder.EncodeString(
+                xlSparklineGroup.DateRange!.RangeAddress.ToString(XLReferenceStyle.A1, true)));
 
         sparklineGroup.MinAxisType = SchemaDefault.Enum(null, xlSparklineGroup.VerticalAxis.MinAxisType.ToOpenXml(),
             X14.SparklineAxisMinMaxValues.Individual);

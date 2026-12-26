@@ -87,7 +87,7 @@ internal static class TimelineWriter
             timeline.ShowHorizontalScrollbar = false;
 
         if (xlTimeline.Style is { } style)
-            timeline.Style = style;
+            timeline.Style = XmlEncoder.EncodeString(style);
 
         if (xlTimeline.LevelRaw != 0)
         {

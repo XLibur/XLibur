@@ -94,6 +94,12 @@ internal interface IInjectsText
     IEnumerable<string> InjectedText { get; }
 
     /// <summary>
+    /// Whether some <see cref="InjectedText"/> has a character to hide from the parser. It is asked for
+    /// every formula, so it must not go through a long list of names.
+    /// </summary>
+    bool InjectsHiddenCharacter { get; }
+
+    /// <summary>
     /// The characters hidden from the parser while it runs the modifier, or <c>null</c> for none. The
     /// modifier gets each name with them hidden, and has to give each name back the same way.
     /// </summary>

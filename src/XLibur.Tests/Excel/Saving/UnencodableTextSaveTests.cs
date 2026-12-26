@@ -9,6 +9,7 @@ using System.Threading.Tasks;
 using System.Xml.Linq;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel;
+using XLibur.Excel.Drawings;
 using XLibur.Excel.Streaming;
 using XLibur.Tests.Utils;
 
@@ -53,6 +54,15 @@ public class UnencodableTextSaveTests
     }
 
     private static IXLPivotTable Pivot(XLWorkbook wb) => wb.Worksheet("Pivot").PivotTables.First();
+
+    private static IXLTimeline Timeline(XLWorkbook wb, IXLWorksheet ws)
+    {
+        ws.Cell("A3").Value = new DateTime(2026, 1, 2);
+        var pivot = Pivot(wb, ws, item: "x");
+        ws.Cell("A2").Value = new DateTime(2026, 1, 1);
+        pivot.PivotCache.Refresh();
+        return wb.Worksheet("Pivot").Timelines.Add(pivot, "f");
+    }
 
     private static IXLChart Chart(IXLWorksheet ws)
     {
@@ -116,6 +126,11 @@ public class UnencodableTextSaveTests
         new("pivot empty value", (wb, ws, t) => Pivot(wb, ws).EmptyCellReplacement = t, (wb, _) => Pivot(wb).EmptyCellReplacement),
         new("pivot source sheet name", (wb, ws, t) => { ws.Name = t; Pivot(wb, ws); }, (wb, ws) => { Pivot(wb).PivotCache.Refresh(); return ws.Name; }),
         new("chart series name", (_, ws, t) => Chart(ws).Series.Add(t, "Sheet1!$A$1:$A$2"), (_, ws) => ws.Charts.Single().Series.Last().Name),
+        new("slicer style", (wb, ws, t) => { Pivot(wb, ws); wb.Worksheet("Pivot").Slicers.Add(Pivot(wb), "f").Style = t; }, (wb, _) => wb.Worksheet("Pivot").Slicers.Single().Style),
+        new("timeline caption", (wb, ws, t) => Timeline(wb, ws).Caption = t, (wb, _) => wb.Worksheet("Pivot").Timelines.Single().Caption),
+        new("timeline style", (wb, ws, t) => Timeline(wb, ws).Style = t, (wb, _) => wb.Worksheet("Pivot").Timelines.Single().Style),
+        new("sparkline date range", (_, ws, t) => { ws.Name = t; ws.SparklineGroups.Add("A1", "B1:D1").SetDateRange(ws.Range("B2:D2")); }, (_, ws) => ws.SparklineGroups.Single().DateRange is null ? "no range" : ws.Name),
+        new("cell image alternate text", (_, ws, t) => ws.Cell("A1").SetCellImage(new MemoryStream(Convert.FromBase64String(Picture)), XLPictureFormat.Png, t), (_, ws) => ((XLCell)ws.Cell("A1")).CellImage?.AltText),
         new("slicer caption", (wb, ws, t) => { Pivot(wb, ws); wb.Worksheet("Pivot").Slicers.Add(Pivot(wb), "f").Caption = t; }, (wb, _) => wb.Worksheet("Pivot").Slicers.Single().Caption),
         new("slicer of a pivot field", (wb, ws, t) => { Pivot(wb, ws, field: t); wb.Worksheet("Pivot").Slicers.Add(Pivot(wb), t); }, (wb, _) => wb.Worksheet("Pivot").Slicers.Count() == 1 ? Pivot(wb).PivotCache.FieldNames[0] : "no slicer"),
     ];
@@ -323,6 +338,84 @@ public class UnencodableTextSaveTests
     public async Task A_formula_with_the_character_outside_quotes_is_still_refused(string formula)
     {
         await Assert.That(XLHelper.TryParseFormula(formula, out _)).IsFalse();
+    }
+
+    [Test]
+    [Arguments("a\u0001b")]
+    [Arguments("_x0041_")]
+    public async Task The_style_of_a_loaded_slicer_and_timeline_loads_back(string style)
+    {
+        using var first = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            Timeline(wb, wb.AddWorksheet("Sheet1")).Style = "t";
+            wb.Worksheet("Pivot").Slicers.Add(Pivot(wb), "f").Style = "s";
+            wb.SaveAs(first);
+        }
+
+        using var second = new MemoryStream();
+        using (var wb = new XLWorkbook(first))
+        {
+            wb.Worksheet("Pivot").Timelines.Single().Style = style;
+            wb.Worksheet("Pivot").Slicers.Single().Style = style;
+            wb.SaveAs(second);
+        }
+
+        using var loaded = new XLWorkbook(second);
+        await Assert.That(loaded.Worksheet("Pivot").Timelines.Single().Style).IsEqualTo(style);
+        await Assert.That(loaded.Worksheet("Pivot").Slicers.Single().Style).IsEqualTo(style);
+    }
+
+    [Test]
+    [Arguments("http://e.com/a\u0001b", "http://e.com/a%01b")]
+    [Arguments("mailto:x@y.z?subject=a\u0001b", "mailto:x@y.z?subject=a%01b")]
+    [Arguments("http://e.com/a\uFFFEb", "http://e.com/a%EF%BF%BEb")]
+    [Arguments("docs/a\u0001b.xlsx", "docs/a%01b.xlsx")]
+    public async Task The_address_of_a_link_is_percent_encoded(string address, string expected)
+    {
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            wb.AddWorksheet("S").Cell("A1").SetHyperlink(new XLHyperlink(new Uri(address, UriKind.RelativeOrAbsolute)));
+            wb.SaveAs(saved);
+        }
+
+        AssertValid(saved);
+        using var loaded = new XLWorkbook(saved);
+        await Assert.That(loaded.Worksheet(1).Cell("A1").GetHyperlink().ExternalAddress!.OriginalString).IsEqualTo(expected);
+    }
+
+    [Test]
+    public async Task A_chart_does_not_show_the_data_of_another_sheet()
+    {
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var ws = wb.AddWorksheet("a\u0001b");
+            wb.AddWorksheet("ab");
+            var chart = ws.Charts.Add(XLChartType.ColumnClustered);
+            chart.Series.Add("s", "'a\u0001b'!$A$1:$A$2");
+            wb.SaveAs(saved);
+        }
+
+        AssertValid(saved);
+        using var loaded = new XLWorkbook(saved);
+        await Assert.That(loaded.Worksheet(1).Charts.Single().Series.Single().ValueReferences).IsEqualTo("'a\uFFFDb'!$A$1:$A$2");
+    }
+
+    [Test]
+    public async Task Deleting_a_sheet_narrows_to_a_neighbour_with_the_character()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("S");
+        wb.AddWorksheet("First");
+        wb.AddWorksheet("a\u0001b");
+        wb.AddWorksheet("Last");
+        ws.Cell("A1").FormulaA1 = "SUM(First:Last!A1)";
+
+        wb.Worksheet("First").Delete();
+
+        await Assert.That(ws.Cell("A1").FormulaA1).IsEqualTo("SUM('a\u0001b:Last'!A1)");
     }
 
     private static void AssertValid(MemoryStream saved)

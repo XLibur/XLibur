@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using System.Linq;
 using XLibur.Parser;
+using XLibur.Utils;
 
 namespace XLibur.Excel.CalcEngine.Visitors;
 
@@ -41,6 +42,41 @@ internal sealed class RenameRefModVisitor : FormulaModifier, IInjectsText
                 yield return newName;
         }
     }
+
+    public bool InjectsHiddenCharacter
+    {
+        get
+        {
+            if (TabOrderHasHiddenCharacter)
+                return true;
+
+            if (_sheets is not null)
+            {
+                foreach (var (_, newName) in _sheets)
+                {
+                    if (newName is not null && XmlEncoder.HasInvalidCharacter(newName))
+                        return true;
+                }
+            }
+
+            if (_tables is not null)
+            {
+                foreach (var (_, newName) in _tables)
+                {
+                    if (XmlEncoder.HasInvalidCharacter(newName))
+                        return true;
+                }
+            }
+
+            return false;
+        }
+    }
+
+    /// <summary>
+    /// Whether a name in <see cref="TabOrder"/> has a character to hide from the parser. The caller
+    /// works it out once for all the formulas it rewrites.
+    /// </summary>
+    internal bool TabOrderHasHiddenCharacter { private get; init; }
 
     public HiddenCharacters? Hidden { private get; set; }
 

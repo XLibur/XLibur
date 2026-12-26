@@ -104,7 +104,7 @@ internal static class SlicerPatcher
     private static void ApplyLayout(X14.Slicer slicer, XLSlicer xlSlicer, XLSlicerFormat assigned)
     {
         if (assigned.HasFlag(XLSlicerFormat.Style))
-            slicer.Style = xlSlicer.Style is { } style ? style : (StringValue?)null;
+            slicer.Style = xlSlicer.Style is { } style ? XmlEncoder.EncodeString(style) : (StringValue?)null;
 
         if (assigned.HasFlag(XLSlicerFormat.ColumnCount))
             slicer.ColumnCount = xlSlicer.ColumnCount == 1 ? (UInt32Value?)null : xlSlicer.ColumnCount;

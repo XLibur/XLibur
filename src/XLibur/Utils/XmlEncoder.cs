@@ -258,7 +258,10 @@ internal static class XmlEncoder
     /// Excel leaves them out of the names and texts of a drawing too.
     /// </summary>
     [return: NotNullIfNotNull(nameof(text))]
-    public static string? RemoveInvalidCharacters(string? text)
+    public static string? RemoveInvalidCharacters(string? text) => ReplaceInvalidCharacters(text, string.Empty);
+
+    [return: NotNullIfNotNull(nameof(text))]
+    private static string? ReplaceInvalidCharacters(string? text, string replacement = "\uFFFD")
     {
         if (text is null || IndexOfInvalid(text, 0) < 0)
             return text;
@@ -267,20 +270,46 @@ internal static class XmlEncoder
         var start = 0;
         for (var i = IndexOfInvalid(text, 0); i >= 0; i = IndexOfInvalid(text, start))
         {
-            sb.Append(text, start, i - start);
+            sb.Append(text, start, i - start).Append(replacement);
             start = i + 1;
         }
 
         return sb.Append(text, start, text.Length - start).ToString();
     }
 
-    /// <summary>Removes the characters XML cannot carry from each text and attribute of <paramref name="root"/>.</summary>
+    /// <summary>
+    /// <paramref name="address"/> with each character XML cannot carry percent-encoded, as Excel writes
+    /// one in the target of a hyperlink.
+    /// </summary>
+    internal static Uri PercentEncodeInvalidCharacters(Uri address)
+    {
+        var text = address.OriginalString;
+        var i = IndexOfInvalid(text, 0);
+        if (i < 0)
+            return address;
+
+        var sb = new StringBuilder(text.Length + 8);
+        var start = 0;
+        for (; i >= 0; i = IndexOfInvalid(text, start))
+        {
+            sb.Append(text, start, i - start).Append(Uri.EscapeDataString(text.AsSpan(i, 1)));
+            start = i + 1;
+        }
+
+        return new Uri(sb.Append(text, start, text.Length - start).ToString(), UriKind.RelativeOrAbsolute);
+    }
+
+    /// <summary>
+    /// Removes the characters XML cannot carry from each text and attribute of the chart
+    /// <paramref name="root"/>. In a reference, U+FFFD takes the character's place: without it, the
+    /// reference could name another sheet, and the chart would show that sheet's data.
+    /// </summary>
     internal static void RemoveInvalidCharacters(OpenXmlElement root)
     {
         foreach (var element in root.Descendants().Prepend(root))
         {
             if (element is OpenXmlLeafTextElement { Text: { } text } leaf && IndexOfInvalid(text, 0) >= 0)
-                leaf.Text = RemoveInvalidCharacters(text);
+                leaf.Text = leaf.LocalName == "f" ? ReplaceInvalidCharacters(text) : RemoveInvalidCharacters(text);
 
             foreach (var attribute in element.GetAttributes())
             {
@@ -320,18 +349,28 @@ internal static class XmlEncoder
     {
         if (string.IsNullOrEmpty(decodeStr)) return string.Empty;
 
-        // Fast-path: if the string contains no underscore it cannot have any
-        // _xHHHH_ escape sequences, so return as-is.
+        // Fast-path: if the string contains no _xHHHH_ escape sequence, return as-is.
         // The vast majority of shared strings are plain text.
-        if (!decodeStr.Contains('_'))
-            return decodeStr;
+        return IndexOfEscape(decodeStr) < 0 ? decodeStr : DecodeString(decodeStr.AsSpan());
+    }
 
-        return DecodeString(decodeStr.AsSpan());
+    private static int IndexOfEscape(ReadOnlySpan<char> s)
+    {
+        for (var start = 0; ; start++)
+        {
+            var next = s[start..].IndexOf('_');
+            if (next < 0)
+                return -1;
+
+            start += next;
+            if (OpensEscape(s, start))
+                return start;
+        }
     }
 
     public static string DecodeString(ReadOnlySpan<char> decodeStr)
     {
-        var first = decodeStr.IndexOf('_');
+        var first = IndexOfEscape(decodeStr);
         if (first < 0)
             return new string(decodeStr);
 
