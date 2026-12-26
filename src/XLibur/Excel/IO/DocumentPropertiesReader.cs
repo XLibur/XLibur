@@ -22,6 +22,9 @@ internal static class DocumentPropertiesReader
     private const string OfficeDocumentRelationship =
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
 
+    private const string CorePropertiesRelationship =
+        "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
+
     private const string ExtendedPropertiesRelationship =
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties";
 
@@ -53,6 +56,12 @@ internal static class DocumentPropertiesReader
             _ => null,
         };
     }
+
+    /// <summary>The name of the zip entry the core properties are in, or null when the package has none.</summary>
+    internal static string? CorePropertiesEntryOf(Package package) =>
+        package.GetRelationshipsByType(CorePropertiesRelationship).FirstOrDefault() is { } relationship
+            ? PartOf(package, relationship)?.Uri.OriginalString[1..]
+            : null;
 
     /// <summary>The core properties, as <c>XLWorkbook.SetProperties</c> takes them from the SDK's view of the same part.</summary>
     internal static void ReadCoreProperties(PackageProperties core, XLWorkbookProperties properties)

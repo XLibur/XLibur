@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.IO.Packaging;
 using System.Linq;
@@ -96,6 +97,11 @@ internal static class ReadOnlyPackageOpener
     /// parts it visits, so this can only fall back more often than needed, never less. Each part the
     /// SDK would not rewrite is read as the package reader reads it, so one it cannot read is
     /// refused here. The SDK rewrites none of the package's own relationships.
+    /// <para>
+    /// A part the package reader takes is not read again: its relationships are checked, which are
+    /// all it holds but for markup compatibility choices the reader did not take. Only the markup of
+    /// a part it refuses says whether the SDK would rewrite it.
+    /// </para>
     /// </remarks>
     private static bool NeedsUriRewriting(Package package, out bool hasStrictRelationship)
     {
@@ -107,28 +113,55 @@ internal static class ReadOnlyPackageOpener
                 continue;
 
             var source = PackUriHelper.GetSourcePartUriFromRelationshipPartUri(part.Uri);
-            if (HasUnparsableExternalTarget(part, ref hasStrictRelationship) && source != PackageRoot)
+            var hasUnparsableTarget = TryReadRelationships(package, source, out var relationships, out var refusal)
+                ? HasUnparsableExternalTarget(relationships, ref hasStrictRelationship)
+                : HasUnparsableExternalTarget(part, ref hasStrictRelationship);
+
+            if (hasUnparsableTarget && source != PackageRoot)
                 needsUriRewriting = true;
-            else
-                ReadRelationships(package, source, part.Uri);
+            else if (refusal is not null)
+                throw PartStructureException.UnreadableRelationships(part.Uri.OriginalString, refusal);
         }
 
         return needsUriRewriting;
     }
 
-    private static void ReadRelationships(Package package, Uri source, Uri relationshipPartUri)
+    /// <summary>
+    /// The relationships of <paramref name="source"/> as the package reader reads them. Returns false
+    /// when it refuses them, with why, or when the package has no such part to read them of.
+    /// </summary>
+    private static bool TryReadRelationships(Package package, Uri source,
+        [NotNullWhen(true)] out PackageRelationshipCollection? relationships, out Exception? refusal)
     {
+        relationships = null;
+        refusal = null;
         try
         {
             if (source == PackageRoot)
-                package.GetRelationships();
+                relationships = package.GetRelationships();
             else if (package.PartExists(source))
-                package.GetPart(source).GetRelationships();
+                relationships = package.GetPart(source).GetRelationships();
         }
         catch (Exception e) when (e is XmlException or ArgumentException or FormatException)
         {
-            throw PartStructureException.UnreadableRelationships(relationshipPartUri.OriginalString, e);
+            refusal = e;
         }
+
+        return relationships is not null;
+    }
+
+    private static bool HasUnparsableExternalTarget(PackageRelationshipCollection relationships, ref bool hasStrictRelationship)
+    {
+        foreach (var relationship in relationships)
+        {
+            if (relationship.RelationshipType.StartsWith(StrictTypePrefix, StringComparison.Ordinal))
+                hasStrictRelationship = true;
+
+            if (relationship.TargetMode == TargetMode.External && !IsUri(relationship.TargetUri.OriginalString))
+                return true;
+        }
+
+        return false;
     }
 
     private static void ReadCoreProperties(Package package)
