@@ -230,6 +230,34 @@ public abstract class FontEngineContractTests
         await Assert.That(largeBox.EmSize).IsGreaterThan(smallBox.EmSize);
     }
 
+    [Test]
+    public async Task GetGlyphBox_MeasuredAgain_ScalesWithSizeAndDpi()
+    {
+        Span<int> codePoints = ['A'];
+
+        var first = Engine.GetGlyphBox(codePoints, new DummyFont("TestFontA", 10), new Dpi(96, 96));
+        var again = Engine.GetGlyphBox(codePoints, new DummyFont("TestFontA", 10), new Dpi(96, 96));
+        var scaled = Engine.GetGlyphBox(codePoints, new DummyFont("TestFontA", 20), new Dpi(192, 96));
+
+        await Assert.That(again).IsEqualTo(first);
+        await Assert.That(scaled.AdvanceWidth).IsEqualTo(first.AdvanceWidth * 4).Within(0.001f);
+    }
+
+    [Test]
+    public async Task GetGlyphBox_ClusterIsAsWideAsItsCodePoints()
+    {
+        var font = new DummyFont("TestFontA", 11);
+        var dpi = new Dpi(96, 96);
+        Span<int> a = ['A'];
+        Span<int> b = ['B'];
+        Span<int> both = ['A', 'B'];
+
+        var expected = Engine.GetGlyphBox(a, font, dpi).AdvanceWidth + Engine.GetGlyphBox(b, font, dpi).AdvanceWidth;
+        var cluster = Engine.GetGlyphBox(both, font, dpi).AdvanceWidth;
+
+        await Assert.That(cluster).IsEqualTo(expected).Within(0.001f);
+    }
+
     #endregion
 
     #region Fallback behavior

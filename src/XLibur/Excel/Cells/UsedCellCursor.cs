@@ -36,16 +36,16 @@ internal sealed class UsedCellCursor
     private XLMiscSliceContent _miscContent;
     private bool _hasMisc;
 
-    internal UsedCellCursor(XLCellsCollection cells)
+    internal UsedCellCursor(XLCellsCollection cells, Area range)
     {
         _valueSlice = cells.ValueSlice;
         _formulaSlice = cells.FormulaSlice;
         _styleSlice = cells.StyleSlice;
         _miscSlice = cells.MiscSlice;
-        _values = _valueSlice.GetForwardEnumerator(Area.Full);
-        _formulas = _formulaSlice.GetForwardEnumerator(Area.Full);
-        _styles = new Slice<XLStyleValue?>.Enumerator(_styleSlice, Area.Full);
-        _misc = new Slice<XLMiscSliceContent>.Enumerator(_miscSlice, Area.Full);
+        _values = _valueSlice.GetForwardEnumerator(range);
+        _formulas = _formulaSlice.GetForwardEnumerator(range);
+        _styles = new Slice<XLStyleValue?>.Enumerator(_styleSlice, range);
+        _misc = new Slice<XLMiscSliceContent>.Enumerator(_miscSlice, range);
         _versionWhenMade = SlicesVersion;
 
         _nextValue = Next(_values);

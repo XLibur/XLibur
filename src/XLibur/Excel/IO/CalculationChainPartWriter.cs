@@ -1,4 +1,8 @@
+using System;
+using System.Buffers;
 using System.Globalization;
+using System.IO;
+using System.Text;
 using System.Xml;
 using DocumentFormat.OpenXml.Packaging;
 using XLibur.Excel.Coordinates;
@@ -27,19 +31,20 @@ internal static class CalculationChainPartWriter
             part.UnloadRootElement();
 
         var cellCount = 0;
-        using (var xml = PartXmlWriter.Create(part))
+        var output = part.GetStream(FileMode.Create);
+        using (var xml = PartXmlWriter.Create(output, closeOutput: true))
         {
             xml.WriteStartDocument();
             xml.WriteStartElement("calcChain", Main2006SsNs);
 
-            var reference = new char[10];
+            using var cells = new CellWriter(xml, output);
             foreach (var worksheet in workbook.WorksheetsInternal)
             {
                 var formulas = worksheet.Internals.CellsCollection.FormulaSlice;
                 if (formulas.IsEmpty)
                     continue;
 
-                var sheetId = worksheet.SheetId.ToString(CultureInfo.InvariantCulture);
+                cells.StartSheet(worksheet.SheetId);
                 using var formulaEnumerator = formulas.GetForwardEnumerator(Area.Full);
                 while (formulaEnumerator.MoveNext())
                 {
@@ -50,16 +55,17 @@ internal static class CalculationChainPartWriter
                         case FormulaType.DataTable:
                             continue;
                         case FormulaType.Array:
-                            cellCount += WriteArrayFormula(xml, reference, sheetId, worksheet, formula.Range, point);
+                            cellCount += WriteArrayFormula(cells, worksheet, formula.Range, point);
                             break;
                         default:
-                            WriteCell(xml, reference, point, sheetId, array: false);
+                            cells.Write(point, array: false);
                             cellCount++;
                             break;
                     }
                 }
             }
 
+            cells.End();
             xml.WriteEndElement();
         }
 
@@ -71,33 +77,86 @@ internal static class CalculationChainPartWriter
     /// The first cell of an array formula is written twice: once marked as the array, then again
     /// with every other cell of the range.
     /// </summary>
-    private static int WriteArrayFormula(XmlWriter xml, char[] reference, string sheetId, XLWorksheet worksheet,
-        Area range, Point point)
+    private static int WriteArrayFormula(CellWriter cells, XLWorksheet worksheet, Area range, Point point)
     {
         if (range.FirstPoint != point)
             return 0;
 
-        WriteCell(xml, reference, point, sheetId, array: true);
+        cells.Write(point, array: true);
         var count = 1;
         foreach (var childCell in worksheet.Range(XLRangeAddress.FromSheetRange(worksheet, range)).Cells())
         {
-            WriteCell(xml, reference, Point.FromAddress(childCell.Address), sheetId, array: false);
+            cells.Write(Point.FromAddress(childCell.Address), array: false);
             count++;
         }
 
         return count;
     }
 
-    private static void WriteCell(XmlWriter xml, char[] reference, Point point, string sheetId, bool array)
+    /// <summary>
+    /// Writes the <c>c</c> elements as UTF-8 straight into the stream the part's writer writes to, byte
+    /// for byte what the writer would have written.
+    /// </summary>
+    private sealed class CellWriter(XmlWriter xml, Stream output) : IDisposable
     {
-        xml.WriteStartElement("c", Main2006SsNs);
-        xml.WriteStartAttribute("r");
-        xml.WriteChars(reference, 0, point.Format(reference));
-        xml.WriteEndAttribute();
-        xml.WriteAttributeString("i", sheetId);
-        if (array)
-            xml.WriteAttributeString("a", "1");
+        /// <summary>Room for one element: a reference, a sheet id and the markup around them.</summary>
+        private const int MaxCellLength = 64;
 
-        xml.WriteEndElement();
+        private byte[] _buffer = ArrayPool<byte>.Shared.Rent(Utf8SheetDataWriter.BufferSize);
+        private byte[] _cellEnd = [];
+        private byte[] _arrayCellEnd = [];
+        private int _length;
+        private bool _started;
+
+        internal void StartSheet(uint sheetId)
+        {
+            var id = sheetId.ToString(CultureInfo.InvariantCulture);
+            _cellEnd = Encoding.ASCII.GetBytes($"\" i=\"{id}\" />");
+            _arrayCellEnd = Encoding.ASCII.GetBytes($"\" i=\"{id}\" a=\"1\" />");
+        }
+
+        internal void Write(Point point, bool array)
+        {
+            if (_buffer.Length - _length < MaxCellLength)
+                WriteBuffer();
+
+            var buffer = _buffer.AsSpan();
+            var at = _length;
+            "<c r=\""u8.CopyTo(buffer[at..]);
+            at += 6;
+            at += Utf8SheetDataWriter.WriteColumnLetters(buffer[at..], point.Column);
+            point.Row.TryFormat(buffer[at..], out var digits, provider: CultureInfo.InvariantCulture);
+            at += digits;
+            var end = array ? _arrayCellEnd : _cellEnd;
+            end.CopyTo(buffer[at..]);
+            _length = at + end.Length;
+        }
+
+        internal void End()
+        {
+            if (_length > 0)
+                WriteBuffer();
+        }
+
+        public void Dispose()
+        {
+            ArrayPool<byte>.Shared.Return(_buffer);
+            _buffer = [];
+        }
+
+        private void WriteBuffer()
+        {
+            if (!_started)
+            {
+                // Closes the <calcChain> start tag and hands what the writer holds to the stream,
+                // ahead of the first cell written here.
+                xml.WriteString(string.Empty);
+                xml.Flush();
+                _started = true;
+            }
+
+            output.Write(_buffer, 0, _length);
+            _length = 0;
+        }
     }
 }

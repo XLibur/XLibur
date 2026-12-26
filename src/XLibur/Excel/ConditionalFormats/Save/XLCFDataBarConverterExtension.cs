@@ -5,6 +5,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.ConditionalFormats;
 using XLibur.Excel.IO;
 using XLibur.Extensions;
+using XLibur.Utils;
 using ColorType = DocumentFormat.OpenXml.Office2010.Excel.ColorType;
 using ConditionalFormattingRule = DocumentFormat.OpenXml.Office2010.Excel.ConditionalFormattingRule;
 using DataBar = DocumentFormat.OpenXml.Office2010.Excel.DataBar;
@@ -58,7 +59,7 @@ internal sealed class XLCFDataBarConverterExtension : IXLCFConverterExtension
         if (cf.Values.Count > 0 && cf.Values[1]?.Value != null)
         {
             cfMin.Type = ConditionalFormattingValueObjectTypeValues.Numeric;
-            cfMin.Append(new Formula { Text = cf.Values[1].Value });
+            cfMin.Append(new Formula { Text = XmlEncoder.EncodeString(cf.Values[1].Value) });
         }
 
         var cfMaxType = cf.ContentTypes.TryGetValue(2, out var contentType2)
@@ -68,7 +69,7 @@ internal sealed class XLCFDataBarConverterExtension : IXLCFConverterExtension
         if (cf.Values.Count >= 2 && cf.Values[2]?.Value != null)
         {
             cfMax.Type = ConditionalFormattingValueObjectTypeValues.Numeric;
-            cfMax.Append(new Formula { Text = cf.Values[2].Value });
+            cfMax.Append(new Formula { Text = XmlEncoder.EncodeString(cf.Values[2].Value) });
         }
 
         var barAxisColor = new BarAxisColor();

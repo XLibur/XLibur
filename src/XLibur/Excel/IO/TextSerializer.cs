@@ -134,7 +134,7 @@ internal static class TextSerializer
         if (!XLColor.IsUnset(font.FontColor.Key))
             w.WriteColor("color", font.FontColor);
 
-        WriteRunProperty(w, "rFont", font.FontName);
+        WriteRunProperty(w, "rFont", XmlEncoder.EncodeString(font.FontName));
 
         // Same as the vertical alignment above: an unstated family is the cell font's, not the
         // run's. Unlike the font name and size, nothing about the run depends on it, so there is

@@ -86,6 +86,35 @@ internal readonly struct ExactMatch
 
     private int FindFirstCell(ReferenceArray reference, bool horizontal, int length)
     {
+        if (horizontal || reference.ColumnIndexes is not { } indexes || !reference.TryGetStoredCells(out var cells, out var origin))
+            return SearchCells(reference, horizontal, length);
+
+        var column = new Area(origin, new Point(origin.Row + length - 1, origin.Column));
+        if (TryFindIndexed(indexes, cells, column, reference.DateSystem, out var indexed))
+            return indexed;
+
+        var found = SearchCells(reference, horizontal, length);
+        indexes.RecordSearch(cells, column, found < 0 ? length : found + 1);
+        return found;
+    }
+
+    private bool TryFindIndexed(ColumnIndexCache indexes, XLCellsCollection cells, Area column, DateSystem dateSystem, out int index)
+    {
+        index = -1;
+        return _kind switch
+        {
+            Kind.Number => indexes.TryFindNumber(cells, column, dateSystem, _number, out index),
+            Kind.Text => indexes.TryFindText(cells, column, dateSystem, _text!, out index),
+
+            // A pattern without wildcard syntax matches the text equal to it.
+            Kind.Pattern when _text!.Length <= Wildcard.MaxLength && !_text.AsSpan().ContainsAny('*', '?', '~')
+                => indexes.TryFindText(cells, column, dateSystem, _text, out index),
+            _ => false,
+        };
+    }
+
+    private int SearchCells(ReferenceArray reference, bool horizontal, int length)
+    {
         var hasStoredCells = reference.TryGetStoredCells(out var cells, out var origin);
         var formulas = cells?.FormulaSlice;
         var values = cells?.ValueSlice;

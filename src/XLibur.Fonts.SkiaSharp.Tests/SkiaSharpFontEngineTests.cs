@@ -1,3 +1,4 @@
+using System;
 using System.IO;
 using System.Threading.Tasks;
 using XLibur.Fonts.Tests;
@@ -34,6 +35,28 @@ public class SkiaSharpFontEngineTests : FontEngineContractTests
 
         // Unknown font resolves to TestFontA; scaling with size and DPI must produce a sensible positive width.
         await Assert.That(width).IsGreaterThan(0);
+    }
+
+    [Test]
+    public async Task GetGlyphBox_MeasuredAgain_AllocatesNothing()
+    {
+        using var fallbackStream = TestHelper.GetStreamFromResource("Fonts.TestFontA.ttf");
+        var engine = SkiaSharpFontEngine.CreateOnlyWithFonts(fallbackStream);
+        var font = new DummyFont("TestFontA", 11);
+        var dpi = new Dpi(96, 96);
+        Measure(engine, font, dpi);
+
+        await Assert.That(Measure(engine, font, dpi)).IsEqualTo(0);
+
+        static long Measure(IXLFontEngine engine, DummyFont font, Dpi dpi)
+        {
+            ReadOnlySpan<int> codePoints = ['A', 0x1F600];
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            for (var i = 0; i < 100; i++)
+                engine.GetGlyphBox(codePoints, font, dpi);
+
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
     }
 
     [Test]

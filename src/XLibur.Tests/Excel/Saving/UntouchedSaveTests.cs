@@ -7,6 +7,7 @@ using System.Linq;
 using System.Reflection;
 using System.Threading.Tasks;
 using XLibur.Excel;
+using XLibur.Excel.IO.Packaging;
 using XLibur.Tests.Utils;
 using LoadOptions = XLibur.Excel.LoadOptions;
 using SaveOptions = XLibur.Excel.SaveOptions;
@@ -133,6 +134,194 @@ public class UntouchedSaveTests
         await Assert.That(reloadedKept.Properties.Subject).IsNull();
         await Assert.That(reloadedKept.Properties.Created.ToUniversalTime())
             .IsEqualTo(new DateTime(2020, 1, 2, 3, 4, 5, DateTimeKind.Utc));
+    }
+
+    public enum ArchiveLayout
+    {
+        CorePropertiesFirst,
+        CorePropertiesLast,
+        ArchiveComment,
+        DataDescriptors,
+        NoCoreProperties,
+    }
+
+    [Test]
+    [Arguments(ArchiveLayout.CorePropertiesFirst)]
+    [Arguments(ArchiveLayout.CorePropertiesLast)]
+    [Arguments(ArchiveLayout.ArchiveComment)]
+    [Arguments(ArchiveLayout.DataDescriptors)]
+    [Arguments(ArchiveLayout.NoCoreProperties)]
+    public async Task A_change_of_properties_keeps_every_other_part_whatever_the_layout_of_the_archive(ArchiveLayout layout)
+    {
+        using var workbook = NewWorkbook();
+        var source = WithLayout(workbook.ToArray(), layout);
+        var before = ReadContent(source);
+
+        using var first = new MemoryStream();
+        using var second = new MemoryStream();
+        using (var wb = new XLWorkbook(new MemoryStream(source)))
+        {
+            wb.Properties.Title = "First";
+            wb.SaveAs(first);
+            wb.Properties.Title = "A second title, longer than the first";
+            wb.SaveAs(second);
+            await Assert.That(wb.UntouchedSaves).IsEqualTo(2);
+        }
+
+        foreach (var (saved, title) in new[] { (first, "First"), (second, "A second title, longer than the first") })
+        {
+            var after = ReadContent(saved.ToArray());
+            var untouched = before.Keys.Where(name => !IsCoreProperties(name)
+                && (layout != ArchiveLayout.NoCoreProperties || name is not ("_rels/.rels" or "[Content_Types].xml")));
+            foreach (var name in untouched)
+                await Assert.That(after[name]).IsEqualTo(before[name]).Because(name);
+
+            await Assert.That(after.Keys.Count(IsCoreProperties)).IsEqualTo(1);
+
+            // The archive path moves the entry it writes to the end, so the order says which path ran.
+            if (layout != ArchiveLayout.NoCoreProperties)
+                await Assert.That(after.Keys.SequenceEqual(before.Keys)).IsTrue();
+
+            using var reloaded = new XLWorkbook(saved);
+            await Assert.That(reloaded.Properties.Title).IsEqualTo(title);
+            await Assert.That(reloaded.Worksheet("Data").Cell("A2").GetDouble()).IsEqualTo(1.5);
+        }
+    }
+
+    [Test]
+    public async Task Core_properties_the_workbook_does_not_model_are_kept()
+    {
+        using var source = NewWorkbook();
+        var part = CorePropertiesPart(ZipEntry.ReadAll(source.ToArray()));
+        source.RewritePart(part, xml => xml.Replace("</coreProperties>",
+            "<revision>7</revision><version>1.2</version><dc:language>en-AU</dc:language></coreProperties>"));
+        source.Position = 0;
+
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook(source))
+        {
+            wb.Properties.Title = "A new title";
+            wb.SaveAs(saved);
+            await Assert.That(wb.UntouchedSaves).IsEqualTo(1);
+        }
+
+        using var package = System.IO.Packaging.Package.Open(saved, FileMode.Open, FileAccess.Read);
+        await Assert.That(package.PackageProperties.Title).IsEqualTo("A new title");
+        await Assert.That(package.PackageProperties.Revision).IsEqualTo("7");
+        await Assert.That(package.PackageProperties.Version).IsEqualTo("1.2");
+        await Assert.That(package.PackageProperties.Language).IsEqualTo("en-AU");
+    }
+
+    [Test]
+    public async Task A_workbook_with_a_strict_relationship_below_the_root_writes_the_model()
+    {
+        using var source = NewWorkbook();
+        source.RewritePart("xl/_rels/workbook.xml.rels", xml => xml.Replace(
+            "http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme",
+            "http://purl.oclc.org/ooxml/officeDocument/relationships/theme"));
+        source.Position = 0;
+        using var wb = new XLWorkbook(source);
+
+        await AssertWritesTheModel(wb);
+    }
+
+    [Test]
+    public async Task An_archive_that_is_not_plain_is_not_spliced()
+    {
+        var zip = TwoEntries();
+        const int secondLocal = 30 + 1 + 4;
+        const int directory = 2 * secondLocal;
+        const int secondCentral = directory + 46 + 1;
+        await Assert.That(ZipEntrySplice.Find(zip, "b")).IsNotNull();
+        await Assert.That(ZipEntrySplice.Find(zip, "c")).IsNull();
+
+        var damaged = new Dictionary<string, byte[]>
+        {
+            ["duplicate name"] = With(zip, directory + 46, (byte)'b'),
+            ["encrypted"] = With(zip, directory + 8, 1),
+            ["zip64 size"] = With(zip, directory + 20, 0xFF, 0xFF, 0xFF, 0xFF),
+            ["zip64 offset"] = With(zip, directory + 42, 0xFF, 0xFF, 0xFF, 0xFF),
+            ["same offset"] = With(zip, directory + 42, secondLocal),
+            ["size over the next entry"] = With(zip, directory + 20, 5),
+            ["extra field over the next entry"] = With(zip, 28, 1),
+            ["damaged header of another entry"] = With(zip, 0, 0),
+            ["unknown method"] = With(zip, secondCentral + 10, 12),
+            ["content over the limit"] = With(With(zip, secondCentral + 10, 8), secondCentral + 24, 1, 0, 16),
+            ["truncated"] = zip[..^1],
+            ["bytes after the end"] = [.. zip, 0],
+            ["end record in the comment"] = [.. With(zip, zip.Length - 2, 25), .. zip[^22..], 1, 2, 3],
+        };
+        foreach (var (name, bytes) in damaged)
+            await Assert.That(ZipEntrySplice.Find(bytes, "b")).IsNull().Because(name);
+    }
+
+    private static byte[] TwoEntries()
+    {
+        using var zip = new MemoryStream();
+        using (var archive = new ZipArchive(zip, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var name in new[] { "a", "b" })
+            {
+                using var stream = archive.CreateEntry(name, CompressionLevel.NoCompression).Open();
+                stream.Write("text"u8);
+            }
+        }
+
+        return zip.ToArray();
+    }
+
+    private static byte[] With(byte[] zip, int at, params byte[] values)
+    {
+        var changed = (byte[])zip.Clone();
+        values.CopyTo(changed, at);
+        return changed;
+    }
+
+    private static bool IsCoreProperties(string name) =>
+        name == "docProps/core.xml" || name.EndsWith(".psmdcp", StringComparison.Ordinal);
+
+    private static Dictionary<string, string> ReadContent(byte[] zip)
+    {
+        using var archive = new ZipArchive(new MemoryStream(zip), ZipArchiveMode.Read);
+        var content = new Dictionary<string, string>();
+        foreach (var entry in archive.Entries)
+        {
+            using var stream = entry.Open();
+            using var copy = new MemoryStream();
+            stream.CopyTo(copy);
+            content.Add(entry.FullName, Convert.ToHexString(copy.ToArray()));
+        }
+
+        return content;
+    }
+
+    private static byte[] WithLayout(byte[] package, ArchiveLayout layout)
+    {
+        using var source = new ZipArchive(new MemoryStream(package), ZipArchiveMode.Read);
+        var entries = source.Entries.OrderBy(entry => IsCoreProperties(entry.FullName) == (layout != ArchiveLayout.CorePropertiesFirst));
+        using var seekable = new MemoryStream();
+        var streamed = new WriteOnlyStream();
+        using (var target = new ZipArchive(layout == ArchiveLayout.DataDescriptors ? streamed : seekable, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var entry in entries)
+            {
+                if (layout == ArchiveLayout.NoCoreProperties && IsCoreProperties(entry.FullName))
+                    continue;
+
+                using var read = new StreamReader(entry.Open());
+                var text = read.ReadToEnd();
+                if (layout == ArchiveLayout.NoCoreProperties && entry.FullName == "_rels/.rels")
+                    text = System.Text.RegularExpressions.Regex.Replace(text, "<Relationship [^>]*core-properties\"[^>]*/>", "");
+
+                using var write = new StreamWriter(target.CreateEntry(entry.FullName).Open());
+                write.Write(text);
+            }
+
+            if (layout == ArchiveLayout.ArchiveComment)
+                target.Comment = "A comment after the end record";
+        }
+
+        return (layout == ArchiveLayout.DataDescriptors ? streamed.Written : seekable).ToArray();
     }
 
     [Test]

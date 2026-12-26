@@ -3,6 +3,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.CustomProperties;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.VariantTypes;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -21,13 +22,13 @@ internal static class CustomFilePropertiesPartWriter
             {
                 FormatId = "{D5CDD505-2E9C-101B-9397-08002B2CF9AE}",
                 PropertyId = propertyId,
-                Name = p.Name
+                Name = XmlEncoder.RemoveInvalidCharacters(p.Name)
             };
             if (p is XLCustomProperty { LinkTarget: { } linkTarget })
-                customDocumentProperty.LinkTarget = linkTarget;
+                customDocumentProperty.LinkTarget = XmlEncoder.RemoveInvalidCharacters(linkTarget);
             if (p.Type == XLCustomPropertyType.Text)
             {
-                var vTlpwstr1 = new VTLPWSTR { Text = p.GetValue<string>() };
+                var vTlpwstr1 = new VTLPWSTR { Text = XmlEncoder.EncodeString(p.GetValue<string>()) };
                 customDocumentProperty.AppendChild(vTlpwstr1);
             }
             else if (p.Type == XLCustomPropertyType.Date)

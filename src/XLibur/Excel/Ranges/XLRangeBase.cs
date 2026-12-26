@@ -110,7 +110,7 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
 
             var formula = value.TrimFormulaEqual();
             var fixedFunctionsFormula =
-                FormulaText.AddFuturePrefixes(formula, Worksheet.Name, SheetRange.FirstPoint, Worksheet.IsDefinedName);
+                FormulaText.AddFuturePrefixes(formula, Worksheet.Name, SheetRange.FirstPoint, Worksheet.DefinedNameTest);
             var arrayFormula = XLCellFormula.Array(fixedFunctionsFormula, range, false);
 
             var formulaSlice = Worksheet.Internals.CellsCollection.FormulaSlice;

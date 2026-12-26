@@ -4,6 +4,7 @@ using System.Text;
 using System.Text.RegularExpressions;
 using XLibur.Excel;
 using XLibur.Parser;
+using XLibur.Utils;
 
 namespace XLibur.Extensions;
 
@@ -32,12 +33,13 @@ internal static partial class StringExtensions
         /// The sheet name as a formula writes it before the <c>!</c>: quoted when the parser's
         /// <see cref="NameUtils.ShouldQuote"/> says so, with its apostrophes doubled. The parser's rule
         /// is the one Excel stores, so every formula XLibur writes names a sheet the same way (#651).
+        /// The parser does not ask for quotes around a character XML cannot carry, and Excel writes them.
         /// </summary>
         internal string EscapeSheetName()
         {
             if (string.IsNullOrEmpty(instance)) return instance;
 
-            if (!NameUtils.ShouldQuote(instance.AsSpan()))
+            if (!NameUtils.ShouldQuote(instance.AsSpan()) && !XmlEncoder.HasInvalidCharacter(instance))
                 return instance;
 
             var escaped = instance.Contains('\'') ? instance.Replace("'", "''") : instance;

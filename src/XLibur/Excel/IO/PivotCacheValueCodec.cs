@@ -40,7 +40,7 @@ internal static class PivotCacheValueCodec
                 sink.AddError(GetErrorValue(errorItem));
                 break;
             case StringItem stringItem:
-                sink.AddString(stringItem.Val?.Value ?? throw PartStructureException.MissingAttribute());
+                sink.AddString(XmlEncoder.DecodeOrNull(stringItem.Val?.Value) ?? throw PartStructureException.MissingAttribute());
                 break;
             case DateTimeItem dateTimeItem:
                 sink.AddDateTime(dateTimeItem.Val?.Value ?? throw PartStructureException.MissingAttribute());
@@ -93,7 +93,7 @@ internal static class PivotCacheValueCodec
             XLPivotCacheValueType.Missing => new MissingItem { Unused = u },
             XLPivotCacheValueType.Boolean => new BooleanItem { Val = value.GetBoolean(), Unused = u },
             XLPivotCacheValueType.Number => new NumberItem { Val = value.GetNumber(), Unused = u },
-            XLPivotCacheValueType.String => new StringItem { Val = text, Unused = u },
+            XLPivotCacheValueType.String => new StringItem { Val = XmlEncoder.EncodeString(text), Unused = u },
             XLPivotCacheValueType.Error => new ErrorItem { Val = value.GetError().ToDisplayString(), Unused = u },
             XLPivotCacheValueType.DateTime => new DateTimeItem { Val = value.GetDateTime(), Unused = u },
             _ => throw new InvalidOperationException(),
@@ -132,7 +132,7 @@ internal static class PivotCacheValueCodec
                 break;
             case XLPivotCacheValueType.String:
                 xml.WriteStartElement("s");
-                xml.WriteAttribute("v", text ?? throw new InvalidOperationException());
+                xml.WriteAttribute("v", XmlEncoder.EncodeString(text) ?? throw new InvalidOperationException());
                 xml.WriteEndElement();
                 break;
             case XLPivotCacheValueType.DateTime:

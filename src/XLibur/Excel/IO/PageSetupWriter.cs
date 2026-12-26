@@ -5,6 +5,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.ContentManagers;
+using XLibur.Utils;
 using static XLibur.Excel.XLWorkbook;
 using Hyperlink = DocumentFormat.OpenXml.Spreadsheet.Hyperlink;
 using Break = DocumentFormat.OpenXml.Spreadsheet.Break;
@@ -67,12 +68,12 @@ internal static class PageSetupWriter
 
             hyperlink = new Hyperlink { Reference = hl.Cell!.Address.ToString(), Id = rId };
             if (hl.Display is not null)
-                hyperlink.Display = hl.Display;
+                hyperlink.Display = XmlEncoder.EncodeString(hl.Display);
             var address = hl.ExternalAddress!;
             if (address.GetType() != typeof(Uri))
                 context.WroteStandIn = true;
 
-            worksheetPart.AddHyperlinkRelationship(address, true, rId);
+            worksheetPart.AddHyperlinkRelationship(XmlEncoder.PercentEncodeInvalidCharacters(address), true, rId);
             hl.RelId = rId;
         }
         else
@@ -80,13 +81,13 @@ internal static class PageSetupWriter
             hyperlink = new Hyperlink
             {
                 Reference = hl.Cell!.Address.ToString(),
-                Location = hl.InternalAddress,
-                Display = hl.Cell.GetFormattedString()
+                Location = XmlEncoder.EncodeString(hl.InternalAddress),
+                Display = XmlEncoder.EncodeString(hl.Cell.GetFormattedString())
             };
         }
 
         if (!string.IsNullOrWhiteSpace(hl.Tooltip))
-            hyperlink.Tooltip = hl.Tooltip;
+            hyperlink.Tooltip = XmlEncoder.EncodeString(hl.Tooltip);
         return hyperlink;
     }
 
@@ -254,7 +255,7 @@ internal static class PageSetupWriter
         static void AppendText(HeaderFooter headerFooter, string text, Func<string, OpenXmlElement> create)
         {
             if (!string.IsNullOrEmpty(text))
-                headerFooter.AppendChild(create(text));
+                headerFooter.AppendChild(create(XmlEncoder.EncodeString(text)));
         }
     }
 

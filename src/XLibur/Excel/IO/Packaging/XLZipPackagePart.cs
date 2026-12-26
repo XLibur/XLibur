@@ -15,25 +15,26 @@ using System.Xml.Linq;
 namespace XLibur.Excel.IO.Packaging;
 
 /// <summary>
-/// A part of an <see cref="XLZipPackage"/>, stored in one zip entry. The first time the part is
-/// opened to be written, its entry is replaced by one at the level of the save.
+/// A part of an <see cref="XLZipPackage"/>: an entry of the loaded archive until the part is first
+/// opened, and from then on the content the package writes in its place.
 /// </summary>
 internal sealed class XLZipPackagePart : PackagePart
 {
     private readonly XLZipPackage _package;
 
+    /// <summary>The entry as the file has it, or null once <see cref="_written"/> takes its place.</summary>
     private ZipArchiveEntry? _entry;
+
+    /// <summary>What the package writes for the part, or null while the part stays as the file has it.</summary>
+    private XLZipPackage.WrittenEntry? _written;
 
     /// <summary>The level the part is written at.</summary>
     private readonly CompressionLevel _level;
 
-    /// <summary>Was the entry created by this package, at <see cref="_level"/>?</summary>
-    private bool _isAtLevel;
+    /// <summary>Did the save open the part to write it, or create it?</summary>
+    private bool _isWritten;
 
-    /// <summary>Was the entry, still as the file had it, opened to be read?</summary>
-    private bool _wasRead;
-
-    /// <summary>Has what the entry holds passed <see cref="PartDepthGuard"/>, or been written by this save?</summary>
+    /// <summary>Has what the part holds passed <see cref="PartDepthGuard"/>, or been written by this save?</summary>
     private bool _depthPassed;
 
     /// <summary>Kept apart from <see cref="PackagePart.Uri"/>, which a closed package refuses.</summary>
@@ -42,21 +43,35 @@ internal sealed class XLZipPackagePart : PackagePart
     /// <summary>Kept apart from <see cref="PackagePart.ContentType"/>, which a closed package refuses.</summary>
     private readonly bool _isCoreProperties;
 
+    /// <summary>A part the loaded archive has in <paramref name="entry"/>.</summary>
     internal XLZipPackagePart(XLZipPackage package, ZipArchiveEntry entry, Uri partUri, string contentType,
-        CompressionLevel level, bool isAtLevel)
+        CompressionLevel level)
+        : this(package, partUri, contentType, level)
+    {
+        _entry = entry;
+    }
+
+    /// <summary>A part this save creates, written as <paramref name="written"/>.</summary>
+    internal XLZipPackagePart(XLZipPackage package, XLZipPackage.WrittenEntry written, Uri partUri, string contentType,
+        CompressionLevel level)
+        : this(package, partUri, contentType, level)
+    {
+        _written = written;
+        _isWritten = true;
+    }
+
+    private XLZipPackagePart(XLZipPackage package, Uri partUri, string contentType, CompressionLevel level)
         : base(package, partUri, contentType, XLZipPackage.ToCompressionOption(level))
     {
         _package = package;
-        _entry = entry;
         _level = level;
-        _isAtLevel = isAtLevel;
         _isRelationshipPart = PackUriHelper.IsRelationshipPartUri(partUri);
         _isCoreProperties = contentType == CorePropertiesLineBreaks.ContentType;
     }
 
     protected override Stream? GetStreamCore(FileMode mode, FileAccess access)
     {
-        if (_entry is null)
+        if (_entry is null && _written is null)
             return null;
 
         // Created afresh, the part holds only what this save writes.
@@ -64,32 +79,27 @@ internal sealed class XLZipPackagePart : PackagePart
             _depthPassed = true;
 
         var write = mode == FileMode.Create || access != FileAccess.Read;
-        if (!_isAtLevel && write)
+        if (_entry is not null)
         {
-            // A part replaced to be created afresh has nothing to keep.
-            _entry = _package.ReplaceEntry(_entry, _level, keepContent: mode != FileMode.Create);
-            _isAtLevel = true;
-            _wasRead = false;
+            if (!write && _package.KeepsPartsOnlyRead)
+                return CheckDepthOnFirstRead(_package.ReadAsLoaded(_entry));
+
+            _written = _package.ReplaceEntry(_entry, _level, keepContent: mode != FileMode.Create);
+            _entry = null;
         }
         else if (mode == FileMode.Create)
         {
-            using var stream = _entry.Open();
-            stream.SetLength(0);
+            _written!.Content.SetLength(0);
         }
-        else if (!_isAtLevel)
+
+        if (write && !_isWritten)
         {
-            if (_package.ReadAsLoaded(_entry) is { } asLoaded)
-                return CheckDepthOnFirstRead(asLoaded);
-
-            // Read where it is. A part that is later written is replaced then, without its content
-            // read twice; one that is only read is stored at the level when the package closes.
-            _wasRead = true;
+            _isWritten = true;
+            _package.AddWritten(_written!);
         }
 
-        var canRead = access != FileAccess.Write;
-        var canWrite = access != FileAccess.Read;
-        var entryStream = new ZipWrappingStream(_entry.Open(), canRead, canWrite);
-        return canRead ? CheckDepthOnFirstRead(entryStream) : entryStream;
+        var stream = _written!.Content.Open(access);
+        return access == FileAccess.Write ? stream : CheckDepthOnFirstRead(stream);
     }
 
     /// <summary>
@@ -107,17 +117,17 @@ internal sealed class XLZipPackagePart : PackagePart
     /// </summary>
     internal void RestoreTargets(Dictionary<string, string> targetsByStandIn)
     {
-        if (_entry is null || !_isAtLevel || !_isRelationshipPart)
+        if (_written is null || !_isWritten || !_isRelationshipPart)
             return;
 
         XDocument? restored;
-        using (var stream = _entry.Open())
+        using (var stream = _written.Content.Open(FileAccess.Read))
             restored = StandInTargets.Restored(stream, targetsByStandIn);
 
         if (restored is null)
             return;
 
-        using var write = _entry.Open();
+        using var write = _written.Content.Open(FileAccess.ReadWrite);
         StandInTargets.Write(restored, write);
     }
 
@@ -127,77 +137,33 @@ internal sealed class XLZipPackagePart : PackagePart
     /// </summary>
     internal void WriteCorePropertiesLineBreaksAsCrlf()
     {
-        if (_entry is null || !_isAtLevel || !_isCoreProperties)
+        if (_written is null || !_isWritten || !_isCoreProperties)
             return;
 
-        using var stream = _entry.Open();
+        using var stream = _written.Content.Open(FileAccess.ReadWrite);
         CorePropertiesLineBreaks.WriteAsCrlf(stream);
     }
 
     /// <summary>
-    /// The checksum of the part as the file has it, or null once the save has opened the part: an
-    /// entry opened in update mode refuses its length.
+    /// Has the package write the part if the save only read it, so that it is stored at the level of
+    /// the save.
     /// </summary>
-    internal PartChecksum? ChecksumInFile =>
-        _entry is null || _isAtLevel || _wasRead ? null : new PartChecksum(_entry.Crc32, _entry.Length);
-
-    /// <summary>Stores the part at the level of the save if it was only read.</summary>
-    internal void StoreAtLevelIfRead()
+    internal void WriteIfOnlyRead()
     {
-        if (_entry is null || !_wasRead)
-            return;
-
-        _entry = _package.ReplaceEntry(_entry, _level, keepContent: true);
-        _isAtLevel = true;
-        _wasRead = false;
+        if (_written is not null && !_isWritten)
+            _package.AddWritten(_written);
     }
 
-    internal void DeleteEntry()
+    /// <summary>The checksum of the part as the file has it, or null once the save has opened the part.</summary>
+    internal PartChecksum? ChecksumInFile => _entry is null ? null : new PartChecksum(_entry.Crc32, _entry.Length);
+
+    internal void Delete()
     {
         _entry?.Delete();
         _entry = null;
-    }
+        if (_written is not null)
+            _package.DeleteWritten(_written);
 
-    /// <summary>
-    /// The stream of a zip entry, limited to the access the part was opened with.
-    /// </summary>
-    private sealed class ZipWrappingStream(Stream baseStream, bool canRead, bool canWrite) : Stream
-    {
-        public override bool CanRead => canRead && baseStream.CanRead;
-
-        public override bool CanWrite => canWrite && baseStream.CanWrite;
-
-        public override bool CanSeek => baseStream.CanSeek;
-
-        // An entry opened in update mode is held uncompressed in memory, so its stream has a length.
-        public override long Length => baseStream.Length;
-
-        public override long Position
-        {
-            get => baseStream.Position;
-            set => baseStream.Position = value;
-        }
-
-        public override int Read(byte[] buffer, int offset, int count) => baseStream.Read(buffer, offset, count);
-
-        public override int Read(Span<byte> buffer) => baseStream.Read(buffer);
-
-        public override void Write(byte[] buffer, int offset, int count) => baseStream.Write(buffer, offset, count);
-
-        public override void Write(ReadOnlySpan<byte> buffer) => baseStream.Write(buffer);
-
-        public override void SetLength(long value) => baseStream.SetLength(value);
-
-        public override long Seek(long offset, SeekOrigin origin) => baseStream.Seek(offset, origin);
-
-        public override void Flush() => baseStream.Flush();
-
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-                baseStream.Dispose();
-
-            base.Dispose(disposing);
-        }
+        _written = null;
     }
 }

@@ -131,7 +131,12 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     internal XLDefinedNames DefinedNames { get; }
 
     /// <summary>Whether a formula on this sheet reads <paramref name="name"/> as a defined name: the sheet's, or the workbook's.</summary>
-    internal bool IsDefinedName(string name) => DefinedNames.Contains(name) || Workbook.DefinedNamesInternal.Contains(name);
+    private bool IsDefinedName(string name) => DefinedNames.Contains(name) || Workbook.DefinedNamesInternal.Contains(name);
+
+    private Func<string, bool>? _definedNameTest;
+
+    /// <summary><see cref="IsDefinedName"/> as one delegate for the sheet, so setting a formula does not allocate one.</summary>
+    internal Func<string, bool> DefinedNameTest => _definedNameTest ??= IsDefinedName;
 
     public override XLRangeType RangeType => XLRangeType.Worksheet;
 
@@ -2134,32 +2139,12 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
 
     internal void DeleteColumn(int columnNumber)
     {
-        Internals.ColumnsCollection.Remove(columnNumber);
-
-        var columnsToMove = new List<int>(Internals.ColumnsCollection.Where(c => c.Key > columnNumber)
-            .Select(c => c.Key).OrderBy(c => c));
-        foreach (var column in columnsToMove)
-        {
-            Internals.ColumnsCollection.Add(column - 1, Internals.ColumnsCollection[column]);
-            Internals.ColumnsCollection.Remove(column);
-
-            Internals.ColumnsCollection[column - 1].SetColumnNumber(column - 1);
-        }
+        Internals.ColumnsCollection.DeleteLine(columnNumber);
     }
 
     internal void DeleteRow(int rowNumber)
     {
-        Internals.RowsCollection.Remove(rowNumber);
-
-        var rowsToMove = new List<int>(Internals.RowsCollection.Where(c => c.Key > rowNumber).Select(c => c.Key)
-            .OrderBy(r => r));
-        foreach (var row in rowsToMove)
-        {
-            Internals.RowsCollection.Add(row - 1, Worksheet.Internals.RowsCollection[row]);
-            Internals.RowsCollection.Remove(row);
-
-            Internals.RowsCollection[row - 1].SetRowNumber(row - 1);
-        }
+        Internals.RowsCollection.DeleteLine(rowNumber);
     }
 
     internal void DeleteRange(XLRangeAddress rangeAddress)

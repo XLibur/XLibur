@@ -7,6 +7,7 @@ using System.Xml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.Drawings;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -335,7 +336,7 @@ internal static class RichDataReader
             !int.TryParse(values[layout.RelKey], NumberStyles.Integer, CultureInfo.InvariantCulture, out var relIndex))
             return null;
 
-        var altText = layout.TextKey >= 0 && layout.TextKey < values.Count ? values[layout.TextKey] : string.Empty;
+        var altText = layout.TextKey >= 0 && layout.TextKey < values.Count ? XmlEncoder.DecodeString(values[layout.TextKey]) : string.Empty;
         return new LoadedRichValue(relIndex, altText, null);
     }
 

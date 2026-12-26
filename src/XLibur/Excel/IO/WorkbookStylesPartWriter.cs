@@ -728,7 +728,7 @@ internal static class WorkbookStylesPartWriter
 
         if (styleNumberFormat.NumberFormatId == -1)
         {
-            numberFormat.FormatCode = styleNumberFormat.Format;
+            numberFormat.FormatCode = XmlEncoder.EncodeString(styleNumberFormat.Format);
             numberFormat.NumberFormatId = (uint)(XLConstants.NumberOfBuiltInStyles +
                                                  differentialFormats
                                                      .Descendants<DifferentialFormat>()
@@ -742,7 +742,7 @@ internal static class WorkbookStylesPartWriter
         {
             numberFormat.NumberFormatId = (uint)(styleNumberFormat.NumberFormatId);
             if (!string.IsNullOrEmpty(styleNumberFormat.Format))
-                numberFormat.FormatCode = styleNumberFormat.Format;
+                numberFormat.FormatCode = XmlEncoder.EncodeString(styleNumberFormat.Format);
             else if (TryGetDifferentialFormatCode(styleNumberFormat.NumberFormatId, out var formatCode))
                 numberFormat.FormatCode = formatCode;
             else
@@ -1356,7 +1356,7 @@ internal static class WorkbookStylesPartWriter
             font.AppendChild(new Color().FromXLiburColor<Color>(f.FontColor));
 
         if (ShouldAppendFontElement(f.FontName != d.FontName, ignoreMod))
-            font.AppendChild(new FontName { Val = f.FontName });
+            font.AppendChild(new FontName { Val = XmlEncoder.EncodeString(f.FontName) });
 
         if (ShouldAppendFontElement(f.FontFamilyNumbering != d.FontFamilyNumbering, ignoreMod))
             font.AppendChild(new FontFamilyNumbering { Val = (int)f.FontFamilyNumbering });
@@ -1419,7 +1419,7 @@ internal static class WorkbookStylesPartWriter
                 partNumberFormat = new NumberingFormat
                 {
                     NumberFormatId = availableNumberFormatId++,
-                    FormatCode = customNumberFormat.Format
+                    FormatCode = XmlEncoder.EncodeString(customNumberFormat.Format)
                 };
                 stylesheet.NumberingFormats.AppendChild(partNumberFormat);
             }
@@ -1440,7 +1440,7 @@ internal static class WorkbookStylesPartWriter
     private static bool CustomNumberFormatsAreEqual(NumberingFormat nf, XLNumberFormatValue xlNumberFormat)
     {
         if (nf.FormatCode != null && !string.IsNullOrWhiteSpace(nf.FormatCode.Value))
-            return string.Equals(xlNumberFormat.Format, nf.FormatCode.Value);
+            return string.Equals(xlNumberFormat.Format, XmlEncoder.DecodeString(nf.FormatCode.Value));
 
         return false;
     }

@@ -11,6 +11,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.ContentManagers;
 using XLibur.Excel.IO.Charts;
 using XLibur.Excel.IO.DrawingML;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
 using A = DocumentFormat.OpenXml.Drawing;
@@ -74,7 +75,9 @@ internal static class ChartWriter
 
         var chartRelId = context.RelIdGenerator.GetNext(RelType.Workbook);
         var chartPart = drawingsPart.AddNewPart<ChartPart>(chartRelId);
-        chartPart.ChartSpace = BuildChartSpace(xlChart);
+        var chartSpace = BuildChartSpace(xlChart);
+        XmlEncoder.RemoveInvalidCharacters(chartSpace);
+        chartPart.ChartSpace = chartSpace;
         // Remembered so that a later save can patch this part instead of regenerating it.
         xlChart.RelId = chartRelId;
 
@@ -120,6 +123,7 @@ internal static class ChartWriter
 
         // Write chart XML
         var chartSpace = BuildExtendedChartSpace(xlChart);
+        XmlEncoder.RemoveInvalidCharacters(chartSpace);
         using (var stream = packagePart.GetStream(FileMode.Create, FileAccess.Write))
         {
             chartSpace.Save(stream);
@@ -943,7 +947,7 @@ internal static class ChartWriter
     /// a literal name does not have.
     /// </summary>
     private static C.SeriesText BuildSeriesText(XLChartSeries s) =>
-        new(new C.NumericValue(s.Name));
+        new(new C.NumericValue(XmlEncoder.EncodeString(s.Name)));
 
     /// <summary>EMU per pixel, the unit the drawing markers and extents are stored in.</summary>
     private const double EmuPerPixel = 9525;
@@ -957,7 +961,7 @@ internal static class ChartWriter
 
         var graphicFrame = new Xdr.GraphicFrame(
             new Xdr.NonVisualGraphicFrameProperties(
-                new Xdr.NonVisualDrawingProperties { Id = nvpId, Name = xlChart.Name },
+                new Xdr.NonVisualDrawingProperties { Id = nvpId, Name = XmlEncoder.RemoveInvalidCharacters(xlChart.Name) },
                 new Xdr.NonVisualGraphicFrameDrawingProperties()
             ),
             new Xdr.Transform(
@@ -1030,7 +1034,7 @@ internal static class ChartWriter
             ? (UInt32Value)nvps.Max(p => p.Id!.Value) + 1
             : 1U;
 
-        var chartName = string.IsNullOrEmpty(xlChart.Name) ? $"Chart {nvpId}" : xlChart.Name;
+        var chartName = string.IsNullOrEmpty(xlChart.Name) ? $"Chart {nvpId}" : XmlEncoder.RemoveInvalidCharacters(xlChart.Name);
         var fromPos = xlChart.Position;
         var toPos = xlChart.SecondPosition;
 

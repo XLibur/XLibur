@@ -4,6 +4,7 @@ using System.Linq;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.ConditionalFormats;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -174,7 +175,7 @@ internal sealed record StylesheetData(
             return map;
 
         foreach (var nf in numberingFormats.Elements<NumberingFormat>())
-            AddCustomNumberFormat(map, checked((int?)nf.NumberFormatId?.Value), nf.FormatCode?.Value);
+            AddCustomNumberFormat(map, checked((int?)nf.NumberFormatId?.Value), XmlEncoder.DecodeOrNull(nf.FormatCode?.Value));
 
         return map;
     }

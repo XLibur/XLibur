@@ -406,7 +406,7 @@ internal static class StyleDecoder
         if (color is not null)
             nf = nf with { FontColor = color.ToXLiburColor().Key };
 
-        var fontName = f.FontName?.Val?.Value ?? string.Empty;
+        var fontName = XmlEncoder.DecodeString(f.FontName?.Val?.Value);
         if (!string.IsNullOrEmpty(fontName))
             nf = nf with { FontName = fontName };
 
@@ -502,7 +502,7 @@ internal static class StyleDecoder
     /// </remarks>
     internal static XLNumberFormatKey NumberFormatKey(NumberingFormat inline, XLNumberFormatKey defaults)
     {
-        var code = inline.FormatCode?.Value is { Length: > 0 } c ? c : null;
+        var code = XmlEncoder.DecodeOrNull(inline.FormatCode?.Value) is { Length: > 0 } c ? c : null;
 
         // A dxf states its code beside the id, and the code is the format. A built-in id is kept
         // only when the code is the one the writer puts beside it, so a dxf whose id and code
@@ -562,7 +562,7 @@ internal static class StyleDecoder
 
         var runFont = runProperties.Elements<RunFont>().FirstOrDefault();
         if (runFont?.Val?.Value is { } runFontName)
-            nf = nf with { FontName = runFontName };
+            nf = nf with { FontName = XmlEncoder.DecodeString(runFontName) };
 
         var charSet = runProperties.Elements<RunPropertyCharSet>().FirstOrDefault();
         if (charSet?.Val is not null)

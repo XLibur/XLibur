@@ -78,6 +78,16 @@ internal sealed partial class Slice<TElement>
         }
 
         /// <summary>
+        /// The element at an index that <see cref="IsUsed(int)"/>, to change in place. The caller must
+        /// leave it other than <c>default</c>, because the used flag is not updated.
+        /// </summary>
+        internal ref T GetUsedForUpdate(int index)
+        {
+            Debug.Assert(IsUsed(index));
+            return ref _buckets[index >> BottomLutBits].Nodes![index & BottomLutMask];
+        }
+
+        /// <summary>
         /// Does the index set a mask of used index (=was value set and not cleared)?
         /// </summary>
         internal bool IsUsed(int index)
@@ -124,6 +134,80 @@ internal sealed partial class Slice<TElement>
             if (index > MaxUsedIndex)
                 MaxUsedIndex = index;
         }
+
+        /// <summary>
+        /// Moves every element at <paramref name="firstIndex"/> or later <paramref name="distance"/>
+        /// indexes up, and leaves the indexes they came from unused.
+        /// </summary>
+        /// <remarks>
+        /// Each step moves the longest run that lies in one bucket at both ends, from the last run to the
+        /// first, so an element is never written over one that has not moved yet.
+        /// </remarks>
+        internal void ShiftUpFrom(int firstIndex, int distance)
+        {
+            var end = MaxUsedIndex + 1;
+            if (firstIndex >= end)
+                return;
+
+            var newMaxUsedIndex = MaxUsedIndex + distance;
+            while (end > firstIndex)
+            {
+                var length = Math.Min(LengthInBucketBefore(end), LengthInBucketBefore(end + distance));
+                length = Math.Min(length, end - firstIndex);
+                end -= length;
+                MoveRun(end, end + distance, length);
+            }
+
+            for (var index = firstIndex; index < firstIndex + distance;)
+            {
+                var length = Math.Min(BucketWidth - (index & BottomLutMask), firstIndex + distance - index);
+                ClearRun(index, length);
+                index += length;
+            }
+
+            MaxUsedIndex = newMaxUsedIndex;
+        }
+
+        /// <summary>How many indexes before <paramref name="end"/> are in the bucket of the last of them.</summary>
+        private static int LengthInBucketBefore(int end) => ((end - 1) & BottomLutMask) + 1;
+
+        /// <summary>Moves a run that lies in one bucket at both ends. What was in its target is lost.</summary>
+        private void MoveRun(int source, int target, int length)
+        {
+            var (sourceTop, sourceBottom) = SplitIndex(source);
+            var used = (_buckets[sourceTop].Bitmap >> sourceBottom) & RunMask(length);
+            if (used == 0)
+            {
+                ClearRun(target, length);
+                return;
+            }
+
+            var (targetTop, targetBottom) = SplitIndex(target);
+            var copied = used.GetHighestSetBit() + 1;
+            if (targetTop >= _buckets.Length)
+                Array.Resize(ref _buckets, DoubleToFit(_buckets.Length, targetTop));
+
+            var targetNodes = EnsureBottomNodes(targetTop, targetBottom + copied - 1);
+            Array.Copy(_buckets[sourceTop].Nodes!, sourceBottom, targetNodes, targetBottom, copied);
+            ClearRun(target + copied, length - copied);
+            var kept = _buckets[targetTop].Bitmap & ~(RunMask(length) << targetBottom);
+            _buckets[targetTop] = new LutBucket(targetNodes, kept | used << targetBottom);
+        }
+
+        /// <summary>Clears a run that lies in one bucket.</summary>
+        private void ClearRun(int index, int length)
+        {
+            var (topIdx, bottomIdx) = SplitIndex(index);
+            if (length == 0 || topIdx >= _buckets.Length || _buckets[topIdx].Nodes is not { } nodes)
+                return;
+
+            var bitmap = _buckets[topIdx].Bitmap & ~(RunMask(length) << bottomIdx);
+            if (bottomIdx < nodes.Length)
+                Array.Clear(nodes, bottomIdx, Math.Min(length, nodes.Length - bottomIdx));
+            _buckets[topIdx] = bitmap == 0 ? default : new LutBucket(nodes, bitmap);
+        }
+
+        private static uint RunMask(int length) => uint.MaxValue >> (BucketWidth - length);
 
         private void SetValue(T value, int topIdx, int bottomIdx)
         {

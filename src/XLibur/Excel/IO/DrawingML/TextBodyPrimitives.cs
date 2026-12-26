@@ -1,5 +1,6 @@
 using System.Linq;
 using DocumentFormat.OpenXml;
+using XLibur.Utils;
 using A = DocumentFormat.OpenXml.Drawing;
 
 namespace XLibur.Excel.IO.DrawingML;
@@ -66,7 +67,7 @@ internal static class TextBodyPrimitives
     }
 
     /// <summary>A run of <paramref name="text"/> in <paramref name="runProperties"/>, which must not have a parent.</summary>
-    internal static A.Run NewRun(A.RunProperties runProperties, string text) => new(runProperties, new A.Text(text));
+    internal static A.Run NewRun(A.RunProperties runProperties, string text) => new(runProperties, new A.Text(XmlEncoder.RemoveInvalidCharacters(text)));
 
     /// <summary>Puts <paramref name="run"/> after the paragraph's last run, break or field, ahead of <c>a:endParaRPr</c>.</summary>
     internal static void AppendRun(A.Paragraph paragraph, OpenXmlElement run)
@@ -82,9 +83,9 @@ internal static class TextBodyPrimitives
     internal static void SetRunText(A.Run run, string text)
     {
         if (run.Text is { } existing)
-            existing.Text = text;
+            existing.Text = XmlEncoder.RemoveInvalidCharacters(text);
         else
-            run.Append(new A.Text(text));
+            run.Append(new A.Text(XmlEncoder.RemoveInvalidCharacters(text)));
     }
 
     /// <summary>The paragraph's <c>a:pPr</c>, added as its first child when it has none.</summary>

@@ -80,11 +80,15 @@ public partial class XLWorkbook
     }
 
     /// <summary>
-    /// The bytes of the package a load left unread, the document type its workbook part states and
-    /// the document properties it holds. A copy the workbook owns: the caller may close its stream,
+    /// The bytes of the package a load left unread, the document type its workbook part states, the
+    /// document properties it holds and the name of the entry the core ones are in. A copy the workbook owns: the caller may close its stream,
     /// or write its file again, before anything reads the workbook.
     /// </summary>
-    private sealed record LoadedPackage(ReadOnlyMemory<byte> Bytes,SpreadsheetDocumentType DocumentType, DocumentProperties Properties);
+    private sealed record LoadedPackage(
+        ReadOnlyMemory<byte> Bytes,
+        SpreadsheetDocumentType DocumentType,
+        DocumentProperties Properties,
+        string? CorePropertiesEntry);
 
     /// <summary>
     /// Opens the package without reading the workbook, when the workbook can be read from a copy of
@@ -143,7 +147,9 @@ public partial class XLWorkbook
 
             Properties = properties;
             deferred = new DeferredGraph(
-                new LoadedPackage(bytes, documentType, DocumentProperties.Of(properties)), package, CultureInfo.CurrentCulture);
+                new LoadedPackage(bytes, documentType, DocumentProperties.Of(properties),
+                    DocumentPropertiesReader.CorePropertiesEntryOf(package)),
+                package, CultureInfo.CurrentCulture);
             _deferredGraph = deferred;
             return true;
         }

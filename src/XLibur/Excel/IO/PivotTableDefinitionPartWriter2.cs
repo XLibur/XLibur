@@ -7,6 +7,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
 using Array = System.Array;
@@ -75,8 +76,8 @@ internal static class PivotTableDefinitionPartWriter2
         xml.WriteAttributeString("uri", "{962EF5D1-5CA2-4c93-8EF4-DBF5C05439D2}");
         xml.WriteStartElement("pivotTableDefinition", X14Main2009SsNs);
         xml.WriteAttributeDefault("fillDownLabelsDefault", pt.FillDownLabelsDefault, false);
-        xml.WriteAttributeOptional("altText", pt.Title);
-        xml.WriteAttributeOptional("altTextSummary", pt.Description);
+        xml.WriteAttributeOptional("altText", XmlEncoder.EncodeString(pt.Title));
+        xml.WriteAttributeOptional("altTextSummary", XmlEncoder.EncodeString(pt.Description));
         xml.WriteAttribute("enableEdit", pt.EnableCellEditing);
         xml.WriteAttribute("hideValuesRow", !pt.ShowValuesRow);
         WriteExtensionConditionalFormats(xml, pt);
@@ -95,7 +96,7 @@ internal static class PivotTableDefinitionPartWriter2
 
     private static void WritePivotTableAttributes(XmlWriter xml, XLPivotTable pt, SaveContext context)
     {
-        xml.WriteAttribute("name", pt.Name);
+        xml.WriteAttribute("name", XmlEncoder.EncodeString(pt.Name));
         xml.WriteAttribute("cacheId", context.GetPivotCacheId(pt.PivotCache));
 
         // Not in PivotTableAttributes.All: derived from RowAxis/ColumnAxis rather than round-tripped
@@ -114,16 +115,16 @@ internal static class PivotTableDefinitionPartWriter2
         foreach (var pf in pt.PivotFields)
         {
             xml.WriteStartElement("pivotField", Main2006SsNs);
-            xml.WriteAttributeOptional("name", pf.Name);
+            xml.WriteAttributeOptional("name", XmlEncoder.EncodeString(pf.Name));
 
             if (pf.Axis is not null)
                 xml.WriteAttribute("axis", ToAttr(pf.Axis.Value.ToOpenXml()));
 
             xml.WriteAttributeDefault("dataField", pf.DataField, false);
-            xml.WriteAttributeOptional("subtotalCaption", pf.SubtotalCaption);
+            xml.WriteAttributeOptional("subtotalCaption", XmlEncoder.EncodeString(pf.SubtotalCaption));
             xml.WriteAttributeDefault("showDropDowns", pf.ShowDropDowns, true);
             xml.WriteAttributeDefault("hiddenLevel", pf.HiddenLevel, false);
-            xml.WriteAttributeOptional("uniqueMemberProperty", pf.UniqueMemberProperty);
+            xml.WriteAttributeOptional("uniqueMemberProperty", XmlEncoder.EncodeString(pf.UniqueMemberProperty));
             xml.WriteAttributeDefault("compact", pf.Compact, true);
             xml.WriteAttributeDefault("allDrilled", pf.AllDrilled, false);
             xml.WriteAttributeOptional("numFmtId", context.GetNumberFormat(pf.NumberFormatValue));
@@ -199,7 +200,7 @@ internal static class PivotTableDefinitionPartWriter2
             foreach (var pfItem in pf.Items)
             {
                 xml.WriteStartElement("item", Main2006SsNs);
-                xml.WriteAttributeOptional("n", pfItem.ItemUserCaption);
+                xml.WriteAttributeOptional("n", XmlEncoder.EncodeString(pfItem.ItemUserCaption));
                 if (pfItem.ItemType != XLPivotItemType.Data)
                     xml.WriteAttribute("t", ToAttr(pfItem.ItemType.ToOpenXml()));
 
@@ -247,8 +248,8 @@ internal static class PivotTableDefinitionPartWriter2
                 xml.WriteAttribute("fld", filterField.Field);
                 xml.WriteAttributeOptional("item", filterField.ItemIndex);
                 xml.WriteAttributeOptional("hier", filterField.HierarchyIndex);
-                xml.WriteAttributeOptional("name", filterField.HierarchyUniqueName);
-                xml.WriteAttributeOptional("cap", filterField.HierarchyDisplayName);
+                xml.WriteAttributeOptional("name", XmlEncoder.EncodeString(filterField.HierarchyUniqueName));
+                xml.WriteAttributeOptional("cap", XmlEncoder.EncodeString(filterField.HierarchyDisplayName));
                 xml.WriteEndElement(); // pageField
             }
 
@@ -265,7 +266,7 @@ internal static class PivotTableDefinitionPartWriter2
             foreach (var dataField in pt.DataFields)
             {
                 xml.WriteStartElement("dataField", Main2006SsNs);
-                xml.WriteAttributeOptional("name", dataField.DataFieldName);
+                xml.WriteAttributeOptional("name", XmlEncoder.EncodeString(dataField.DataFieldName));
                 xml.WriteAttribute("fld", dataField.Field);
                 if (dataField.Subtotal != XLPivotSummary.Sum)
                     xml.WriteAttribute("subtotal", ToAttr(dataField.Subtotal.ToOpenXml()));
@@ -360,10 +361,10 @@ internal static class PivotTableDefinitionPartWriter2
             xml.WriteAttribute("id", pivotFilter.Id);
             xml.WriteAttributeOptional("iMeasureHier", pivotFilter.MeasureHierarchy);
             xml.WriteAttributeOptional("iMeasureFld", pivotFilter.MeasureField);
-            xml.WriteAttributeOptional("name", pivotFilter.Name);
-            xml.WriteAttributeOptional("description", pivotFilter.Description);
-            xml.WriteAttributeOptional("stringValue1", pivotFilter.StringValue1);
-            xml.WriteAttributeOptional("stringValue2", pivotFilter.StringValue2);
+            xml.WriteAttributeOptional("name", XmlEncoder.EncodeString(pivotFilter.Name));
+            xml.WriteAttributeOptional("description", XmlEncoder.EncodeString(pivotFilter.Description));
+            xml.WriteAttributeOptional("stringValue1", XmlEncoder.EncodeString(pivotFilter.StringValue1));
+            xml.WriteAttributeOptional("stringValue2", XmlEncoder.EncodeString(pivotFilter.StringValue2));
 
             WriteAutoFilter(xml, pivotFilter.AutoFilter);
 
@@ -494,7 +495,7 @@ internal static class PivotTableDefinitionPartWriter2
         {
             xml.WriteStartElement("pivotTableStyleInfo", Main2006SsNs);
             if (pt.CustomThemeName is { } customThemeName)
-                xml.WriteAttribute("name", customThemeName);
+                xml.WriteAttribute("name", XmlEncoder.EncodeString(customThemeName));
             else if (pt.Theme != XLPivotTableTheme.None)
                 xml.WriteAttribute("name", pt.Theme.ToString());
 

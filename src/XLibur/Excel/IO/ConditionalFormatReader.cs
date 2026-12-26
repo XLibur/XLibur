@@ -110,7 +110,7 @@ internal static class ConditionalFormatReader
 
         var nonEmptyFormulas = fr.Elements<Formula>()
             .Where(static f => !string.IsNullOrEmpty(f.Text))
-            .Select(f => GetFormula(f.Text))
+            .Select(f => GetFormula(XmlEncoder.DecodeString(f.Text)))
             .ToList();
         if (conditionalFormat.Operator is XLCFOperator.Between or XLCFOperator.NotBetween)
         {
@@ -139,7 +139,7 @@ internal static class ConditionalFormatReader
         if (formula is null)
             throw PartStructureException.IncorrectElementsCount();
 
-        conditionalFormat.Values.Add(GetFormula(formula.Text));
+        conditionalFormat.Values.Add(GetFormula(XmlEncoder.DecodeString(formula.Text)));
     }
 
     /// <summary>
@@ -313,7 +313,7 @@ internal static class ConditionalFormatReader
     /// </summary>
     private static void SeedExtensionRule(X14.ConditionalFormattingRule rule, string id, XLWorksheet ws)
     {
-        var formulas = rule.Descendants<OfficeExcel.Formula>().Select(f => f.Text).ToArray();
+        var formulas = rule.Descendants<OfficeExcel.Formula>().Select(f => XmlEncoder.DecodeString(f.Text)).ToArray();
         if (formulas.Length > 0)
             ws.ConditionalFormats.SeedExtensionRuleFormulas(id, formulas);
 
@@ -431,7 +431,7 @@ internal static class ConditionalFormatReader
 
             // The date range is optional, and only a row or a column of cells can be one.
             if (slg.Formula is not null &&
-                TryResolveSparklineRange(workbook, ws, slg.Formula.Text) is { } dateRange &&
+                TryResolveSparklineRange(workbook, ws, XmlEncoder.DecodeString(slg.Formula.Text)) is { } dateRange &&
                 IsSingleLine(dateRange))
             {
                 xlSparklineGroup.DateRange = dateRange;
@@ -468,7 +468,7 @@ internal static class ConditionalFormatReader
             location.Worksheet != ws || location.RowCount() != 1 || location.ColumnCount() != 1)
             return;
 
-        var sourceData = TryResolveSparklineRange(workbook, ws, sl.Formula.Text);
+        var sourceData = TryResolveSparklineRange(workbook, ws, XmlEncoder.DecodeString(sl.Formula.Text));
         if (sourceData is not null && !IsSingleLine(sourceData))
             return;
 
@@ -578,7 +578,7 @@ internal static class ConditionalFormatReader
     {
         if (c.Type != null)
             conditionalFormat.ContentTypes.Add(c.Type.Value.ToXLibur());
-        conditionalFormat.Values.Add(c.Val != null ? new XLFormula { Value = c.Val.Value! } : null!);
+        conditionalFormat.Values.Add(c.Val != null ? new XLFormula { Value = XmlEncoder.DecodeString(c.Val.Value) } : null!);
         conditionalFormat.IconSetOperators.Add(GetIconSetOperator(c));
     }
 

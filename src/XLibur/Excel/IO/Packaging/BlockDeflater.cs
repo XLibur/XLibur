@@ -3,6 +3,7 @@ using System.Buffers;
 using System.Collections.Generic;
 using System.IO;
 using System.IO.Compression;
+using System.IO.Hashing;
 using System.Runtime.ExceptionServices;
 using System.Threading;
 
@@ -114,23 +115,26 @@ internal sealed class BlockDeflater
             while (TryTake(out var job))
                 Run(job);
         }
-        catch
-        {
-            lock (_gate)
-                _queue.Clear();
-
-            throw;
-        }
         finally
         {
-            lock (_gate)
-            {
-                while (_inFlight > 0)
-                    Monitor.Wait(_gate);
-            }
+            Cancel();
         }
 
         _failure?.Throw();
+    }
+
+    /// <summary>
+    /// Drops every block not yet compressed. When it returns, no pool thread is reading a block, so
+    /// the blocks can be released.
+    /// </summary>
+    internal void Cancel()
+    {
+        lock (_gate)
+        {
+            _queue.Clear();
+            while (_inFlight > 0)
+                Monitor.Wait(_gate);
+        }
     }
 
     internal static void Release(PartBlock block)
@@ -214,7 +218,7 @@ internal sealed class BlockDeflater
     private static DeflatedBlock Deflate(Job job)
     {
         var raw = job.Block.Raw.AsSpan(0, job.Length);
-        var crc = ZipCrc32.Compute(raw);
+        var crc = Crc32.HashToUInt32(raw);
         if (job.Level == CompressionLevel.NoCompression)
             return new DeflatedBlock(crc, job.Length, Data: null, job.Length);
 

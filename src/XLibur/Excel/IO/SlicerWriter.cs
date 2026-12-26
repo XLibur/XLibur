@@ -5,6 +5,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.ContentManagers;
 using XLibur.Excel.IO.DrawingML;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
 using X14 = DocumentFormat.OpenXml.Office2010.Excel;
@@ -77,9 +78,9 @@ internal static class SlicerWriter
 
         var slicer = new X14.Slicer
         {
-            Name = xlSlicer.Name,
-            Cache = xlSlicer.Cache.Name,
-            Caption = xlSlicer.Caption,
+            Name = XmlEncoder.EncodeString(xlSlicer.Name),
+            Cache = XmlEncoder.EncodeString(xlSlicer.Cache.Name),
+            Caption = XmlEncoder.EncodeString(xlSlicer.Caption),
         };
 
         // Attributes at their schema default are left off, which is what Excel writes and what
@@ -88,7 +89,7 @@ internal static class SlicerWriter
             slicer.ShowCaption = false;
 
         if (xlSlicer.Style is { } style)
-            slicer.Style = style;
+            slicer.Style = XmlEncoder.EncodeString(style);
 
         if (xlSlicer.ColumnCount != 1)
             slicer.ColumnCount = xlSlicer.ColumnCount;
@@ -217,7 +218,7 @@ internal static class SlicerWriter
 
             var slicer = part.Slicers?
                 .Elements<X14.Slicer>()
-                .FirstOrDefault(s => s.Name?.Value == removed.Name);
+                .FirstOrDefault(s => XmlEncoder.DecodeOrNull(s.Name?.Value) == removed.Name);
 
             slicer?.Remove();
             touchedParts.Add(part);

@@ -4,6 +4,7 @@ using System.Xml;
 using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Extensions;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -167,8 +168,8 @@ internal static class PivotTableAttributes
         => new()
         {
             Name = name,
-            Write = (xml, pt) => xml.WriteAttributeOptional(name, get(pt)),
-            Read = (src, pt) => set(pt, source(src)?.Value),
+            Write = (xml, pt) => xml.WriteAttributeOptional(name, XmlEncoder.EncodeString(get(pt))),
+            Read = (src, pt) => set(pt, XmlEncoder.DecodeOrNull(source(src)?.Value)),
             Copy = (s, t) => set(t, get(s)),
             GetValue = pt => get(pt),
             SetNonDefault = pt => set(pt, $"Test {name}"),
@@ -182,8 +183,8 @@ internal static class PivotTableAttributes
         => new()
         {
             Name = name,
-            Write = (xml, pt) => xml.WriteAttribute(name, get(pt)),
-            Read = (src, pt) => set(pt, source(src)?.Value ?? throw PartStructureException.MissingAttribute()),
+            Write = (xml, pt) => xml.WriteAttribute(name, XmlEncoder.EncodeString(get(pt))),
+            Read = (src, pt) => set(pt, XmlEncoder.DecodeOrNull(source(src)?.Value) ?? throw PartStructureException.MissingAttribute()),
             Copy = (s, t) => set(t, get(s)),
             GetValue = pt => get(pt),
             SetNonDefault = pt => set(pt, nonDefaultValue),

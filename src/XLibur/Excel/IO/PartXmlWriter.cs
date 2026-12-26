@@ -32,8 +32,8 @@ internal static class PartXmlWriter
         XmlWriter.Create(stream, new XmlWriterSettings
         {
             CloseOutput = closeOutput,
-            // Deliberate, not defaulted (it is also the framework default): text written through
-            // CellXmlWriter.WriteTextElement is escaped by the _xHHHH_ codec first. Anything else that
+            // Deliberate, not defaulted (it is also the framework default): each writer escapes a text
+            // that can hold a forbidden character first, with XmlEncoder. Anything else that
             // reaches the writer with a forbidden character fails loudly rather than corrupt a part.
             CheckCharacters = true,
             Encoding = XLHelper.NoBomUTF8,

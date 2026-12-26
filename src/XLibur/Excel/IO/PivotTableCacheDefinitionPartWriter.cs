@@ -142,16 +142,16 @@ internal static class PivotTableCacheDefinitionPartWriter
         {
             // Do not quote worksheet name with whitespace here - issue #955
             var worksheetSource = localSource.UsesName
-                ? new WorksheetSource { Name = localSource.Name }
-                : new WorksheetSource { Reference = localSource.Area.Value.Area.ToString(), Sheet = localSource.Area.Value.Name };
+                ? new WorksheetSource { Name = XmlEncoder.EncodeString(localSource.Name) }
+                : new WorksheetSource { Reference = localSource.Area.Value.Area.ToString(), Sheet = XmlEncoder.EncodeString(localSource.Area.Value.Name) };
             cacheSource.Type = SourceValues.Worksheet;
             cacheSource.AddChild(worksheetSource);
         }
         else if (pivotCache.Source is XLPivotSourceExternalWorkbook externalSource)
         {
             var worksheetSource = externalSource.UsesName
-                ? new WorksheetSource { Id = externalSource.RelId, Name = externalSource.TableOrName }
-                : new WorksheetSource { Id = externalSource.RelId, Sheet = externalSource.Area.Value.Name, Reference = externalSource.Area.Value.Area.ToString() };
+                ? new WorksheetSource { Id = externalSource.RelId, Name = XmlEncoder.EncodeString(externalSource.TableOrName) }
+                : new WorksheetSource { Id = externalSource.RelId, Sheet = XmlEncoder.EncodeString(externalSource.Area.Value.Name), Reference = externalSource.Area.Value.Area.ToString() };
             cacheSource.Type = SourceValues.Worksheet;
             cacheSource.AddChild(worksheetSource);
         }
@@ -199,7 +199,7 @@ internal static class PivotTableCacheDefinitionPartWriter
         {
             var page = new Page();
             foreach (var xlPageItem in xlPageFilter.PageItems)
-                page.AppendChild(new PageItem { Name = xlPageItem });
+                page.AppendChild(new PageItem { Name = XmlEncoder.EncodeString(xlPageItem) });
 
             pages.AppendChild(page);
         }
@@ -234,12 +234,12 @@ internal static class PivotTableCacheDefinitionPartWriter
 
         if (xlRangeSet.UsesName)
         {
-            rangeSet.Name = xlRangeSet.TableOrName;
+            rangeSet.Name = XmlEncoder.EncodeString(xlRangeSet.TableOrName);
         }
         else
         {
             var rangeArea = xlRangeSet.Area.Value;
-            rangeSet.Sheet = rangeArea.Name;
+            rangeSet.Sheet = XmlEncoder.EncodeString(rangeArea.Name);
             rangeSet.Reference = rangeArea.Area.ToString();
         }
 
@@ -250,12 +250,12 @@ internal static class PivotTableCacheDefinitionPartWriter
     {
         for (var fieldIdx = 0; fieldIdx < pivotCache.FieldCount; ++fieldIdx)
         {
-            var cacheFieldName = pivotCache.FieldNames[fieldIdx];
+            var cacheFieldName = XmlEncoder.EncodeString(pivotCache.FieldNames[fieldIdx]);
 
             // Calculated fields have a formula and no database records or shared items.
             if (pivotCache.GetCalculatedFieldFormula(fieldIdx) is { } formula)
             {
-                WriteCalculatedCacheField(cacheFields, cacheFieldName, formula);
+                WriteCalculatedCacheField(cacheFields, cacheFieldName, XmlEncoder.EncodeString(formula));
                 continue;
             }
 
@@ -268,7 +268,7 @@ internal static class PivotTableCacheDefinitionPartWriter
     {
         foreach (var cacheField in cacheFields.Elements<CacheField>())
         {
-            if (cacheField.Name?.Value is { } name &&
+            if (XmlEncoder.DecodeOrNull(cacheField.Name?.Value) is { } name &&
                 pivotCache.TryGetFieldIndex(name, out var fieldIndex) &&
                 context.GetNumberFormat(pivotCache.GetFieldNumberFormat(fieldIndex)) is { } numberFormatId)
                 cacheField.NumberFormatId = checked((uint)numberFormatId);

@@ -10,6 +10,9 @@ namespace XLibur.Excel.CalcEngine;
 /// </summary>
 internal readonly struct Wildcard
 {
+    /// <summary>A longer pattern matches nothing.</summary>
+    internal const int MaxLength = 255;
+
     private readonly string _pattern;
     private readonly bool _unpairedTilda;
     private readonly bool _hasWildcards;
@@ -33,7 +36,7 @@ internal readonly struct Wildcard
     public int Search(ReadOnlySpan<char> input)
     {
         var pattern = _pattern.AsSpan();
-        if (_pattern.Length > 255)
+        if (_pattern.Length > MaxLength)
             return -1;
 
         if (_unpairedTilda)
@@ -56,7 +59,7 @@ internal readonly struct Wildcard
     public bool Matches(ReadOnlySpan<char> input)
     {
         var pattern = _pattern.AsSpan();
-        if (_pattern.Length > 255)
+        if (_pattern.Length > MaxLength)
             return false;
 
         if (_unpairedTilda)
@@ -75,7 +78,7 @@ internal readonly struct Wildcard
         if (_hasWildcards)
             return Matches(input);
 
-        return _pattern.Length <= 255 && input.Equals(_pattern, StringComparison.OrdinalIgnoreCase);
+        return _pattern.Length <= MaxLength && input.Equals(_pattern, StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>

@@ -40,10 +40,12 @@
         <PackageReference Include="JetBrains.Annotations" Version="2026.2.0" />
         <PackageReference Include="MinVer" Version="8.0.0" PrivateAssets="All" />
         <PackageReference Include="OpenMcdf" Version="3.4.0" />
-        <PackageReference Include="Polyfill" Version="12.0.0">
+        <PackageReference Include="Polyfill" Version="12.1.0">
             <PrivateAssets>all</PrivateAssets>
             <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
         </PackageReference>
+        <!-- 10.0.x, not 11.0.x: version 11 warns every net8.0 consumer that it does not support net8.0. -->
+        <PackageReference Include="System.IO.Hashing" Version="10.0.16" />
         <PackageReference Include="XLibur.RBush" Version="6.0.0" />
         <PackageReference Include="XLibur.ClosedXML.Parser" Version="5.4.0" />
         <PackageReference Include="Microsoft.CodeAnalysis.PublicApiAnalyzers" Version="5.6.0">

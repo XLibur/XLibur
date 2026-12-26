@@ -423,7 +423,7 @@ public sealed class XLStreamingSheetReader : IDisposable
         }
 
         var length = scanner.ReadElementText(ref _scratch, TextMode.FormulaText);
-        var text = new string(_scratch, 0, length);
+        var text = XmlEncoder.DecodeString(_scratch.AsSpan(0, length));
         if (type == CellFormulaValues.Normal)
             return text;
 

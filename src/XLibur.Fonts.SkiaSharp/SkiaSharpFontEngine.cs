@@ -154,10 +154,9 @@ public class SkiaSharpFontEngine : IXLFontEngine
     public GlyphBox GetGlyphBox(ReadOnlySpan<int> graphemeCluster, IXLFontBase font, Dpi dpi)
     {
         var entry = GetFont(font);
-        using var measureFont = new SKFont(entry.Typeface, entry.UnitsPerEm);
         double advanceFu = 0;
         foreach (var codePoint in graphemeCluster)
-            advanceFu += measureFont.MeasureText(char.ConvertFromUtf32(codePoint));
+            advanceFu += entry.GetAdvanceFu(codePoint);
 
         var emInPx = font.FontSize / 72d * dpi.Y;
         var advancePx = PointsToPixels(advanceFu * font.FontSize / entry.UnitsPerEm, dpi.X);
@@ -254,6 +253,12 @@ public class SkiaSharpFontEngine : IXLFontEngine
 
     private sealed class FontEntry
     {
+        /// <summary>
+        /// The advance of each code point measured so far. An auto-fit measures the same few
+        /// characters for every cell, and a native font for each one costs far more than its advance.
+        /// </summary>
+        private readonly ConcurrentDictionary<int, double> _advancesFu = new();
+
         public FontEntry(SKTypeface typeface, int unitsPerEm, double ascentFu, double descentFu)
         {
             Typeface = typeface;
@@ -273,6 +278,18 @@ public class SkiaSharpFontEngine : IXLFontEngine
 
         /// <summary>Descent in font units (positive value).</summary>
         public double DescentFu { get; }
+
+        /// <summary>Advance width of a code point in font units.</summary>
+        public double GetAdvanceFu(int codePoint)
+        {
+            if (_advancesFu.TryGetValue(codePoint, out var advanceFu))
+                return advanceFu;
+
+            using var font = new SKFont(Typeface, UnitsPerEm);
+            advanceFu = font.MeasureText(char.ConvertFromUtf32(codePoint));
+            _advancesFu.TryAdd(codePoint, advanceFu);
+            return advanceFu;
+        }
     }
 
     private readonly struct MetricId : IEquatable<MetricId>

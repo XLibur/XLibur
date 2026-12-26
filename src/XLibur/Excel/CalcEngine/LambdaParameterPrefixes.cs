@@ -51,8 +51,7 @@ internal static class LambdaParameterPrefixes
     {
         // A string check first: a formula with none of these function names has no parameter, and one
         // with no name of Excel's functions written as a value, =SUM, has no function passed by its name.
-        if (!FunctionsWithParameters.Any(name => formula.Contains(name, StringComparison.OrdinalIgnoreCase)) &&
-            !MayPassFunctionByName(formula))
+        if (!MayHaveParameters(formula) && !MayPassFunctionByName(formula))
             return formula;
 
         var walk = new Walk(formula);
@@ -68,6 +67,17 @@ internal static class LambdaParameterPrefixes
         }
 
         return walk.Edits.Count == 0 ? formula : walk.Apply();
+    }
+
+    private static bool MayHaveParameters(string formula)
+    {
+        foreach (var name in FunctionsWithParameters)
+        {
+            if (formula.Contains(name, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
     }
 
     /// <summary>

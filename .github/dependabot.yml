@@ -17,6 +17,11 @@ updates:
       - dependency-name: Microsoft.Data.SqlClient
         update-types:
           - version-update:semver-major
+      # Version 11 warns every net8.0 consumer of XLibur that it does not
+      # support net8.0. Lift this when XLibur drops net8.0.
+      - dependency-name: System.IO.Hashing
+        update-types:
+          - version-update:semver-major
     groups:
       # SkiaSharp checks at load time that its native library matches the
       # managed version. Bumped apart, the font engine fails to load on Linux.

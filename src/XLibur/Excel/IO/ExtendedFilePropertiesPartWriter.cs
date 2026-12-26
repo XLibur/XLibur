@@ -4,6 +4,7 @@ using DocumentFormat.OpenXml;
 using DocumentFormat.OpenXml.ExtendedProperties;
 using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.VariantTypes;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -68,10 +69,10 @@ internal static class ExtendedFilePropertiesPartWriter
         vTVectorTwo.Size = (uint)(modifiedNamedRangesCount + modifiedWorksheetsCount);
 
         foreach (
-            var vTlpstr3 in modifiedWorksheets.OrderBy(w => w.Order).Select(w => new VTLPSTR { Text = w.Name }))
+            var vTlpstr3 in modifiedWorksheets.OrderBy(w => w.Order).Select(w => new VTLPSTR { Text = XmlEncoder.EncodeString(w.Name) }))
             vTVectorTwo.AppendChild(vTlpstr3);
 
-        foreach (var vTlpstr7 in modifiedNamedRanges.Select(nr => new VTLPSTR { Text = nr }))
+        foreach (var vTlpstr7 in modifiedNamedRanges.Select(nr => new VTLPSTR { Text = XmlEncoder.EncodeString(nr) }))
             vTVectorTwo.AppendChild(vTlpstr7);
     }
 
@@ -83,7 +84,7 @@ internal static class ExtendedFilePropertiesPartWriter
         if (!string.IsNullOrWhiteSpace(workbook.Properties.Manager))
         {
             properties.Manager ??= new Manager();
-            properties.Manager.Text = workbook.Properties.Manager;
+            properties.Manager.Text = XmlEncoder.EncodeString(workbook.Properties.Manager);
         }
         else
             properties.Manager = null;
@@ -97,7 +98,7 @@ internal static class ExtendedFilePropertiesPartWriter
         if (!string.IsNullOrWhiteSpace(workbook.Properties.Company))
         {
             properties.Company ??= new Company();
-            properties.Company.Text = workbook.Properties.Company;
+            properties.Company.Text = XmlEncoder.EncodeString(workbook.Properties.Company);
         }
         else
             properties.Company = null;

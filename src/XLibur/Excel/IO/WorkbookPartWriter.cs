@@ -64,7 +64,7 @@ internal static class WorkbookPartWriter
         workbook.FileSharing ??= new FileSharing();
 
         workbook.FileSharing.ReadOnlyRecommended = OpenXmlHelper.GetBooleanValue(xlWorkbook.FileSharing.ReadOnlyRecommended, false);
-        workbook.FileSharing.UserName = string.IsNullOrWhiteSpace(xlWorkbook.FileSharing.UserName) ? null : StringValue.FromString(xlWorkbook.FileSharing.UserName);
+        workbook.FileSharing.UserName = string.IsNullOrWhiteSpace(xlWorkbook.FileSharing.UserName) ? null : StringValue.FromString(XmlEncoder.EncodeString(xlWorkbook.FileSharing.UserName));
 
         if (!workbook.FileSharing.HasChildren && !workbook.FileSharing.HasAttributes)
             workbook.FileSharing = null;
@@ -140,7 +140,7 @@ internal static class WorkbookPartWriter
 
             var wks = xlWorkbook.WorksheetsInternal.Single<XLWorksheet>(w => w.SheetId == sheetId);
             wks.RelId = sheet.Id;
-            sheet.Name = wks.Name;
+            sheet.Name = XmlEncoder.EncodeString(wks.Name);
         }
     }
 
@@ -165,7 +165,7 @@ internal static class WorkbookPartWriter
             {
                 var newSheet = new Sheet
                 {
-                    Name = xlSheet.Name,
+                    Name = XmlEncoder.EncodeString(xlSheet.Name),
                     Id = rId,
                     SheetId = xlSheet.SheetId
                 };
@@ -211,7 +211,7 @@ internal static class WorkbookPartWriter
         // into one no sheet has and threw ArgumentException out of SaveAs (D40, third site — the
         // load-side fixes are what let such a workbook reach the writer at all). The fallback
         // keeps the old lookup, and its throw, for anything the raw name does not match.
-        var sheetName = sheet.Name!.Value!;
+        var sheetName = XmlEncoder.DecodeString(sheet.Name!.Value);
         var xlSheet = xlWorkbook.WorksheetsInternal.TryGetWorksheetByRawName(sheetName, out var rawMatch)
             ? rawMatch
             : (XLWorksheet)xlWorkbook.Worksheet(sheetName);
@@ -334,7 +334,7 @@ internal static class WorkbookPartWriter
                 LocalSheetId = sheetId,
                 Text = printAreas.FormulaReference
             };
-            definedNames.AppendChild(definedName);
+            AppendDefinedName(definedNames, definedName);
         }
         else if (worksheet.PageSetup.PrintAreas.Any())
         {
@@ -353,7 +353,7 @@ internal static class WorkbookPartWriter
                              XLReferenceStyle.A1) +
                      ","));
             definedName.Text = definedNameText.Substring(0, definedNameText.Length - 1);
-            definedNames.AppendChild(definedName);
+            AppendDefinedName(definedNames, definedName);
         }
     }
 
@@ -373,7 +373,7 @@ internal static class WorkbookPartWriter
                            XLReferenceStyle.A1),
                 Hidden = BooleanValue.FromBoolean(true)
             };
-            definedNames.AppendChild(definedName);
+            AppendDefinedName(definedNames, definedName);
         }
     }
 
@@ -401,6 +401,16 @@ internal static class WorkbookPartWriter
     {
         foreach (var (name, value) in xlDefinedName.UnmodelledAttributes)
             definedName.SetAttribute(new OpenXmlAttribute(name, string.Empty, value));
+
+        AppendDefinedName(definedNames, definedName);
+    }
+
+    private static void AppendDefinedName(DefinedNames definedNames, DefinedName definedName)
+    {
+        definedName.Name = XmlEncoder.EncodeString(definedName.Name?.Value);
+        definedName.Text = XmlEncoder.EncodeString(definedName.Text);
+        if (definedName.Comment?.Value is { } comment)
+            definedName.Comment = XmlEncoder.EncodeString(comment);
 
         definedNames.AppendChild(definedName);
     }
@@ -442,7 +452,7 @@ internal static class WorkbookPartWriter
             Text = titles
         };
 
-        definedNames.AppendChild(definedName2);
+        AppendDefinedName(definedNames, definedName2);
     }
 
     private static void WriteCalculationProperties(Workbook workbook, XLWorkbook xlWorkbook)

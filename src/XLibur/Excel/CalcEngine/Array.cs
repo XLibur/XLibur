@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using XLibur.Excel.CalcEngine.Functions;
 using XLibur.Excel.Coordinates;
 
 namespace XLibur.Excel.CalcEngine;
@@ -313,6 +314,9 @@ internal sealed class ReferenceArray : Array
     public override int Height => _area.RowSpan;
 
     internal DateSystem DateSystem => _context.DateSystem;
+
+    /// <inheritdoc cref="XLCalcEngine.ColumnIndexes"/>
+    internal ColumnIndexCache? ColumnIndexes => _context.CalcEngine.ColumnIndexes;
 
     /// <summary>
     /// The cells of the area's sheet, when the value slice holds the value a formula reads in each

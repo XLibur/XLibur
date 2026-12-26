@@ -6,6 +6,7 @@ using DocumentFormat.OpenXml.Packaging;
 using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.Tables;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.XLWorkbook;
 
 namespace XLibur.Excel.IO;
@@ -101,8 +102,8 @@ internal static class TablePartWriter
         var table = new Table
         {
             Id = context.TableIds[xlTable],
-            Name = tableName,
-            DisplayName = tableName,
+            Name = XmlEncoder.EncodeString(tableName),
+            DisplayName = XmlEncoder.EncodeString(tableName),
             Reference = reference
         };
 
@@ -233,7 +234,7 @@ internal static class TablePartWriter
                 formula = formula.Substring(1);
 
             if (!string.IsNullOrWhiteSpace(formula))
-                tableColumn.CalculatedColumnFormula = new CalculatedColumnFormula { Text = formula };
+                tableColumn.CalculatedColumnFormula = new CalculatedColumnFormula { Text = XmlEncoder.EncodeString(formula) };
         }
         else
             tableColumn.CalculatedColumnFormula = null;
@@ -246,11 +247,11 @@ internal static class TablePartWriter
             tableColumn.TotalsRowFunction = xlField.TotalsRowFunction.ToOpenXml();
 
             if (xlField.TotalsRowFunction == XLTotalsRowFunction.Custom)
-                tableColumn.TotalsRowFormula = new TotalsRowFormula(xlField.TotalsRowFormulaA1);
+                tableColumn.TotalsRowFormula = new TotalsRowFormula(XmlEncoder.EncodeString(xlField.TotalsRowFormulaA1));
         }
 
         if (!string.IsNullOrWhiteSpace(xlField.TotalsRowLabel))
-            tableColumn.TotalsRowLabel = xlField.TotalsRowLabel;
+            tableColumn.TotalsRowLabel = XmlEncoder.EncodeString(xlField.TotalsRowLabel);
     }
 
     private static TableStyleInfo BuildTableStyleInfo(XLTable xlTable)
@@ -264,7 +265,7 @@ internal static class TablePartWriter
         };
 
         if (xlTable.Theme != XLTableTheme.None)
-            tableStyleInfo.Name = xlTable.Theme.Name;
+            tableStyleInfo.Name = XmlEncoder.EncodeString(xlTable.Theme.Name);
 
         return tableStyleInfo;
     }

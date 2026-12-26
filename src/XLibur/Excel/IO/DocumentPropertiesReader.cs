@@ -5,6 +5,7 @@ using System.Linq;
 using System.Xml;
 using DocumentFormat.OpenXml;
 using XLibur.Excel.IO.Packaging;
+using XLibur.Utils;
 
 namespace XLibur.Excel.IO;
 
@@ -21,6 +22,9 @@ internal static class DocumentPropertiesReader
 {
     private const string OfficeDocumentRelationship =
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument";
+
+    private const string CorePropertiesRelationship =
+        "http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties";
 
     private const string ExtendedPropertiesRelationship =
         "http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties";
@@ -54,21 +58,27 @@ internal static class DocumentPropertiesReader
         };
     }
 
+    /// <summary>The name of the zip entry the core properties are in, or null when the package has none.</summary>
+    internal static string? CorePropertiesEntryOf(Package package) =>
+        package.GetRelationshipsByType(CorePropertiesRelationship).FirstOrDefault() is { } relationship
+            ? PartOf(package, relationship)?.Uri.OriginalString[1..]
+            : null;
+
     /// <summary>The core properties, as <c>XLWorkbook.SetProperties</c> takes them from the SDK's view of the same part.</summary>
     internal static void ReadCoreProperties(PackageProperties core, XLWorkbookProperties properties)
     {
-        properties.Author = core.Creator;
-        properties.Category = core.Category;
-        properties.Comments = core.Description;
+        properties.Author = XmlEncoder.DecodeOrNull(core.Creator);
+        properties.Category = XmlEncoder.DecodeOrNull(core.Category);
+        properties.Comments = XmlEncoder.DecodeOrNull(core.Description);
         if (core.Created != null)
             properties.Created = core.Created.Value;
         if (core.Modified != null)
             properties.Modified = core.Modified.Value;
-        properties.Keywords = core.Keywords;
-        properties.LastModifiedBy = core.LastModifiedBy;
-        properties.Status = core.ContentStatus;
-        properties.Subject = core.Subject;
-        properties.Title = core.Title;
+        properties.Keywords = XmlEncoder.DecodeOrNull(core.Keywords);
+        properties.LastModifiedBy = XmlEncoder.DecodeOrNull(core.LastModifiedBy);
+        properties.Status = XmlEncoder.DecodeOrNull(core.ContentStatus);
+        properties.Subject = XmlEncoder.DecodeOrNull(core.Subject);
+        properties.Title = XmlEncoder.DecodeOrNull(core.Title);
     }
 
     /// <summary>
@@ -102,9 +112,9 @@ internal static class DocumentPropertiesReader
         }
 
         if (company is not null)
-            properties.Company = company;
+            properties.Company = XmlEncoder.DecodeString(company);
         if (manager is not null)
-            properties.Manager = manager;
+            properties.Manager = XmlEncoder.DecodeString(manager);
         return true;
     }
 

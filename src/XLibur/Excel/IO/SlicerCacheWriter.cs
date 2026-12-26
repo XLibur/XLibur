@@ -6,6 +6,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using XLibur.Excel.IO.DrawingML;
 using XLibur.Excel.Tables;
 using XLibur.Extensions;
+using XLibur.Utils;
 using static XLibur.Excel.IO.OpenXmlConst;
 using static XLibur.Excel.XLWorkbook;
 using X14 = DocumentFormat.OpenXml.Office2010.Excel;
@@ -178,8 +179,8 @@ internal static class SlicerCacheWriter
     {
         var definition = new X14.SlicerCacheDefinition
         {
-            Name = cache.Name,
-            SourceName = cache.SourceName,
+            Name = XmlEncoder.EncodeString(cache.Name),
+            SourceName = XmlEncoder.EncodeString(cache.SourceName),
         };
         definition.AddNamespaceDeclaration("x", Main2006SsNs);
 
@@ -202,7 +203,7 @@ internal static class SlicerCacheWriter
             pivotTables.AppendChild(new X14.SlicerCachePivotTable
             {
                 TabId = sheetId,
-                Name = pivotTable.Name,
+                Name = XmlEncoder.EncodeString(pivotTable.Name),
             });
         }
 

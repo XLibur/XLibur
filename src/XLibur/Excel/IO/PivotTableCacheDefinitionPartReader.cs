@@ -113,7 +113,7 @@ internal static class PivotTableCacheDefinitionPartReader
             throw PartStructureException.ExpectedElementNotFound("'worksheetSource' element is required for type 'worksheet'.");
 
         // If the source is a defined name, it must be a single area reference
-        if (sheetSource.Name?.Value is { } tableOrName)
+        if (XmlEncoder.DecodeOrNull(sheetSource.Name?.Value) is { } tableOrName)
         {
             if (sheetSource.Id?.Value is { } externalWorkbookRelId)
                 return new XLPivotSourceExternalWorkbook(externalWorkbookRelId, tableOrName);
@@ -121,7 +121,7 @@ internal static class PivotTableCacheDefinitionPartReader
             return new XLPivotSourceReference(tableOrName);
         }
 
-        if (sheetSource.Sheet?.Value is { } sheetName &&
+        if (XmlEncoder.DecodeOrNull(sheetSource.Sheet?.Value) is { } sheetName &&
             sheetSource.Reference?.Value is { } areaRef &&
             Area.TryParse(areaRef.AsSpan(), out var sheetArea))
         {
@@ -151,7 +151,7 @@ internal static class PivotTableCacheDefinitionPartReader
                 var xlPageItems = new List<string>();
                 foreach (var pageItem in page.Elements<PageItem>())
                 {
-                    var pageItemName = pageItem.Name?.Value ?? throw PartStructureException.MissingAttribute();
+                    var pageItemName = XmlEncoder.DecodeOrNull(pageItem.Name?.Value) ?? throw PartStructureException.MissingAttribute();
                     xlPageItems.Add(pageItemName);
                 }
 
@@ -189,7 +189,7 @@ internal static class PivotTableCacheDefinitionPartReader
 
         ValidateRangeSetPageIndexes(pageIndexes, xlPages);
 
-        if (rangeSet.Name?.Value is { } tableOrName)
+        if (XmlEncoder.DecodeOrNull(rangeSet.Name?.Value) is { } tableOrName)
         {
             return new XLPivotCacheSourceConsolidationRangeSet
             {
@@ -199,7 +199,7 @@ internal static class PivotTableCacheDefinitionPartReader
             };
         }
 
-        if (rangeSet.Sheet?.Value is { } sheet &&
+        if (XmlEncoder.DecodeOrNull(rangeSet.Sheet?.Value) is { } sheet &&
             rangeSet.Reference?.Value is { } reference &&
             Area.TryParse(reference.AsSpan(), out var area))
         {
@@ -240,7 +240,7 @@ internal static class PivotTableCacheDefinitionPartReader
     {
         foreach (var cacheField in cacheFields.Elements<CacheField>())
         {
-            if (cacheField.Name?.Value is not { } fieldName)
+            if (XmlEncoder.DecodeOrNull(cacheField.Name?.Value) is not { } fieldName)
                 throw PartStructureException.MissingAttribute();
 
             if (pivotCache.ContainsField(fieldName))
@@ -264,7 +264,7 @@ internal static class PivotTableCacheDefinitionPartReader
 
             // A calculated field has a formula and DatabaseField=false. It doesn't have
             // records in the cache records part — its values are computed by Excel.
-            if (cacheField.Formula?.Value is { } formula)
+            if (XmlEncoder.DecodeOrNull(cacheField.Formula?.Value) is { } formula)
             {
                 pivotCache.SetCalculatedField(fieldIndex, formula);
             }

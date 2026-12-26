@@ -342,24 +342,24 @@ internal static class WorksheetElementReader
         var xlFooter = (XLHeaderFooter)ws.PageSetup.Footer;
         var evenFooter = headerFooter.EvenFooter;
         if (evenFooter != null)
-            xlFooter.SetInnerText(XLHFOccurrence.EvenPages, evenFooter.Text);
+            xlFooter.SetInnerText(XLHFOccurrence.EvenPages, XmlEncoder.DecodeString(evenFooter.Text));
         var oddFooter = headerFooter.OddFooter;
         if (oddFooter != null)
-            xlFooter.SetInnerText(XLHFOccurrence.OddPages, oddFooter.Text);
+            xlFooter.SetInnerText(XLHFOccurrence.OddPages, XmlEncoder.DecodeString(oddFooter.Text));
         var firstFooter = headerFooter.FirstFooter;
         if (firstFooter != null)
-            xlFooter.SetInnerText(XLHFOccurrence.FirstPage, firstFooter.Text);
+            xlFooter.SetInnerText(XLHFOccurrence.FirstPage, XmlEncoder.DecodeString(firstFooter.Text));
         // Headers
         var xlHeader = (XLHeaderFooter)ws.PageSetup.Header;
         var evenHeader = headerFooter.EvenHeader;
         if (evenHeader != null)
-            xlHeader.SetInnerText(XLHFOccurrence.EvenPages, evenHeader.Text);
+            xlHeader.SetInnerText(XLHFOccurrence.EvenPages, XmlEncoder.DecodeString(evenHeader.Text));
         var oddHeader = headerFooter.OddHeader;
         if (oddHeader != null)
-            xlHeader.SetInnerText(XLHFOccurrence.OddPages, oddHeader.Text);
+            xlHeader.SetInnerText(XLHFOccurrence.OddPages, XmlEncoder.DecodeString(oddHeader.Text));
         var firstHeader = headerFooter.FirstHeader;
         if (firstHeader != null)
-            xlHeader.SetInnerText(XLHFOccurrence.FirstPage, firstHeader.Text);
+            xlHeader.SetInnerText(XLHFOccurrence.FirstPage, XmlEncoder.DecodeString(firstHeader.Text));
 
         ((XLHeaderFooter)ws.PageSetup.Header).SetAsInitial();
         ((XLHeaderFooter)ws.PageSetup.Footer).SetAsInitial();
@@ -502,18 +502,18 @@ internal static class WorksheetElementReader
     /// </summary>
     private static void LoadHyperlink(Hyperlink hl, Dictionary<string, Uri> hyperlinkDictionary, XLWorksheet ws)
     {
-        var tooltip = hl.Tooltip != null ? hl.Tooltip.Value : string.Empty;
+        var tooltip = XmlEncoder.DecodeString(hl.Tooltip?.Value);
         var xlRange = ws.Range(hl.Reference!.Value!);
         foreach (var xlCell1 in xlRange!.Cells())
         {
             var xlCell = (XLCell)xlCell1;
             if (hl.Id != null)
-                xlCell.SetCellHyperlink(new XLHyperlink(hyperlinkDictionary[hl.Id.Value!], tooltip!)
-                    { RelId = hl.Id.Value, Display = hl.Display?.Value });
+                xlCell.SetCellHyperlink(new XLHyperlink(hyperlinkDictionary[hl.Id.Value!], tooltip)
+                    { RelId = hl.Id.Value, Display = XmlEncoder.DecodeOrNull(hl.Display?.Value) });
             else if (hl.Location != null)
-                xlCell.SetCellHyperlink(new XLHyperlink(hl.Location.Value!, tooltip!));
+                xlCell.SetCellHyperlink(new XLHyperlink(XmlEncoder.DecodeString(hl.Location.Value), tooltip));
             else
-                xlCell.SetCellHyperlink(new XLHyperlink(hl.Reference.Value!, tooltip!));
+                xlCell.SetCellHyperlink(new XLHyperlink(hl.Reference.Value!, tooltip));
         }
     }
 

@@ -95,7 +95,7 @@ internal static class FilterColumnCriteriaReader
     private static XLValuesFilterCriteria ReadValuesFilter(Filters filters)
     {
         var values = filters.Elements<Filter>()
-            .Select(filter => filter.Val?.Value)
+            .Select(filter => XmlEncoder.DecodeOrNull(filter.Val?.Value))
             .Where(val => val is not null)
             .Select(val => val!)
             .ToList();
@@ -155,7 +155,7 @@ internal static class FilterColumnCriteriaReader
                 Operator = customFilter.Operator is { HasValue: true } op
                     ? op.Value.ToXLibur()
                     : XLFilterOperator.Equal,
-                Value = customFilter.Val?.Value,
+                Value = XmlEncoder.DecodeOrNull(customFilter.Val?.Value),
             })
             .ToList();
 

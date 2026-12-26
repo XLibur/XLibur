@@ -7,7 +7,7 @@ using System.IO.Compression;
 namespace XLibur.Excel.IO.Packaging;
 
 /// <summary>
-/// The content of one part of a package being created, held in blocks of
+/// The content of one part a save writes, held in blocks of
 /// <see cref="BlockSize"/> bytes so that each can be compressed apart from the others.
 /// </summary>
 /// <remarks>
@@ -51,6 +51,65 @@ internal sealed class PartContent(BlockDeflater deflater, CompressionLevel level
             var length = BlockLength(index);
             deflater.Request(_blocks[index], length, isFinal: index == count - 1, level,
                 inBackground: length >= SmallestBackgroundBlock);
+        }
+    }
+
+    /// <summary>
+    /// Fills the content, which is empty, with what <paramref name="source"/> holds. No block is
+    /// compressed yet: a save often reads a part only to write it again.
+    /// </summary>
+    internal void Load(Stream source)
+    {
+        while (true)
+        {
+            var index = (int)(Length / BlockSize);
+            var offset = (int)(Length % BlockSize);
+            var block = BlockWithCapacity(index, offset + 1);
+            var read = source.Read(block.Raw.AsSpan(offset, Math.Min(block.Raw.Length, BlockSize) - offset));
+            if (read == 0)
+                return;
+
+            block.MarkChanged();
+            Length += read;
+        }
+    }
+
+    /// <summary>
+    /// Writes the content as an entry of <paramref name="zip"/>, once every block is compressed.
+    /// </summary>
+    internal PartChecksum WriteTo(ZipEntryWriter zip, string name, DateTime? lastWriteTime = null)
+    {
+        var count = BlockCount;
+        var crc = 0u;
+        var deflated = false;
+        for (var index = 0; index < count; index++)
+        {
+            var block = _blocks[index].Deflated!;
+            crc = index == 0 ? block.Crc : ZipCrc32.Combine(crc, block.Crc, block.RawLength);
+            deflated |= block.Data is not null;
+        }
+
+        zip.BeginEntry(name, deflated, crc, DeflatedLength, Length, lastWriteTime);
+        for (var index = 0; index < count; index++)
+        {
+            var block = _blocks[index];
+            var data = block.Deflated!.Data ?? block.Raw;
+            zip.Write(data.AsSpan(0, block.Deflated.Length));
+        }
+
+        return new PartChecksum(crc, Length);
+    }
+
+    /// <summary>The length of the content as the entry stores it, once every block is compressed.</summary>
+    internal long DeflatedLength
+    {
+        get
+        {
+            var length = 0L;
+            for (var index = 0; index < BlockCount; index++)
+                length += _blocks[index].Deflated!.Length;
+
+            return length;
         }
     }
 

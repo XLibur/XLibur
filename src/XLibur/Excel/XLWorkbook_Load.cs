@@ -414,7 +414,7 @@ public partial class XLWorkbook
         {
             FileSharing.ReadOnlyRecommended =
                 OpenXmlHelper.GetBooleanValueAsBool(wbFilesharing.ReadOnlyRecommended, false);
-            FileSharing.UserName = wbFilesharing.UserName?.Value;
+            FileSharing.UserName = XmlEncoder.DecodeOrNull(wbFilesharing.UserName?.Value);
         }
 
         LoadWorkbookProtection(workbookPart.Workbook.WorkbookProtection, this);
@@ -492,7 +492,7 @@ public partial class XLWorkbook
     {
         object? value = m.FirstChild switch
         {
-            VTLPWSTR v => v.Text,
+            VTLPWSTR v => XmlEncoder.DecodeString(v.Text),
             VTFileTime v => DateTime.ParseExact(v.Text, "yyyy'-'MM'-'dd'T'HH':'mm':'ssK", CultureInfo.InvariantCulture),
             VTDouble v => double.Parse(v.Text, CultureInfo.InvariantCulture),
             VTBool v => v.Text == "true",
@@ -548,10 +548,10 @@ public partial class XLWorkbook
         if (efp is { Properties: not null })
         {
             if (efp.Properties.Elements<Ap.Company>().Any())
-                Properties.Company = efp.Properties.GetFirstChild<Ap.Company>()!.Text;
+                Properties.Company = XmlEncoder.DecodeString(efp.Properties.GetFirstChild<Ap.Company>()!.Text);
 
             if (efp.Properties.Elements<Ap.Manager>().Any())
-                Properties.Manager = efp.Properties.GetFirstChild<Ap.Manager>()!.Text;
+                Properties.Manager = XmlEncoder.DecodeString(efp.Properties.GetFirstChild<Ap.Manager>()!.Text);
         }
     }
 
@@ -583,7 +583,7 @@ public partial class XLWorkbook
         // which is the exact fault this whole change exists to remove. Raised by CodeRabbit's
         // review of this PR, not by the suite or by the fuzzer: the generator always writes
         // both attributes, so it cannot reach this (D42).
-        if (dSheet.Name?.Value is not { } sheetName)
+        if (XmlEncoder.DecodeOrNull(dSheet.Name?.Value) is not { } sheetName)
             throw PartStructureException.MissingAttribute("<sheet>", "name", position);
 
         if (dSheet.SheetId?.Value is not { } sheetIdValue)
@@ -704,7 +704,7 @@ public partial class XLWorkbook
                 continue;
             }
 
-            var sheetName = dSheet.Name!.Value!;
+            var sheetName = XmlEncoder.DecodeString(dSheet.Name!.Value);
 
             // By raw name: this is the name attribute of <sheet>, not a name out of a formula, so
             // it must not be unescaped. A legal name containing '' unescaped to a name no sheet
@@ -1038,7 +1038,7 @@ public partial class XLWorkbook
     private static void LoadSingleTable(Table dTable, string relId, XLWorksheet ws)
     {
         var reference = dTable.Reference!.Value!;
-        var tableName = dTable.Name?.Value ?? dTable.DisplayName?.Value ?? string.Empty;
+        var tableName = XmlEncoder.DecodeString(dTable.Name?.Value ?? dTable.DisplayName?.Value);
         if (string.IsNullOrWhiteSpace(tableName))
             throw new InvalidDataException("The table name is missing.");
 
@@ -1126,10 +1126,10 @@ public partial class XLWorkbook
             field.LoadTotalsRowFunction(tableColumn.TotalsRowFunction.Value.ToXLibur());
 
         if (tableColumn.TotalsRowFormula is not null)
-            field.LoadTotalsRowFormula(tableColumn.TotalsRowFormula.Text);
+            field.LoadTotalsRowFormula(XmlEncoder.DecodeString(tableColumn.TotalsRowFormula.Text));
 
         if (tableColumn.TotalsRowLabel?.Value is { } label)
-            field.LoadTotalsRowLabel(label);
+            field.LoadTotalsRowLabel(XmlEncoder.DecodeString(label));
     }
 
     private static void LoadTableStyleInfo(Table dTable, XLTable xlTable)
@@ -1155,8 +1155,8 @@ public partial class XLWorkbook
 
         if (info.Name != null)
         {
-            var theme = XLTableTheme.FromName(info.Name.Value!);
-            xlTable.Theme = theme ?? new XLTableTheme(info.Name.Value!);
+            var themeName = XmlEncoder.DecodeString(info.Name.Value);
+            xlTable.Theme = XLTableTheme.FromName(themeName) ?? new XLTableTheme(themeName);
         }
         else
             xlTable.Theme = XLTableTheme.None;
@@ -1206,7 +1206,7 @@ public partial class XLWorkbook
         int? shapeId = int.TryParse(shapeIdString, out var sid) ? sid : null;
         var xlComment = cell!.CreateComment(shapeId);
 
-        xlComment.Author = authors[(int)c.AuthorId!.Value].InnerText;
+        xlComment.Author = XmlEncoder.DecodeString(authors[(int)c.AuthorId!.Value].InnerText);
         ShapeIdManager.Add(xlComment.ShapeId);
 
         var commentTextNode = c.GetFirstChild<CommentText>()!;
@@ -1301,9 +1301,9 @@ public partial class XLWorkbook
 
                 PersonsInternal.AddOrGet(
                     id,
-                    person.DisplayName?.Value ?? string.Empty,
-                    person.UserId?.Value,
-                    person.ProviderId?.Value);
+                    XmlEncoder.DecodeString(person.DisplayName?.Value),
+                    XmlEncoder.DecodeOrNull(person.UserId?.Value),
+                    XmlEncoder.DecodeOrNull(person.ProviderId?.Value));
             }
         }
     }
@@ -1356,7 +1356,7 @@ public partial class XLWorkbook
         var fallbackNote = cell.SliceComment;
         cell.SliceComment = null;
 
-        var root = new XLThreadedComment(ws, id, author, tc.ThreadedCommentText?.InnerText ?? string.Empty,
+        var root = new XLThreadedComment(ws, id, author, XmlEncoder.DecodeString(tc.ThreadedCommentText?.InnerText),
             ParseThreadedCommentDate(tc.DT?.Value))
         {
             LegacyNote = fallbackNote,
@@ -1392,7 +1392,7 @@ public partial class XLWorkbook
             var reply = root.AddLoadedReply(
                 id,
                 ResolvePerson(tc.PersonId?.Value),
-                tc.ThreadedCommentText?.InnerText ?? string.Empty,
+                XmlEncoder.DecodeString(tc.ThreadedCommentText?.InnerText),
                 ParseThreadedCommentDate(tc.DT?.Value));
 
             reply.MentionsXml = tc.ThreadedCommentMentions?.OuterXml;
@@ -1504,7 +1504,7 @@ public partial class XLWorkbook
         // By raw name, for the reason given on TryGetWorksheetByRawName: unescaping a name
         // that came from the file threw ArgumentException out of the constructor for any
         // workbook holding a sheet whose legal name contains '' (D40).
-        if (!WorksheetsInternal.TryGetWorksheetByRawName(dSheet.Name!.Value!, out var ws))
+        if (!WorksheetsInternal.TryGetWorksheetByRawName(XmlEncoder.DecodeString(dSheet.Name!.Value), out var ws))
             return;
 
         foreach (var pivotTablePart in worksheetPart.PivotTableParts)
@@ -1709,17 +1709,17 @@ public partial class XLWorkbook
     private void SetProperties(SpreadsheetDocument dSpreadsheet)
     {
         var p = dSpreadsheet.PackageProperties;
-        Properties.Author = p.Creator;
-        Properties.Category = p.Category;
-        Properties.Comments = p.Description;
+        Properties.Author = XmlEncoder.DecodeOrNull(p.Creator);
+        Properties.Category = XmlEncoder.DecodeOrNull(p.Category);
+        Properties.Comments = XmlEncoder.DecodeOrNull(p.Description);
         if (p.Created != null)
             Properties.Created = p.Created.Value;
         if (p.Modified != null)
             Properties.Modified = p.Modified.Value;
-        Properties.Keywords = p.Keywords;
-        Properties.LastModifiedBy = p.LastModifiedBy;
-        Properties.Status = p.ContentStatus;
-        Properties.Subject = p.Subject;
-        Properties.Title = p.Title;
+        Properties.Keywords = XmlEncoder.DecodeOrNull(p.Keywords);
+        Properties.LastModifiedBy = XmlEncoder.DecodeOrNull(p.LastModifiedBy);
+        Properties.Status = XmlEncoder.DecodeOrNull(p.ContentStatus);
+        Properties.Subject = XmlEncoder.DecodeOrNull(p.Subject);
+        Properties.Title = XmlEncoder.DecodeOrNull(p.Title);
     }
 }

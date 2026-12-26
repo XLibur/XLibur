@@ -18,7 +18,7 @@ internal sealed class XLCFColorScaleConverter : IXLCFConverter
 
             var conditionalFormatValueObject = new ConditionalFormatValueObject { Type = type };
             if (val != null)
-                conditionalFormatValueObject.Val = val;
+                conditionalFormatValueObject.Val = XmlEncoder.EncodeString(val);
 
             colorScale.Append(conditionalFormatValueObject);
         }

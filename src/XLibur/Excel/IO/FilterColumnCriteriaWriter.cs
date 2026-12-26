@@ -59,7 +59,7 @@ internal static class FilterColumnCriteriaWriter
 
         // Schema order: every filter, then every dateGroupItem.
         foreach (var value in criteria.Values)
-            filters.Append(new Filter { Val = value });
+            filters.Append(new Filter { Val = XmlEncoder.EncodeString(value) });
 
         foreach (var dateGroup in criteria.DateGroups)
             filters.Append(WriteDateGroup(dateGroup));
@@ -107,7 +107,7 @@ internal static class FilterColumnCriteriaWriter
         {
             var customFilter = new CustomFilter();
             if (filter.Value is { } value)
-                customFilter.Val = value;
+                customFilter.Val = XmlEncoder.EncodeString(value);
 
             if (filter.Operator != XLFilterOperator.Equal)
                 customFilter.Operator = filter.Operator.ToOpenXml();

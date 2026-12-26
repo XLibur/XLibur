@@ -1,6 +1,10 @@
 using System;
+using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
+using System.Linq;
 using System.Text;
 using System.Xml;
+using DocumentFormat.OpenXml;
 
 namespace XLibur.Utils;
 
@@ -14,20 +18,53 @@ namespace XLibur.Utils;
 /// escape cannot open the next. Encoding has to agree with that: it looks ahead at the original
 /// text without consuming anything, so overlapping lookalikes such as <c>_x005F_x0041_</c> are
 /// escaped at every underscore that opens one.
+/// <para>
+/// Excel escapes every text the schema types as <c>ST_Xstring</c>, in an attribute as in an element,
+/// and formulas and document properties as well. A text is encoded where it is put into the file's
+/// XML and decoded where it is taken out, so a new property needs both. DrawingML has no escape, and
+/// Excel leaves the character out there: see <see cref="RemoveInvalidCharacters(string?)"/>.
+/// </para>
 /// </remarks>
 internal static class XmlEncoder
 {
     private const int EscapeLength = 7; // _xHHHH_
     private const int LongEscapeLength = 11; // _xHHHHHHHH_
 
-    public static string EncodeString(string encodeStr)
+    /// <summary>An underscore, or a char that is not an XML character on its own.</summary>
+    private static readonly SearchValues<char> EncodingCandidates = SearchValues.Create(
+        Enumerable.Range(char.MinValue, char.MaxValue + 1)
+            .Select(c => (char)c)
+            .Where(c => c == '_' || !XmlConvert.IsXmlChar(c))
+            .ToArray());
+
+    /// <summary>A char that is not an XML character on its own. It may be half of a pair that is.</summary>
+    private static readonly SearchValues<char> NotCharactersAlone = SearchValues.Create(
+        Enumerable.Range(char.MinValue, char.MaxValue + 1)
+            .Select(c => (char)c)
+            .Where(c => !XmlConvert.IsXmlChar(c))
+            .ToArray());
+
+    [return: NotNullIfNotNull(nameof(text))]
+    public static string? EncodeString(string? text)
     {
         // Fast-path: if the string has no characters that need encoding, return as-is.
         // Most shared strings are plain text (letters, digits, punctuation) and don't
         // need any XML encoding or _xHHHH_ escape processing.
-        if (!NeedsEncoding(encodeStr))
-            return encodeStr;
+        if (text is null || !text.AsSpan().ContainsAny(EncodingCandidates) || !NeedsEncoding(text))
+            return text;
 
+        return Encode(text, isColumnName: false);
+    }
+
+    /// <summary>
+    /// Encodes the <c>name</c> of a <c>tableColumn</c>, where a line feed is escaped too. The digits
+    /// are in lower case, as Excel writes them in an attribute.
+    /// </summary>
+    internal static string EncodeColumnName(string name) => Encode(name, isColumnName: true);
+
+    private static string Encode(string encodeStr, bool isColumnName)
+    {
+        var escapedUnderscore = isColumnName ? "_x005f_" : "_x005F_";
         var sb = new StringBuilder(encodeStr.Length + 16);
         var len = encodeStr.Length;
 
@@ -43,7 +80,7 @@ internal static class XmlEncoder
             {
                 if (OpensEscape(encodeStr, i))
                 {
-                    sb.Append("_x005F_");
+                    sb.Append(escapedUnderscore);
                 }
                 else
                 {
@@ -53,7 +90,7 @@ internal static class XmlEncoder
 
                 i++;
             }
-            else if (XmlConvert.IsXmlChar(currentChar))
+            else if (XmlConvert.IsXmlChar(currentChar) && !(isColumnName && currentChar == '\n'))
             {
                 sb.Append(currentChar);
                 i++;
@@ -66,7 +103,7 @@ internal static class XmlEncoder
             }
             else
             {
-                AppendEscape(sb, currentChar, literalUnderscore);
+                AppendEscape(sb, currentChar, literalUnderscore, escapedUnderscore, isColumnName ? "x4" : "X4");
                 i++;
             }
         }
@@ -74,17 +111,18 @@ internal static class XmlEncoder
         return sb.ToString();
     }
 
-    private static void AppendEscape(StringBuilder sb, char currentChar, int literalUnderscore)
+    private static void AppendEscape(StringBuilder sb, char currentChar, int literalUnderscore, string escapedUnderscore,
+        string hexFormat)
     {
         // The escape starts with an underscore, which may close "_xHHHH" written just
         // before it as plain characters into a different escape. Escape that opener.
         if (literalUnderscore >= 0 && EndsWithEscapeBody(sb, literalUnderscore))
         {
             sb.Remove(literalUnderscore, 1);
-            sb.Insert(literalUnderscore, "_x005F_");
+            sb.Insert(literalUnderscore, escapedUnderscore);
         }
 
-        sb.Append("_x").Append(((int)currentChar).ToString("X4")).Append('_');
+        sb.Append("_x").Append(((int)currentChar).ToString(hexFormat)).Append('_');
     }
 
     /// <summary>
@@ -211,22 +249,128 @@ internal static class XmlEncoder
         return c <= '9' ? c - '0' : (c | 0x20) - 'a' + 10;
     }
 
+    /// <summary>Decodes the text of an attribute or element that may be absent, and is then null.</summary>
+    [return: NotNullIfNotNull(nameof(text))]
+    public static string? DecodeOrNull(string? text) => text is null ? null : DecodeString(text);
+
+    /// <summary>
+    /// <paramref name="text"/> without the characters XML cannot carry, for a text that has no escape.
+    /// Excel leaves them out of the names and texts of a drawing too.
+    /// </summary>
+    [return: NotNullIfNotNull(nameof(text))]
+    public static string? RemoveInvalidCharacters(string? text) => ReplaceInvalidCharacters(text, string.Empty);
+
+    [return: NotNullIfNotNull(nameof(text))]
+    private static string? ReplaceInvalidCharacters(string? text, string replacement = "\uFFFD")
+    {
+        if (text is null || IndexOfInvalid(text, 0) < 0)
+            return text;
+
+        var sb = new StringBuilder(text.Length);
+        var start = 0;
+        for (var i = IndexOfInvalid(text, 0); i >= 0; i = IndexOfInvalid(text, start))
+        {
+            sb.Append(text, start, i - start).Append(replacement);
+            start = i + 1;
+        }
+
+        return sb.Append(text, start, text.Length - start).ToString();
+    }
+
+    /// <summary>
+    /// <paramref name="address"/> with each character XML cannot carry percent-encoded, as Excel writes
+    /// one in the target of a hyperlink.
+    /// </summary>
+    internal static Uri PercentEncodeInvalidCharacters(Uri address)
+    {
+        var text = address.OriginalString;
+        var i = IndexOfInvalid(text, 0);
+        if (i < 0)
+            return address;
+
+        var sb = new StringBuilder(text.Length + 8);
+        var start = 0;
+        for (; i >= 0; i = IndexOfInvalid(text, start))
+        {
+            sb.Append(text, start, i - start).Append(Uri.EscapeDataString(text.AsSpan(i, 1)));
+            start = i + 1;
+        }
+
+        return new Uri(sb.Append(text, start, text.Length - start).ToString(), UriKind.RelativeOrAbsolute);
+    }
+
+    /// <summary>
+    /// Removes the characters XML cannot carry from each text and attribute of the chart
+    /// <paramref name="root"/>. In a reference, U+FFFD takes the character's place: without it, the
+    /// reference could name another sheet, and the chart would show that sheet's data.
+    /// </summary>
+    internal static void RemoveInvalidCharacters(OpenXmlElement root)
+    {
+        foreach (var element in root.Descendants().Prepend(root))
+        {
+            if (element is OpenXmlLeafTextElement { Text: { } text } leaf && IndexOfInvalid(text, 0) >= 0)
+                leaf.Text = leaf.LocalName == "f" ? ReplaceInvalidCharacters(text) : RemoveInvalidCharacters(text);
+
+            foreach (var attribute in element.GetAttributes())
+            {
+                if (attribute.Value is { } value && IndexOfInvalid(value, 0) >= 0)
+                    element.SetAttribute(new OpenXmlAttribute(attribute.Prefix, attribute.LocalName,
+                        attribute.NamespaceUri, RemoveInvalidCharacters(value)));
+            }
+        }
+    }
+
+    internal static bool HasInvalidCharacter(string text) => IndexOfInvalid(text, 0) >= 0;
+
+    /// <summary>Whether the character at <paramref name="i"/> is not one XML can carry, nor half of a pair.</summary>
+    internal static bool IsInvalidAt(string text, int i)
+        => !XmlConvert.IsXmlChar(text[i])
+           && !(i + 1 < text.Length && XmlConvert.IsXmlSurrogatePair(text[i + 1], text[i]))
+           && !(i > 0 && XmlConvert.IsXmlSurrogatePair(text[i], text[i - 1]));
+
+    /// <summary>The index of the first character at or after <paramref name="start"/> that XML cannot carry, or -1.</summary>
+    internal static int IndexOfInvalid(string text, int start)
+    {
+        while (true)
+        {
+            var next = text.AsSpan(start).IndexOfAny(NotCharactersAlone);
+            if (next < 0)
+                return -1;
+
+            var i = start + next;
+            if (i + 1 >= text.Length || !XmlConvert.IsXmlSurrogatePair(text[i + 1], text[i]))
+                return i;
+
+            start = i + 2;
+        }
+    }
+
     public static string DecodeString(string? decodeStr)
     {
         if (string.IsNullOrEmpty(decodeStr)) return string.Empty;
 
-        // Fast-path: if the string contains no underscore it cannot have any
-        // _xHHHH_ escape sequences, so return as-is.
+        // Fast-path: if the string contains no _xHHHH_ escape sequence, return as-is.
         // The vast majority of shared strings are plain text.
-        if (!decodeStr.Contains('_'))
-            return decodeStr;
+        return IndexOfEscape(decodeStr) < 0 ? decodeStr : DecodeString(decodeStr.AsSpan());
+    }
 
-        return DecodeString(decodeStr.AsSpan());
+    private static int IndexOfEscape(ReadOnlySpan<char> s)
+    {
+        for (var start = 0; ; start++)
+        {
+            var next = s[start..].IndexOf('_');
+            if (next < 0)
+                return -1;
+
+            start += next;
+            if (OpensEscape(s, start))
+                return start;
+        }
     }
 
     public static string DecodeString(ReadOnlySpan<char> decodeStr)
     {
-        var first = decodeStr.IndexOf('_');
+        var first = IndexOfEscape(decodeStr);
         if (first < 0)
             return new string(decodeStr);
 
