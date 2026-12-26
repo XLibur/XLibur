@@ -9,35 +9,55 @@ using XLibur.Excel;
 namespace XLibur.Tests.Excel.Saving;
 
 /// <summary>
-/// A workbook made in code has no loaded part to keep. Its first save keeps the markup around the
-/// cells, so the second does not read the sheet back, and from the third save on a sheet that has not
-/// changed is kept, as it is for a loaded workbook (#719).
+/// A workbook made in code has no loaded part to keep. Each save keeps the markup around the cells, so
+/// the next does not read the sheet back (#719), but the cells are always written from the model.
 /// </summary>
 public class KeepNewWorkbookPartTests
 {
-    private const string Data = "xl/worksheets/sheet1.xml";
-    private const string Other = "xl/worksheets/sheet2.xml";
-
     [Test]
-    public async Task The_first_save_keeps_the_markup_but_not_the_cells()
+    [Arguments(1)]
+    [Arguments(2)]
+    public async Task A_save_keeps_the_markup_but_not_the_cells(int saves)
     {
         using var wb = NewWorkbook();
-        using var saved = new MemoryStream();
-        wb.SaveAs(saved);
+        for (var i = 0; i < saves; i++)
+            wb.SaveAs(new MemoryStream());
 
         var sheet = (XLWorksheet)wb.Worksheet("Data");
-        await Assert.That(sheet.CellsChangedSinceLoad()).IsTrue();
+        await Assert.That(sheet.HasRecordedCells).IsFalse();
         await Assert.That(sheet.TakePartWithoutSheetData()).IsNotNull();
     }
 
     [Test]
-    public async Task A_third_save_writes_only_the_edited_sheet()
+    public async Task Every_save_replaces_the_cells_another_workbook_wrote_to_the_same_stream()
+    {
+        using var shared = new MemoryStream();
+        using var one = NewWorkbook();
+        using var two = NewWorkbook();
+        two.Worksheet("Data").Cell("B2").Value = 22;
+
+        foreach (var wb in new[] { one, two, one, two, one })
+            wb.SaveAs(shared);
+
+        using var reloaded = new XLWorkbook(shared);
+        await Assert.That(reloaded.Worksheet("Data").Cell("B2").GetDouble()).IsEqualTo(2);
+    }
+
+    [Test]
+    public async Task A_formula_saved_without_its_value_gets_it_once_calculated()
     {
         using var wb = NewWorkbook();
-        var last = SaveEditSave(wb, w => w.Worksheet("Data").Cell("B2").Value = 99);
+        var data = wb.Worksheet("Data");
+        _ = data.Cell("C2").Value;
+        data.Cell("B2").Value = 2;
+        wb.SaveAs(new MemoryStream());
+        wb.SaveAs(new MemoryStream());
 
-        await Assert.That(IsStored(last, Data)).IsFalse();
-        await Assert.That(IsStored(last, Other)).IsTrue();
+        using var last = new MemoryStream();
+        wb.SaveAs(last, new SaveOptions { EvaluateFormulasBeforeSaving = true });
+
+        using var reloaded = new XLWorkbook(last);
+        await Assert.That(reloaded.Worksheet("Data").Cell("C2").CachedValue.GetNumber()).IsEqualTo(4);
     }
 
     [Test]
@@ -137,32 +157,21 @@ public class KeepNewWorkbookPartTests
         return wb;
     }
 
-    /// <summary>
-    /// Saves without compression, edits, and saves with it. A part the last save keeps stays
-    /// uncompressed.
-    /// </summary>
     private static MemoryStream SaveEditSave(XLWorkbook wb, Action<XLWorkbook> edit, int savesBefore = 2,
         bool rewrite = false)
     {
         for (var i = 0; i < savesBefore; i++)
-            Save(CompressionLevel.NoCompression);
+            Save();
 
         edit(wb);
-        return Save(CompressionLevel.Optimal);
+        return Save();
 
-        MemoryStream Save(CompressionLevel level)
+        MemoryStream Save()
         {
             var stream = new MemoryStream();
-            wb.SaveAs(stream, new SaveOptions { CompressionLevel = level, RewriteUnchangedSheets = rewrite });
+            wb.SaveAs(stream, new SaveOptions { RewriteUnchangedSheets = rewrite });
             return stream;
         }
-    }
-
-    private static bool IsStored(MemoryStream package, string part)
-    {
-        using var zip = new ZipArchive(package, ZipArchiveMode.Read, leaveOpen: true);
-        var entry = zip.GetEntry(part)!;
-        return entry.CompressedLength >= entry.Length;
     }
 
     /// <summary>

@@ -213,8 +213,8 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
 
     /// <summary>
     /// The worksheet part as loaded, or as the last save left it (#719), with <c>&lt;sheetData&gt;</c>
-    /// emptied, and the <see cref="RelId"/> it was read or written under. Null when the sheet was not
-    /// loaded, was streamed, or a save is writing it or failed to.
+    /// emptied, and the <see cref="RelId"/> it was read or written under. Null when the sheet was
+    /// neither loaded nor saved, was streamed, or a save is writing it or failed to.
     /// </summary>
     private (byte[] Markup, string? RelId)? _partWithoutSheetData;
 
@@ -248,8 +248,8 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     /// <param name="markup">The part as the save left it, with <c>&lt;sheetData&gt;</c> emptied.</param>
     /// <param name="cells">
     /// The cells as saved. Null when the save kept cells that had not changed since they were
-    /// recorded, so the record still describes them, or when it recorded none: the first save of a
-    /// sheet with no kept part.
+    /// recorded, so the record still describes them, or when the sheet has no record
+    /// (<see cref="HasRecordedCells"/>).
     /// </param>
     internal void KeepSavedPart(byte[] markup, SheetDataBaseline? cells)
     {
@@ -304,6 +304,12 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     /// <see cref="RecordLoadedCells"/> takes all of it.
     /// </remarks>
     internal void RecordDeferredCells() => _loadedCells?.RecordCells(this);
+
+    /// <summary>
+    /// Can a save keep the cells of the part it finds? Not for a sheet made in code or opened from a
+    /// template: its saves write every cell from the model.
+    /// </summary>
+    internal bool HasRecordedCells => _loadedCells is not null;
 
     /// <summary>
     /// Forgets the cells recorded by <see cref="RecordLoadedCells"/>.
