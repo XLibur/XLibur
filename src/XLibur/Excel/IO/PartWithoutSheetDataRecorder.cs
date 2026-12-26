@@ -35,11 +35,19 @@ internal sealed class PartWithoutSheetDataRecorder : Stream
 
     private bool _failed;
 
+    private readonly bool _takeChecksum;
+
     private uint _crc;
 
     private long _length;
 
-    internal PartWithoutSheetDataRecorder(Stream part) => _part = part;
+    /// <param name="part">The part being written.</param>
+    /// <param name="takeChecksum">Whether to compute <see cref="Checksum"/>, which reads every byte again.</param>
+    internal PartWithoutSheetDataRecorder(Stream part, bool takeChecksum)
+    {
+        _part = part;
+        _takeChecksum = takeChecksum;
+    }
 
     private enum Mode
     {
@@ -83,14 +91,17 @@ internal sealed class PartWithoutSheetDataRecorder : Stream
     internal byte[]? ToPartWithoutSheetData() =>
         _failed || _mode != Mode.Copy || !_startTagCopied ? null : _copy.ToArray();
 
-    /// <summary>The checksum of the whole part, cells included.</summary>
-    internal PartChecksum Checksum => new(_crc, _length);
+    /// <summary>The checksum of the whole part, cells included, or null when none was asked for.</summary>
+    internal PartChecksum? Checksum => _takeChecksum ? new PartChecksum(_crc, _length) : null;
 
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         _part.Write(buffer);
-        _crc = ZipCrc32.Append(_crc, buffer);
-        _length += buffer.Length;
+        if (_takeChecksum)
+        {
+            _crc = ZipCrc32.Append(_crc, buffer);
+            _length += buffer.Length;
+        }
 
         switch (_mode)
         {

@@ -220,7 +220,8 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
 
     /// <summary>
     /// The part the last save wrote, when the markup it kept may be used only while the file still has
-    /// that part. Null for a loaded sheet, whose part is taken as the one the load read.
+    /// that part. Null for a sheet with recorded cells, whose part is taken as the
+    /// one the load read or the last save left.
     /// </summary>
     internal IO.Packaging.PartChecksum? SavedPartChecksum { get; private set; }
 

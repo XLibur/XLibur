@@ -28,6 +28,34 @@ public class KeepNewWorkbookPartTests
         await Assert.That(sheet.TakePartWithoutSheetData()).IsNotNull();
     }
 
+    /// <summary>Save 2 checks the checksum the new package computed, save 3 the one the edit took.</summary>
+    [Test]
+    [Arguments(1)]
+    [Arguments(2)]
+    public async Task A_later_save_does_not_read_the_sheet_back(int savesBefore)
+    {
+        await Assert.That(AllocatedByNextSave(savesBefore, dropMarkup: true) - AllocatedByNextSave(savesBefore, dropMarkup: false))
+            .IsGreaterThan(500_000);
+
+        static long AllocatedByNextSave(int savesBefore, bool dropMarkup)
+        {
+            using var wb = new XLWorkbook();
+            var sheet = (XLWorksheet)wb.AddWorksheet("Data");
+            for (var row = 1; row <= 20_000; row++)
+                sheet.SetCellValue(row, 1, row + 0.5);
+
+            for (var i = 0; i < savesBefore; i++)
+                wb.SaveAs(new MemoryStream());
+
+            if (dropMarkup)
+                sheet.TakePartWithoutSheetData();
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            wb.SaveAs(new MemoryStream(4_000_000));
+            return GC.GetAllocatedBytesForCurrentThread() - before;
+        }
+    }
+
     [Test]
     public async Task Every_save_replaces_the_cells_another_workbook_wrote_to_the_same_stream()
     {
@@ -61,7 +89,7 @@ public class KeepNewWorkbookPartTests
         foreach (var wb in new[] { one, two, one })
             wb.SaveAs(shared);
 
-        await AssertDrawingsExist(shared);
+        await AssertDataSheetHasDrawing(shared);
         using var reloaded = new XLWorkbook(shared);
         await Assert.That(reloaded.Worksheet("Data").Pictures.Count).IsGreaterThanOrEqualTo(1);
     }
@@ -80,7 +108,7 @@ public class KeepNewWorkbookPartTests
 
         wb.Save();
 
-        await AssertDrawingsExist(file);
+        await AssertDataSheetHasDrawing(file);
         using var reloaded = new XLWorkbook(file);
         await Assert.That(reloaded.Worksheet("Data").Pictures.Count).IsEqualTo(1);
     }
@@ -108,15 +136,14 @@ public class KeepNewWorkbookPartTests
         wb.Worksheet(sheet).AddPicture(image).MoveTo(wb.Worksheet(sheet).Cell("H2"));
     }
 
-    private static async Task AssertDrawingsExist(Stream package)
+    private static async Task AssertDataSheetHasDrawing(Stream package)
     {
         package.Position = 0;
         using var document = DocumentFormat.OpenXml.Packaging.SpreadsheetDocument.Open(package, false);
-        foreach (var part in document.WorkbookPart!.WorksheetParts)
-        {
-            if (part.Worksheet!.GetFirstChild<DocumentFormat.OpenXml.Spreadsheet.Drawing>() is { } drawing)
-                await Assert.That(part.GetPartById(drawing.Id!.Value!)).IsNotNull();
-        }
+        var part = document.WorkbookPart!.WorksheetParts.Single(p => p.Uri.OriginalString == "/xl/worksheets/sheet1.xml");
+        var drawing = part.Worksheet!.GetFirstChild<DocumentFormat.OpenXml.Spreadsheet.Drawing>();
+        await Assert.That(drawing).IsNotNull();
+        await Assert.That(part.TryGetPartById(drawing!.Id!.Value!, out _)).IsTrue();
     }
 
     [Test]

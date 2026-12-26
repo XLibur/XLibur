@@ -52,7 +52,7 @@ internal static class WorksheetPartWriter
             if (written is not null)
             {
                 var cells = xlWorksheet.HasRecordedCells ? SheetDataBaseline.Capture(xlWorksheet) : null;
-                context.PartsForNextSave.Add((xlWorksheet, written, cells, cells is null ? writtenChecksum : null));
+                context.PartsForNextSave.Add((xlWorksheet, written, cells, cells is null ? ChecksumOnceSaved(worksheetPart, writtenChecksum, context) : null));
             }
 
             return;
@@ -75,6 +75,19 @@ internal static class WorksheetPartWriter
         var (rewritten, _) = StreamToPart(worksheetDom, worksheetPart, xlWorksheet, loadedSheetData, context, options);
         if (rewritten is not null)
             context.PartsForNextSave.Add((xlWorksheet, rewritten, null, null));
+    }
+
+    /// <summary>
+    /// Gives the checksum of the part once the package is closed: the one <paramref name="taken"/> as an
+    /// edited package's part was written, or the one the new package computed.
+    /// </summary>
+    private static Func<PartChecksum?> ChecksumOnceSaved(WorksheetPart part, PartChecksum? taken, SaveContext context)
+    {
+        if (context.NewPartChecksums is not { } checksums)
+            return () => taken;
+
+        var entryName = part.Uri.OriginalString.TrimStart('/');
+        return () => checksums.TryGetValue(entryName, out var checksum) ? checksum : null;
     }
 
     /// <summary>
@@ -452,16 +465,21 @@ internal static class WorksheetPartWriter
     /// </para>
     /// <para>
     /// Returns the part as written with its <c>&lt;sheetData&gt;</c> emptied, or null when it could not
-    /// be recorded (<see cref="PartWithoutSheetDataRecorder"/>), and the checksum of the whole part.
+    /// be recorded (<see cref="PartWithoutSheetDataRecorder"/>), and the checksum of the
+    /// whole part when the next save needs it and the package does not compute it.
     /// </para>
     /// </remarks>
-    private static (byte[]? Markup, PartChecksum Checksum) StreamToPart(Worksheet worksheet, WorksheetPart worksheetPart, XLWorksheet xlWorksheet,
+    private static (byte[]? Markup, PartChecksum? Checksum) StreamToPart(Worksheet worksheet, WorksheetPart worksheetPart, XLWorksheet xlWorksheet,
         LoadedSheetData? loadedSheetData, SaveContext context, SaveOptions options)
     {
         // The worksheet part might have stale content; FileMode.Create truncates it. The stream is
         // held here, not left to the writer, so kept cells can be copied to it directly.
         using var partStream = worksheetPart.GetStream(FileMode.Create);
-        using var recorder = new PartWithoutSheetDataRecorder(partStream);
+
+        // The zip writer of a new package computes the checksum itself (ChecksumOnceSaved), and a sheet
+        // with recorded cells needs none.
+        var takeChecksum = context.NewPartChecksums is null && !xlWorksheet.HasRecordedCells;
+        using var recorder = new PartWithoutSheetDataRecorder(partStream, takeChecksum);
 
         using (var xml = PartXmlWriter.Create(recorder, closeOutput: false))
         {

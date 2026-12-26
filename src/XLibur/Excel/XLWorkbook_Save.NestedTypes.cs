@@ -124,8 +124,14 @@ public partial class XLWorkbook
         /// needs no check (<see cref="XLWorksheet.SavedPartChecksum"/>). The workbook takes these only once the destination
         /// of this save is the source of the next one (<see cref="KeepWhatTheSaveWrote"/>).
         /// </summary>
-        internal List<(XLWorksheet Sheet, byte[] Markup, SheetDataBaseline? Cells, PartChecksum? Checksum)>
+        internal List<(XLWorksheet Sheet, byte[] Markup, SheetDataBaseline? Cells, Func<PartChecksum?>? Checksum)>
             PartsForNextSave { get; } = [];
+
+        /// <summary>
+        /// The checksums the new package has once it is written, by entry name, or null when the save
+        /// edits a package.
+        /// </summary>
+        internal Dictionary<string, PartChecksum>? NewPartChecksums { get; init; }
 
         /// <summary>The package this save edits, or null when it writes a new one.</summary>
         internal XLZipPackage? EditedPackage { get; init; }

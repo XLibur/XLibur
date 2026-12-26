@@ -38,6 +38,9 @@ internal sealed class XLNewZipPackage : Package
 
     private readonly List<PartContent> _deleted = [];
 
+    /// <summary>The checksum of each part by its entry name, filled as the package closes.</summary>
+    internal Dictionary<string, PartChecksum> WrittenChecksums { get; } = new(StringComparer.Ordinal);
+
     private bool _written;
 
     /// <summary>Each external target the document holds through a stand-in, by the stand-in.</summary>
@@ -236,7 +239,7 @@ internal sealed class XLNewZipPackage : Package
         return length;
     }
 
-    private static void WriteEntry(ZipEntryWriter zip, string name, PartContent content)
+    private void WriteEntry(ZipEntryWriter zip, string name, PartContent content)
     {
         var count = content.BlockCount;
         var crc = 0u;
@@ -250,6 +253,7 @@ internal sealed class XLNewZipPackage : Package
             deflated |= block.Data is not null;
         }
 
+        WrittenChecksums[name] = new PartChecksum(crc, content.Length);
         zip.BeginEntry(name, deflated, crc, compressedLength, content.Length);
         for (var index = 0; index < count; index++)
         {
