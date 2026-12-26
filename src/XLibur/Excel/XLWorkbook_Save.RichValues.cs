@@ -124,7 +124,7 @@ public partial class XLWorkbook
                 var cellsCollection = worksheet.Internals.CellsCollection;
                 foreach (var point in cellsCollection.GetValueMetaPoints())
                 {
-                    ref readonly var misc = ref cellsCollection.MiscSlice[point];
+                    ref readonly var misc = ref cellsCollection.MiscSlice.RefAt(point);
                     var index = misc.ValueMetaIndex!.Value;
                     if (misc.CellImage is not null || !_richValueIndexes.Contains(index))
                         continue;

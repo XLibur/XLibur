@@ -348,7 +348,7 @@ internal static class SheetDataWriter
         var writtenValue = formula.IsClean() ? cellsCollection.ValueSlice.GetCellValue(point) : Blank.Value;
         var dataType = writtenValue.Type != XLDataType.Blank ? CellXmlWriter.GetFormulaCellType(writtenValue.Type) : null;
 
-        ref readonly var misc = ref cellsCollection.MiscSlice[point];
+        ref readonly var misc = ref cellsCollection.MiscSlice.RefAt(point);
 
         // Compute "cm" attribute: explicit MiscSlice override, or workbook-wide dynamic-array
         // metadata index for dynamic-array formulas without an explicit override.
@@ -528,7 +528,7 @@ internal static class SheetDataWriter
         Point point, uint cellStyleId, XLCellValue cellValue)
     {
         var dataType = CellXmlWriter.GetFormulaCellType(cellValue.Type);
-        ref readonly var misc = ref ctx.CellsCollection.MiscSlice[point];
+        ref readonly var misc = ref ctx.CellsCollection.MiscSlice.RefAt(point);
 
         WriteStartCellDirect(w, point, dataType, cellStyleId,
             Meta(ref ctx, in misc, cellValue, point, misc.CellMetaIndex));
@@ -540,7 +540,7 @@ internal static class SheetDataWriter
         Point point, uint cellStyleId, XLCellValue cellValue, bool shareString)
     {
         var dataType = CellXmlWriter.GetValueCellType(cellValue.Type, shareString);
-        ref readonly var misc = ref ctx.CellsCollection.MiscSlice[point];
+        ref readonly var misc = ref ctx.CellsCollection.MiscSlice.RefAt(point);
 
         WriteStartCellDirect(w, point, dataType, cellStyleId,
             Meta(ref ctx, in misc, cellValue, point, misc.CellMetaIndex));
@@ -551,7 +551,7 @@ internal static class SheetDataWriter
     private static void WriteBlankStyledCell(Utf8SheetDataWriter w, ref CellWriteContext ctx, Point point,
         uint cellStyleId)
     {
-        ref readonly var misc = ref ctx.CellsCollection.MiscSlice[point];
+        ref readonly var misc = ref ctx.CellsCollection.MiscSlice.RefAt(point);
 
         WriteStartCellDirect(w, point, null, cellStyleId,
             Meta(ref ctx, in misc, Blank.Value, point, misc.CellMetaIndex));
