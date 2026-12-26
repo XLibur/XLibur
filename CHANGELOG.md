@@ -41,6 +41,10 @@
 - **A row with one styled cell or one formula takes less memory.** The row holds that style or formula itself, where it used to hold an array for it. This applies to the first 32 columns. A date gives its cell a style, so a sheet with one date column gains. A sheet of 50,000 rows with a text, a number and a date in each allocates about 20% less as it is filled, and keeps about 30% less in memory. With a formula in each row as well, the fill is about 25% faster.
 - **A workbook with many different texts allocates less as it is filled.** The shared string table grows in small blocks, where it used to copy itself into an array twice the size. With the row insert change above, XLBench's "write + insert a row + save" scenario allocates about 30% less.
 
+### 🐛 Bug Fixes
+
+- **A workbook opened with `XLWorkbook.OpenFromTemplate` can be saved when the template has newer errors.** With a cell holding an error newer than Excel 2007, such as `#CALC!`, Excel refused the saved file, and after an edit the cell could load as another cell's error. The cells pointed at metadata the new file does not have. The save now writes each error as the template had it, and drops the pointers of cube functions and of in-cell data XLibur does not know. A save made after one that threw had the same fault, and is fixed too.
+
 ## v0.961.0 - 2026-12-23
 
 ### ⚡ Performance
