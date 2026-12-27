@@ -16,7 +16,9 @@ internal sealed class SharedReadSource
 {
     private readonly Stream _source;
 
+#pragma warning disable S9422 // System.Threading.Lock needs .NET 9; this library also targets net8.0
     private readonly object _gate = new();
+#pragma warning restore S9422
 
     private bool _closed;
 

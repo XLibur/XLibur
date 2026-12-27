@@ -132,7 +132,7 @@ public class UnencodableTextSaveTests
         new("sparkline date range", (_, ws, t) => { ws.Name = t; ws.SparklineGroups.Add("A1", "B1:D1").SetDateRange(ws.Range("B2:D2")); }, (_, ws) => ws.SparklineGroups.Single().DateRange is null ? "no range" : ws.Name),
         new("cell image alternate text", (_, ws, t) => ws.Cell("A1").SetCellImage(new MemoryStream(Convert.FromBase64String(Picture)), XLPictureFormat.Png, t), (_, ws) => ((XLCell)ws.Cell("A1")).CellImage?.AltText),
         new("slicer caption", (wb, ws, t) => { Pivot(wb, ws); wb.Worksheet("Pivot").Slicers.Add(Pivot(wb), "f").Caption = t; }, (wb, _) => wb.Worksheet("Pivot").Slicers.Single().Caption),
-        new("slicer of a pivot field", (wb, ws, t) => { Pivot(wb, ws, field: t); wb.Worksheet("Pivot").Slicers.Add(Pivot(wb), t); }, (wb, _) => wb.Worksheet("Pivot").Slicers.Count() == 1 ? Pivot(wb).PivotCache.FieldNames[0] : "no slicer"),
+        new("slicer of a pivot field", (wb, ws, t) => { Pivot(wb, ws, field: t); wb.Worksheet("Pivot").Slicers.Add(Pivot(wb), t); }, (wb, _) => wb.Worksheet("Pivot").Slicers.Count == 1 ? Pivot(wb).PivotCache.FieldNames[0] : "no slicer"),
     ];
 
     /// <summary>The places the file format has no escape for. Excel leaves the character out of them.</summary>

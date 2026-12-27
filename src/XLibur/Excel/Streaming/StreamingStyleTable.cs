@@ -32,6 +32,17 @@ internal sealed class StreamingStyleTable
     /// </summary>
     internal uint GetOrAdd(IXLStyle? style) => style is null ? 0 : GetOrAdd(XLStyle.ValueOf(style));
 
+    internal uint GetOrAdd(XLStyleValue value)
+    {
+        if (_ids.TryGetValue(value, out var id))
+            return id;
+
+        id = (uint)_ordered.Count;
+        _ordered.Add(value);
+        _ids.Add(value, id);
+        return id;
+    }
+
     /// <summary>
     /// The cell style id for a style with its number format replaced by a built-in one. It is kept for
     /// each style, because the rows of a sheet often take turns between a few.
@@ -43,17 +54,6 @@ internal sealed class StreamingStyleTable
 
         id = GetOrAdd(value.WithNumberFormat(value.NumberFormat.WithNumberFormatId(numberFormatId)));
         _idsWithNumberFormat.Add((value, numberFormatId), id);
-        return id;
-    }
-
-    internal uint GetOrAdd(XLStyleValue value)
-    {
-        if (_ids.TryGetValue(value, out var id))
-            return id;
-
-        id = (uint)_ordered.Count;
-        _ordered.Add(value);
-        _ids.Add(value, id);
         return id;
     }
 }

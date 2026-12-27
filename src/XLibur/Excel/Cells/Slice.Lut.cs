@@ -791,7 +791,7 @@ internal sealed partial class Slice<TElement>
     private struct ColumnEnumerator
     {
         private readonly TElement[]? _nodes;
-        private TElement _single;
+        private readonly TElement _single;
         private uint _remainingBits;
         private Lut<TElement>.LutEnumerator _lutEnumerator;
         private int _idx;
@@ -873,7 +873,7 @@ internal sealed partial class Slice<TElement>
     private struct ReverseColumnEnumerator
     {
         private readonly TElement[]? _nodes;
-        private TElement _single;
+        private readonly TElement _single;
         private uint _remainingBits;
         private Lut<TElement>.ReverseLutEnumerator _lutEnumerator;
         private int _idx;
@@ -910,7 +910,7 @@ internal sealed partial class Slice<TElement>
         }
 
         [UnscopedRef]
-        public ref TElement Current
+        public ref readonly TElement Current
         {
             get
             {

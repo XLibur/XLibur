@@ -40,21 +40,7 @@ internal static class WorksheetPartWriter
         // Only a part the load or the last save kept can be kept, whole or only its cells.
         if (partIsEmpty || loadedMarkup is null || !LoadedSheetData.CanKeepCells(xlWorksheet, options, context))
         {
-            var (written, writtenChecksum) = StreamToPart(worksheetDom, worksheetPart, xlWorksheet, null, context, options);
-
-            // A sheet with no kept part, such as one made in code, hands on its markup only. The next
-            // save then does not read this part back, but still writes every cell from the model. An
-            // older record of the cells may not describe the part just written, so it is dropped.
-            if (loadedMarkup is null)
-                xlWorksheet.ForgetLoadedCells();
-
-            // The cells are recorded once they are written: writing them can evaluate formulas.
-            if (written is not null)
-            {
-                var cells = xlWorksheet.HasRecordedCells ? SheetDataBaseline.Capture(xlWorksheet) : null;
-                context.PartsForNextSave.Add((xlWorksheet, written, cells, cells is null ? ChecksumOnceSaved(worksheetPart, writtenChecksum, context) : null));
-            }
-
+            WriteFromModel(worksheetDom, worksheetPart, xlWorksheet, loadedMarkup is not null, options, context);
             return;
         }
 
@@ -75,6 +61,28 @@ internal static class WorksheetPartWriter
         var (rewritten, _) = StreamToPart(worksheetDom, worksheetPart, xlWorksheet, loadedSheetData, context, options);
         if (rewritten is not null)
             context.PartsForNextSave.Add((xlWorksheet, rewritten, null, null));
+    }
+
+    /// <summary>
+    /// Writes the part with every cell from the model, and hands the markup of the part to the next save.
+    /// </summary>
+    private static void WriteFromModel(Worksheet worksheetDom, WorksheetPart worksheetPart, XLWorksheet xlWorksheet,
+        bool hasLoadedMarkup, SaveOptions options, SaveContext context)
+    {
+        var (written, writtenChecksum) = StreamToPart(worksheetDom, worksheetPart, xlWorksheet, null, context, options);
+
+        // A sheet with no kept part, such as one made in code, hands on its markup only. The next
+        // save then does not read this part back, but still writes every cell from the model. An
+        // older record of the cells may not describe the part just written, so it is dropped.
+        if (!hasLoadedMarkup)
+            xlWorksheet.ForgetLoadedCells();
+
+        // The cells are recorded once they are written: writing them can evaluate formulas.
+        if (written is not null)
+        {
+            var cells = xlWorksheet.HasRecordedCells ? SheetDataBaseline.Capture(xlWorksheet) : null;
+            context.PartsForNextSave.Add((xlWorksheet, written, cells, cells is null ? ChecksumOnceSaved(worksheetPart, writtenChecksum, context) : null));
+        }
     }
 
     /// <summary>

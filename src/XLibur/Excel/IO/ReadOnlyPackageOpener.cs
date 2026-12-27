@@ -164,29 +164,6 @@ internal static class ReadOnlyPackageOpener
         return false;
     }
 
-    private static void ReadCoreProperties(Package package)
-    {
-        try
-        {
-            _ = package.PackageProperties;
-        }
-        catch (Exception e) when (e is XmlException or ArgumentException or FormatException)
-        {
-            throw PartStructureException.UnreadableCoreProperties(CorePropertiesPartName(package), e);
-        }
-    }
-
-    private static string CorePropertiesPartName(Package package)
-    {
-        var core = package.GetRelationshipsByType(CorePropertiesRelationship).FirstOrDefault();
-        if (core is null)
-            return "(no core properties relationship)";
-
-        return core.TargetMode == TargetMode.Internal
-            ? PackUriHelper.ResolvePartUri(PackageRoot, core.TargetUri).OriginalString
-            : core.TargetUri.OriginalString;
-    }
-
     private static bool HasUnparsableExternalTarget(PackagePart relationshipPart, ref bool hasStrictRelationship)
     {
         using var stream = relationshipPart.GetStream(FileMode.Open, FileAccess.Read);
@@ -210,6 +187,29 @@ internal static class ReadOnlyPackageOpener
         }
 
         return false;
+    }
+
+    private static void ReadCoreProperties(Package package)
+    {
+        try
+        {
+            _ = package.PackageProperties;
+        }
+        catch (Exception e) when (e is XmlException or ArgumentException or FormatException)
+        {
+            throw PartStructureException.UnreadableCoreProperties(CorePropertiesPartName(package), e);
+        }
+    }
+
+    private static string CorePropertiesPartName(Package package)
+    {
+        var core = package.GetRelationshipsByType(CorePropertiesRelationship).FirstOrDefault();
+        if (core is null)
+            return "(no core properties relationship)";
+
+        return core.TargetMode == TargetMode.Internal
+            ? PackUriHelper.ResolvePartUri(PackageRoot, core.TargetUri).OriginalString
+            : core.TargetUri.OriginalString;
     }
 
     /// <summary>Whether the SDK reads an external target as it is, rather than through a stand-in.</summary>

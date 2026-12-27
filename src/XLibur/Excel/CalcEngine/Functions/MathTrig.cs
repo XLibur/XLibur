@@ -1399,17 +1399,7 @@ internal static class MathTrig
     /// </summary>
     private static AnyValue LiftedOverLaterRanges(CalcContext ctx, int function, Span<AnyValue> ranges, TallyNumbers tally, ITally countA)
     {
-        var (rows, columns, holdsReference) = (0, 0, false);
-        foreach (var range in ranges[1..])
-        {
-            if (!range.TryPickArray(out var array))
-                continue;
-
-            rows = Math.Max(rows, array!.Height);
-            columns = Math.Max(columns, array.Width);
-            holdsReference |= ArrayOfReferences.HoldsReference(range);
-        }
-
+        var (rows, columns, holdsReference) = SizeOfArrays(ranges[1..]);
         if (rows == 0)
             return ApplySubtotalFunction(ctx, function, ranges, tally, countA);
 
@@ -1433,6 +1423,23 @@ internal static class MathTrig
         }
 
         return new ConstArray(totals);
+    }
+
+    /// <summary>The size the arrays among the ranges broadcast to, 0 when there is none, and whether one holds a reference.</summary>
+    private static (int Rows, int Columns, bool HoldsReference) SizeOfArrays(Span<AnyValue> ranges)
+    {
+        var (rows, columns, holdsReference) = (0, 0, false);
+        foreach (var range in ranges)
+        {
+            if (!range.TryPickArray(out var array))
+                continue;
+
+            rows = Math.Max(rows, array!.Height);
+            columns = Math.Max(columns, array.Width);
+            holdsReference |= ArrayOfReferences.HoldsReference(range);
+        }
+
+        return (rows, columns, holdsReference);
     }
 
     /// <summary>

@@ -78,7 +78,7 @@ internal sealed class RenameRefModVisitor : FormulaModifier, IInjectsText
     /// </summary>
     internal bool TabOrderHasHiddenCharacter { private get; init; }
 
-    public HiddenCharacters? Hidden { private get; set; }
+    public HiddenCharacters? Hidden { get; set; }
 
     private readonly Dictionary<string, string?>? _sheets;
     private readonly Dictionary<string, string>? _tables;

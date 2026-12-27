@@ -103,7 +103,7 @@ internal interface IInjectsText
     /// The characters hidden from the parser while it runs the modifier, or <c>null</c> for none. The
     /// modifier gets each name with them hidden, and has to give each name back the same way.
     /// </summary>
-    HiddenCharacters? Hidden { set; }
+    HiddenCharacters? Hidden { get; set; }
 }
 
 /// <summary>

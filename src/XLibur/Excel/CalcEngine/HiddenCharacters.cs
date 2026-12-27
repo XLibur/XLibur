@@ -54,66 +54,88 @@ internal sealed class HiddenCharacters
         var standIn = FirstStandIn;
         foreach (var text in texts)
         {
-            for (var i = XmlEncoder.IndexOfInvalid(text, 0); i >= 0; i = XmlEncoder.IndexOfInvalid(text, i + 1))
-            {
-                if (hidden._standIns.ContainsKey(text[i]))
-                    continue;
-
-                while (standIn <= LastStandIn && used.Contains(standIn))
-                    standIn++;
-
-                // Nothing left to stand in for it, so the parser refuses the formula.
-                if (standIn > LastStandIn)
-                    return hidden;
-
-                hidden._standIns.Add(text[i], standIn);
-                hidden._originals.Add(standIn, text[i]);
-                standIn++;
-            }
+            // Nothing left to stand in for a character, so the parser refuses the formula.
+            if (!hidden.TryAddStandIns(text, used, ref standIn))
+                break;
         }
 
         return hidden;
+    }
+
+    /// <summary>Gives each invalid character of <paramref name="text"/> a stand-in, while there is one left.</summary>
+    /// <param name="text">The text to hide characters of.</param>
+    /// <param name="used">The characters that cannot be a stand-in.</param>
+    /// <param name="standIn">The next stand-in to try.</param>
+    private bool TryAddStandIns(string text, HashSet<char> used, ref char standIn)
+    {
+        for (var i = XmlEncoder.IndexOfInvalid(text, 0); i >= 0; i = XmlEncoder.IndexOfInvalid(text, i + 1))
+        {
+            if (_standIns.ContainsKey(text[i]))
+                continue;
+
+            while (standIn <= LastStandIn && used.Contains(standIn))
+                standIn++;
+
+            if (standIn > LastStandIn)
+                return false;
+
+            _standIns.Add(text[i], standIn);
+            _originals.Add(standIn, text[i]);
+            standIn++;
+        }
+
+        return true;
     }
 
     /// <summary>Hides the characters that are in a string, a quoted name or brackets.</summary>
     internal string HideInFormula(string formula)
     {
         var chars = formula.ToCharArray();
-        var quote = '\0';
-        var brackets = 0;
-        for (var i = 0; i < chars.Length; i++)
+        var i = 0;
+        while (i < chars.Length)
         {
-            var c = chars[i];
-            if (quote != '\0')
+            i = chars[i] switch
             {
-                // A doubled quote closes the text and opens it again, which comes to the same.
-                if (c == quote)
-                    quote = '\0';
-                else
-                    HideAt(formula, chars, i);
-            }
-            else if (brackets > 0)
-            {
-                if (c == '\'' && i + 1 < chars.Length)
-                    HideAt(formula, chars, ++i); // An apostrophe escapes the character after it.
-                else if (c == '[')
-                    brackets++;
-                else if (c == ']')
-                    brackets--;
-                else
-                    HideAt(formula, chars, i);
-            }
-            else if (c is '"' or '\'')
-            {
-                quote = c;
-            }
-            else if (c == '[')
-            {
-                brackets++;
-            }
+                '"' or '\'' => HideInQuotes(formula, chars, i),
+                '[' => HideInBrackets(formula, chars, i),
+                _ => i + 1,
+            };
         }
 
         return new string(chars);
+    }
+
+    /// <summary>Hides the characters of the text the quote at <paramref name="open"/> starts, and gives the index after it.</summary>
+    private int HideInQuotes(string formula, char[] chars, int open)
+    {
+        // A doubled quote closes the text and opens it again, which comes to the same.
+        var i = open + 1;
+        while (i < chars.Length && formula[i] != formula[open])
+            HideAt(formula, chars, i++);
+
+        return i + 1;
+    }
+
+    /// <summary>Hides the characters in the bracket at <paramref name="open"/>, and gives the index after the one that closes it.</summary>
+    private int HideInBrackets(string formula, char[] chars, int open)
+    {
+        var depth = 1;
+        var isEscaped = false;
+        var i = open + 1;
+        for (; i < chars.Length && depth > 0; i++)
+        {
+            var c = formula[i];
+
+            // An apostrophe escapes the character after it, which then opens or closes nothing.
+            if (isEscaped || c is not ('[' or ']'))
+                HideAt(formula, chars, i);
+            else
+                depth += c == '[' ? 1 : -1;
+
+            isEscaped = !isEscaped && c == '\'';
+        }
+
+        return i;
     }
 
     /// <summary>Hides the characters of a name that a rewrite writes into the formula.</summary>

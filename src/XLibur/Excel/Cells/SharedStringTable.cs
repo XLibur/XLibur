@@ -502,12 +502,12 @@ internal sealed class SharedStringTable
         {
             get
             {
-                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)Count, nameof(index));
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)Count);
                 return _chunks[index >> ChunkBits][index & ChunkMask];
             }
             set
             {
-                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)Count, nameof(index));
+                ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual((uint)index, (uint)Count);
                 _chunks[index >> ChunkBits][index & ChunkMask] = value;
             }
         }

@@ -142,7 +142,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         context.ReducedArray = false;
 
         // A call that can return a reference reduces a range, and the array of a call, where it reduces
-        // a constant too: =ROWS(OFFSET(A1,0,0,ROW(A2:A3))) is =ROWS(OFFSET(A1,0,0,@ROW(A2:A3))), 2,
+        // a constant too. So =ROWS(OFFSET(A1,0,0,ROW(A2:A3))) gives 2, the same as with @ROW(A2:A3) in it,
         // where =ROWS(ROW(A2:A3)) keeps the array (#1432).
         var argumentRanges = outerRanges || (fn!.ResultContext == CallResult.Reference && outerReferenceConstants);
         try
@@ -180,7 +180,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
                 ? fn!.CallAsArray(context, args)
                 : fn!.CallFunction(context, args);
 
-            if (givesLiftedArray && result.IsArray && ReadsLiftedArrayAsValue(context, fn!, outerRanges))
+            if (givesLiftedArray && result.IsArray && ReadsLiftedArrayAsValue(context, fn, outerRanges))
                 return XLError.IncompatibleValue;
 
             if (!takesRange)
@@ -990,7 +990,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             var keepsArray = KeepsArray(context, function, i, parameters[i], intersectsRanges);
             context.IntersectOperands = intersectsRanges;
             context.IntersectConstants = !keepsArray && !KeepsCallArray(context, function, i, parameter, parameters[i]) && reducesConstants;
-            context.TakesReference = TakesReference(function, i, parameter);
+            context.TakesReference = ParameterTakesReference(function, i, parameter);
             context.TakesReferenceAsValue = function.ValueTakesReference;
             var takesOneReference = function.TakesOneReference || function.IsParameterSingleValue(i) && function.TakesReference(i);
             context.TakesCellValue = takesOneReference || function.ReadsCellValue || !context.TakesReference && !function.CatchesError;
@@ -1218,7 +1218,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// value (<c>ABS</c>, <c>IFERROR</c>, <c>TYPE</c>), and where the parameter keeps the array
     /// (<c>SUMPRODUCT</c>, <c>MMULT</c>, <c>SORT</c>).
     /// </summary>
-    private static bool TakesReference(FunctionDefinition function, int index, ParameterContext parameter)
+    private static bool ParameterTakesReference(FunctionDefinition function, int index, ParameterContext parameter)
         => !parameter.TakesValue && parameter.References != ArgumentContext.Array
            && (!function.IsParameterSingleValue(index) || function.TakesReference(index) || parameter.Constants == ArgumentContext.AsRange
                || function.ValueTakesReference);
