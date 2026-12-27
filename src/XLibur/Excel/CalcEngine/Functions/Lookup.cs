@@ -128,9 +128,9 @@ internal static class Lookup
         return name.IsBlank ? 0 : name.ToAnyValue();
     }
 
-    public static AnyValue Index(CalcContext ctx, AnyValue value, List<int> p)
+    public static AnyValue Index(CalcContext ctx, AnyValue value, int[] p)
     {
-        var areaNumber = p.Count > 2 ? p[2] : 1;
+        var areaNumber = p.Length > 2 ? p[2] : 1;
         if (areaNumber < 1)
             return XLError.IncompatibleValue;
 
@@ -160,7 +160,7 @@ internal static class Lookup
         if (!data.TryPickT0(out var area, out var array))
             return IndexArray(array, rowNumber, colNumber);
 
-        if (p.Count == 1 && width > 1 && height > 1)
+        if (p.Length == 1 && width > 1 && height > 1)
             return XLError.CellReference;
 
         return IndexArea(area, rowNumber, colNumber);
@@ -594,11 +594,11 @@ internal static class Lookup
     /// <summary>
     /// Determine row and column numbers from the INDEX parameter list, given the data dimensions.
     /// </summary>
-    private static (int RowNumber, int ColNumber) ResolveIndexNumbers(List<int> p, int height)
+    private static (int RowNumber, int ColNumber) ResolveIndexNumbers(int[] p, int height)
     {
         var rowNumber = 0;
         var colNumber = 0;
-        if (p.Count == 1)
+        if (p.Length == 1)
         {
             // One index into one row picks an element of it, which is a value: TYPE(INDEX({1,2},1))
             // is 1 in Excel. Into one column it picks a row, an array of one element:
@@ -609,7 +609,7 @@ internal static class Lookup
                 rowNumber = p[0];
         }
 
-        if (p.Count >= 2)
+        if (p.Length >= 2)
         {
             rowNumber = p[0];
             colNumber = p[1];

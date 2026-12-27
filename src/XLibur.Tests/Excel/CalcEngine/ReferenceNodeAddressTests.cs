@@ -1,5 +1,6 @@
 using System;
 using System.Globalization;
+using System.Linq;
 using System.Threading.Tasks;
 using XLibur.Excel.CalcEngine;
 
@@ -7,17 +8,17 @@ namespace XLibur.Tests.Excel.CalcEngine;
 
 /// <summary>
 /// <c>ReferenceNode.Address</c> is the display text of a parsed reference. Evaluation never reads
-/// it, so the node builds it on first read instead of for every reference it parses (#686).
+/// it, so the node builds it when it is read instead of for every reference it parses (#686).
 /// </summary>
 public class ReferenceNodeAddressTests
 {
     private const int Parses = 1_000;
 
     /// <summary>
-    /// Parsing <c>SUM(D1:H1)</c> measured 593 bytes with the text left unbuilt and 729 bytes with it
-    /// built, in Debug and Release on net8.0 and net10.0 alike. The ceiling sits between the two.
+    /// Parsing <c>SUM(D1:H1)</c> measured 192 bytes on net10.0 and 224 on net8.0, with the text left
+    /// unbuilt. Building it adds about 136. The ceiling sits between the two.
     /// </summary>
-    private const long CeilingBytesPerParse = 660;
+    private const long CeilingBytesPerParse = 290;
 
     [Test]
     [Arguments("D1:H1", "D1:H1")]
@@ -50,13 +51,16 @@ public class ReferenceNodeAddressTests
         var engine = new XLCalcEngine(CultureInfo.InvariantCulture);
         _ = engine.Parse("SUM(D1:H1)");
 
+        // Different cells: the parser shares the node of a reference it has just made.
+        var formulas = Enumerable.Range(1, Parses).Select(row => $"SUM(D{row}:H{row})").ToArray();
+
         GC.Collect();
         GC.WaitForPendingFinalizers();
         GC.Collect();
 
         var before = GC.GetAllocatedBytesForCurrentThread();
-        for (var i = 0; i < Parses; i++)
-            engine.Parse("SUM(D1:H1)");
+        foreach (var formula in formulas)
+            engine.Parse(formula);
         var perParse = (GC.GetAllocatedBytesForCurrentThread() - before) / Parses;
         await Assert.That(perParse).IsLessThan(CeilingBytesPerParse);
     }

@@ -87,7 +87,7 @@ internal sealed class FunctionDefinition
     /// Whether the function takes a reference only to read the value of its cell, as <c>N</c>, <c>T</c> and the
     /// IS functions do (<see cref="CalcContext.TakesCellValue"/>).
     /// </summary>
-    internal bool ReadsCellValue => ValueTakesReference || _flags.HasFlag(FunctionFlags.ReadsTopLeftCell);
+    internal bool ReadsCellValue => ValueTakesReference || (_flags & FunctionFlags.ReadsTopLeftCell) != 0;
 
     /// <summary>Whether the function tells what kind of value it is given (<see cref="CalcContext.IsInValueTest"/>).</summary>
     internal bool TestsValue { get; set; }
@@ -238,7 +238,7 @@ internal sealed class FunctionDefinition
     /// </summary>
     private void ReadReferencedCells(CalcContext ctx, Span<AnyValue> args)
     {
-        if (!_flags.HasFlag(FunctionFlags.ReadsReferencedCells))
+        if ((_flags & FunctionFlags.ReadsReferencedCells) == 0)
             return;
 
         for (var i = 0; i < args.Length; ++i)

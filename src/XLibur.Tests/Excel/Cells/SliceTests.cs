@@ -87,6 +87,38 @@ public class SliceTests
         await Assert.That(underDenseRow).IsEqualTo(underEmptyRow);
     }
 
+    [Test]
+    [Arguments(false)]
+    [Arguments(true)]
+    public async Task A_Full_Row_Below_A_Dense_Row_Grows_Its_Array_Once(bool loadPath)
+    {
+        var underDenseRow = AllocatedGrowingRow(rowAbove: 9);
+        var underEmptyRow = AllocatedGrowingRow(rowAbove: 0);
+
+        // The row has 4 slots and gets 5 more values: 8 then 16 slots without a hint, 16 with one.
+        await Assert.That(underDenseRow).IsLessThan(underEmptyRow);
+
+        long AllocatedGrowingRow(int rowAbove)
+        {
+            var slice = new Slice<int>();
+            WriteRow(slice, loadPath, 40, 1, 9);
+            WriteRow(slice, loadPath, 2, 1, 4);
+            WriteRow(slice, loadPath, 1, 1, rowAbove);
+
+            var before = GC.GetAllocatedBytesForCurrentThread();
+            WriteRow(slice, loadPath, 2, 5, 9);
+            var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+
+            for (var column = 1; column <= 9; column++)
+            {
+                if (slice[2, column] != column)
+                    throw new InvalidOperationException($"Column {column} holds {slice[2, column]}.");
+            }
+
+            return allocated;
+        }
+    }
+
     /// <summary>
     /// Bytes this thread allocates writing columns <paramref name="firstColumn"/> to <paramref name="lastColumn"/> of row 2, below a
     /// row 1 holding <paramref name="rowAbove"/>. Row 40 fills columns 1 to 15, so no column is new, and

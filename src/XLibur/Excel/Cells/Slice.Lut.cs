@@ -652,6 +652,24 @@ internal sealed partial class Slice<TElement>
             return nodes;
         }
 
+        /// <summary>The first used column of a narrow row.</summary>
+        internal readonly int FirstNarrowIndex => BitOperations.TrailingZeroCount(_bitmap);
+
+        /// <summary>Does the row hold an array that a value at the column makes longer, without making the row wide?</summary>
+        internal readonly bool IsNarrowArrayTooShortFor(int columnIndex)
+            => columnIndex < 32 && _storage is TElement[] nodes && columnIndex >= nodes.Length;
+
+        /// <summary>Lengthens the array of a narrow row, unless it already has that length.</summary>
+        internal void LengthenNarrowArray(int length)
+        {
+            var nodes = (TElement[])_storage!;
+            if (length <= nodes.Length)
+                return;
+
+            Array.Resize(ref nodes, length);
+            _storage = nodes;
+        }
+
         private void UpgradeToWideAndSet(int columnIndex, TElement value)
         {
             var lut = new Lut<TElement>();

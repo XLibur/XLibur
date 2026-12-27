@@ -223,6 +223,7 @@ internal sealed class FormulaParser
     {
         private readonly FunctionRegistry _functionRegistry;
         private readonly bool _isA1;
+        private readonly RecentNodes _recent = new();
 
         internal AstFactory(FunctionRegistry functionRegistry, bool isA1)
         {
@@ -251,12 +252,12 @@ internal sealed class FormulaParser
 
         public ValueNode BlankNode(string context, SymbolRange range)
         {
-            return new ScalarNode(ScalarValue.Blank);
+            return RecentNodes.Blank;
         }
 
         public ValueNode LogicalNode(string context, SymbolRange range, bool value)
         {
-            return new ScalarNode(value);
+            return value ? RecentNodes.True : RecentNodes.False;
         }
 
         public ValueNode ErrorNode(string context, SymbolRange range, ReadOnlySpan<char> error)
@@ -273,7 +274,7 @@ internal sealed class FormulaParser
 
         public ValueNode NumberNode(string context, SymbolRange range, double value)
         {
-            return new ScalarNode(LiteralNumber(context, range, value));
+            return _recent.Number(LiteralNumber(context, range, value));
         }
 
         public ValueNode TextNode(string context, SymbolRange range, string text)
@@ -283,13 +284,12 @@ internal sealed class FormulaParser
 
         public ValueNode Reference(string context, SymbolRange range, ReferenceArea reference)
         {
-            return new ReferenceNode(null, reference, _isA1, IsArea(context, range));
+            return _recent.Reference(null, reference, _isA1, IsArea(context, range));
         }
 
         public ValueNode SheetReference(string context, SymbolRange range, string sheet, ReferenceArea reference)
         {
-            var prefixNode = new PrefixNode(null, sheet, null, null);
-            return new ReferenceNode(prefixNode, reference, _isA1, IsArea(context, range));
+            return _recent.Reference(sheet, reference, _isA1, IsArea(context, range));
         }
 
         /// <summary>
