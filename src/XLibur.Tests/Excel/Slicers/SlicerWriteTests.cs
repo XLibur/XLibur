@@ -405,6 +405,63 @@ public class SlicerWriteTests
         await Assert.That(created.HasSelection).IsFalse().Because("A fresh table slicer filters nothing.");
     }
 
+    /// <summary>
+    /// Excel refuses to open a workbook that registers its table slicer caches before its pivot
+    /// slicer caches. The validator accepts either order.
+    /// </summary>
+    [Test]
+    public async Task Pivot_slicer_caches_are_registered_before_table_slicer_caches()
+    {
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook())
+        {
+            var data = wb.AddWorksheet("Data");
+            data.Cell("A1").Value = "Region";
+            data.Cell("B1").Value = "Amount";
+            data.Cell("A2").Value = "North";
+            data.Cell("B2").Value = 10;
+            data.Cell("A3").Value = "South";
+            data.Cell("B3").Value = 20;
+            data.Slicers.Add(data.Range("A1:B3").CreateTable("Sales"), "Region");
+
+            var sheet = wb.AddWorksheet("Pivot");
+            var pivot = sheet.PivotTables.Add("P", sheet.Cell("A3"), data.Range("A1:B3"));
+            pivot.RowLabels.Add("Region");
+            pivot.Values.Add("Amount");
+            sheet.Slicers.Add(pivot, "Region");
+
+            wb.SaveAs(saved);
+        }
+
+        await Assert.That(WorkbookExtensionUris(saved)).IsEquivalentTo(
+            new[] { "{BBE1A952-AA13-448e-AADC-164F8A28A991}", "{46BE6895-7355-4a93-B00E-2C351335B9C9}" },
+            CollectionOrdering.Matching);
+    }
+
+    [Test]
+    public async Task A_pivot_slicer_added_to_a_workbook_with_other_extensions_is_registered_first()
+    {
+        using var saved = new MemoryStream();
+        using (var wb = new XLWorkbook(TestHelper.GetStreamFromResource(
+                   TestHelper.GetResourcePath(@"TryToLoad\Timelines_Missing_21232.xlsx"))))
+        {
+            var sheet = wb.Worksheet("Pivot");
+            var pivot = sheet.PivotTables.Single();
+            sheet.Slicers.Add(pivot, ((XLPivotTable)pivot).PivotCache.FieldNames[0]);
+            wb.SaveAs(saved);
+        }
+
+        var uris = WorkbookExtensionUris(saved);
+        await Assert.That(uris.Length).IsGreaterThan(1);
+        await Assert.That(uris[0]).IsEqualTo("{BBE1A952-AA13-448e-AADC-164F8A28A991}");
+    }
+
+    private static string[] WorkbookExtensionUris(MemoryStream saved) =>
+        System.Text.RegularExpressions.Regex
+            .Matches(saved.ReadPart("xl/workbook.xml"), "<(?:\\w+:)?ext [^>]*uri=\"([^\"]*)\"")
+            .Select(m => m.Groups[1].Value)
+            .ToArray();
+
     // ── The cascade ─────────────────────────────────────────────────────
 
     [Test]

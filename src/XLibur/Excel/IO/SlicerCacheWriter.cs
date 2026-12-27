@@ -254,11 +254,15 @@ internal static class SlicerCacheWriter
     private static void RegisterCache(WorkbookPart workbookPart, XLSlicerSourceKind kind, string relId)
     {
         var uri = RegistrationUri(kind);
+
+        // Excel refuses to open a workbook whose table slicer caches come before its pivot slicer
+        // caches, and itself writes the pivot slicer caches before every other extension.
         var container = WorkbookExtensionRefs.EnsureRegistry(
             workbookPart.Workbook!,
             uri,
             () => CreateRegistrationExtension(kind, uri),
-            extension => CacheContainer(extension, kind));
+            extension => CacheContainer(extension, kind),
+            first: kind == XLSlicerSourceKind.PivotTable);
         if (container is null)
             return;
 

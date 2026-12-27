@@ -1274,10 +1274,28 @@ public partial class XLWorkbook
                 }
             }
 
+            RemoveMainNamespacePrefixes(kept);
             markup.Add(kept);
         }
 
         return markup;
+    }
+
+    /// <summary>
+    /// The SDK gives the main namespace the prefix <c>x</c> in <c>OuterXml</c>, whatever the file had.
+    /// Without the declaration the markup takes the default namespace of the part it is written to.
+    /// A prefix an <c>mc:Choice</c> requires has to stay declared.
+    /// </summary>
+    private static void RemoveMainNamespacePrefixes(XElement markup)
+    {
+        var required = markup.DescendantsAndSelf().Attributes("Requires")
+            .SelectMany(a => a.Value.Split(' '))
+            .ToHashSet();
+        markup.DescendantsAndSelf().Attributes()
+            .Where(a => a.Name.Namespace == XNamespace.Xmlns
+                        && a.Value == OpenXmlConst.Main2006SsNs
+                        && !required.Contains(a.Name.LocalName))
+            .Remove();
     }
 
     /// <summary>
