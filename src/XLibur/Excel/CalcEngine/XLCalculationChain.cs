@@ -119,10 +119,9 @@ internal sealed class XLCalculationChain
     /// <exception cref="ArgumentException">If chain already contains the point.</exception>
     internal void AddLast(SheetPoint point)
     {
-        // The chain takes the point first: a point it already has must leave it as it was.
         var slots = GetSlots();
-        slots.Add(point, None);
-        slots[point] = Append(point);
+        ThrowIfInChain(slots, point);
+        slots.Add(point, Append(point));
     }
 
     /// <summary>
@@ -224,6 +223,15 @@ internal sealed class XLCalculationChain
         return _slots = slots;
     }
 
+    /// <summary>
+    /// Checked before a link is made, so that a point the chain already has leaves it as it was.
+    /// </summary>
+    private static void ThrowIfInChain(Dictionary<SheetPoint, int> slots, SheetPoint point)
+    {
+        if (slots.ContainsKey(point))
+            throw new ArgumentException($"Book point {point} is already in the chain.", nameof(point));
+    }
+
     private int GetSlot(SheetPoint point)
         => GetSlots().TryGetValue(point, out var slot) ? slot : throw PointNotInChain(point);
 
@@ -239,9 +247,10 @@ internal sealed class XLCalculationChain
     internal void AddAfter(SheetPoint anchor, SheetPoint point, int lastPosition)
     {
         var anchorSlot = GetSlot(anchor);
-        GetSlots().Add(point, None);
+        var slots = GetSlots();
+        ThrowIfInChain(slots, point);
         var slot = TakeSlot(point, lastPosition);
-        GetSlots()[point] = slot;
+        slots.Add(point, slot);
         LinkAfter(anchorSlot, slot);
         if (anchorSlot == _tail)
             _tail = slot;
