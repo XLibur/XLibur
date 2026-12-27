@@ -659,7 +659,7 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
 
     /// <summary>The text of a number, with every digit of a whole one up to 21 digits, as Excel writes it.</summary>
     private static string NumberText(double value) =>
-        Math.Abs(value) is >= 1e15 and < 1e21 && Math.Truncate(value) == value
+        Math.Abs(value) is >= 1e15 and < 1e21 && double.IsInteger(value)
             ? value.ToString("F0", CultureInfo.InvariantCulture)
             : value.ToString("R", CultureInfo.InvariantCulture);
 
