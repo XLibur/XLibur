@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.IO.Compression;
 using System.Linq;
+using System.Text;
 using System.Threading.Tasks;
 using XLibur.Excel;
 
@@ -18,6 +19,9 @@ public class RowRunsAheadTests
     [Test]
     [Arguments("plain")]
     [Arguments("formulas")]
+    [Arguments("formulaColumns")]
+    [Arguments("formulaDates1904")]
+    [Arguments("specialFormulas")]
     [Arguments("rowAttributes")]
     [Arguments("specialCells")]
     [Arguments("sparse")]
@@ -29,6 +33,26 @@ public class RowRunsAheadTests
         var inOrder = SheetXml(content, evaluate: true);
 
         await Assert.That(inRuns.AsSpan().SequenceEqual(inOrder)).IsTrue();
+    }
+
+    [Test]
+    public async Task AFormulaWithAnOldResultIsWrittenWithoutIt()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        for (var row = 1; row <= Rows; row++)
+        {
+            ws.Cell(row, 1).Value = row;
+            ws.Cell(row, 2).FormulaA1 = $"A{row}*2";
+        }
+
+        wb.RecalculateAllFormulas();
+        ws.Cell(5000, 1).Value = 1;
+
+        var xml = Encoding.UTF8.GetString(SavedSheetXml(wb, evaluate: false));
+
+        await Assert.That(xml).Contains("""<c r="B4999"><f>A4999*2</f><v>9998</v></c>""");
+        await Assert.That(xml).Contains("""<c r="B5000"><f>A5000*2</f></c>""");
     }
 
     private static void Fill(XLWorkbook wb, IXLWorksheet ws, string content)
@@ -51,7 +75,7 @@ public class RowRunsAheadTests
             return;
         }
 
-        wb.Use1904DateSystem = content == "dates1904";
+        wb.Use1904DateSystem = content is "dates1904" or "formulaDates1904";
         for (var row = 1; row <= Rows; row++)
         {
             ws.Cell(row, 1).Value = $"text {row % 1000}";
@@ -65,6 +89,32 @@ public class RowRunsAheadTests
             case "formulas":
                 foreach (var row in new[] { 1, 2, 3000, 3277, 3278, 6554, 6555, Rows })
                     ws.Cell(row, 6).FormulaA1 = $"B{row}*2";
+                break;
+            case "formulaColumns":
+                for (var row = 1; row <= Rows; row++)
+                {
+                    ws.Cell(row, 6).FormulaA1 = $"B{row}*1.1";
+                    ws.Cell(row, 7).FormulaA1 = $"IF(D{row},A{row}&\" <&_x0041_>\",\"\")";
+                    ws.Cell(row, 8).FormulaA1 = $"NOT(D{row})";
+                }
+
+                ws.Range(1, 6, Rows, 6).Style.Font.Bold = true;
+                break;
+            case "formulaDates1904":
+                for (var row = 1; row <= Rows; row++)
+                {
+                    ws.Cell(row, 6).FormulaA1 = $"C{row}+1";
+                    ws.Cell(row, 6).Style.DateFormat.Format = "yyyy-mm-dd";
+                }
+
+                break;
+            case "specialFormulas":
+                for (var row = 1; row <= Rows; row++)
+                    ws.Cell(row, 6).FormulaA1 = $"B{row}*2";
+                ws.Cell(100, 6).FormulaA1 = "1/0";
+                ws.Cell(3277, 6).FormulaA1 = "F3277+1";
+                ws.Range(5000, 7, 5002, 7).FormulaArrayA1 = "B5000:B5002*2";
+                ws.Cell(7000, 8).SetDynamicFormulaA1("B1:B3*2");
                 break;
             case "rowAttributes":
                 foreach (var row in new[] { 1, 40, 41, 3277, 3278, 6000, Rows, Rows + 5, Rows + 9 })
@@ -93,7 +143,11 @@ public class RowRunsAheadTests
         Fill(wb, ws, content);
         ws.Cell(1, 5).FormulaA1 = "1+1";
         wb.RecalculateAllFormulas();
+        return SavedSheetXml(wb, evaluate);
+    }
 
+    private static byte[] SavedSheetXml(XLWorkbook wb, bool evaluate)
+    {
         using var saved = new MemoryStream();
         wb.SaveAs(saved, new SaveOptions { EvaluateFormulasBeforeSaving = evaluate });
         using var zip = new ZipArchive(saved, ZipArchiveMode.Read);
