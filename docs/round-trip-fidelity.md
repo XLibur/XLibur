@@ -228,6 +228,40 @@ deletes the part when nothing at all is left in it.
   but the deleted table's name stays in that cache's saved part: a loaded cache part is passed
   through byte-for-byte and never regenerated, so it keeps naming a pivot table that is gone.
 
+## Binary workbooks (.xlsb)
+
+XLibur reads an `.xlsb` by converting it to an `.xlsx` in memory, and loads that. The converted package is
+the original package of the mechanism above, so what the conversion leaves out is gone from the workbook
+and from every file saved from it.
+
+`BinaryWorkbookReadingTests` holds the conversion to the `.xlsx` that Excel saves from the same workbook.
+
+| Content | Read | Notes |
+|---|---|---|
+| Values, formulas, styles, rich text, tables, filters, defined names | ✅ | |
+| Conditional formats, data validations, sparklines | ✅ | Also those Excel keeps as extensions |
+| Comments, hyperlinks, protection, page setup, external links | ✅ | |
+| Drawings, pictures, charts, themes, VBA projects | ✅ | An `.xlsb` holds these parts as an `.xlsx` does, so they are copied. A workbook with a VBA project saves as `.xlsm` |
+| Pivot tables and pivot caches | ❌ | The cells keep their values |
+| Slicers, timelines, queries, connections | ❌ | |
+| OLE objects and ActiveX controls | ❌ | |
+| Custom views, scenarios, data consolidation, cell watches | ❌ | |
+| Filters and sorts by the icon sets of Excel 2010 | ❌ | Other filters and sorts are read |
+| Commands of macro sheets (Excel 4.0 macros) | ❌ | The formula has `#NAME?` in place of the command |
+| Workbook options such as "refresh all" and "update links" | ❌ | |
+| The users a protected range names | ❌ | The range and its password are kept |
+| The items of a DDE or OLE link | ❌ | The link itself is kept |
+| Metadata of cube functions | ❌ | |
+
+Two consequences of the conversion:
+
+- XLibur holds the whole converted package in memory, also for `XLStreamingReader`.
+- `LoadOptions.MaxUncompressedSize` limits the parts of the `.xlsb`, and then those of the `.xlsx` it becomes.
+
+XLibur does not write `.xlsb`. `Save` on a workbook loaded from one throws `NotSupportedException`, because it
+would put an `.xlsx` under the name of the `.xlsb`. `SaveAs` with an `.xlsx` or `.xlsm` name works, and `Save`
+works after it.
+
 ## Asking a question can change the answer
 
 A drawing part whose only content is a slicer frame used to come back from a save as the SDK's

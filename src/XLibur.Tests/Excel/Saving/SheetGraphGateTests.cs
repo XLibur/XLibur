@@ -61,6 +61,8 @@ public class SheetGraphGateTests
         ["_loadSource"] = "where the package came from",
         ["_originalFile"] = "where the package came from",
         ["_originalStream"] = "where the package came from",
+        ["_isFromBinaryWorkbook"] = "where the package came from",
+        ["_binaryWorkbookFile"] = "where the package came from",
         ["_templateSheetSource"] = "where the package came from",
         ["_encryptionPassword"] = "where the package came from",
         ["_encryptedFile"] = "where the package came from",

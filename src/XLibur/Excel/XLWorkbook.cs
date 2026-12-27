@@ -466,6 +466,10 @@ public partial class XLWorkbook : IXLWorkbook
     /// <see cref="LoadOptions.Password"/> is written back encrypted with that same password. Use
     /// <see cref="SaveAs(string)"/> to write a workbook without the encryption it was loaded with.
     /// </remarks>
+    /// <exception cref="NotSupportedException">
+    /// The workbook was opened from a binary workbook (.xlsb), a format XLibur reads but does not
+    /// write. Use one of the <c>SaveAs</c> methods to write it as an .xlsx.
+    /// </exception>
     public void Save()
     {
         Save(false);
@@ -486,6 +490,9 @@ public partial class XLWorkbook : IXLWorkbook
 
     public void Save(SaveOptions options)
     {
+        if (_isFromBinaryWorkbook)
+            throw IO.BinaryWorkbook.SaveNotSupported();
+
         // Decided before anything reads the workbook: a save that keeps the package reads none of it.
         var originType = _loadSource == XLLoadSource.File ? GetSpreadsheetDocumentType(_originalFile!) : (SpreadsheetDocumentType?)null;
         if (PackageToKeep(originType, options) is { } loaded)
@@ -601,6 +608,7 @@ public partial class XLWorkbook : IXLWorkbook
         _loadSource = XLLoadSource.Stream;
         _originalStream = package;
         _originalFile = null;
+        _isFromBinaryWorkbook = false;
         _templateSheetSource = null;
 
         _encryptionPassword = password;
@@ -715,6 +723,7 @@ public partial class XLWorkbook : IXLWorkbook
         _loadSource = XLLoadSource.File;
         _originalFile = file;
         _originalStream = null;
+        _isFromBinaryWorkbook = false;
         _templateSheetSource = null;
         ClearEncryptedOrigin();
         KeepWhatTheSaveWrote();
@@ -726,6 +735,7 @@ public partial class XLWorkbook : IXLWorkbook
         _loadSource = XLLoadSource.Stream;
         _originalStream = stream;
         _originalFile = null;
+        _isFromBinaryWorkbook = false;
         _templateSheetSource = null;
         ClearEncryptedOrigin();
         KeepWhatTheSaveWrote();
@@ -909,7 +919,7 @@ public partial class XLWorkbook : IXLWorkbook
             "xltm" => SpreadsheetDocumentType.MacroEnabledTemplate,
             "xlsx" => SpreadsheetDocumentType.Workbook,
             "xltx" => SpreadsheetDocumentType.Template,
-            "xlsb" => throw IO.BinaryWorkbook.NotSupported(),
+            "xlsb" => throw IO.BinaryWorkbook.SaveNotSupported(),
             _ => throw new ArgumentException(
                 $"Extension '{extension}' is not supported. Supported extensions are '.xlsx', '.xlsm', '.xltx' and '.xltm'.")
         };
@@ -1070,7 +1080,26 @@ public partial class XLWorkbook : IXLWorkbook
     private string? _originalFile;
     private Stream? _originalStream;
 
-    internal string? FilePath => _loadSource == XLLoadSource.File ? Path.GetFullPath(_originalFile!) : null;
+    /// <summary>
+    /// The workbook was opened from a binary workbook (.xlsb) and not saved since. The package it is
+    /// backed by is then the .xlsx it was converted to, which <see cref="Save()"/> must not write over
+    /// the .xlsb.
+    /// </summary>
+    private bool _isFromBinaryWorkbook;
+
+    /// <summary>The .xlsb, while <see cref="_isFromBinaryWorkbook"/> is set. Null when it came from a stream.</summary>
+    private string? _binaryWorkbookFile;
+
+    internal string? FilePath
+    {
+        get
+        {
+            var file = _isFromBinaryWorkbook ? _binaryWorkbookFile
+                : _loadSource == XLLoadSource.File ? _originalFile
+                : null;
+            return file is null ? null : Path.GetFullPath(file);
+        }
+    }
 
     /// <summary>
     /// The package of the template this workbook was opened from, kept only when the template holds
@@ -1161,7 +1190,9 @@ public partial class XLWorkbook : IXLWorkbook
         : this(loadOptions, XLLoadSource.File)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(file);
-        _spreadsheetDocumentType = GetSpreadsheetDocumentType(file);
+        _spreadsheetDocumentType = Path.GetExtension(file).Equals(IO.BinaryWorkbook.Extension, StringComparison.OrdinalIgnoreCase)
+            ? SpreadsheetDocumentType.Workbook
+            : GetSpreadsheetDocumentType(file);
 
         var decrypted = OpenDecryptedIfEncrypted(file, loadOptions.Password);
         if (decrypted is not null)

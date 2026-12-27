@@ -97,9 +97,8 @@ public partial class XLWorkbook
     /// </summary>
     /// <remarks>
     /// What is wrong with the package itself is still refused here: something that is not a zip
-    /// archive or not a package, a binary workbook, a missing workbook part, core properties that
-    /// cannot be read. What is wrong inside another part is refused by the first call of
-    /// <see cref="Graph"/>.
+    /// archive or not a package, a missing workbook part, core properties that cannot be
+    /// read. What is wrong inside another part is refused by the first call of <see cref="Graph"/>.
     /// </remarks>
     /// <param name="options">The options of the load.</param>
     /// <param name="stream">The package, or null when it is <paramref name="file"/>.</param>
@@ -131,8 +130,9 @@ public partial class XLWorkbook
         DeferredGraph? deferred = null;
         try
         {
+            // The constructor's read converts it, and refuses what is wrong with it.
             if (BinaryWorkbook.IsBinaryWorkbook(package))
-                throw BinaryWorkbook.NotSupported();
+                return false;
 
             // A save converts a Strict package, so it is never the package as loaded. And a package
             // without one workbook part of a known type is the SDK's to refuse.

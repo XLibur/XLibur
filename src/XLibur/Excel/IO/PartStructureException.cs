@@ -227,6 +227,26 @@ public sealed class PartStructureException : Exception
     }
 
     /// <summary>
+    /// Create a new exception for a part of a binary workbook (.xlsb) whose records break the format.
+    /// </summary>
+    /// <param name="partName">The part, such as <c>/xl/worksheets/sheet1.bin</c>.</param>
+    /// <param name="problem">What is wrong, as a clause.</param>
+    internal static PartStructureException MalformedBinaryPart(string partName, string problem)
+    {
+        return new PartStructureException($"The binary part '{partName}' is malformed: {problem}.");
+    }
+
+    /// <summary>
+    /// Create a new exception for a formula of a binary workbook (.xlsb) whose text is longer than a load
+    /// writes.
+    /// </summary>
+    /// <param name="maxLength">The most characters the text may have.</param>
+    internal static PartStructureException FormulaTooLong(int maxLength)
+    {
+        return new PartStructureException($"The workbook holds a formula of more than {maxLength} characters.");
+    }
+
+    /// <summary>
     /// Create a new exception for a relationships part the package reader cannot read.
     /// </summary>
     /// <param name="partName">The relationships part, such as <c>/_rels/.rels</c>.</param>

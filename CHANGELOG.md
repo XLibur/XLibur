@@ -34,6 +34,10 @@
 
 ## Unreleased
 
+### ✨ Features
+
+- **XLibur reads Excel Binary Workbooks (`.xlsb`).** `new XLWorkbook("book.xlsb")`, `XLWorkbook.OpenFromTemplate` and `XLStreamingReader.Open` take one from a file or a stream, also one encrypted with a password. They used to throw `NotSupportedException`. The workbook has its values, formulas, styles, tables, conditional formats, data validations, comments, sparklines, pictures and charts. Save it with `SaveAs` as an `.xlsx` or `.xlsm`. XLibur does not write `.xlsb`, so `Save` throws `NotSupportedException` until the workbook has been saved as another file. Pivot tables, slicers, timelines, queries, connections, OLE objects, scenarios and custom views are not read. The cells of a pivot table keep their values. [What an `.xlsb` loses](docs/round-trip-fidelity.md#binary-workbooks-xlsb) says more.
+
 ### ⚡ Performance
 
 - **Opening a workbook, changing its document properties and saving it is much faster.** The save replaces the one part that holds the properties in the bytes of the loaded file, where it used to open and rewrite the whole package. The load no longer reads each relationships part twice. In XLBench's "open + set properties + save" scenario, the round trip takes about 50% less time and allocates about 40% less.

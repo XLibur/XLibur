@@ -12,6 +12,7 @@ using DocumentFormat.OpenXml.Spreadsheet;
 using DocumentFormat.OpenXml.VariantTypes;
 using XLibur.Excel.Drawings;
 using XLibur.Excel.IO;
+using XLibur.Excel.IO.Binary;
 using XLibur.Excel.IO.Packaging;
 using XLibur.Excel.RichText;
 using XLibur.Excel.Tables;
@@ -83,10 +84,27 @@ public partial class XLWorkbook
             return false;
 
         if (BinaryWorkbook.IsBinaryWorkbook(package))
-            throw BinaryWorkbook.NotSupported();
+        {
+            LoadConverted(BinaryWorkbookConverter.ToXlsx(stream, _maxUncompressedSize));
+            return true;
+        }
 
         LoadPackage(() => OpenGuarded(package));
         return true;
+    }
+
+    /// <summary>
+    /// Loads a binary workbook (.xlsb) from the .xlsx it was converted to. A save copies the package
+    /// it was loaded from and edits its parts, so the .xlsx takes the place of the file or stream.
+    /// </summary>
+    private void LoadConverted(MemoryStream package)
+    {
+        _binaryWorkbookFile = _loadSource == XLLoadSource.File ? _originalFile : null;
+        _loadSource = XLLoadSource.Stream;
+        _originalStream = package;
+        _originalFile = null;
+        _isFromBinaryWorkbook = true;
+        LoadSheets(package);
     }
 
     /// <summary>
@@ -218,36 +236,40 @@ public partial class XLWorkbook
     /// </summary>
     private static SpreadsheetDocument CreateFromTemplate(string fileName)
     {
-        try
+        using var file = OpenToRead(fileName);
+
+        // The SDK refuses an encrypted file it opens from a path with this exception, and one
+        // it is given as a stream with whatever the zip reader makes of it.
+        if (IO.Encryption.EncryptedPackageContainer.IsCompoundFile(file))
+            throw new OpenXmlPackageException("Encrypted packages are not supported.");
+
+        return CreateFromTemplate(file);
+    }
+
+    private static SpreadsheetDocument CreateFromTemplate(Stream file)
+    {
+        InflationLimit.Check(file, LoadOptions.DefaultMaxUncompressedSize);
+
+        // Refuses a package whose relationships or core properties the SDK cannot read. The
+        // package it opens is given to the SDK unguarded, as the SDK's own open is: the clone
+        // is checked before anything reads it.
+        using var package = ReadOnlyPackageOpener.TryOpen(file);
+        if (package is not null && BinaryWorkbook.IsBinaryWorkbook(package))
         {
-            using var file = OpenToRead(fileName);
-
-            // The SDK refuses an encrypted file it opens from a path with this exception, and one
-            // it is given as a stream with whatever the zip reader makes of it.
-            if (IO.Encryption.EncryptedPackageContainer.IsCompoundFile(file))
-                throw new OpenXmlPackageException("Encrypted packages are not supported.");
-
-            InflationLimit.Check(file, LoadOptions.DefaultMaxUncompressedSize);
-
-            // Refuses a package whose relationships or core properties the SDK cannot read. The
-            // package it opens is given to the SDK unguarded, as the SDK's own open is: the clone
-            // is checked before anything reads it.
-            using var package = ReadOnlyPackageOpener.TryOpen(file);
-            using var template = package is null ? SpreadsheetDocument.Open(file, false) : SpreadsheetDocument.Open(package);
-
-            // The clone walks the template's parts by recursion.
-            PartChainGuard.Check(template);
-
-            var document = template.StrictRelationshipFound ? TransitionalClone(template, file) : template.Clone();
-            if (document.DocumentType != SpreadsheetDocumentType.Workbook)
-                document.ChangeDocumentType(SpreadsheetDocumentType.Workbook);
-
-            return Checked(document);
+            using var converted = BinaryWorkbookConverter.ToXlsx(file, LoadOptions.DefaultMaxUncompressedSize);
+            return CreateFromTemplate(converted);
         }
-        catch (OpenXmlPackageException) when (BinaryWorkbook.IsBinaryWorkbook(fileName))
-        {
-            throw BinaryWorkbook.NotSupported();
-        }
+
+        using var template = package is null ? SpreadsheetDocument.Open(file, false) : SpreadsheetDocument.Open(package);
+
+        // The clone walks the template's parts by recursion.
+        PartChainGuard.Check(template);
+
+        var document = template.StrictRelationshipFound ? TransitionalClone(template, file) : template.Clone();
+        if (document.DocumentType != SpreadsheetDocumentType.Workbook)
+            document.ChangeDocumentType(SpreadsheetDocumentType.Workbook);
+
+        return Checked(document);
     }
 
     /// <summary>
