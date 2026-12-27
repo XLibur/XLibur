@@ -27,11 +27,17 @@ internal static class WorkbookExtensionRefs
     /// The registry, or null when an existing extension under that URI holds none — a malformed
     /// extension that is left alone rather than repaired.
     /// </returns>
+    /// <param name="workbook">The workbook element.</param>
+    /// <param name="extensionUri">The URI of the extension that holds the registry.</param>
+    /// <param name="createExtension">Creates the extension with an empty registry.</param>
+    /// <param name="registryOf">Finds the registry in the extension.</param>
+    /// <param name="first">Whether a new extension goes before the others instead of after them.</param>
     internal static OpenXmlCompositeElement? EnsureRegistry(
         Workbook workbook,
         string extensionUri,
         Func<WorkbookExtension> createExtension,
-        Func<WorkbookExtension, OpenXmlCompositeElement?> registryOf)
+        Func<WorkbookExtension, OpenXmlCompositeElement?> registryOf,
+        bool first = false)
     {
         var extensionList = workbook.GetFirstChild<WorkbookExtensionList>();
         if (extensionList is null)
@@ -44,7 +50,10 @@ internal static class WorkbookExtensionRefs
         if (extension is null)
         {
             extension = createExtension();
-            extensionList.AppendChild(extension);
+            if (first)
+                extensionList.PrependChild(extension);
+            else
+                extensionList.AppendChild(extension);
         }
 
         return registryOf(extension);

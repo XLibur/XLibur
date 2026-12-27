@@ -54,6 +54,53 @@ public class NotePropertiesRoundTripTests
     }
 
     [Test]
+    [Arguments(LibreOffice)]
+    [Arguments(LibreOfficeStrict)]
+    public async Task A_note_saved_with_its_comment_properties_has_no_prefix_for_the_main_namespace(string fixture)
+    {
+        XNamespace main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        using var saved = Save(fixture, _ => { });
+        var parts = ReadParts<WorksheetCommentsPart>(saved);
+
+        await Assert.That(parts.SelectMany(d => d.Descendants(main + "commentPr"))).IsNotEmpty();
+        await Assert.That(parts
+            .SelectMany(d => d.Descendants().Attributes())
+            .Where(a => a.IsNamespaceDeclaration && a.Name.LocalName != "xmlns" && a.Value == main.NamespaceName)
+            .Select(a => a.ToString())).IsEmpty();
+    }
+
+    /// <summary>An <c>mc:Choice</c> may require the prefix of the main namespace, which then has to stay declared.</summary>
+    [Test]
+    public async Task A_main_namespace_prefix_a_choice_requires_stays_declared()
+    {
+        XNamespace mc = "http://schemas.openxmlformats.org/markup-compatibility/2006";
+        XNamespace main = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
+        using var source = Load(LibreOffice);
+        source.Position = 0;
+        using (var document = SpreadsheetDocument.Open(source, isEditable: true))
+        {
+            var part = document.WorkbookPart!.WorksheetParts.Select(p => p.WorksheetCommentsPart).OfType<WorksheetCommentsPart>().Single();
+            XDocument xml;
+            using (var read = part.GetStream())
+                xml = XDocument.Load(read);
+
+            xml.Root!.Add(new XAttribute(XNamespace.Xmlns + "x", main.NamespaceName));
+            xml.Descendants(mc + "Choice").Single().SetAttributeValue("Requires", "x");
+            using var write = part.GetStream(FileMode.Create);
+            xml.Save(write);
+        }
+
+        using var saved = new MemoryStream();
+        source.Position = 0;
+        using (var wb = new XLWorkbook(source))
+            wb.SaveAs(saved);
+
+        var choice = ReadParts<WorksheetCommentsPart>(saved).SelectMany(d => d.Descendants(mc + "Choice")).Single();
+        await Assert.That(choice.Attribute("Requires")!.Value).IsEqualTo("x");
+        await Assert.That(choice.GetNamespaceOfPrefix("x")).IsEqualTo(main);
+    }
+
+    [Test]
     public async Task A_resized_note_drops_the_comment_properties_that_no_longer_describe_it()
     {
         var saved = ReadCommentProperties(Save(LibreOffice, wb =>
