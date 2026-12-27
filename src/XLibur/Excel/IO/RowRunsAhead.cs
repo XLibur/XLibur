@@ -13,7 +13,7 @@ namespace XLibur.Excel.IO;
 /// nothing in a row depends on the row before it.
 /// </summary>
 /// <remarks>
-/// A run holds only rows whose every cell is plain (see <see cref="SheetDataWriter.IsPlainCell"/>),
+/// A run holds only rows whose every cell is plain (see <see cref="SheetDataWriter.PlainCellRule"/>),
 /// and ends before the first row that is not. The saving thread writes the rest of that run's rows
 /// itself, as it writes a small sheet. It also writes a run that no pool thread has started, so a
 /// save never waits for a pool that has no thread to spare.
@@ -42,7 +42,7 @@ internal sealed class RowRunsAhead : IDisposable
 
     private readonly XLWorksheet _sheet;
     private readonly SaveContext _context;
-    private readonly List<XLCellFormula>? _cachedResultFormulas;
+    private readonly SheetDataWriter.PlainCellRule _plainCells;
     private readonly Utf8SheetDataWriter _writer;
     private readonly int _maxColumn;
     private readonly int _lastRow;
@@ -52,12 +52,12 @@ internal sealed class RowRunsAhead : IDisposable
     private volatile bool _abandoned;
 
     private RowRunsAhead(Utf8SheetDataWriter writer, XLWorksheet sheet, SaveContext context,
-        List<XLCellFormula>? cachedResultFormulas, int maxColumn, int rowsPerRun)
+        SheetDataWriter.PlainCellRule plainCells, int maxColumn, int rowsPerRun)
     {
         _writer = writer;
         _sheet = sheet;
         _context = context;
-        _cachedResultFormulas = cachedResultFormulas;
+        _plainCells = plainCells;
         _maxColumn = maxColumn;
         _lastRow = sheet.Internals.CellsCollection.MaxRowUsed;
         _rowsPerRun = rowsPerRun;
@@ -68,7 +68,7 @@ internal sealed class RowRunsAhead : IDisposable
     /// has too few processors for them to pay, or when the save may calculate formulas as it writes: that writes to the cells the runs read.
     /// </summary>
     internal static RowRunsAhead? TryStart(Utf8SheetDataWriter writer, XLWorksheet sheet, SaveContext context,
-        SaveOptions options, List<XLCellFormula>? cachedResultFormulas, int maxColumn)
+        SaveOptions options, SheetDataWriter.PlainCellRule plainCells, int maxColumn)
     {
         var cells = sheet.Internals.CellsCollection;
         if (MaxRunsAhead < FewestRunsAhead || maxColumn == 0 || sheet.RowsHiddenByDefault
@@ -79,7 +79,7 @@ internal sealed class RowRunsAhead : IDisposable
         var rowsPerRun = Math.Max(CellsPerRun / maxColumn + 1, lastRow / MostRuns + 1);
         return lastRow < (long)rowsPerRun * FewestRuns
             ? null
-            : new RowRunsAhead(writer, sheet, context, cachedResultFormulas, maxColumn, rowsPerRun);
+            : new RowRunsAhead(writer, sheet, context, plainCells, maxColumn, rowsPerRun);
     }
 
     /// <summary>
@@ -165,6 +165,7 @@ internal sealed class RowRunsAhead : IDisposable
 
             var w = _rows = owner._writer.ForRows();
             var sheet = owner._sheet;
+            var values = sheet.Internals.CellsCollection.ValueSlice;
             var use1904 = sheet.Workbook.Use1904DateSystem;
             var styleIds = new SheetDataWriter.RecentStyleIds(owner._context);
             var cell = new UsedCellCursor(sheet.Internals.CellsCollection, new Area(_firstRow, 1, last, XLHelper.MaxColumnNumber));
@@ -173,7 +174,7 @@ internal sealed class RowRunsAhead : IDisposable
             while (cell.MoveNext())
             {
                 var point = cell.Point;
-                if (!SheetDataWriter.IsPlainCell(cell, owner._cachedResultFormulas))
+                if (!owner._plainCells.Includes(cell))
                 {
                     if (openRow == point.Row)
                         w.Truncate(openRowStart);
@@ -195,7 +196,7 @@ internal sealed class RowRunsAhead : IDisposable
                 }
 
                 var style = cell.Style ?? sheet.GetInheritedStyleValue(point.Row, point.Column);
-                SheetDataWriter.WritePlainCell(w, owner._context, use1904, in cell.Value, point, styleIds.IdOf(style));
+                SheetDataWriter.WritePlainCell(w, owner._context, values, use1904, cell, styleIds.IdOf(style));
             }
 
             if (openRow != 0)

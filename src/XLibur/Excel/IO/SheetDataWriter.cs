@@ -33,6 +33,9 @@ internal static class SheetDataWriter
         var cachedResultFormulas = CollectCachedResultFormulas(xlWorksheet);
         var sharedFormulas = CollectSharedFormulas(xlWorksheet, options);
 
+        var plainCells = new PlainCellRule(cachedResultFormulas,
+            FormulasCanBePlain: sharedFormulas is null && !options.EvaluateFormulasBeforeSaving);
+
         // A rather complicated state machine, so rows and cells can be written in a single loop
         var rowState = new RowWriterState();
         var rows = GetSortedRows(xlWorksheet, context);
@@ -43,11 +46,12 @@ internal static class SheetDataWriter
             SaveOptions = options,
             CachedResultFormulas = cachedResultFormulas,
             SharedFormulas = sharedFormulas,
+            PlainCells = plainCells,
             Use1904DateSystem = xlWorksheet.Workbook.Use1904DateSystem,
         };
         var styleIds = new RecentStyleIds(context);
 
-        using (var runs = RowRunsAhead.TryStart(w, xlWorksheet, context, options, cachedResultFormulas, maxColumn))
+        using (var runs = RowRunsAhead.TryStart(w, xlWorksheet, context, options, plainCells, maxColumn))
         {
             if (runs is null)
             {
@@ -127,9 +131,9 @@ internal static class SheetDataWriter
 
             var cellStyleId = styleIds.IdOf(cell.Style ?? xlWorksheet.GetInheritedStyleValue(point.Row, point.Column));
 
-            if (IsPlainCell(cell, cellCtx.CachedResultFormulas))
+            if (cellCtx.PlainCells.Includes(cell))
             {
-                WritePlainCell(w, context, cellCtx.Use1904DateSystem, in cell.Value, point, cellStyleId);
+                WritePlainCell(w, context, values, cellCtx.Use1904DateSystem, cell, cellStyleId);
                 continue;
             }
 
@@ -300,32 +304,50 @@ internal static class SheetDataWriter
     }
 
     /// <summary>
-    /// Is the cell one <see cref="WritePlainCell"/> writes whole from its stored entry? It holds a
-    /// number, a date, a duration, a boolean or a shared text, and nothing else the file records
-    /// in its <c>c</c> element: no formula, no cached result of another cell's formula, and no
-    /// <c>ph</c>, <c>cm</c> or <c>vm</c>. Every other cell takes <see cref="WriteCellAtPoint"/>.
+    /// Which cells <see cref="WritePlainCell"/> writes whole from what the cell itself stores? A cell
+    /// with a number, a date, a duration, a boolean or a shared text, or with an ordinary formula, and
+    /// nothing else the file records in its <c>c</c> element: no cached result of another cell's
+    /// formula, and no <c>ph</c>, <c>cm</c> or <c>vm</c>. Writing one changes nothing, so any thread
+    /// can. Every other cell takes <see cref="WriteCellAtPoint"/>.
     /// </summary>
-    internal static bool IsPlainCell(UsedCellCursor cell, List<XLCellFormula>? cachedResultFormulas)
+    /// <param name="CachedResultFormulas">See <see cref="CollectCachedResultFormulas"/>.</param>
+    /// <param name="FormulasCanBePlain">
+    /// <c>false</c> when the save writes shared formulas, whose markup depends on the other cells, or
+    /// calculates formulas as it writes them.
+    /// </param>
+    internal readonly record struct PlainCellRule(List<XLCellFormula>? CachedResultFormulas, bool FormulasCanBePlain)
     {
-        ref readonly var entry = ref cell.Value;
-        var type = entry.Type;
-        if (type is XLDataType.Blank or XLDataType.Error || (type == XLDataType.Text && entry.Inline))
-            return false;
+        internal bool Includes(UsedCellCursor cell)
+        {
+            ref readonly var entry = ref cell.Value;
+            if (entry.Type == XLDataType.Error)
+                return false;
 
-        if (cell.Formula is not null)
-            return false;
+            ref readonly var misc = ref cell.Misc;
+            if (misc.HasPhonetic || misc.CellMetaIndex is not null || misc.ValueMetaIndex is not null
+                || misc.CellImage is not null)
+                return false;
 
-        ref readonly var misc = ref cell.Misc;
-        if (misc.HasPhonetic || misc.CellMetaIndex is not null || misc.ValueMetaIndex is not null
-            || misc.CellImage is not null)
-            return false;
+            if (cell.Formula is { } formula)
+                return FormulasCanBePlain && formula is { Type: FormulaType.Normal, IsDynamicArray: false };
 
-        return !IsCachedResultCell(cachedResultFormulas, cell.Point);
+            return entry.Type != XLDataType.Blank
+                   && !(entry.Type == XLDataType.Text && entry.Inline)
+                   && !IsCachedResultCell(CachedResultFormulas, cell.Point);
+        }
     }
 
-    internal static void WritePlainCell(Utf8SheetDataWriter w, SaveContext context, bool use1904DateSystem,
-        in ValueSlice.XLValueSliceContent entry, Point point, uint cellStyleId)
+    internal static void WritePlainCell(Utf8SheetDataWriter w, SaveContext context, ValueSlice values,
+        bool use1904DateSystem, UsedCellCursor cell, uint cellStyleId)
     {
+        var point = cell.Point;
+        if (cell.Formula is { } formula)
+        {
+            WritePlainFormulaCell(w, values, use1904DateSystem, formula, point, cellStyleId);
+            return;
+        }
+
+        ref readonly var entry = ref cell.Value;
         switch (entry.Type)
         {
             case XLDataType.Text:
@@ -341,6 +363,21 @@ internal static class SheetDataWriter
                 w.NumberCell(point, cellStyleId, entry.Value);
                 break;
         }
+    }
+
+    /// <remarks>As <see cref="WriteFormulaCellDirect"/> writes it: a dirty formula has no cached value.</remarks>
+    private static void WritePlainFormulaCell(Utf8SheetDataWriter w, ValueSlice values, bool use1904DateSystem,
+        XLCellFormula formula, Point point, uint cellStyleId)
+    {
+        var value = formula.IsClean() ? values.GetCellValue(point) : Blank.Value;
+        var dataType = value.Type != XLDataType.Blank ? CellXmlWriter.GetFormulaCellType(value.Type) : null;
+
+        CellXmlWriter.WriteCellStart(w, point, dataType, cellStyleId);
+        w.StartElement(Element.F);
+        w.FormulaText(formula.A1);
+        w.EndElement(Element.F);
+        WriteCachedFormulaValue(w, values, use1904DateSystem, point, value);
+        w.EndElement(Element.C);
     }
 
     private static void WriteCellAtPoint(Utf8SheetDataWriter w, ref CellWriteContext ctx,
@@ -414,7 +451,7 @@ internal static class SheetDataWriter
         WriteFormulaElement(w, formula, point, ctx.SharedFormulas);
 
         if (writtenValue.Type != XLDataType.Blank)
-            WriteCachedFormulaValue(w, ref ctx, point, writtenValue);
+            WriteCachedFormulaValue(w, cellsCollection.ValueSlice, ctx.Use1904DateSystem, point, writtenValue);
 
         w.EndElement(Element.C);
     }
@@ -536,8 +573,8 @@ internal static class SheetDataWriter
     /// Write the cached value of a formula cell. Text is emitted inline; formulas can only
     /// store an inline-string text result, never a shared-string reference.
     /// </summary>
-    private static void WriteCachedFormulaValue(Utf8SheetDataWriter w, ref CellWriteContext ctx, Point point,
-        XLCellValue cellValue)
+    private static void WriteCachedFormulaValue(Utf8SheetDataWriter w, ValueSlice values, bool use1904DateSystem,
+        Point point, XLCellValue cellValue)
     {
         switch (cellValue.Type)
         {
@@ -547,7 +584,7 @@ internal static class SheetDataWriter
                 CellXmlWriter.WriteStringValue(w, cellValue.GetText());
                 break;
             default:
-                WriteNonTextValue(w, ref ctx, point, cellValue);
+                WriteNonTextValue(w, values, use1904DateSystem, point, cellValue);
                 break;
         }
     }
@@ -557,17 +594,17 @@ internal static class SheetDataWriter
     /// no text. A date is written from the cell's entry, not from <paramref name="cellValue"/>: the
     /// entry holds the serial of a loaded 1904 file to the bit (#1243).
     /// </summary>
-    private static void WriteNonTextValue(Utf8SheetDataWriter w, ref CellWriteContext ctx, Point point,
-        XLCellValue cellValue)
+    private static void WriteNonTextValue(Utf8SheetDataWriter w, ValueSlice values, bool use1904DateSystem,
+        Point point, XLCellValue cellValue)
     {
         if (cellValue.Type == XLDataType.DateTime)
         {
-            ref readonly var entry = ref ctx.CellsCollection.ValueSlice.GetEntry(point);
-            CellXmlWriter.WriteNumberValue(w, entry.DateSerial(ctx.Use1904DateSystem));
+            ref readonly var entry = ref values.GetEntry(point);
+            CellXmlWriter.WriteNumberValue(w, entry.DateSerial(use1904DateSystem));
         }
         else
         {
-            CellXmlWriter.WriteNonTextValue(w, cellValue, ctx.Use1904DateSystem);
+            CellXmlWriter.WriteNonTextValue(w, cellValue, use1904DateSystem);
         }
     }
 
@@ -584,7 +621,7 @@ internal static class SheetDataWriter
 
         WriteStartCellDirect(w, point, dataType, cellStyleId,
             Meta(ref ctx, in misc, cellValue, point, misc.CellMetaIndex));
-        WriteCachedFormulaValue(w, ref ctx, point, cellValue);
+        WriteCachedFormulaValue(w, ctx.CellsCollection.ValueSlice, ctx.Use1904DateSystem, point, cellValue);
         w.EndElement(Element.C);
     }
 
@@ -744,7 +781,7 @@ internal static class SheetDataWriter
                 WriteCellValueDirectText(w, cellValue, shareString, point, ctx.CellsCollection, ctx.SaveContext);
                 break;
             default:
-                WriteNonTextValue(w, ref ctx, point, cellValue);
+                WriteNonTextValue(w, ctx.CellsCollection.ValueSlice, ctx.Use1904DateSystem, point, cellValue);
                 break;
         }
     }
@@ -831,6 +868,7 @@ internal static class SheetDataWriter
         public SaveOptions SaveOptions;
         public List<XLCellFormula>? CachedResultFormulas;
         public SharedFormulaPlan? SharedFormulas;
+        public PlainCellRule PlainCells;
         public bool Use1904DateSystem;
     }
 
