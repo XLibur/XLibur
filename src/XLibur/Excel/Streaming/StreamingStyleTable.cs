@@ -16,6 +16,7 @@ internal sealed class StreamingStyleTable
 {
     private readonly Dictionary<XLStyleValue, uint> _ids = [];
     private readonly List<XLStyleValue> _ordered = [];
+    private readonly Dictionary<(XLStyleValue Style, int NumberFormatId), uint> _idsWithNumberFormat = [];
 
     internal StreamingStyleTable()
     {
@@ -29,13 +30,20 @@ internal sealed class StreamingStyleTable
     /// <summary>
     /// The cell style id for a style, or 0 when <paramref name="style"/> is <c>null</c>.
     /// </summary>
-    internal uint GetOrAdd(IXLStyle? style)
-    {
-        if (style is null)
-            return 0;
+    internal uint GetOrAdd(IXLStyle? style) => style is null ? 0 : GetOrAdd(XLStyle.ValueOf(style));
 
-        var key = XLStyle.GenerateKey(style);
-        return GetOrAdd(XLStyleValue.FromKey(ref key));
+    /// <summary>
+    /// The cell style id for a style with its number format replaced by a built-in one. It is kept for
+    /// each style, because the rows of a sheet often take turns between a few.
+    /// </summary>
+    internal uint GetOrAddWithNumberFormat(XLStyleValue value, int numberFormatId)
+    {
+        if (_idsWithNumberFormat.TryGetValue((value, numberFormatId), out var id))
+            return id;
+
+        id = GetOrAdd(value.WithNumberFormat(value.NumberFormat.WithNumberFormatId(numberFormatId)));
+        _idsWithNumberFormat.Add((value, numberFormatId), id);
+        return id;
     }
 
     internal uint GetOrAdd(XLStyleValue value)
