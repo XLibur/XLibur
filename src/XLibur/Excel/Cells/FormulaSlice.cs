@@ -57,6 +57,9 @@ internal sealed class FormulaSlice : ISlice
 
     public IEnumerable<int> UsedRows => _formulas.UsedRows;
 
+    /// <summary>The number of cells with a formula.</summary>
+    internal int UsedCount => _formulas.UsedCount;
+
     internal bool IsRowUsed(int row) => _formulas.IsRowUsed(row);
 
     public void Clear(Area range)

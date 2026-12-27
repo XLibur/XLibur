@@ -732,7 +732,7 @@ internal static class SignatureAdapter
         };
     }
 
-    public static CalcEngineFunction AdaptIndex(Func<CalcContext, AnyValue, List<int>, AnyValue> f)
+    public static CalcEngineFunction AdaptIndex(Func<CalcContext, AnyValue, int[], AnyValue> f)
     {
         return (ctx, args) =>
         {
@@ -740,13 +740,13 @@ internal static class SignatureAdapter
             if (arg0.TryPickError(out var err0))
                 return err0;
 
-            var numbers = new List<int>(args.Length - 1);
+            var numbers = new int[args.Length - 1];
             for (var i = 1; i < args.Length; ++i)
             {
                 if (!ToNumber(args[i], ctx).TryPickT0(out var number, out var error))
                     return error;
 
-                numbers.Add((int)number);
+                numbers[i - 1] = (int)number;
             }
 
             return f(ctx, arg0, numbers);

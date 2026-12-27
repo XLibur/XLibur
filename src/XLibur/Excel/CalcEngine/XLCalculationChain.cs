@@ -96,7 +96,11 @@ internal sealed class XLCalculationChain
     /// </summary>
     internal static XLCalculationChain CreateFrom(XLWorkbook wb)
     {
-        var chain = new XLCalculationChain();
+        var formulas = 0;
+        foreach (var sheet in wb.WorksheetsInternal)
+            formulas += sheet.Internals.CellsCollection.FormulaSlice.UsedCount;
+
+        var chain = new XLCalculationChain { _links = new Link[formulas] };
         foreach (var sheet in wb.WorksheetsInternal)
         {
             // A cell is met once, so its point needs no check for one already in the chain.

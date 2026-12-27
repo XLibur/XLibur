@@ -310,23 +310,15 @@ internal sealed class PrefixNode : AstNode
 internal sealed class ReferenceNode : ValueNode
 {
     /// <summary>
-    /// Resolved reference for the sheet-less form. The address does not depend on anything
-    /// outside the node, so once built it is valid for the node's lifetime.
+    /// The reference this node resolved to last. Its address records the sheet it was resolved
+    /// against, which is <c>null</c> when the node names none.
     /// </summary>
-    private Reference? _sheetlessReference;
-
-    /// <summary>
-    /// Resolved reference for the prefixed form, together with the sheet it was resolved
-    /// against, kept in one object so the pair is replaced as a unit.
-    /// </summary>
-    private SheetReference? _sheetReference;
-
-    // Neither memo is synchronized. Evaluation is single-threaded — XLWorkbook is not
-    // thread-safe — so this is not a claim about concurrent readers. It is worth noting that
-    // both fields tolerate a lost update anyway, because neither is trusted on its own: the
-    // sheet-less reference is immutable and every writer produces an equal one, and the
-    // prefixed reference is only used after ReferenceEquals confirms it was resolved against
-    // the sheet being asked about, so any other value is recomputed rather than misapplied.
+    /// <remarks>
+    /// The memo is not synchronized, and tolerates a lost update: the reference is immutable, and it
+    /// is used only for the sheet its address records, so any other value is recomputed rather than
+    /// misapplied.
+    /// </remarks>
+    private Reference? _resolved;
 
     /// <summary>
     /// An R1C1 reference with a relative axis, such as <c>R[-1]C</c>. It reads a different area in
@@ -355,10 +347,10 @@ internal sealed class ReferenceNode : ValueNode
     /// An address of a reference that corresponds to <see cref="Type"/>. Always without a sheet (that is in the prefix).
     /// </summary>
     /// <remarks>
-    /// Built on first read. Evaluation reads <see cref="ReferenceArea"/>, not this text, so building
+    /// Built on each read. Evaluation reads <see cref="ReferenceArea"/>, not this text, so building
     /// it for every parsed reference cost about 150 bytes per formula that nothing used (#686).
     /// </remarks>
-    public string Address => field ??= IsA1 ? ReferenceArea.GetDisplayStringA1() : ReferenceArea.GetDisplayStringR1C1();
+    public string Address => IsA1 ? ReferenceArea.GetDisplayStringA1() : ReferenceArea.GetDisplayStringR1C1();
 
     /// <summary>
     /// An area from a parser.
@@ -385,7 +377,7 @@ internal sealed class ReferenceNode : ValueNode
             return GetRelativeReference(ctx);
 
         if (Prefix is null)
-            return _sheetlessReference ??= new Reference(BuildAddress(null));
+            return _resolved ??= new Reference(BuildAddress(null));
 
         if (!Prefix.GetWorksheet(ctx.Workbook).TryPickT0(out var ws, out var err))
             return err;
@@ -397,13 +389,11 @@ internal sealed class ReferenceNode : ValueNode
         // resolved sheet rather than cached outright: a rename or a delete-and-re-add changes
         // which sheet the prefix resolves to, and that must not serve the previous address.
         var sheet = (XLWorksheet)ws;
-        var cached = _sheetReference;
-        if (cached is not null && ReferenceEquals(cached.Sheet, sheet))
-            return cached.Reference;
+        var resolved = _resolved;
+        if (resolved is not null && ReferenceEquals(resolved[0].Sheet, sheet))
+            return resolved;
 
-        var reference = new Reference(BuildAddress(sheet));
-        _sheetReference = new SheetReference(sheet, reference);
-        return reference;
+        return _resolved = new Reference(BuildAddress(sheet));
     }
 
     /// <summary>
@@ -501,8 +491,6 @@ internal sealed class ReferenceNode : ValueNode
         ReferenceAxisType.None => (absent, false),
         _ => throw new NotSupportedException($"Unknown reference axis type {axisType}."),
     };
-
-    private sealed record SheetReference(XLWorksheet Sheet, Reference Reference);
 }
 
 /// <summary>

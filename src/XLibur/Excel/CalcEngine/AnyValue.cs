@@ -842,33 +842,45 @@ internal readonly struct AnyValue
     /// </returns>
     private static OneOf<int, XLError> CompareValues(ScalarValue left, ScalarValue right, CultureInfo culture)
     {
-        return left.Match(culture,
-            _ => right.Match<OneOf<int, XLError>, CultureInfo>(culture,
-                _ => 0,
-                (rightLogical, _) => false.CompareTo(rightLogical),
-                (rightNumber, _) => 0.0.CompareTo(rightNumber),
-                (rightText, culture) => string.Compare(string.Empty, rightText, culture, CompareOptions.IgnoreCase),
-                (rightError, _) => rightError),
-            (leftLogical, _) => right.Match<OneOf<int, XLError>, bool>(leftLogical,
-                leftLogical => leftLogical.CompareTo(false),
-                (rightLogical, leftLogical) => leftLogical.CompareTo(rightLogical),
-                (rightNumber, _) => 1,
-                (rightText, _) => 1,
-                (rightError, _) => rightError),
-            (leftNumber, _) => right.Match<OneOf<int, XLError>, double>(leftNumber,
-                leftNumber => leftNumber.CompareTo(0.0),
-                (rightLogical, _) => -1,
-                (rightNumber, leftNumber) => NumberComparison.Compare(leftNumber, rightNumber),
-                (rightText, _) => -1,
-                (rightError, _) => rightError),
-            (leftText, culture) => right.Match<OneOf<int, XLError>, string, CultureInfo>(leftText, culture,
-                (leftText, culture) => string.Compare(leftText, string.Empty, culture, CompareOptions.IgnoreCase),
-                (rightLogical, _, _) => -1,
-                (rightNumber, _, _) => 1,
-                (rightText, leftText, culture) =>
-                    string.Compare(leftText, rightText, culture, CompareOptions.IgnoreCase),
-                (rightError, _, _) => rightError),
-            (leftError, _) => leftError);
+        if (left.TryPickError(out var error) || right.TryPickError(out error))
+            return error;
+
+        if (left.TryPickNumber(out var leftNumber))
+        {
+            if (right.TryPickNumber(out var rightNumber))
+                return NumberComparison.Compare(leftNumber, rightNumber);
+
+            return right.IsBlank ? leftNumber.CompareTo(0.0) : -1;
+        }
+
+        if (left.TryPickText(out var leftText, out _))
+        {
+            if (right.IsNumber)
+                return 1;
+
+            if (right.IsLogical)
+                return -1;
+
+            var rightText = right.IsText ? right.GetText() : string.Empty;
+            return string.Compare(leftText, rightText, culture, CompareOptions.IgnoreCase);
+        }
+
+        if (left.TryPickLogical(out var leftLogical))
+        {
+            if (right.TryPickLogical(out var rightLogical))
+                return leftLogical.CompareTo(rightLogical);
+
+            return right.IsBlank ? leftLogical.CompareTo(false) : 1;
+        }
+
+        // The left operand is blank, which compares as the empty value of the right operand's type.
+        if (right.TryPickNumber(out var number))
+            return 0.0.CompareTo(number);
+
+        if (right.TryPickText(out var text, out _))
+            return string.Compare(string.Empty, text, culture, CompareOptions.IgnoreCase);
+
+        return right.TryPickLogical(out var logical) ? false.CompareTo(logical) : 0;
     }
 
     public override string ToString()

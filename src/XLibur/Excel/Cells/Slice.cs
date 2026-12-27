@@ -99,6 +99,19 @@ internal sealed partial class Slice<TElement> : ISlice
     /// <inheritdoc />
     public Dictionary<int, int>.KeyCollection UsedColumns => _columnUsage.Keys;
 
+    /// <summary>The number of used cells.</summary>
+    internal int UsedCount
+    {
+        get
+        {
+            var count = 0;
+            foreach (var used in _columnUsage.Values)
+                count += used;
+
+            return count;
+        }
+    }
+
     /// <inheritdoc />
     public void Reset()
     {
@@ -443,15 +456,20 @@ internal sealed partial class Slice<TElement> : ISlice
         // A used row stays used when it gets a value, so it can change in place.
         ref var existing = ref _data.GetUsedForUpdate(row - 1);
         var wasUsed = existing.IsUsed(column - 1);
+        if (existing.IsNarrowArrayTooShortFor(column - 1))
+            existing.LengthenNarrowArray(NarrowLengthFromRowAbove(row, existing.FirstNarrowIndex + 1));
+
         existing.SetNonDefault(column - 1, value);
         if (!wasUsed)
             ClaimColumn(column);
     }
 
     /// <summary>
-    /// The length to start a new row's array with: that of the row above, when the row above is dense
-    /// and the new row starts at or before it.
+    /// The length to start a new row's array with, or to lengthen a full one to: that of the row above,
+    /// when the row above is dense and this row starts at or before it.
     /// </summary>
+    /// <param name="row">The row the array is for.</param>
+    /// <param name="column">The first column of that row with a value.</param>
     /// <remarks>
     /// Rows are written top to bottom, a load always and most edits too, and a dense row is usually
     /// followed by one of the same width. Without the hint, a 15-column row grows its array from 4 to

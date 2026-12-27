@@ -224,7 +224,11 @@ internal static class Logical
         if (!ctx.IsArrayCalculation && !value.IsArray)
             scalar = value.ReduceToScalar(ctx);
         else if (!value.TryPickSingleOrMultiValue(out scalar, out var values, ctx))
-            return ChosenArray.Of(ctx, values!, [value, args[1]], x => IsCaught(x, isCaught) ? 1 : 0);
+        {
+            // A copy, so that a value which is not an array does not pay for the closure.
+            var caught = isCaught;
+            return ChosenArray.Of(ctx, values!, [value, args[1]], x => IsCaught(x, caught) ? 1 : 0);
+        }
 
         return IsCaught(scalar, isCaught) ? Alternative(ctx, args[1]) : scalar.ToAnyValue();
     }
