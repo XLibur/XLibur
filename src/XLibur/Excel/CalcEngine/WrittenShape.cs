@@ -92,22 +92,16 @@ internal static class WrittenShape
             case "LET":
                 return IsOneCellOrValueLet(args, scope, context);
             case "INDEX":
-                for (var i = 1; i < Math.Min(args.Count, 3); ++i)
-                {
-                    if (!IsNumber(args[i], static x => x != 0))
-                        return false;
-                }
+                if (!AreNumbers(args, 1, Math.Min(args.Count, 3), static x => x != 0))
+                    return false;
 
                 // One index gives one cell of a column or a row, and Excel does not take these for one:
                 // =ISBLANK(IF({1},INDEX(TAKE(A5:A6,1),1))) is TRUE for an empty A5, and with
                 // INDEX(TAKE(A5:A6,1),1,1) or INDEX(INDIRECT("A5"),1) it is FALSE.
                 return args.Count > 2 || args.Count > 0 && !IsOfUnknownShape(args[0], scope, context);
             case "OFFSET":
-                for (var i = 3; i < args.Count; ++i)
-                {
-                    if (!IsNumber(args[i], static x => x is 1.0))
-                        return false;
-                }
+                if (!AreNumbers(args, 3, args.Count, static x => x is 1.0))
+                    return false;
 
                 return args.Count == 5 || args.Count > 0 && IsOneCellOrValue(args[0], scope, context);
             case "XLOOKUP":
@@ -123,6 +117,18 @@ internal static class WrittenShape
             default:
                 return !ArgumentContexts.CanReturnReference(call.Name) && !IsCallOfName(call, context);
         }
+    }
+
+    /// <summary>Whether <see cref="IsNumber"/> holds for the arguments from <paramref name="start"/> up to <paramref name="end"/>.</summary>
+    private static bool AreNumbers(IReadOnlyList<ValueNode> args, int start, int end, Func<double, bool> isWanted)
+    {
+        for (var i = start; i < end; ++i)
+        {
+            if (!IsNumber(args[i], isWanted))
+                return false;
+        }
+
+        return true;
     }
 
     /// <summary>

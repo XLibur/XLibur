@@ -90,7 +90,7 @@ internal static class XmlEncoder
 
                 i++;
             }
-            else if (XmlConvert.IsXmlChar(currentChar) && !(isColumnName && currentChar == '\n'))
+            else if (IsWrittenAsItself(currentChar, isColumnName))
             {
                 sb.Append(currentChar);
                 i++;
@@ -110,6 +110,9 @@ internal static class XmlEncoder
 
         return sb.ToString();
     }
+
+    private static bool IsWrittenAsItself(char c, bool isColumnName) =>
+        XmlConvert.IsXmlChar(c) && !(isColumnName && c == '\n');
 
     private static void AppendEscape(StringBuilder sb, char currentChar, int literalUnderscore, string escapedUnderscore,
         string hexFormat)
@@ -354,20 +357,6 @@ internal static class XmlEncoder
         return IndexOfEscape(decodeStr) < 0 ? decodeStr : DecodeString(decodeStr.AsSpan());
     }
 
-    private static int IndexOfEscape(ReadOnlySpan<char> s)
-    {
-        for (var start = 0; ; start++)
-        {
-            var next = s[start..].IndexOf('_');
-            if (next < 0)
-                return -1;
-
-            start += next;
-            if (OpensEscape(s, start))
-                return start;
-        }
-    }
-
     public static string DecodeString(ReadOnlySpan<char> decodeStr)
     {
         var first = IndexOfEscape(decodeStr);
@@ -396,5 +385,22 @@ internal static class XmlEncoder
         }
 
         return sb.ToString();
+    }
+
+    private static int IndexOfEscape(ReadOnlySpan<char> s)
+    {
+        var start = 0;
+        while (true)
+        {
+            var next = s[start..].IndexOf('_');
+            if (next < 0)
+                return -1;
+
+            start += next;
+            if (OpensEscape(s, start))
+                return start;
+
+            start++;
+        }
     }
 }

@@ -160,14 +160,7 @@ internal sealed class FunctionDefinition
         // reads as an array: {=SUM(LEFT({"ab"},1))} is 0 (#1405).
         // INDIRECT and OFFSET over an array of one give an array of one reference: where A3 is #N/A,
         // {=IFERROR(INDIRECT({"A3"}),5)} is #N/A, as IFERROR catches no error behind a reference (#1432).
-        // An array formula over several cells lifts INDEX, SEQUENCE and the like over an array of one, and
-        // each cell shows the first value: over K1:K3, {=INDEX(A1:B3,0,{1})} is A1 in all of them, where
-        // {=INDEX(A1:B3,0,1)} is A1:A3 (#1432).
-        var liftsOverArrayOfOne = liftsOverArray
-            && (ctx.IsDynamicArrayCalculation || GivesReferencesWhenLifted(ctx, args) || liftsReferenceOverArray
-                || ((ctx.IsEvaluatedWhole || ctx.IsEvaluatedForEachCell) && _flags.HasFlag(FunctionFlags.ReturnsArray)))
-            || LiftsOverReferences(args);
-        if (totalRows == 1 && totalColumns == 1 && !liftsOverArrayOfOne)
+        if (totalRows == 1 && totalColumns == 1 && !LiftsOverArrayOfOne(ctx, args, liftsOverArray, liftsReferenceOverArray))
         {
             var result = CallElement(ctx, args, new AnyValue[args.Length], 0, 0);
             return liftsOverArray && result.TryPickScalar(out var value, out _) ? new ScalarArray(value, 1, 1) : result;
@@ -175,6 +168,18 @@ internal sealed class FunctionDefinition
 
         return EvaluateArrayElements(ctx, args, totalRows, totalColumns);
     }
+
+    /// <summary>
+    /// Whether a call whose arrays have one element still gives an array. An array formula over several
+    /// cells lifts INDEX, SEQUENCE and the like over an array of one, and each cell shows the first value:
+    /// over K1:K3, <c>{=INDEX(A1:B3,0,{1})}</c> is A1 in all of them, where <c>{=INDEX(A1:B3,0,1)}</c> is
+    /// A1:A3 (#1432).
+    /// </summary>
+    private bool LiftsOverArrayOfOne(CalcContext ctx, Span<AnyValue> args, bool liftsOverArray, bool liftsReferenceOverArray)
+        => liftsOverArray
+            && (ctx.IsDynamicArrayCalculation || GivesReferencesWhenLifted(ctx, args) || liftsReferenceOverArray
+                || ((ctx.IsEvaluatedWhole || ctx.IsEvaluatedForEachCell) && _flags.HasFlag(FunctionFlags.ReturnsArray)))
+            || LiftsOverReferences(args);
 
     /// <summary>
     /// Whether a function that returns a reference is given an array for one value. Asked before
@@ -332,7 +337,8 @@ internal sealed class FunctionDefinition
     }
 
     /// <summary>
-    /// Call the function for each element, as an array of references.
+    /// Call the function for each element, as an array of references. <c>UNIQUE</c> and the like pass on
+    /// the references they are given: <c>=SUM(UNIQUE(INDIRECT({"A2";"A1"}),N(IF(1,{0;0}))))</c> is A2 (#1222).
     /// </summary>
     private ArrayOfReferences EvaluateReferenceElements(CalcContext ctx, Span<AnyValue> args, int totalRows, int totalColumns)
     {
@@ -348,8 +354,6 @@ internal sealed class FunctionDefinition
                 arraysAreRead |= ReadsArrays(itemArgs, element);
                 if (element.TryPickArray(out var given) && given is ArrayOfReferences references)
                 {
-                    // UNIQUE and the like pass on the references they are given:
-                    // =SUM(UNIQUE(INDIRECT({"A2";"A1"}),N(IF(1,{0;0})))) is A2 (#1222).
                     values[row, column] = references.CellValueAt(0, 0);
                     elements[row, column] = references.ElementAt(0, 0);
                     continue;
@@ -458,14 +462,7 @@ internal sealed class FunctionDefinition
             ctx.KeepsReferencePerCell = true;
         }
 
-        if (_flags.HasFlag(FunctionFlags.ReducesLiftedElement) && !ctx.ReadsTopLeftCells && ctx.Reduction != ArrayReduction.None
-            && HasManyCells(itemResult))
-        {
-            if (ctx.IsEvaluatedWhole)
-                ctx.KeepsReferencePerCell |= ctx.IsArgument && ctx.TakesReference;
-            else
-                itemResult = ReducedElement(ctx, itemResult);
-        }
+        itemResult = ReduceLiftedElement(ctx, itemResult);
 
         // Excel keeps only the top-left value of each element's result: FILTERXML lifted over two
         // documents gives the first node of each, and INDEX lifted over two rows the first cell
@@ -474,6 +471,23 @@ internal sealed class FunctionDefinition
             return scalarResult;
 
         return arrayResult![0, 0];
+    }
+
+    /// <summary>
+    /// The result for one element of a function with <see cref="FunctionFlags.ReducesLiftedElement"/>, reduced
+    /// where the formula reduces a range. Any other result is given back as it is.
+    /// </summary>
+    private AnyValue ReduceLiftedElement(CalcContext ctx, AnyValue itemResult)
+    {
+        if (!_flags.HasFlag(FunctionFlags.ReducesLiftedElement) || ctx.ReadsTopLeftCells || ctx.Reduction == ArrayReduction.None
+            || !HasManyCells(itemResult))
+            return itemResult;
+
+        if (!ctx.IsEvaluatedWhole)
+            return ReducedElement(ctx, itemResult);
+
+        ctx.KeepsReferencePerCell |= ctx.IsArgument && ctx.TakesReference;
+        return itemResult;
     }
 
     /// <summary>

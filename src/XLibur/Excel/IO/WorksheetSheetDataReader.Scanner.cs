@@ -49,6 +49,15 @@ internal static partial class WorksheetSheetDataReader
         }
 
         /// <summary>
+        /// A scan of <paramref name="part"/>, which the caller owns and can read on from where the scan
+        /// leaves it. <paramref name="reopenPart"/> opens the part again only to report malformed XML.
+        /// </summary>
+        internal SheetDataScan(Stream part, Func<Stream> reopenPart, string partName)
+            : this(part, ownsPart: false, reopenPart, partName)
+        {
+        }
+
+        /// <summary>
         /// A scan of a part in any encoding <see cref="Utf8XmlScanner.Create"/> reads, which it opens with
         /// <paramref name="openPart"/>, and disposes.
         /// </summary>
@@ -64,15 +73,6 @@ internal static partial class WorksheetSheetDataReader
                 part.Dispose();
                 throw;
             }
-        }
-
-        /// <summary>
-        /// A scan of <paramref name="part"/>, which the caller owns and can read on from where the scan
-        /// leaves it. <paramref name="reopenPart"/> opens the part again only to report malformed XML.
-        /// </summary>
-        internal SheetDataScan(Stream part, Func<Stream> reopenPart, string partName)
-            : this(part, ownsPart: false, reopenPart, partName)
-        {
         }
 
         internal Utf8XmlScanner Scanner { get; }

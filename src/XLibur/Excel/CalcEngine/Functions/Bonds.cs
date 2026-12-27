@@ -736,13 +736,7 @@ internal static class Bonds
             var settlementDate = DateParts.From(ctx, settlement);
             var beforeFirst = Step(First, -1);
 
-            var start = beforeFirst;
-            if (fromIssue && settlement > FirstSerial)
-            {
-                start = First;
-                for (var next = Step(First, 1); IsAfter(settlementDate, next); next = Step(next, 1))
-                    start = next;
-            }
+            var start = fromIssue && settlement > FirstSerial ? LastBefore(settlementDate) : beforeFirst;
 
             periods = 0;
             var firstDay = ctx.DateSystem.FirstDay;
@@ -770,6 +764,16 @@ internal static class Bonds
             }
 
             return true;
+        }
+
+        /// <summary>The last quasi-coupon date before a settlement that is after first_interest.</summary>
+        private DateParts LastBefore(DateParts settlement)
+        {
+            var last = First;
+            for (var next = Step(First, 1); IsAfter(settlement, next); next = Step(next, 1))
+                last = next;
+
+            return last;
         }
 
         /// <summary>

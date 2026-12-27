@@ -619,11 +619,14 @@ internal sealed class MemoizedArray : Array
     /// <paramref name="array"/> with its elements kept as they are computed, or the array itself when
     /// it already holds its elements, or is too big to keep.
     /// </summary>
-    internal static Array Of(Array array) =>
-        array is ConstArray or LiteralArray or NumberArray or ScalarArray or MemoizedArray or ArrayOfReferences ||
-        (long)array.Width * array.Height > MaxElements
-            ? array
-            : array is KeptLetArray kept ? kept.Memoized() : new MemoizedArray(array);
+    internal static Array Of(Array array)
+    {
+        if (array is ConstArray or LiteralArray or NumberArray or ScalarArray or MemoizedArray or ArrayOfReferences ||
+            (long)array.Width * array.Height > MaxElements)
+            return array;
+
+        return array is KeptLetArray kept ? kept.Memoized() : new MemoizedArray(array);
+    }
 
     public override int Width => _array.Width;
 

@@ -571,7 +571,7 @@ internal sealed partial class Slice<TElement> : ISlice
                 range.LastPoint.Row - 1);
         }
 
-        public ref TElement Current => ref _columnsEnumerator.Current;
+        public ref readonly TElement Current => ref _columnsEnumerator.Current;
 
         public Point Point => new(_rowsEnumerator.Index + 1, _columnsEnumerator.Index + 1);
 
