@@ -25,6 +25,19 @@ internal sealed class XLStyle : IXLStyle
         },
     };
 
+    /// <summary>
+    /// The interned value of a style as it is now. A style with no batch open holds that value, so its
+    /// key is not built and looked up again.
+    /// </summary>
+    internal static XLStyleValue ValueOf(IXLStyle style)
+    {
+        if (style is XLStyle { IsBatching: false } settled)
+            return settled.Value;
+
+        var key = GenerateKey(style);
+        return XLStyleValue.FromKey(ref key);
+    }
+
     internal static XLStyle CreateEmptyStyle()
     {
         return new XLStyle(new XLStylizedEmpty(null));

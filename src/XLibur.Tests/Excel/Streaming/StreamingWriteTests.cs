@@ -245,6 +245,9 @@ public class StreamingWriteTests
                 row.Cell(date, cellStyle);
                 cellStyle.Font.FontSize = 30;
                 row.Cell(date, cellStyle);
+                cellStyle.Font.FontSize = 20;
+                row.Cell(date, cellStyle);
+                row.Cell(dateTime, cellStyle);
             }
 
             wb.Finish();
@@ -272,6 +275,10 @@ public class StreamingWriteTests
         await Assert.That(ws.Cell("A4").Style.Font.FontSize).IsEqualTo(20);
         await Assert.That(ws.Cell("B4").Style.Font.FontSize).IsEqualTo(30);
         await Assert.That(ws.Cell("B4").Style.NumberFormat.NumberFormatId).IsEqualTo(14);
+        await Assert.That(ws.Cell("C4").Style.Font.FontSize).IsEqualTo(20);
+        await Assert.That(ws.Cell("C4").Style.NumberFormat.NumberFormatId).IsEqualTo(14);
+        await Assert.That(ws.Cell("D4").Style.Font.FontSize).IsEqualTo(20);
+        await Assert.That(ws.Cell("D4").Style.NumberFormat.NumberFormatId).IsEqualTo(22);
     }
 
     [Test]

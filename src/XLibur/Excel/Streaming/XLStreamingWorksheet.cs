@@ -170,8 +170,7 @@ public sealed class XLStreamingWorksheet
         }
         else
         {
-            var key = XLStyle.GenerateKey(style);
-            _openRowStyleValue = XLStyleValue.FromKey(ref key);
+            _openRowStyleValue = XLStyle.ValueOf(style);
             _openRowStyleId = _workbook.Styles.GetOrAdd(_openRowStyleValue);
         }
 
@@ -397,14 +396,8 @@ public sealed class XLStreamingWorksheet
     /// <see cref="XLStreamingWorkbook.CreateStyle"/> is documented as reusable, so the same
     /// instance legitimately carries different values from one cell to the next.
     /// </remarks>
-    private XLStyleValue ResolveStyleValue(IXLStyle? style)
-    {
-        if (style is null)
-            return _openRowStyleValue;
-
-        var key = XLStyle.GenerateKey(style);
-        return XLStyleValue.FromKey(ref key);
-    }
+    private XLStyleValue ResolveStyleValue(IXLStyle? style) =>
+        style is null ? _openRowStyleValue : XLStyle.ValueOf(style);
 
     private uint StyleId(XLStyleValue styleValue, bool inheritsRowStyle) =>
         inheritsRowStyle ? _openRowStyleId : _workbook.Styles.GetOrAdd(styleValue);
@@ -433,16 +426,18 @@ public sealed class XLStreamingWorksheet
         var isDuration = value.Type == XLDataType.TimeSpan;
         var onlyDatePart = !isDuration && value.GetUnifiedNumber() % 1 == 0;
         ref var memo = ref _durationStyle;
+        var numberFormatId = XLValueStyleRules.DurationNumberFormatId;
         if (!isDuration)
-            memo = ref onlyDatePart ? ref _dateOnlyStyle : ref _dateTimeStyle;
-
-        if (!ReferenceEquals(memo.Source, styleValue))
         {
-            var adjusted = isDuration
-                ? XLValueStyleRules.WithDurationFormat(styleValue)
-                : XLValueStyleRules.WithDateTimeFormat(styleValue, onlyDatePart);
-            memo = new AdjustedStyle(styleValue, _workbook.Styles.GetOrAdd(adjusted));
+            memo = ref onlyDatePart ? ref _dateOnlyStyle : ref _dateTimeStyle;
+            numberFormatId = onlyDatePart
+                ? XLValueStyleRules.DateOnlyNumberFormatId
+                : XLValueStyleRules.DateTimeNumberFormatId;
         }
+
+        // The memo costs less than a lookup, and most sheets have one style for each kind of date.
+        if (!ReferenceEquals(memo.Source, styleValue))
+            memo = new AdjustedStyle(styleValue, _workbook.Styles.GetOrAddWithNumberFormat(styleValue, numberFormatId));
 
         return memo.StyleId;
     }
