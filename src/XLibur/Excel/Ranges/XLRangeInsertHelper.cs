@@ -199,21 +199,57 @@ internal static class XLRangeInsertHelper
     /// <summary>Styles the inserted block from the line before it — the column to its left, or the row
     /// above. The loop runs over the <em>cross</em> axis: a column insert styles rows, a row insert
     /// styles columns. That transposition is the most error-prone part of the mirror this replaces.</summary>
-    private static void ApplyFormattingFromPreviousLine<TAxis>(IXLRange rangeToReturn, XLCellsUsedOptions contentFlags)
+    /// <remarks>The styles go straight to the style slice. A range for each cross line cost most of the
+    /// time and memory of the pass (one per row for a column insert).</remarks>
+    private static void ApplyFormattingFromPreviousLine<TAxis>(XLRange rangeToReturn, XLCellsUsedOptions contentFlags)
         where TAxis : struct, IGridAxis
     {
         var axis = default(TAxis);
-        var model = axis.ModelLineBefore(rangeToReturn);
-        var modelFirst = model.FirstCellUsed(contentFlags);
-        var modelLast = model.LastCellUsed(contentFlags);
-        if (modelFirst == null || modelLast == null)
-            return;
+        var worksheet = rangeToReturn.Worksheet;
+        var firstIndex = axis.IndexOf(rangeToReturn.RangeAddress.FirstAddress);
+        var lastIndex = axis.IndexOf(rangeToReturn.RangeAddress.LastAddress);
+        var modelIndex = firstIndex - 1;
+        var model = axis.RangeFor(worksheet, modelIndex, modelIndex,
+            axis.CrossOf(rangeToReturn.RangeAddress.FirstAddress),
+            axis.CrossOf(rangeToReturn.RangeAddress.LastAddress));
 
-        var modelFirstCross = axis.CrossOf(model.RangeAddress.FirstAddress);
-        var firstCrossReturned = axis.CrossOf(modelFirst.Address) - modelFirstCross + 1;
-        var lastCrossReturned = axis.CrossOf(modelLast.Address) - modelFirstCross + 1;
-        for (var cross = firstCrossReturned; cross <= lastCrossReturned; cross++)
-            axis.SetCrossLineStyle(rangeToReturn, cross, axis.ModelCellStyle(model, cross));
+        var (firstCross, lastCross) = UsedCross<TAxis>(model, contentFlags);
+        var styles = worksheet.Internals.CellsCollection.StyleSlice;
+        for (var cross = firstCross; cross <= lastCross; cross++)
+        {
+            var style = worksheet.GetStyleValue(axis.PointAt(modelIndex, cross));
+            for (var index = firstIndex; index <= lastIndex; index++)
+                styles.Set(axis.PointAt(index, cross), style);
+        }
+    }
+
+    /// <summary>
+    /// The first and last positions of a line that a used cell or a merged range takes, or an empty
+    /// span (first after last) when there are none.
+    /// </summary>
+    private static (int First, int Last) UsedCross<TAxis>(XLRange line, XLCellsUsedOptions options)
+        where TAxis : struct, IGridAxis
+    {
+        var axis = default(TAxis);
+        var first = int.MaxValue;
+        var last = 0;
+
+        // A merged range counts by its ends, so its cells are not listed one by one.
+        foreach (var cell in new XLCells(true, options & ~XLCellsUsedOptions.MergedRanges) { line.RangeAddress })
+        {
+            var cross = axis.CrossOf(cell.SheetPoint);
+            first = Math.Min(first, cross);
+            last = Math.Max(last, cross);
+        }
+
+        foreach (var merged in line.Worksheet.Internals.MergedRanges.GetIntersectedRanges(line.RangeAddress))
+        {
+            first = Math.Min(first, axis.CrossOf(merged.RangeAddress.FirstAddress));
+            last = Math.Max(last, axis.CrossOf(merged.RangeAddress.LastAddress));
+        }
+
+        return (Math.Max(first, axis.CrossOf(line.RangeAddress.FirstAddress)),
+            Math.Min(last, axis.CrossOf(line.RangeAddress.LastAddress)));
     }
 
     /// <summary>Styles the inserted block from the sheet's existing cross-axis lines, falling back to

@@ -301,6 +301,13 @@ internal static partial class XLCellFormulaShifter
         internal string Apply(string formula)
         {
             var edits = _edits!;
+            if (edits.Count == 1)
+            {
+                var only = edits[0];
+                return string.Concat(formula.AsSpan(0, only.Start), only.Replacement,
+                    formula.AsSpan(only.Start + only.Length));
+            }
+
             var builder = new StringBuilder(formula.Length + 8);
             var copiedTo = 0;
 
