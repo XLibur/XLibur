@@ -115,7 +115,9 @@ public sealed class XLStreamingWorkbook : IDisposable
     /// The workbook compresses on a thread-pool thread, which writes to <paramref name="output"/>.
     /// Writes never overlap and all of them finish before <see cref="Finish"/> or
     /// <see cref="Dispose"/> returns. A failed write is reported by a later call that appends
-    /// rows, by <see cref="Finish"/> or by <see cref="Dispose"/>.
+    /// rows, by <see cref="Finish"/> or by <see cref="Dispose"/>. A <see cref="MemoryStream"/>
+    /// gets the whole workbook at once, from <see cref="Finish"/>, so its length does not show
+    /// how much has been written before that. A type derived from it is written to as it goes.
     /// </remarks>
     public static XLStreamingWorkbook Create(Stream output) => Create(output, null);
 
@@ -219,6 +221,7 @@ public sealed class XLStreamingWorkbook : IDisposable
         WriteWorkbookRelationships(writeSharedStrings);
         WritePackageRelationships();
         WriteContentTypes(writeSharedStrings);
+        _package.Dispose();
 
         _finished = true;
     }

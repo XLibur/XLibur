@@ -38,12 +38,17 @@ internal sealed class StreamingPackageWriter : IDisposable
     internal const string PackageRelationshipsNs = "http://schemas.openxmlformats.org/package/2006/relationships";
 
     private readonly ZipArchive _archive;
+    private readonly StagedMemoryOutput? _staged;
     private readonly CompressionLevel _compressionLevel;
     private Stream? _openPart;
     private bool _disposed;
 
     internal StreamingPackageWriter(Stream output, bool leaveOpen, CompressionLevel compressionLevel)
     {
+        // Not for a derived stream, which may do something with each write.
+        if (leaveOpen && output.CanWrite && output.GetType() == typeof(MemoryStream))
+            output = _staged = new StagedMemoryOutput((MemoryStream)output);
+
         _archive = new ZipArchive(output, ZipArchiveMode.Create, leaveOpen);
         _compressionLevel = compressionLevel;
     }
@@ -80,7 +85,14 @@ internal sealed class StreamingPackageWriter : IDisposable
         }
         finally
         {
-            _archive.Dispose();
+            try
+            {
+                _archive.Dispose();
+            }
+            finally
+            {
+                _staged?.Dispose();
+            }
         }
     }
 }

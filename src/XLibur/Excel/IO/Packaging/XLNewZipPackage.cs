@@ -203,11 +203,7 @@ internal sealed class XLNewZipPackage : Package
         }
     }
 
-    /// <summary>
-    /// Grows a caller's <see cref="MemoryStream"/> once to hold the archive. Written into as it is,
-    /// it doubles its buffer from 256 bytes up to the archive size, and allocates about three times
-    /// the archive.
-    /// </summary>
+    /// <summary>Grows a caller's <see cref="MemoryStream"/> once to hold the archive.</summary>
     private void ReserveOutput(PartContent contentTypes)
     {
         if (_output is not MemoryStream memory)
@@ -218,17 +214,7 @@ internal sealed class XLNewZipPackage : Package
         foreach (var part in _parts)
             length += MaxEntryLength(part.EntryName, part.Content);
 
-        if (length <= memory.Capacity || length > int.MaxValue)
-            return;
-
-        try
-        {
-            memory.Capacity = (int)length;
-        }
-        catch (NotSupportedException)
-        {
-            // A stream over a fixed buffer cannot grow. The writes fail if the archive does not fit.
-        }
+        memory.Reserve(length);
     }
 
     private static long MaxEntryLength(string name, PartContent content) =>
