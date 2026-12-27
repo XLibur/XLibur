@@ -352,6 +352,12 @@ internal sealed partial class Slice<TElement> : ISlice
             new Point(range.LastPoint.Row, XLHelper.MaxColumnNumber));
         Clear(purgedRange);
 
+        if (CoversUsedRows(range))
+        {
+            ShiftColumnsRight(range.FirstPoint.Column, shiftDistance);
+            return;
+        }
+
         var shiftedRange = new Area(
             range.FirstPoint,
             new Point(range.LastPoint.Row, XLHelper.MaxColumnNumber - shiftDistance));
@@ -364,6 +370,39 @@ internal sealed partial class Slice<TElement> : ISlice
             Set(srcPoint, in _defaultValue);
         }
     }
+
+    /// <summary>
+    /// Moves every used cell from <paramref name="firstColumn"/> on right by <paramref name="distance"/>
+    /// columns. The caller has already cleared the columns that would leave the sheet.
+    /// </summary>
+    /// <remarks>
+    /// Each row moves its cells as one block. Every row takes part, so a column keeps its number of
+    /// used cells and only the column it is counted under changes.
+    /// </remarks>
+    private void ShiftColumnsRight(int firstColumn, int distance)
+    {
+        if (MaxColumn < firstColumn)
+            return;
+
+        var rows = new Lut<RowData>.LutEnumerator(_data, XLHelper.MinRowNumber - 1, MaxRow - 1);
+        while (rows.MoveNext())
+            rows.Current.ShiftRight(firstColumn - 1, distance);
+
+        for (var column = MaxColumn; column >= firstColumn; column--)
+        {
+            if (_columnUsage.Remove(column, out var used))
+                _columnUsage.Add(column + distance, used);
+        }
+
+        MaxColumn += distance;
+        _version++;
+    }
+
+    /// <summary>
+    /// Does the area span every row the slice uses? Then a shift can move each row's cells at once.
+    /// </summary>
+    private bool CoversUsedRows(Area area)
+        => area.FirstPoint.Row == XLHelper.MinRowNumber && area.LastPoint.Row >= MaxRow;
 
     public bool IsUsed(Point address)
     {
@@ -466,7 +505,8 @@ internal sealed partial class Slice<TElement> : ISlice
 
     /// <summary>
     /// The length to start a new row's array with, or to lengthen a full one to: that of the row above,
-    /// when the row above is dense and this row starts at or before it.
+    /// when the row above is dense and this row starts at or before it. An empty row above is passed
+    /// over once, because sheets often style every second row.
     /// </summary>
     /// <param name="row">The row the array is for.</param>
     /// <param name="column">The first column of that row with a value.</param>
@@ -478,7 +518,16 @@ internal sealed partial class Slice<TElement> : ISlice
     /// column, or needs no array while it holds one reference.
     /// </remarks>
     private int NarrowLengthFromRowAbove(int row, int column)
-        => row > 1 ? _data.Get(row - 2).NarrowLengthForRowBelow(column - 1) : 0;
+    {
+        if (row <= 1)
+            return 0;
+
+        ref readonly var above = ref _data.Get(row - 2);
+        if (above.IsEmpty && row > 2)
+            above = ref _data.Get(row - 3);
+
+        return above.NarrowLengthForRowBelow(column - 1);
+    }
 
     private int CalculateMaxColumn()
     {

@@ -471,6 +471,97 @@ public class SliceTests
         await Assert.That(slice[outsideAddress]).IsEqualTo(4);
     }
 
+    /// <summary>
+    /// A row holds its first 32 columns in another form than a wider row, so the inserts here move cells
+    /// within that limit, across it and beyond it.
+    /// </summary>
+    [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task InsertAreaAndShiftRight_Over_Whole_Columns_Moves_Sparse_And_Dense_Rows(bool references)
+    {
+        if (references)
+            await InsertWholeColumns(value => value.ToString());
+        else
+            await InsertWholeColumns(value => value);
+    }
+
+    private static async Task InsertWholeColumns<T>(Func<int, T> create)
+    {
+        int[] widths = [3, 31, 32, 33, 80];
+        int[] counts = [1, 2, 31, 32, 33, 70];
+        for (var seed = 0; seed < 300; seed++)
+        {
+            var random = new Random(seed);
+            var slice = new Slice<T>();
+            var model = new Dictionary<Point, T>();
+            var density = random.NextDouble();
+            for (var row = 1; row <= 40; row++)
+            {
+                var width = widths[random.Next(widths.Length)];
+                for (var column = 1; column <= width; column++)
+                {
+                    if (random.NextDouble() > density)
+                        continue;
+
+                    var value = create(row * 100 + column);
+                    slice.Set(row, column, value);
+                    model[new Point(row, column)] = value;
+                }
+            }
+
+            for (var insert = 0; insert < 3; insert++)
+            {
+                var insertAt = random.Next(1, 90);
+                var count = counts[random.Next(counts.Length)];
+                slice.InsertAreaAndShiftRight(new Area(1, insertAt, XLHelper.MaxRowNumber, insertAt + count - 1));
+                model = model.ToDictionary(
+                    x => x.Key.Column < insertAt ? x.Key : new Point(x.Key.Row, x.Key.Column + count), x => x.Value);
+            }
+
+            var actual = new List<Point>();
+            using (var points = slice.GetEnumerator(Area.Full))
+            {
+                while (points.MoveNext())
+                    actual.Add(points.Current);
+            }
+
+            var expected = model.Keys.OrderBy(p => p.Row).ThenBy(p => p.Column);
+            await Assert.That(actual.SequenceEqual(expected)).IsTrue().Because($"seed {seed}");
+            await Assert.That(model.All(x => Equals(slice[x.Key], x.Value))).IsTrue().Because($"seed {seed}");
+            await Assert.That(slice.UsedColumns.Order().SequenceEqual(model.Keys.Select(p => p.Column).Distinct().Order()))
+                .IsTrue().Because($"seed {seed}");
+            await Assert.That(slice.MaxColumn).IsEqualTo(model.Keys.Select(p => p.Column).DefaultIfEmpty().Max());
+
+            // A column stays used until its last cell is cleared.
+            foreach (var column in model.Keys.GroupBy(p => p.Column))
+            {
+                foreach (var point in column.Skip(1))
+                    slice.Clear(new Area(point, point));
+
+                await Assert.That(slice.UsedColumns.Contains(column.Key)).IsTrue().Because($"seed {seed}");
+                slice.Clear(new Area(column.First(), column.First()));
+                await Assert.That(slice.UsedColumns.Contains(column.Key)).IsFalse().Because($"seed {seed}");
+            }
+        }
+    }
+
+    [Test]
+    public async Task InsertAreaAndShiftRight_Over_Whole_Columns_Purges_Cells_Pushed_Off_The_Sheet()
+    {
+        var slice = new Slice<int>();
+        slice.Set(1, 1, 1);
+        slice.Set(2, XLHelper.MaxColumnNumber - 1, 2);
+        slice.Set(3, XLHelper.MaxColumnNumber - 2, 3);
+
+        slice.InsertAreaAndShiftRight(new Area(1, 1, XLHelper.MaxRowNumber, 2));
+
+        await Assert.That(slice[1, 3]).IsEqualTo(1);
+        await Assert.That(slice[3, XLHelper.MaxColumnNumber]).IsEqualTo(3);
+        await Assert.That(slice.UsedRows.Order()).IsEquivalentTo(new[] { 1, 3 });
+        await Assert.That(slice.MaxColumn).IsEqualTo(XLHelper.MaxColumnNumber);
+    }
+
     [Test]
     [Arguments(1, true)]
     [Arguments(3, true)]

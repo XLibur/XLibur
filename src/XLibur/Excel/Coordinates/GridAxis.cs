@@ -113,13 +113,6 @@ internal interface IGridAxis
     /// on this axis and <paramref name="firstCross"/>..<paramref name="lastCross"/> on the other.</summary>
     XLRange RangeFor(XLWorksheet worksheet, int firstIndex, int lastIndex, int firstCross, int lastCross);
 
-    /// <summary>The line immediately before the range on this axis — the column to its left, or the
-    /// row above it — used as the model when formatting from the preceding line.</summary>
-    IXLRangeBase ModelLineBefore(IXLRange range);
-
-    /// <summary>The style of the model line's cell at a cross-axis offset.</summary>
-    IXLStyle ModelCellStyle(IXLRangeBase modelLine, int cross);
-
     /// <summary>Styles the range's cross-axis line at <paramref name="cross"/>. On a row insert this
     /// styles a <em>column</em> of the inserted block, and vice versa.</summary>
     void SetCrossLineStyle(IXLRange range, int cross, IXLStyle style);
@@ -193,9 +186,6 @@ internal readonly struct RowAxis : IGridAxis
         => worksheet.NotifyRangeShiftedRows(range, shift);
     public XLRange RangeFor(XLWorksheet worksheet, int firstIndex, int lastIndex, int firstCross, int lastCross)
         => worksheet.Range(firstIndex, firstCross, lastIndex, lastCross);
-    public IXLRangeBase ModelLineBefore(IXLRange range) => range.FirstRow()!.RowAbove();
-    public IXLStyle ModelCellStyle(IXLRangeBase modelLine, int cross)
-        => ((IXLRangeRow)modelLine).Cell(cross).Style;
     public void SetCrossLineStyle(IXLRange range, int cross, IXLStyle style)
         => range.Column(cross).Style = style;
     public int LastUsedCross(IXLRange range, XLCellsUsedOptions options)
@@ -252,9 +242,6 @@ internal readonly struct ColumnAxis : IGridAxis
         => worksheet.NotifyRangeShiftedColumns(range, shift);
     public XLRange RangeFor(XLWorksheet worksheet, int firstIndex, int lastIndex, int firstCross, int lastCross)
         => worksheet.Range(firstCross, firstIndex, lastCross, lastIndex);
-    public IXLRangeBase ModelLineBefore(IXLRange range) => range.FirstColumn()!.ColumnLeft();
-    public IXLStyle ModelCellStyle(IXLRangeBase modelLine, int cross)
-        => ((IXLRangeColumn)modelLine).Cell(cross).Style;
     public void SetCrossLineStyle(IXLRange range, int cross, IXLStyle style)
         => range.Row(cross).Style = style;
     public int LastUsedCross(IXLRange range, XLCellsUsedOptions options)

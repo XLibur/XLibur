@@ -670,6 +670,51 @@ internal sealed partial class Slice<TElement>
             _storage = nodes;
         }
 
+        /// <summary>
+        /// Moves every element at <paramref name="firstIndex"/> or later <paramref name="distance"/>
+        /// columns right. The row stays used.
+        /// </summary>
+        internal void ShiftRight(int firstIndex, int distance)
+        {
+            if (_storage is Lut<TElement> lut && !_isSingle)
+            {
+                lut.ShiftUpFrom(firstIndex, distance);
+                return;
+            }
+
+            var moved = _bitmap & NarrowColumnMask(firstIndex, 31);
+            if (moved == 0)
+                return;
+
+            var lastIndex = moved.GetHighestSetBit();
+            if (lastIndex + distance >= 32)
+            {
+                ShiftRightToWide(firstIndex, distance);
+                return;
+            }
+
+            if (!_isSingle)
+            {
+                var nodes = EnsureNarrowNodes(lastIndex + distance);
+                Array.Copy(nodes, firstIndex, nodes, firstIndex + distance, lastIndex - firstIndex + 1);
+                Array.Clear(nodes, firstIndex, distance);
+            }
+
+            _bitmap = _bitmap & ~moved | moved << distance;
+        }
+
+        private void ShiftRightToWide(int firstIndex, int distance)
+        {
+            var lut = new Lut<TElement>();
+            for (var remaining = _bitmap; remaining != 0; remaining &= remaining - 1)
+            {
+                var index = BitOperations.TrailingZeroCount(remaining);
+                lut.SetNonDefault(index < firstIndex ? index : index + distance, Get(index));
+            }
+
+            this = new RowData { _storage = lut };
+        }
+
         private void UpgradeToWideAndSet(int columnIndex, TElement value)
         {
             var lut = new Lut<TElement>();
