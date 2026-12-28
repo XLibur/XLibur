@@ -469,6 +469,16 @@ internal static class FormulaText
     }
 
     /// <summary>
+    /// Whether the parser gets A1 <paramref name="text"/> as it is written, with no character hidden from it.
+    /// </summary>
+    internal static bool IsParsedAsWritten(string text)
+    {
+        // A colon is hidden only in brackets.
+        return HiddenCharacters.Find(text) is null &&
+               (!text.Contains('[') || ReferenceEquals(ProtectStructuredRefColons(text, out _), text));
+    }
+
+    /// <summary>
     /// Replace colons inside single-bracket structured reference column names with a placeholder
     /// character so the parser does not treat them as range operators.
     /// <para>

@@ -599,10 +599,11 @@ internal class DependencyTreeTests
     public async Task Kept_R1C1_text_is_given_only_at_its_cell_and_until_the_A1_text_changes()
     {
         var formula = XLCellFormula.NormalA1("A1*2");
-        formula.SetShared(new SharedFormulaGroup("RC[-1]*2"), new Point(1, 2));
+        var shared = new SharedFormulaGroup("RC[-1]*2");
+        formula.SetShared(shared, new Point(1, 2));
 
         await Assert.That(formula.TryGetShared(new Point(1, 2), out var group)).IsTrue();
-        await Assert.That(group!.R1C1).IsEqualTo("RC[-1]*2");
+        await Assert.That(group).IsSameReferenceAs(shared);
         await Assert.That(formula.TryGetShared(new Point(2, 2), out _)).IsFalse();
 
         formula.UpdateShiftedA1("A2*2");
