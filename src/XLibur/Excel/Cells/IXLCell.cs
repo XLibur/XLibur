@@ -147,11 +147,15 @@ public interface IXLCell
     /// <see cref="NeedsRecalculation"/>, before returning up-to-date value.
     /// </para>
     /// <para>
-    /// Setter will clear a formula if the cell contains a formula.
+    /// Setter will clear a formula if the cell contains a formula. A value set in a cell that a
+    /// dynamic-array formula spilled into stays there, and the formula shows <c>#SPILL!</c>.
     /// If the value is a text that starts with a single quote, setter will prefix the value with a single quote through
     /// <see cref="IXLStyle.IncludeQuotePrefix"/> in Excel too and the value of cell is set to to non-quoted text.
     /// </para>
     /// </summary>
+    /// <exception cref="System.InvalidOperationException">On set, when the cell is one of the cells of a
+    /// larger array formula. As in Excel, only all of its cells can change, for example through
+    /// <see cref="IXLRangeBase.Value"/>.</exception>
     XLCellValue Value { get; set; }
 
     /// <summary>

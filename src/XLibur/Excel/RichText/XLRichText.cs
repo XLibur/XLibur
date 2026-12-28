@@ -78,7 +78,10 @@ internal sealed class XLRichText : XLFormattedText<IXLRichText>, IXLRichText
 
         // The file can hold a rich text as the result of a formula, and a load is not an edit.
         if (!_cell.Worksheet.Workbook.CalcEngine.IsLoading)
+        {
+            XLArrayFormulaPartGuard.EnsureNotPart(_cell.Worksheet, _cell.SheetPoint);
             _cell.RemoveFormula();
+        }
 
         _cell.SetOnlyValue(Text);
         var point = _cell.SheetPoint;

@@ -231,12 +231,16 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             return new XLRichText(this, sliceRichText);
 
         // This is a read, and the loader uses it for a formula whose result is a rich text. So a
-        // formula stays, until an edit of the text removes it (see XLRichText.OnContentChanged).
-        return Formula is null ? CreateRichText() : StoreValueAsRichText();
+        // formula stays, until an edit of the text removes it (see XLRichText.OnContentChanged). A
+        // spilled cell shows a part of a formula's result too, and an edit of it blocks the spill.
+        return Formula is null && !Worksheet.Workbook.CalcEngine.IsSpilledCell(Worksheet, _point)
+            ? CreateRichText()
+            : StoreValueAsRichText();
     }
 
     public XLRichText CreateRichText()
     {
+        XLArrayFormulaPartGuard.EnsureNotPart(Worksheet, _point);
         var richText = StoreValueAsRichText();
 
         // The rich text takes the place of a formula, as a value does. A formula left here would write
@@ -285,6 +289,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             return this;
 
         var point = _point;
+        XLArrayFormulaPartGuard.EnsureNotPart(Worksheet, point);
 
         SetValueAndStyle(value, point);
 
@@ -596,6 +601,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
     {
         if (clearOptions.HasFlag(XLClearOptions.Contents))
         {
+            XLArrayFormulaPartGuard.EnsureNotPart(Worksheet, _point);
             SetHyperlink(null);
             SliceCellValue = Blank.Value;
             FormulaA1 = string.Empty;
@@ -641,6 +647,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             if (IsInferiorMergedCell())
                 return;
 
+            XLArrayFormulaPartGuard.EnsureNotPart(Worksheet, _point);
             var formula = value.TrimFormulaEqual();
             if (!string.IsNullOrWhiteSpace(formula))
             {
@@ -666,6 +673,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             if (IsInferiorMergedCell())
                 return;
 
+            XLArrayFormulaPartGuard.EnsureNotPart(Worksheet, _point);
             var formula = value.TrimFormulaEqual();
             if (!string.IsNullOrWhiteSpace(formula))
             {
@@ -965,6 +973,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         if (IsInferiorMergedCell())
             return this;
 
+        XLArrayFormulaPartGuard.EnsureNotPart(Worksheet, _point);
         var trimmed = formula.TrimFormulaEqual();
         if (!string.IsNullOrWhiteSpace(trimmed))
         {
@@ -997,6 +1006,7 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
     public IXLCell SetCellImage(Stream imageStream, XLPictureFormat format, string altText = "")
     {
         Worksheet.Workbook.ThrowIfCellImagesCannotBeWritten();
+        XLArrayFormulaPartGuard.EnsureNotPart(Worksheet, _point);
         var store = Worksheet.Workbook.InCellImages;
         var imageIndex = store.Add(imageStream, format);
         CellImage = new XLCellImage(imageIndex, altText);

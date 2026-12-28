@@ -85,6 +85,7 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
     {
         set
         {
+            XLArrayFormulaPartGuard.RemoveWholeArrays([this]);
             Cells().ForEach(c =>
             {
                 c.FormulaA1 = value;
@@ -141,6 +142,7 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
     {
         set
         {
+            XLArrayFormulaPartGuard.RemoveWholeArrays([this]);
             Cells().ForEach(c =>
             {
                 c.FormulaR1C1 = value;
@@ -156,7 +158,7 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
 
     public XLCellValue Value
     {
-        set { Cells().ForEach(c => c.Value = value); }
+        set => SetValue(value);
     }
 #pragma warning restore S2376
 
@@ -317,6 +319,8 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
 
         if (checkIntersect)
         {
+            XLArrayFormulaPartGuard.EnsureNoArray(this);
+
             Worksheet.Internals.MergedRanges
                 .GetIntersectedRanges(RangeAddress).ToList()
                 .ForEach(r => Worksheet.Internals.MergedRanges.Remove(r));
@@ -375,6 +379,9 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
 
     public IXLRangeBase Clear(XLClearOptions clearOptions = XLClearOptions.All)
     {
+        if (clearOptions.HasFlag(XLClearOptions.Contents))
+            XLArrayFormulaPartGuard.RemoveWholeArrays([this]);
+
         var cellClearOptions = clearOptions
                                & ~XLClearOptions.ConditionalFormats
                                & ~XLClearOptions.DataValidation
@@ -535,6 +542,7 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
 
     public IXLRangeBase SetValue(XLCellValue value)
     {
+        XLArrayFormulaPartGuard.RemoveWholeArrays([this]);
         Cells().ForEach(c => c.SetValue(value));
         return this;
     }

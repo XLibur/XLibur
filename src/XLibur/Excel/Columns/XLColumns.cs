@@ -282,6 +282,9 @@ internal sealed class XLColumns : XLStyleHolderBase, IXLColumns, IXLStylized
 
     public IXLColumns Clear(XLClearOptions clearOptions = XLClearOptions.All)
     {
+        if (clearOptions.HasFlag(XLClearOptions.Contents))
+            XLArrayFormulaPartGuard.RemoveWholeArrays(Columns);
+
         Columns.ForEach(c => c.Clear(clearOptions));
         return this;
     }

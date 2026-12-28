@@ -87,6 +87,25 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         internal readonly uint SheetId = sheetId;
         internal readonly Area Range = range;
         internal readonly XLCellFormula Owner = owner;
+
+        /// <summary>
+        /// The cells whose edit can change what the formula spills. It is <see cref="Range"/>, except
+        /// for a formula that shows <c>#SPILL!</c>. That one has only its anchor, and this is the area
+        /// that its result needs.
+        /// </summary>
+        internal Area Watched { get; init; } = range;
+
+        /// <summary>
+        /// The formula shows <c>#SPILL!</c>, and the size of its result is not known, as after a load.
+        /// <see cref="Watched"/> is then every cell its result could need.
+        /// </summary>
+        internal bool IsWatchedGuessed { get; init; }
+
+        /// <summary>
+        /// An edit marked the formulas that read <see cref="Watched"/> dirty, and the owner was not
+        /// calculated since. A loop of edits then marks them once.
+        /// </summary>
+        internal bool HasMarkedDependents { get; init; }
     }
 
     /// <summary>
@@ -306,6 +325,11 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     {
         _dependencyTree?.RemoveFormula(formula);
         _chain?.Remove(point);
+
+        // A formula that reads a cell of the footprint asks for the owner to be calculated first, which
+        // is not possible for one that is gone.
+        if (formula.IsDynamicArray)
+            RemoveSpillFootprint(formula);
     }
 
     internal void OnAddedSheet(XLWorksheet sheet)
@@ -451,11 +475,112 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         if (_dependencyTree is null && _needsDependencyTree)
             BuildDependencyTree(sheet.Workbook);
 
+        if (sheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
+            OnSpilledCellsEdited(sheet, area);
+
         if (_dependencyTree is not null)
         {
             var bookArea = new SheetArea(sheet.Name, area);
             _dependencyTree.MarkDirty(bookArea);
         }
+    }
+
+    /// <summary>
+    /// The caller changed the cells of <paramref name="area"/>. A value or a formula in a spilled cell
+    /// stays there and blocks the spill, as in Excel: the formula loses its spilled cells and is
+    /// calculated again, which gives <c>#SPILL!</c>. A spilled cell that was emptied gets its value back,
+    /// and a formula that was blocked spills again when nothing is in its way (#1567).
+    /// </summary>
+    private void OnSpilledCellsEdited(XLWorksheet sheet, Area area)
+    {
+        EnsureSpillOwners();
+        var cells = sheet.Internals.CellsCollection;
+        for (var i = 0; i < _spillOwners.Count; i++)
+        {
+            var spill = _spillOwners[i];
+            if (spill.SheetId != sheet.SheetId || spill.Watched.Intersect(area) is not { } edited)
+                continue;
+
+            // An edit of the anchor changes the formula, not what is in the way of its result. The owner
+            // is not at the anchor when it was replaced, or while an insert or a delete moves the cells.
+            var anchor = spill.Range.FirstPoint;
+            if (edited == new Area(anchor) || !ReferenceEquals(cells.FormulaSlice.Get(anchor), spill.Owner))
+                continue;
+
+            var range = spill.Range;
+            var isBlocked = range != spill.Watched;
+            if (HasBlocker(cells, edited, anchor))
+            {
+                // One more cell in the way changes nothing. An area can have empty cells too.
+                if (isBlocked && edited.FirstPoint == edited.LastPoint)
+                    continue;
+
+                if (!isBlocked)
+                {
+                    ClearSpillFootprint(range, area, cells.ValueSlice);
+                    cells.ValueSlice.SetCellValue(anchor, XLError.SpillRange);
+                    range = new Area(anchor);
+                }
+            }
+            else if (isBlocked && !spill.IsWatchedGuessed && !HasBlocker(cells, spill.Watched, anchor))
+            {
+                // The cells are all empty. As the footprint of a dirty formula, they make a formula that
+                // reads one of them calculate the owner first.
+                range = spill.Watched;
+            }
+
+            if (_dependencyTree is not null)
+            {
+                if (!spill.HasMarkedDependents || !spill.Owner.IsDirty())
+                    _dependencyTree.MarkDirty(new SheetArea(sheet.Name, spill.Watched));
+
+                if (range != spill.Range)
+                    _dependencyTree.UpdateSpillFootprint(new SheetArea(sheet.Name, range), spill.Owner, sheet.Workbook);
+            }
+
+            spill.Owner.Range = range;
+            spill.Owner.MarkExplicitlyDirty();
+            _spillOwners[i] = new SpillFootprint(spill.SheetId, range, spill.Owner)
+            {
+                Watched = spill.Watched,
+                IsWatchedGuessed = spill.IsWatchedGuessed,
+                HasMarkedDependents = true,
+            };
+        }
+    }
+
+    /// <summary>
+    /// Whether a cell of <paramref name="area"/> other than <paramref name="anchor"/> holds a formula or
+    /// a value.
+    /// </summary>
+    private static bool HasBlocker(XLCellsCollection cells, Area area, Point anchor)
+    {
+        var used = cells.ForValuesAndFormulas(area);
+        while (used.MoveNext())
+        {
+            if (BlocksSpill(used.Current, anchor, ownedRange: new Area(anchor), cells.ValueSlice, cells.FormulaSlice))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// Whether the value of a cell is a part of the result of a dynamic-array formula in another cell.
+    /// </summary>
+    internal bool IsSpilledCell(XLWorksheet sheet, Point point)
+    {
+        if (!sheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
+            return false;
+
+        EnsureSpillOwners();
+        foreach (var spill in _spillOwners)
+        {
+            if (spill.SheetId == sheet.SheetId && spill.Range.Contains(point) && spill.Range.FirstPoint != point)
+                return ReferenceEquals(sheet.Internals.CellsCollection.FormulaSlice.Get(spill.Range.FirstPoint), spill.Owner);
+        }
+
+        return false;
     }
 
     [MemberNotNull(nameof(_dependencyTree))]
@@ -1300,6 +1425,10 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         var previousRange = formula.Range;
         var anchorRange = new Area(anchor);
 
+        // The cells the result needs, which an edit has to clear when one of them blocks the spill.
+        var neededRange = new Area(anchor, new Point(
+            Math.Min(lastRow, XLHelper.MaxRowNumber), Math.Min(lastColumn, XLHelper.MaxColumnNumber)));
+
         Area newFootprint;
         var outOfBounds = lastRow > XLHelper.MaxRowNumber || lastColumn > XLHelper.MaxColumnNumber;
         if (outOfBounds || HasSpillCollision(anchor, lastRow, lastColumn, previousRange, valueSlice, formulaSlice))
@@ -1310,7 +1439,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         }
         else
         {
-            newFootprint = new Area(anchor, new Point(lastRow, lastColumn));
+            newFootprint = neededRange;
 
             // Erase any cell of the previous footprint that the new one no longer covers
             // (the array shrank or moved) before writing the fresh result.
@@ -1322,7 +1451,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
 
         // Keep the spill-owner lookup in sync so a read of any spilled cell can force this
         // anchor to evaluate first during recalc.
-        SetSpillFootprint(sheet.SheetId, formula, newFootprint);
+        SetSpillFootprint(new SpillFootprint(sheet.SheetId, newFootprint, formula) { Watched = neededRange });
 
         // Keep the dependency tree's area for this formula in sync with the footprint, so a
         // later change to the array's precedents invalidates dependents of every spilled cell
@@ -1368,27 +1497,53 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             {
                 var formula = enumerator.Current;
                 if (formula.IsDynamicArray && formula.Range != default)
-                    _spillOwners.Add(new SpillFootprint(sheet.SheetId, formula.Range, formula));
+                    _spillOwners.Add(FootprintOf(sheet, formula));
             }
         }
+    }
+
+    /// <summary>
+    /// The footprint of a formula that this engine has no record of the last spill of.
+    /// </summary>
+    private static SpillFootprint FootprintOf(XLWorksheet sheet, XLCellFormula formula)
+    {
+        var footprint = new SpillFootprint(sheet.SheetId, formula.Range, formula);
+        var anchor = formula.Range.FirstPoint;
+        if (sheet.Internals.CellsCollection.ValueSlice.GetCellValue(anchor) != XLError.SpillRange)
+            return footprint;
+
+        return footprint with
+        {
+            Watched = new Area(anchor, Area.Full.LastPoint),
+            IsWatchedGuessed = true,
+        };
     }
 
     /// <summary>
     /// Records a dynamic-array formula's current spill footprint, replacing any prior footprint
     /// for the same formula (footprints never overlap, so one rectangle per formula is enough).
     /// </summary>
-    private void SetSpillFootprint(uint sheetId, XLCellFormula formula, Area footprint)
+    private void SetSpillFootprint(SpillFootprint footprint)
     {
         for (var i = 0; i < _spillOwners.Count; i++)
         {
-            if (ReferenceEquals(_spillOwners[i].Owner, formula))
+            if (ReferenceEquals(_spillOwners[i].Owner, footprint.Owner))
             {
-                _spillOwners[i] = new SpillFootprint(sheetId, footprint, formula);
+                _spillOwners[i] = footprint;
                 return;
             }
         }
 
-        _spillOwners.Add(new SpillFootprint(sheetId, footprint, formula));
+        _spillOwners.Add(footprint);
+    }
+
+    private void RemoveSpillFootprint(XLCellFormula formula)
+    {
+        for (var i = _spillOwners.Count - 1; i >= 0; i--)
+        {
+            if (ReferenceEquals(_spillOwners[i].Owner, formula))
+                _spillOwners.RemoveAt(i);
+        }
     }
 
     /// <summary>
@@ -1405,6 +1560,29 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
                 anchor = footprint.Range.FirstPoint;
                 return true;
             }
+        }
+
+        anchor = default;
+        return false;
+    }
+
+    /// <summary>
+    /// The next dynamic array that is dirty and spills into <paramref name="area"/> from an anchor
+    /// outside it, from <paramref name="index"/> on.
+    /// </summary>
+    /// <remarks>
+    /// A walk of the used cells of the area does not meet a cell that such a spill has still to fill.
+    /// It does meet an anchor inside the area, before the cells it spills into.
+    /// </remarks>
+    internal bool TryGetNextDirtySpillInto(uint sheetId, Area area, ref int index, out Point anchor)
+    {
+        while (index < _spillOwners.Count)
+        {
+            var footprint = _spillOwners[index++];
+            anchor = footprint.Range.FirstPoint;
+            if (footprint.SheetId == sheetId && footprint.Range.Intersects(area) && !area.Contains(anchor)
+                && footprint.Owner.IsDirty())
+                return true;
         }
 
         anchor = default;

@@ -255,13 +255,14 @@ internal sealed class XLCells : XLStyleHolderBase, IXLCells, IXLStylized, IEnume
 #pragma warning disable S2376 // Write-only properties: intentional batch-set on collection items
     public XLCellValue Value
     {
-        set { this.ForEach<XLCell>(c => c.Value = value); }
+        set { CellsToWrite().ForEach(c => c.Value = value); }
     }
 #pragma warning restore S2376
 
     public IXLCells Clear(XLClearOptions clearOptions = XLClearOptions.All)
     {
-        this.ForEach<XLCell>(c => c.Clear(clearOptions));
+        var cells = clearOptions.HasFlag(XLClearOptions.Contents) ? CellsToWrite() : this;
+        cells.ForEach(c => c.Clear(clearOptions));
         return this;
     }
 
@@ -278,14 +279,29 @@ internal sealed class XLCells : XLStyleHolderBase, IXLCells, IXLStylized, IEnume
 #pragma warning disable S2376 // Write-only properties: intentional batch-set on collection items
     public string FormulaA1
     {
-        set { this.ForEach<XLCell>(c => c.FormulaA1 = value); }
+        set { CellsToWrite().ForEach(c => c.FormulaA1 = value); }
     }
 
     public string FormulaR1C1
     {
-        set { this.ForEach<XLCell>(c => c.FormulaR1C1 = value); }
+        set { CellsToWrite().ForEach(c => c.FormulaR1C1 = value); }
     }
 #pragma warning restore S2376
+
+    /// <summary>
+    /// The cells, for a caller that writes each of them. An array formula that has all of its cells here
+    /// is removed first, and one that has only some of them here throws.
+    /// </summary>
+    private IEnumerable<XLCell> CellsToWrite()
+    {
+        if (!_rangeAddresses.Any(address => address.Sheet!.Internals.CellsCollection.FormulaSlice.MayHoldMultiCellArray))
+            return this;
+
+        // Removing a formula can change which cells are used, or match the predicate.
+        var cells = this.ToList<XLCell>();
+        XLArrayFormulaPartGuard.RemoveWholeArrays(cells);
+        return cells;
+    }
 
     #endregion IXLCells Members
 

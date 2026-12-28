@@ -368,6 +368,11 @@ internal sealed class XLCellFormula
     internal bool IsDynamicArray { get; private init; }
 
     /// <summary>
+    /// Is this an array formula whose range has more than one cell? Its cells can't change one at a time.
+    /// </summary>
+    internal bool IsMultiCellArray => Type == FormulaType.Array && Range.FirstPoint != Range.LastPoint;
+
+    /// <summary>
     /// A factory method to create a normal A1 formula. Doesn't affect recalculation version.
     /// </summary>
     /// <param name="formulaA1">Formula in A1 form. Shouldn't start with <c>=</c>.</param>
