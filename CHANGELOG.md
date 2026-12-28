@@ -59,6 +59,7 @@
 
 ### 🔧 Dependencies
 
+- XLibur.ClosedXML.Parser 5.4.0 to 5.5.0. It tells that cells hold one formula filled down without parsing it, reads formulas with non-ASCII text such as Japanese sheet names about twice as fast, and allocates less for the first formula.
 - System.IO.Hashing 10.0.16 is a new dependency, from Microsoft. The save uses it for checksums.
 - XLibur.ExcelNumberFormat 1.2.5 to 1.3.0. It shows more dates, elapsed times, fractions and locale codes as Excel does, and rejects more of the formats Excel rejects.
 
