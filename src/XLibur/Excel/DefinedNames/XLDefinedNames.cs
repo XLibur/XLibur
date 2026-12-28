@@ -166,8 +166,7 @@ internal sealed class XLDefinedNames : IXLDefinedNames, IEnumerable<XLDefinedNam
         // from opening, so the text is kept as found and the name reports itself invalid instead.
         var namedRange = new XLDefinedName(this, name, validateName, rangeAddress, comment,
             acceptUnusableFormula: !validateRangeAddress);
-        _namedRanges.Add(name, namedRange);
-        return namedRange;
+        return Add(name, namedRange);
     }
 
     public IXLDefinedName Add(string name, IXLRange range, string? comment)
@@ -180,13 +179,13 @@ internal sealed class XLDefinedNames : IXLDefinedNames, IEnumerable<XLDefinedNam
     {
         var formula = string.Join(",", ranges.Select(r => r.RangeAddress.ToStringFixed(XLReferenceStyle.A1, true)));
         var namedRange = new XLDefinedName(this, name, true, formula, comment);
-        _namedRanges.Add(name, namedRange);
-        return namedRange;
+        return Add(name, namedRange);
     }
 
     internal XLDefinedName Add(string name, XLDefinedName namedRange)
     {
         _namedRanges.Add(name, namedRange);
+        Workbook.CalcEngine.OnDefinedNamesChanged(name);
         return namedRange;
     }
 
@@ -403,17 +402,20 @@ internal sealed class XLDefinedNames : IXLDefinedNames, IEnumerable<XLDefinedNam
 
     public void Delete(string name)
     {
-        _namedRanges.Remove(name);
+        if (_namedRanges.Remove(name))
+            Workbook.CalcEngine.OnDefinedNamesChanged(name);
     }
 
     public void Delete(int index)
     {
-        _namedRanges.Remove(_namedRanges.ElementAt(index).Key);
+        Delete(_namedRanges.ElementAt(index).Key);
     }
 
     public void DeleteAll()
     {
+        string[] names = [.. _namedRanges.Keys];
         _namedRanges.Clear();
+        Workbook.CalcEngine.OnDefinedNamesChanged(names);
     }
 
     /// <summary>

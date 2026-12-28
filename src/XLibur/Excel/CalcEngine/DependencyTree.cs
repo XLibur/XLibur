@@ -85,16 +85,49 @@ internal sealed class DependencyTree
     /// </summary>
     private readonly Dictionary<XLCellFormula, SheetArea> _unknownPrecedents = new();
 
-    public DependencyTree()
+    /// <summary>
+    /// Whether the tree keeps the names each formula uses, so that <see cref="OnNamesChanged"/> can find
+    /// the formulas that a changed name affects.
+    /// </summary>
+    /// <remarks>
+    /// A tree that an edit builds does not. Many workbooks never change a name after they calculate, and
+    /// keeping the names took as long as the rest of the build, and 100 to 150 B for each formula that uses
+    /// one. The first change of a name builds a tree that does (see
+    /// <see cref="XLCalcEngine.OnDefinedNamesChanged"/>).
+    /// </remarks>
+    internal bool TracksNames { get; }
+
+    /// <summary>
+    /// The names each formula uses, and the area of the formula. Only a formula that uses a name is here,
+    /// and only when the tree <see cref="TracksNames"/>.
+    /// </summary>
+    private readonly Dictionary<XLCellFormula, NameUse> _nameUses = new();
+
+    /// <summary>
+    /// The formulas that use each name, by the text of the name. The scope of the name is left out, so
+    /// a change of a name also reaches the formulas that use a name of another scope with the same text.
+    /// That costs a calculation that was not needed, never a missed one.
+    /// </summary>
+    private readonly Dictionary<string, HashSet<XLCellFormula>> _nameUsers = new(XLHelper.NameComparer);
+
+    /// <summary>
+    /// The names of the formula added last. Formulas filled down use the same names, and share one array.
+    /// </summary>
+    private string[] _lastNames = [];
+
+    private readonly record struct NameUse(SheetArea FormulaArea, string[] Names);
+
+    public DependencyTree(bool tracksNames = false)
     {
+        TracksNames = tracksNames;
         _visitor = new DependenciesVisitor();
     }
 
     internal bool IsEmpty => _sheetTrees.All(sheetTree => sheetTree.Value.IsEmpty) && _dependencies.Count == 0;
 
-    internal static DependencyTree CreateFrom(XLWorkbook workbook)
+    internal static DependencyTree CreateFrom(XLWorkbook workbook, bool tracksNames = false)
     {
-        var tree = new DependencyTree();
+        var tree = new DependencyTree(tracksNames);
 
         // Add tree before adding formulas, because formula can reference any sheet.
         foreach (var sheet in workbook.WorksheetsInternal)
@@ -222,6 +255,9 @@ internal sealed class DependencyTree
         if (precedents.HasUnknownPrecedents)
             _unknownPrecedents[formula] = formulaArea;
 
+        if (TracksNames && precedents.Names.Count > 0)
+            AddNameUse(formulaArea, formula, precedents.Names);
+
         foreach (var precedentArea in precedentAreas)
         {
             // Add dependency to its sheet dependency tree. The formula might contain
@@ -238,13 +274,90 @@ internal sealed class DependencyTree
 
     /// <summary>
     /// The precedents of a formula, as <see cref="AddFormula"/> finds them, without adding the
-    /// formula to the tree. Tests use it to read the names as well, which the tree does not keep.
+    /// formula to the tree. For tests.
     /// </summary>
     internal FormulaDependencies GetPrecedents(SheetArea formulaArea, XLCellFormula formula, XLWorkbook workbook)
     {
         var precedents = new FormulaDependencies();
         CollectPrecedents(formulaArea, formula, workbook, precedents);
         return precedents;
+    }
+
+    private void AddNameUse(SheetArea formulaArea, XLCellFormula formula, IReadOnlyCollection<XLName> names)
+    {
+        var texts = names.Select(name => name.Name).Distinct(XLHelper.NameComparer).ToArray();
+        if (texts.AsSpan().SequenceEqual(_lastNames))
+            texts = _lastNames;
+        else
+            _lastNames = texts;
+
+        _nameUses.Add(formula, new NameUse(formulaArea, texts));
+        foreach (var name in texts)
+        {
+            if (!_nameUsers.TryGetValue(name, out var users))
+                _nameUsers.Add(name, users = []);
+
+            users.Add(formula);
+        }
+    }
+
+    private void RemoveNameUse(XLCellFormula formula)
+    {
+        if (!_nameUses.Remove(formula, out var use))
+            return;
+
+        foreach (var name in use.Names)
+        {
+            var users = _nameUsers[name];
+            users.Remove(formula);
+            if (users.Count == 0)
+                _nameUsers.Remove(name);
+        }
+    }
+
+    /// <summary>
+    /// Defined names were added or deleted, or got a new formula. Collects the precedents of every
+    /// formula that uses one of them again, and marks those formulas dirty with whatever depends on them.
+    /// Only for a tree that <see cref="TracksNames"/>.
+    /// </summary>
+    /// <param name="names">The texts of the names.</param>
+    /// <param name="workbook">The workbook, which has the change already.</param>
+    /// <param name="isCurrent">
+    /// Whether the tree was built after the change, so that it has the new precedents already.
+    /// </param>
+    internal void OnNamesChanged(IReadOnlyCollection<string> names, XLWorkbook workbook, bool isCurrent)
+    {
+        Debug.Assert(TracksNames, "The tree does not know which formulas use a name.");
+        var affected = new Dictionary<XLCellFormula, SheetArea>();
+        foreach (var name in names)
+        {
+            if (!_nameUsers.TryGetValue(name, out var users))
+                continue;
+
+            foreach (var formula in users)
+                affected.TryAdd(formula, _nameUses[formula].FormulaArea);
+        }
+
+        // INDIRECT reads the name from a text, and such a formula has unknown precedents.
+        if (affected.Count == 0 && _unknownPrecedents.Count == 0)
+            return;
+
+        if (!isCurrent)
+        {
+            RemoveFormulas(affected.Keys);
+            foreach (var (formula, formulaArea) in affected)
+                AddFormula(formulaArea, formula, workbook);
+        }
+
+        var walkId = BeginWalk();
+        foreach (var (formula, formulaArea) in affected)
+        {
+            formula.TryVisit(walkId);
+            formula.MarkExplicitlyDirty();
+            _walkQueue.Enqueue(formulaArea);
+        }
+
+        Walk(walkId);
     }
 
     /// <summary>
@@ -274,6 +387,7 @@ internal sealed class DependencyTree
             return;
 
         _unknownPrecedents.Remove(formula);
+        RemoveNameUse(formula);
 
         foreach (var precedentArea in precedentAreas)
         {
@@ -282,6 +396,31 @@ internal sealed class DependencyTree
             // Missing!A1 could not be replaced once the tree was built.
             if (_sheetTrees.TryGetValue(precedentArea.Name, out var sheetTree))
                 sheetTree.RemoveDependent(precedentArea.Area, formula);
+        }
+    }
+
+    /// <summary>
+    /// Remove many formulas, which often share a precedent, such as the one cell that a name refers to.
+    /// The dependents of each precedent are read once. <see cref="RemoveFormula"/> reads them once for
+    /// each formula it removes.
+    /// </summary>
+    private void RemoveFormulas(IReadOnlyCollection<XLCellFormula> formulas)
+    {
+        var removed = new HashSet<XLCellFormula>(formulas);
+        var precedents = new HashSet<SheetArea>();
+        foreach (var formula in removed)
+        {
+            if (_dependencies.Remove(formula, out var precedentAreas))
+                precedents.UnionWith(precedentAreas);
+
+            _unknownPrecedents.Remove(formula);
+            RemoveNameUse(formula);
+        }
+
+        foreach (var precedent in precedents)
+        {
+            if (_sheetTrees.TryGetValue(precedent.Name, out var sheetTree))
+                sheetTree.RemoveDependents(precedent.Area, removed);
         }
     }
 
@@ -357,11 +496,24 @@ internal sealed class DependencyTree
     /// </remarks>
     internal void MarkDirty(SheetArea dirtyArea)
     {
+        var walkId = BeginWalk();
+        _walkQueue.Enqueue(dirtyArea);
+        Walk(walkId);
+    }
+
+    private long BeginWalk()
+    {
         Debug.Assert(!_walkInProgress, "MarkDirty is not re-entrant: it reuses a single walk queue.");
         _walkInProgress = true;
+        return Interlocked.Increment(ref _walkGeneration);
+    }
 
-        var walkId = Interlocked.Increment(ref _walkGeneration);
-
+    /// <summary>
+    /// Marks dirty whatever depends on the areas in <see cref="_walkQueue"/>, and every formula with
+    /// unknown precedents.
+    /// </summary>
+    private void Walk(long walkId)
+    {
         // BFS vs DFS: Although the longest chain found in the wild is 1000
         // formulas long, attacker could supply malicious excel with recursion
         // leading to stack overflow => use queue even with extra allocation cost.
@@ -369,7 +521,6 @@ internal sealed class DependencyTree
         var found = _found;
         try
         {
-            queue.Enqueue(dirtyArea);
             EnqueueUnknownPrecedents(walkId, queue);
 
             while (queue.Count > 0)
@@ -611,6 +762,16 @@ internal sealed class DependencyTree
             _others.RemoveAt(_others.Count - 1);
             return false;
         }
+
+        /// <summary>
+        /// Remove the dependents of all <paramref name="formulas"/>, as <see cref="RemoveDependent"/>
+        /// removes one.
+        /// </summary>
+        internal bool RemoveDependents(HashSet<XLCellFormula> formulas)
+        {
+            _others?.RemoveAll(dependent => formulas.Contains(dependent.Formula));
+            return formulas.Contains(_first.Formula) && RemoveDependent(_first.Formula);
+        }
     }
 
     /// <summary>
@@ -821,23 +982,43 @@ internal sealed class DependencyTree
         /// <param name="formula">Formula depending on the <paramref name="precedentRange"/>.</param>
         internal void RemoveDependent(Area precedentRange, XLCellFormula formula)
         {
+            if (TryGetDependents(precedentRange, out var dependents) && dependents.RemoveDependent(formula))
+                RemovePrecedent(precedentRange, dependents);
+        }
+
+        /// <summary>
+        /// Remove the dependencies of all <paramref name="formulas"/> on a <paramref name="precedentRange"/>.
+        /// </summary>
+        internal void RemoveDependents(Area precedentRange, HashSet<XLCellFormula> formulas)
+        {
+            if (TryGetDependents(precedentRange, out var dependents) && dependents.RemoveDependents(formulas))
+                RemovePrecedent(precedentRange, dependents);
+        }
+
+        private bool TryGetDependents(Area precedentRange, [NotNullWhen(true)] out Dependents? dependents)
+        {
             Debug.Assert(!_bulkLoading, "The R-tree is incomplete during a bulk load.");
             if (IsCell(precedentRange))
-            {
-                var cell = precedentRange.FirstPoint;
-                if (_precedentCells.TryGetValue(cell, out var precedentCell) && precedentCell.RemoveDependent(formula))
-                    _precedentCells.Remove(cell);
+                return _precedentCells.TryGetValue(precedentRange.FirstPoint, out dependents);
 
-                return;
-            }
+            var found = _precedentAreas.TryGetValue(precedentRange, out var precedentArea);
+            dependents = precedentArea;
+            return found;
+        }
 
-            if (!_precedentAreas.TryGetValue(precedentRange, out var precedentArea))
-                return;
-
-            if (precedentArea.RemoveDependent(formula))
+        /// <summary>
+        /// Discard a precedent that no formula depends on any more.
+        /// </summary>
+        private void RemovePrecedent(Area precedentRange, Dependents dependents)
+        {
+            if (dependents is AreaDependents precedentArea)
             {
                 _tree.Delete(precedentArea);
                 _precedentAreas.Remove(precedentRange);
+            }
+            else
+            {
+                _precedentCells.Remove(precedentRange.FirstPoint);
             }
         }
 

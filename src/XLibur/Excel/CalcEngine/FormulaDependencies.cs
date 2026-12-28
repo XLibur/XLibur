@@ -32,8 +32,9 @@ internal sealed class FormulaDependencies
     /// to <c>B7</c> or just value <c>7</c> =&gt; formula no longer depends on <c>A5</c>).
     /// </summary>
     /// <remarks>
-    /// The dependency tree does not keep the names, because nothing reads them after the visit. A
-    /// tree that reacts to a changed name must keep them again.
+    /// It has every name the formula reaches, also through the formula of another name, and a name
+    /// that is not defined. A tree that tracks names finds the formulas a changed name affects by it
+    /// (see <see cref="DependencyTree.TracksNames"/>).
     /// </remarks>
     public IReadOnlyCollection<XLName> Names => _names;
 

@@ -70,6 +70,7 @@
 
 ### 🐛 Bug Fixes
 
+- **Formulas follow a defined name that changes.** When a name was added or deleted, or got a new formula with `RefersTo` or `SetRefersTo`, the formulas that use it kept their old value, and a save wrote it. After a full recalculation, they still missed the next edit of a cell the name now refers to. (#1561)
 - **Excel opens a workbook to which XLibur added both a table slicer and a pivot table slicer.** Excel refused the file, because the save could register the table slicers before the pivot table slicers. The pivot table slicers now come first, as in a file from Excel.
 - **A note from a LibreOffice file is saved without the `x:` prefix on its `commentPr`.** The rest of the comments part already had none. Excel opened the file either way.
 - **A loaded workbook no longer keeps a formula without its value after the formula is calculated.** A save writes a formula that waits for a calculation without its cached value. When the calculation then gave the value the formula had before, the next save took the sheet as unchanged and left the value out again, even with `EvaluateFormulasBeforeSaving`. A program that reads cached values, and does not calculate, saw an empty cell. The next save now writes the value.
