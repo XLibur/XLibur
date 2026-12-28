@@ -2248,9 +2248,13 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     /// </summary>
     internal void EvaluateIfDirty(Point point)
     {
+        var engine = Workbook.CalcEngine;
+        engine.SettleSpills();
         var formula = Internals.CellsCollection.FormulaSlice.Get(point);
-        if (formula is not null && formula.IsDirty())
-            Workbook.CalcEngine.TryEvaluateSingleCell(formula, point, this);
+        if (formula is null)
+            engine.EvaluateFailedSpillOwner(this, point);
+        else if (formula.IsDirty())
+            engine.TryEvaluateSingleCell(formula, point, this);
     }
 
     private static void ValidateCellCoordinates(int row, int column)

@@ -181,7 +181,10 @@ internal sealed class FormulaSlice : ISlice
     private void NoteKind(XLCellFormula? formula)
     {
         if (formula is { IsDynamicArray: true })
+        {
             MayHoldDynamicArray = true;
+            _engine.OnDynamicArrayAdded();
+        }
 
         if (formula is { Type: FormulaType.DataTable })
             MayHoldDataTable = true;

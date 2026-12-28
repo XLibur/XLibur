@@ -417,6 +417,8 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         }
 
         Formula.MarkExplicitlyDirty();
+        if (Formula.IsDynamicArray)
+            Worksheet.Workbook.CalcEngine.OnDynamicArrayInvalidated();
     }
 
     /// <summary>

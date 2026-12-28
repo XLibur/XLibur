@@ -440,6 +440,11 @@ public partial class XLWorkbook
         foreach (var worksheet in worksheets)
             worksheet.Internals.CellsCollection.EnsureCells();
 
+        // Before the first sheet is written, or found unchanged: a dynamic array of any sheet can fill
+        // new cells, and a clean formula that read one of them is then calculated too.
+        if (options.EvaluateFormulasBeforeSaving)
+            CalcEngine.SettleSpills();
+
         DeleteRemovedWorksheets(workbookPart, worksheets);
 
         context.RelIdGenerator.AddExistingValues(workbookPart, this);
