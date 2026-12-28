@@ -21,26 +21,41 @@ internal static class XLArrayFormulaSplitGuard
     /// would move, or be deleted, and others would not.</exception>
     internal static void EnsureNotSplit(XLWorksheet worksheet, Area range, bool shiftsRows, bool deletes)
     {
-        // Every cell in this area either moves or, for a delete, is removed. No cell outside it changes.
-        var affected = shiftsRows
-            ? new Area(range.TopRow, range.LeftColumn, XLHelper.MaxRowNumber, range.RightColumn)
-            : new Area(range.TopRow, range.LeftColumn, range.BottomRow, XLHelper.MaxColumnNumber);
-
-        using var formulas = worksheet.Internals.CellsCollection.FormulaSlice.GetForwardEnumerator(affected);
+        using var formulas = worksheet.Internals.CellsCollection.FormulaSlice
+            .GetForwardEnumerator(AffectedArea(range, shiftsRows));
         while (formulas.MoveNext())
         {
             var formula = formulas.Current;
             if (formula.Type == FormulaType.Normal)
                 continue;
 
-            var array = formula.Range;
-            var allDeleted = deletes && ContainsWhole(range, array);
-            var allMoved = ContainsWhole(affected, array) && !(deletes && range.Intersects(array));
-            if (!allDeleted && !allMoved)
+            if (IsSplit(formula.Range, range, shiftsRows, deletes))
                 throw new InvalidOperationException(
-                    $"Cannot change part of an array or data table formula. The formula at {array} would be split.");
+                    $"Cannot change part of an array or data table formula. The formula at {formula.Range} would be split.");
         }
     }
+
+    /// <summary>
+    /// Whether shifting the cells of <paramref name="range"/> moves or deletes some cells of
+    /// <paramref name="array"/>, and not all of them in the same way.
+    /// </summary>
+    internal static bool IsSplit(Area array, Area range, bool shiftsRows, bool deletes)
+    {
+        var affected = AffectedArea(range, shiftsRows);
+        if (!affected.Intersects(array))
+            return false;
+
+        var allDeleted = deletes && ContainsWhole(range, array);
+        var allMoved = ContainsWhole(affected, array) && !(deletes && range.Intersects(array));
+        return !allDeleted && !allMoved;
+    }
+
+    /// <summary>
+    /// Every cell in this area either moves or, for a delete, is removed. No cell outside it changes.
+    /// </summary>
+    private static Area AffectedArea(Area range, bool shiftsRows) => shiftsRows
+        ? new Area(range.TopRow, range.LeftColumn, XLHelper.MaxRowNumber, range.RightColumn)
+        : new Area(range.TopRow, range.LeftColumn, range.BottomRow, XLHelper.MaxColumnNumber);
 
     private static bool ContainsWhole(Area outer, Area inner)
         => outer.Contains(inner.FirstPoint) && outer.Contains(inner.LastPoint);

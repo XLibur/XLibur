@@ -31,6 +31,9 @@ internal static class XLRangeInsertHelper
         var axis = default(TAxis);
         EnsureInsertFits<TAxis>(range, count, countParamName);
 
+        range.Worksheet.Workbook.CalcEngine.EmptySplitSpills(range.Worksheet,
+            Area.FromRangeAddress(range.RangeAddress), axis.ShiftsRows, deletes: false);
+
         XLFormulaShiftPass.Run(range.Worksheet.Workbook, range.AsRange(), axis.ShiftsRows, count);
 
         axis.ShiftSparklines(range.Worksheet.SparklineGroupsInternal, Area.FromRangeAddress(range.RangeAddress), count);
