@@ -29,10 +29,13 @@ internal sealed class XLWorksheetDataInserter(XLWorksheet worksheet)
     public XLRange InsertData(Point origin, IInsertDataReader reader, bool addHeadings, bool transpose)
     {
         var rows = PrepareRows(reader, addHeadings, transpose);
-        var propCount = reader.GetPropertiesCount();
+
+        // A transposed row holds a value of each record, and is already as wide as there are records.
+        var minimumWidth = transpose ? 0 : reader.GetPropertiesCount();
 
         var valueSlice = worksheet.Internals.CellsCollection.ValueSlice;
         var styleSlice = worksheet.Internals.CellsCollection.StyleSlice;
+        var formulaSlice = worksheet.Internals.CellsCollection.FormulaSlice;
 
         var rowBuffer = new List<XLCellValue>();
         var maximumColumn = origin.Column;
@@ -41,14 +44,14 @@ internal sealed class XLWorksheetDataInserter(XLWorksheet worksheet)
         {
             rowBuffer.AddRange(row);
 
-            for (var i = rowBuffer.Count; i < propCount; ++i)
+            for (var i = rowBuffer.Count; i < minimumWidth; ++i)
                 rowBuffer.Add(Blank.Value);
 
             maximumColumn = Math.Max(origin.Column + rowBuffer.Count - 1, maximumColumn);
             if (maximumColumn > XLHelper.MaxColumnNumber || rowNumber > XLHelper.MaxRowNumber)
                 throw new ArgumentException("Data would write out of the sheet.");
 
-            WriteRow(rowBuffer, rowNumber, origin.Column, valueSlice, styleSlice);
+            WriteRow(rowBuffer, rowNumber, origin.Column, valueSlice, styleSlice, formulaSlice);
 
             rowBuffer.Clear();
             rowNumber++;
@@ -89,7 +92,7 @@ internal sealed class XLWorksheetDataInserter(XLWorksheet worksheet)
     }
 
     private void WriteRow(List<XLCellValue> rowBuffer, int rowNumber, int startColumn,
-        ValueSlice valueSlice, Slice<XLStyleValue?> styleSlice)
+        ValueSlice valueSlice, Slice<XLStyleValue?> styleSlice, FormulaSlice formulaSlice)
     {
         var column = startColumn;
         foreach (var t in rowBuffer)
@@ -103,7 +106,17 @@ internal sealed class XLWorksheetDataInserter(XLWorksheet worksheet)
                 styleSlice.Set(point, modifiedStyle);
             }
 
-            valueSlice.SetCellValue(point, value.ZeroIfSubnormal());
+            // The value takes the place of a formula, as one set through XLCell.Value does. A formula
+            // left here would write its own value over the inserted one (#1566). The text of a
+            // formula's result is inline, and the text of a value is not.
+            bool? inline = null;
+            if (formulaSlice.IsUsed(point))
+            {
+                formulaSlice.Set(point, null);
+                inline = false;
+            }
+
+            valueSlice.SetCellValue(point, value.ZeroIfSubnormal(), inline);
             column++;
         }
     }
@@ -121,6 +134,9 @@ internal sealed class XLWorksheetDataInserter(XLWorksheet worksheet)
             value = text.Substring(1);
     }
 
+    /// <summary>
+    /// Turns records into rows of one value of each record. A record without that value gives a blank.
+    /// </summary>
     // Rather memory inefficient, but the original code also materialized
     // data through Linq/required multiple enumerations.
     private static List<List<XLCellValue>> TransposeJaggedArray(IEnumerable<IEnumerable<XLCellValue>> enumerable)
@@ -148,6 +164,13 @@ internal sealed class XLWorksheetDataInserter(XLWorksheet worksheet)
             }
 
             sourceRow++;
+        }
+
+        var recordCount = sourceRow - 1;
+        foreach (var destinationRow in destination)
+        {
+            while (destinationRow.Count < recordCount)
+                destinationRow.Add(Blank.Value);
         }
 
         return destination;

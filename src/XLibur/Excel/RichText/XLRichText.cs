@@ -76,6 +76,10 @@ internal sealed class XLRichText : XLFormattedText<IXLRichText>, IXLRichText
         if (_cell.DataType != XLDataType.Text || !_cell.HasRichText)
             throw new InvalidOperationException("The rich text isn't a content of a cell.");
 
+        // The file can hold a rich text as the result of a formula, and a load is not an edit.
+        if (!_cell.Worksheet.Workbook.CalcEngine.IsLoading)
+            _cell.RemoveFormula();
+
         _cell.SetOnlyValue(Text);
         var point = _cell.SheetPoint;
         var richText = XLImmutableRichText.Create(this);

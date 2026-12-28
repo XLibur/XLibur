@@ -230,10 +230,34 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         if (sliceRichText is not null)
             return new XLRichText(this, sliceRichText);
 
-        return CreateRichText();
+        // This is a read, and the loader uses it for a formula whose result is a rich text. So a
+        // formula stays, until an edit of the text removes it (see XLRichText.OnContentChanged).
+        return Formula is null ? CreateRichText() : StoreValueAsRichText();
     }
 
     public XLRichText CreateRichText()
+    {
+        var richText = StoreValueAsRichText();
+
+        // The rich text takes the place of a formula, as a value does. A formula left here would write
+        // its own value over the text (#1566).
+        RemoveFormula();
+
+        // The value is a text now, also when it was a number.
+        Worksheet.Workbook.CalcEngine.MarkDirty(Worksheet, SheetPoint);
+        return richText;
+    }
+
+    /// <summary>
+    /// Removes the formula of the cell, if it has one, and keeps the value.
+    /// </summary>
+    internal void RemoveFormula()
+    {
+        if (Formula is not null)
+            Formula = null;
+    }
+
+    private XLRichText StoreValueAsRichText()
     {
         var font = new XLFont(GetStyleForRead().Font.Key);
 

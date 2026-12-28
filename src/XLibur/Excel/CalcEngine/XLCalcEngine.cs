@@ -196,6 +196,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <summary>The formulas this engine read last. See <see cref="XLCellFormula.TryShare"/>.</summary>
     internal FilledDownFormulas FilledDown { get; } = new();
 
+    /// <summary>Whether cells are being read from a file. See <see cref="_loading"/>.</summary>
+    internal bool IsLoading => _loading;
+
     /// <summary>A workbook starts to load. See <see cref="_loading"/>.</summary>
     internal void BeginLoad() => _loading = true;
 
