@@ -173,9 +173,11 @@ internal static class StructuredReferenceResolver
         where TScope : IStructuredReferenceScope
     {
         var area = table.Area;
+        var dataStartRowNo = table.ShowHeaderRow ? area.TopRow + 1 : area.TopRow;
         var dataEndRowNo = table.ShowTotalsRow ? area.BottomRow - 1 : area.BottomRow;
 
-        if (tableArea == StructuredReferenceArea.Totals && !table.ShowTotalsRow)
+        if ((tableArea == StructuredReferenceArea.Totals && !table.ShowTotalsRow) ||
+            (tableArea == StructuredReferenceArea.Headers && !table.ShowHeaderRow))
         {
             rowStartNo = rowEndNo = 0;
             error = XLError.CellReference;
@@ -185,7 +187,7 @@ internal static class StructuredReferenceResolver
         if (tableArea == StructuredReferenceArea.ThisRow)
         {
             var thisRow = scope.FormulaPoint.Row;
-            if (area.TopRow >= thisRow || dataEndRowNo < thisRow)
+            if (thisRow < dataStartRowNo || dataEndRowNo < thisRow)
             {
                 rowStartNo = rowEndNo = 0;
                 error = XLError.IncompatibleValue;
@@ -201,11 +203,11 @@ internal static class StructuredReferenceResolver
         (rowStartNo, rowEndNo) = tableArea switch
         {
             StructuredReferenceArea.None or
-            StructuredReferenceArea.Data => (area.TopRow + 1, dataEndRowNo),
+            StructuredReferenceArea.Data => (dataStartRowNo, dataEndRowNo),
             StructuredReferenceArea.Headers => (area.TopRow, area.TopRow),
             StructuredReferenceArea.Headers | StructuredReferenceArea.Data => (area.TopRow, dataEndRowNo),
             StructuredReferenceArea.Totals => (area.BottomRow, area.BottomRow),
-            StructuredReferenceArea.Totals | StructuredReferenceArea.Data => (area.TopRow + 1, area.BottomRow),
+            StructuredReferenceArea.Totals | StructuredReferenceArea.Data => (dataStartRowNo, area.BottomRow),
             StructuredReferenceArea.All => (area.TopRow, area.BottomRow),
             _ => throw new NotSupportedException($"Unexpected value {tableArea}.")
         };

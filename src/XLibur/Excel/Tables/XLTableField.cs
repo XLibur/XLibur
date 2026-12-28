@@ -78,6 +78,7 @@ internal sealed class XLTableField : IXLTableField
 
             _table.RenameField(_name, value);
             _name = value;
+            _table.OnReferencesChanged();
         }
     }
 

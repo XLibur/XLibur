@@ -41,6 +41,7 @@ internal sealed class XLTables : IXLTables, IEnumerable<XLTable>
         var xlTable = (XLTable)table;
         _tables.Add(table.Name, xlTable);
         xlTable.OnAddedToTables();
+        xlTable.Worksheet.Workbook.CalcEngine.OnTableChanged(xlTable, xlTable.Name);
     }
 
     public IXLTables Clear(XLClearOptions clearOptions = XLClearOptions.All)
@@ -79,6 +80,9 @@ internal sealed class XLTables : IXLTables, IEnumerable<XLTable>
 
         if (relId is not null)
             Deleted.Add(relId);
+
+        // The name the table had here, which is the old one when it is being renamed.
+        table.Worksheet.Workbook.CalcEngine.OnTableChanged(table, name);
     }
 
     public IXLTable Table(int index)

@@ -459,7 +459,19 @@ internal sealed class XLTable : XLRange, IXLTable
         if (ShowTotalsRow)
             UpdateTotalsRowLabels(newHeaders, totalsRowChanged, oldTotalsRowNumber);
 
+        OnReferencesChanged();
         return this;
+    }
+
+    /// <summary>
+    /// The cells that a structured reference to the table covers have changed, other than by an insert
+    /// or a delete of cells. Tells the calc engine, if the table is one of its sheet: no formula can
+    /// refer to one that was made with <c>AsTable</c>.
+    /// </summary>
+    internal void OnReferencesChanged()
+    {
+        if (Worksheet.Tables.TryGetTable(Name, out var table) && ReferenceEquals(table, this))
+            Worksheet.Workbook.CalcEngine.OnTableChanged(this, Name);
     }
 
     /// <summary>
@@ -783,6 +795,8 @@ internal sealed class XLTable : XLRange, IXLTable
 
             // Invalidate fields' columns
             Fields.Cast<XLTableField>().ForEach(f => f.Column = null!);
+
+            OnReferencesChanged();
         }
     }
 
@@ -1068,6 +1082,8 @@ internal sealed class XLTable : XLRange, IXLTable
             tableField.totalsRowFunction = tField.totalsRowFunction;
         }
 
+        // The table joined its sheet before it had its totals row and its fields.
+        newTable.OnReferencesChanged();
         return newTable;
     }
 

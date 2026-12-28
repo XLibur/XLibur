@@ -207,6 +207,30 @@ internal class StructuredReferenceTests
         return table;
     }
 
+    /// <summary>
+    /// Without a header row, the first row of the table is data. It used to be left out, as a header is.
+    /// </summary>
+    [Test]
+    [Arguments("T[]", "F2:G3")]
+    [Arguments("T[v]", "F2:F3")]
+    [Arguments("T[#Data]", "F2:G3")]
+    [Arguments("T[#All]", "F2:G4")]
+    [Arguments("T[#Headers]", "#REF!")]
+    [Arguments("T[[#Headers],[#Data],[v]]", "F2:F3")]
+    [Arguments("T[[#Data],[#Totals],[v]]", "F2:F4")]
+    [Arguments("T[[#This Row],[v]]", "F2:F2")]
+    public async Task Table_without_a_header_row(string structuredReference, string expectedArea)
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet();
+        ws.Cell("F1").InsertTable(new[] { new { v = 1, w = 2 }, new { v = 3, w = 4 } }, "T", true);
+        var table = ws.Table("T");
+        table.ShowHeaderRow = false;
+        table.ShowTotalsRow = true;
+
+        await AssertRange(structuredReference, expectedArea, ws, "A2");
+    }
+
     private static async Task AssertRange(string structureReference, string expectedArea, IXLWorksheet ws, string? formulaAddress = null)
     {
         if (expectedArea == "#REF!")
