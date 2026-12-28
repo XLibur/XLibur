@@ -1042,14 +1042,26 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     {
         SheetArea? grownSpill = null;
         var retries = MaxSpillRounds;
-        int growths;
-        do
+        var isCalculated = false;
+        try
         {
-            growths = _spillGrowths;
-            ApplyFormula(formula, point, sheet, sheet.Internals.CellsCollection.ValueSlice,
-                recalculateSheetId: null, demandDriven: true);
-            grownSpill = TakeGrownSpill() ?? grownSpill;
-        } while (growths != _spillGrowths && retries-- > 0);
+            int growths;
+            do
+            {
+                growths = _spillGrowths;
+                ApplyFormula(formula, point, sheet, sheet.Internals.CellsCollection.ValueSlice,
+                    recalculateSheetId: null, demandDriven: true);
+                grownSpill = TakeGrownSpill() ?? grownSpill;
+            } while (growths != _spillGrowths && retries-- > 0);
+
+            isCalculated = true;
+        }
+        finally
+        {
+            // The cells are filled, also when a later try fails.
+            if (!isCalculated)
+                OnSpillGrown(grownSpill, sheet.Workbook);
+        }
 
         return grownSpill;
     }
@@ -1104,8 +1116,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// when nothing was edited since the last read, or the workbook has no dynamic array.
     /// </summary>
     /// <remarks>
-    /// An array that cannot be calculated stays dirty and does not fail the read, which may not depend on
-    /// it. It fails a read of its own cells (<see cref="EvaluateFailedSpillOwner"/>).
+    /// An array whose failure a recalculation leaves dirty (<see cref="EvaluationPolicy"/>) does not fail
+    /// the read, which may not depend on it. It fails a read of its own cells
+    /// (<see cref="EvaluateFailedSpillOwner"/>). A defect fails the read, as it fails a recalculation.
     /// </remarks>
     internal void SettleSpills()
     {
@@ -1114,8 +1127,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             return;
 
         EnsureSpillOwners();
-        var failed = new HashSet<XLCellFormula>(ReferenceEqualityComparer.Instance);
+        HashSet<XLCellFormula>? failed = null;
         var rounds = MaxSpillRounds;
+        var isSettled = false;
         _isCalculatingSpills = true;
         try
         {
@@ -1123,34 +1137,40 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             {
                 _hasUnsettledSpills = false;
                 for (var i = 0; i < _spillOwners.Count; i++)
-                    SettleSpill(_spillOwners[i], Workbook, failed);
+                {
+                    var spill = _spillOwners[i];
+                    if (spill.Owner.IsDirty() && failed?.Contains(spill.Owner) != true && !TrySettleSpill(spill, Workbook))
+                        (failed ??= new HashSet<XLCellFormula>(ReferenceEqualityComparer.Instance)).Add(spill.Owner);
+                }
             } while (_hasUnsettledSpills && rounds-- > 0);
+
+            isSettled = true;
         }
         finally
         {
             _isCalculatingSpills = false;
+            _hasUnsettledSpills = !isSettled;
         }
 
-        _hasUnsettledSpills = false;
-        _hasFailedSpills = failed.Count > 0;
+        _hasFailedSpills = failed is not null;
     }
 
-    private void SettleSpill(in SpillFootprint spill, XLWorkbook workbook, HashSet<XLCellFormula> failed)
+    private bool TrySettleSpill(in SpillFootprint spill, XLWorkbook workbook)
     {
-        var owner = spill.Owner;
-        if (owner.IsClean() || failed.Contains(owner))
-            return;
-
+        // A sheet that was deleted still takes a formula from a caller that kept it.
         var sheetId = spill.SheetId;
-        var sheet = workbook.WorksheetsInternal.First<XLWorksheet>(s => s.SheetId == sheetId);
+        var sheet = workbook.WorksheetsInternal.FirstOrDefault<XLWorksheet>(s => s.SheetId == sheetId);
+        if (sheet is null)
+            return false;
+
         try
         {
-            TryEvaluateSingleCell(owner, spill.Range.FirstPoint, sheet);
+            TryEvaluateSingleCell(spill.Owner, spill.Range.FirstPoint, sheet);
+            return true;
         }
-        catch (Exception)
+        catch (Exception ex) when (EvaluationPolicy.For(EvaluationEntryPoint.Recalculation, ex) == EvaluationOutcome.LeaveDirty)
         {
-            // Whatever it is, a read of the array raises it again.
-            failed.Add(owner);
+            return false;
         }
     }
 

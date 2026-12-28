@@ -191,6 +191,35 @@ public class GrownSpillTests
     }
 
     [Test]
+    public async Task FormulaOfADeletedSheetDoesNotFailOtherReads()
+    {
+        using var wb = new XLWorkbook();
+        var ws = wb.AddWorksheet("Sheet");
+        ws.Cell("A1").Value = 3;
+        ws.Cell("L1").SetDynamicFormulaA1("SEQUENCE(L1)");
+        var deleted = wb.AddWorksheet("Deleted");
+        deleted.Delete();
+        _ = ws.Cell("A1").Value;
+
+        deleted.Cell("A1").SetDynamicFormulaA1("SEQUENCE(2)");
+
+        await Assert.That(ws.Cell("A1").Value).IsEqualTo((XLCellValue)3);
+    }
+
+    [Test]
+    public async Task FailedFormulaDoesNotFailOtherReads()
+    {
+        using var wb = new XLWorkbook();
+        var ws = CreateGrowing(wb, "E3+100");
+        ws.Cell("L1").SetDynamicFormulaA1("SEQUENCE(L1)");
+        ws.Cell("A1").Value = 3;
+
+        await Assert.That(ws.Cell("H1").Value).IsEqualTo((XLCellValue)103);
+        await Assert.That(ws.Cell("E2").Value).IsEqualTo((XLCellValue)2);
+        await Assert.That(() => ws.Cell("L1").Value).Throws<XLCircularReferenceException>();
+    }
+
+    [Test]
     public async Task InvalidatedFormulaIsCalculatedByAReadOfItsCells()
     {
         using var wb = new XLWorkbook();
