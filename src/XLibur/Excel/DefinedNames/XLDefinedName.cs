@@ -112,7 +112,18 @@ internal sealed class XLDefinedName : IXLDefinedName, IWorkbookListener
     public string RefersTo
     {
         get => _formula;
-        set => SetFormula(value, nameof(value), acceptUnusable: false);
+        set => ChangeFormula(value, nameof(value));
+    }
+
+    /// <summary>
+    /// Replaces the formula with one from the caller, which the formulas that use the name have to follow.
+    /// </summary>
+    private void ChangeFormula(string value, string paramName)
+    {
+        var previous = _formula;
+        SetFormula(value, paramName, acceptUnusable: false);
+        if (_formula != previous)
+            _container.Workbook.CalcEngine.OnDefinedNamesChanged(_name);
     }
 
     /// <summary>
@@ -303,7 +314,7 @@ internal sealed class XLDefinedName : IXLDefinedName, IWorkbookListener
 
     public IXLDefinedName SetRefersTo(string formula)
     {
-        SetFormula(formula, nameof(formula), acceptUnusable: false);
+        ChangeFormula(formula, nameof(formula));
         return this;
     }
 

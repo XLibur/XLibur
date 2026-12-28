@@ -446,16 +446,49 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             return;
 
         if (_dependencyTree is null && _needsDependencyTree)
-        {
-            _dependencyTree = DependencyTree.CreateFrom(sheet.Workbook);
-            RebuildSpillOwners(sheet.Workbook);
-        }
+            BuildDependencyTree(sheet.Workbook);
 
         if (_dependencyTree is not null)
         {
             var bookArea = new SheetArea(sheet.Name, area);
             _dependencyTree.MarkDirty(bookArea);
         }
+    }
+
+    [MemberNotNull(nameof(_dependencyTree))]
+    private void BuildDependencyTree(XLWorkbook workbook, bool tracksNames = false)
+    {
+        _dependencyTree = DependencyTree.CreateFrom(workbook, tracksNames);
+        RebuildSpillOwners(workbook);
+    }
+
+    /// <summary>
+    /// The caller added or deleted defined names, or gave one a new formula. The formulas that use one
+    /// of them are marked dirty, with whatever depends on them, and the dependency tree follows the
+    /// cells the names refer to now (#1561).
+    /// </summary>
+    /// <remarks>
+    /// A name whose formula XLibur rewrites, because its sheet was renamed or its cells moved, does not
+    /// come here. It still refers to the same cells, and the engine hears of the rename or the move
+    /// itself.
+    /// </remarks>
+    /// <param name="names">The texts of the names. The workbook has the change already.</param>
+    internal void OnDefinedNamesChanged(params IReadOnlyCollection<string> names)
+    {
+        // As in MarkDirty: a load is not an edit, and without a clean formula there is nothing to mark.
+        if (_loading || Workbook is null || (_dependencyTree is null && !_needsDependencyTree))
+            return;
+
+        // The first change builds a tree that tracks names, which has the new precedents. The changes
+        // after it update that tree, so a loop that changes many names builds one tree.
+        var isCurrent = false;
+        if (_dependencyTree is not { TracksNames: true })
+        {
+            BuildDependencyTree(Workbook, tracksNames: true);
+            isCurrent = true;
+        }
+
+        _dependencyTree.OnNamesChanged(names, Workbook, isCurrent);
     }
 
     /// <summary>
