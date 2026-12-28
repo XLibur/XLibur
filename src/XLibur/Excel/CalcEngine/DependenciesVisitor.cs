@@ -596,7 +596,8 @@ internal sealed class DependenciesVisitor : IFormulaVisitor<DependenciesContext,
     }
 
     /// <summary>
-    /// Parses the formula of a defined name and visits it.
+    /// Visits the formula of a defined name, through the tree that evaluation keeps for its text, so the
+    /// text is not parsed for each formula that uses the name (#1559).
     /// </summary>
     private readonly struct ParsedNameFormula(DependenciesVisitor visitor, DependenciesContext context)
         : INameFormula
@@ -608,7 +609,7 @@ internal sealed class DependenciesVisitor : IFormulaVisitor<DependenciesContext,
             // is taken to depend on every cell, as a refused cell formula is, instead of failing
             // the tree (#489).
             // The named range is stored as A1 and thus parsed as A1, but should be interpreted as R1C1
-            if (!context.Workbook.CalcEngine.TryParse(definedName.RefersTo, out var ast))
+            if (context.Workbook.CalcEngine.ParseName(definedName.RefersTo) is not { } root)
             {
                 context.Dependencies.MarkPrecedentsUnknown();
                 return ReferenceAreas.None;
@@ -623,7 +624,7 @@ internal sealed class DependenciesVisitor : IFormulaVisitor<DependenciesContext,
             context.Parameters = null;
             try
             {
-                return ast.AstRoot.Accept(context, visitor);
+                return root.Accept(context, visitor);
             }
             finally
             {
