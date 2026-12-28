@@ -2198,6 +2198,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     public void SetCellValue(int row, int column, XLCellValue value)
     {
         var point = new Point(row, column);
+        XLArrayFormulaPartGuard.EnsureNotPart(this, point);
 
         // Apply style changes for date/time/text values (number format, quote prefix, wrap text).
         var modifiedStyle = GetStyleForValue(value, point);

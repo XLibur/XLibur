@@ -627,6 +627,8 @@ public interface IXLWorksheet : IXLRangeBase, IXLProtectable<IXLSheetProtection,
     /// <param name="row">Row number (1-based).</param>
     /// <param name="column">Column number (1-based).</param>
     /// <param name="value">The value to set.</param>
+    /// <exception cref="System.InvalidOperationException">The cell is one of the cells of a larger array
+    /// formula.</exception>
     void SetCellValue(int row, int column, XLCellValue value);
 
     /// <summary>

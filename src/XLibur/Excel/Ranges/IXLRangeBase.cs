@@ -23,6 +23,8 @@ public interface IXLRangeBase : IXLAddressable
     /// <see cref="IXLStyle.IncludeQuotePrefix"/> in Excel too and the value of cell is set to to non-quoted text.
     /// </para>
     /// </summary>
+    /// <exception cref="System.InvalidOperationException">The range has some of the cells of an array
+    /// formula, but not all of them.</exception>
     XLCellValue Value { set; }
 
     /// <summary>
