@@ -868,7 +868,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <inheritdoc cref="AnyTableHeaderToRewrite"/>
     private static bool HasHeaderToRewrite(XLTable table)
     {
-        // A table whose cells were all deleted stays on its sheet, without an area.
+        // A table whose cells were all deleted has no area.
         if (!table.ShowHeaderRow || !table.RangeAddress.IsValid)
             return false;
 

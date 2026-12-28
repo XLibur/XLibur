@@ -1680,6 +1680,9 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         {
             axis.WorksheetRangeShifted(range, range, shift);
         }
+
+        if (shift < 0)
+            Tables.RemoveTablesWithoutCells();
     }
 
     /// <summary>
