@@ -292,12 +292,16 @@ internal sealed class XLCells : XLStyleHolderBase, IXLCells, IXLStylized, IEnume
     /// The cells, for a caller that writes each of them. An array formula that has all of its cells here
     /// is removed first, and one that has only some of them here throws.
     /// </summary>
+    /// <remarks>
+    /// Removing a formula can change which cells are used, or match the predicate: the cells that a
+    /// dynamic array spilled into become empty. So the cells are listed before the first write.
+    /// </remarks>
     private IEnumerable<XLCell> CellsToWrite()
     {
-        if (!_rangeAddresses.Any(address => address.Sheet!.Internals.CellsCollection.FormulaSlice.MayHoldMultiCellArray))
+        if (!_rangeAddresses.Any(address => address.Sheet!.Internals.CellsCollection.FormulaSlice
+                is { MayHoldMultiCellArray: true } or { MayHoldDynamicArray: true }))
             return this;
 
-        // Removing a formula can change which cells are used, or match the predicate.
         var cells = this.ToList<XLCell>();
         XLArrayFormulaPartGuard.RemoveWholeArrays(cells);
         return cells;

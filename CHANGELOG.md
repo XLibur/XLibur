@@ -37,6 +37,7 @@
 ### ⚠️ Breaking Changes
 
 - **A change of only some cells of an array formula throws `InvalidOperationException`, as Excel refuses it.** This holds for a value, a formula, a rich text, an image, a copy, inserted data, a merge and a clear of the contents. The next calculation used to write the formula's result over the change, or the save lost it. Change or clear all the cells of the formula in one call, such as `range.Value`, `range.Clear` or `InsertData`. (#1567)
+- **A dynamic-array formula that is replaced or cleared takes the values it spilled with it.** This holds for each way to change the cell, such as a value, another formula, a copy, inserted data or a clear. The values used to stay as if they had been typed in, and a new dynamic-array formula in the cell showed `#SPILL!` because of them. Formulas that read the emptied cells are recalculated, and another formula that the values were in the way of spills. A value of your own in the former spill range stays. To turn a spill into plain values, read them all first: a loop such as `foreach (var c in range.Cells()) c.Value = c.Value;` now empties the other cells when it reaches the formula. (#1575)
 
 ### ✨ Features
 

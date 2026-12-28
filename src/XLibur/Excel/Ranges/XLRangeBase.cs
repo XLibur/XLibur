@@ -388,7 +388,13 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
                                & ~XLClearOptions.MergedRanges
                                & ~XLClearOptions.Sparklines;
         var cellUsedOptions = cellClearOptions.ToCellsUsedOptions();
-        foreach (var cell in CellsUsed(cellUsedOptions))
+        IEnumerable<IXLCell> cells = CellsUsed(cellUsedOptions);
+
+        // A cleared dynamic array empties its spilled cells, which then are not used cells any more.
+        if (Worksheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
+            cells = cells.ToList();
+
+        foreach (var cell in cells)
         {
             // We'll clear the conditional formatting, data validations, sparklines
             // and merged ranges later down.

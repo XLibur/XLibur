@@ -341,7 +341,7 @@ public class SpilledCellChangeTests
         wb.RecalculateAllFormulas();
 
         await Assert.That(ws.Cell("E1").Value).IsEqualTo((XLCellValue)9);
-        await Assert.That(ws.Cell("G1").Value).IsEqualTo((XLCellValue)12);
+        await Assert.That(ws.Cell("G1").Value).IsEqualTo((XLCellValue)10);
     }
 
     private static IXLWorksheet CreateSheet(XLWorkbook wb)

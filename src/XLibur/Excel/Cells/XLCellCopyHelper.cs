@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Linq;
 using XLibur.Excel.ConditionalFormats;
 using XLibur.Excel.Coordinates;
@@ -65,7 +66,8 @@ internal static class XLCellCopyHelper
         return target;
     }
 
-    internal static IXLCell CopyFromRange(XLCell target, IXLRangeBase rangeObject)
+    internal static IXLCell CopyFromRange(XLCell target, IXLRangeBase rangeObject,
+        List<(XLCell Cell, XLCellValue Value)>? spillSources = null)
     {
         ArgumentNullException.ThrowIfNull(rangeObject);
 
@@ -81,6 +83,8 @@ internal static class XLCellCopyHelper
 
         var targetRange = target.Worksheet.Range(targetRow, targetCol, lastRow, lastColumn);
 
+        spillSources ??= GetSpillSources(asRange, targetRange);
+
         if (!(asRange is XLRow || asRange is XLColumn))
         {
             targetRange.Clear();
@@ -93,16 +97,12 @@ internal static class XLCellCopyHelper
                                           & ~XLCellsUsedOptions.DataValidation
                                           & ~XLCellsUsedOptions.MergedRanges);
         foreach (var sourceCell in cellsUsed)
+            CopyCell((XLCell)sourceCell);
+
+        foreach (var (sourceCell, value) in spillSources)
         {
-            CopyFromInternal(
-                target.Worksheet.Cell(
-                    targetRow + sourceCell.Address.RowNumber - minRow,
-                    targetCol + sourceCell.Address.ColumnNumber - minColumn
-                ),
-                (XLCell)sourceCell,
-                XLCellCopyOptions.All
-                & ~XLCellCopyOptions.ConditionalFormats
-                & ~XLCellCopyOptions.DataValidations); // Conditional formats and data validation are copied separately
+            if (sourceCell.SliceCellValue.IsBlank)
+                CopyCell(sourceCell).SliceCellValue = value;
         }
 
         var rangesToMerge = asRange.Worksheet.Internals.MergedRanges
@@ -148,6 +148,37 @@ internal static class XLCellCopyHelper
 
         CopyConditionalFormatsFrom(target, asRange);
         return target;
+
+        XLCell CopyCell(XLCell sourceCell)
+        {
+            var targetCell = target.Worksheet.Cell(
+                targetRow + sourceCell.SheetPoint.Row - minRow,
+                targetCol + sourceCell.SheetPoint.Column - minColumn);
+
+            // Conditional formats and data validation are copied separately
+            CopyFromInternal(targetCell, sourceCell, XLCellCopyOptions.All
+                & ~XLCellCopyOptions.ConditionalFormats
+                & ~XLCellCopyOptions.DataValidations);
+            return targetCell;
+        }
+    }
+
+    /// <summary>
+    /// The values that the copy can empty before it reads them: the target can hold a dynamic-array
+    /// formula that spilled into the source, and loses it. A caller that clears the target itself has to
+    /// get them before that.
+    /// </summary>
+    internal static List<(XLCell Cell, XLCellValue Value)> GetSpillSources(XLRangeBase source, XLRangeBase target)
+    {
+        if (source.Worksheet != target.Worksheet || !source.Worksheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
+            return [];
+
+        var targetArea = Area.FromRangeAddress(target.RangeAddress);
+        return source.CellsUsed(XLCellsUsedOptions.Contents)
+            .Cast<XLCell>()
+            .Where(cell => cell.Formula is null && !targetArea.Contains(cell.SheetPoint))
+            .Select(cell => (cell, cell.SliceCellValue))
+            .ToList();
     }
 
     internal static void CopyConditionalFormatsFrom(XLCell target, XLCell otherCell)

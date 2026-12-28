@@ -452,11 +452,12 @@ internal sealed class XLColumn : XLRangeBase, IXLColumn
 
     public IXLColumn CopyTo(IXLColumn column)
     {
-        column.Clear();
         var newColumn = (XLColumn)column;
+        var spillSources = XLCellCopyHelper.GetSpillSources(this, newColumn);
+        column.Clear();
         CopyPropertiesTo(newColumn);
 
-        (this as XLRangeBase).CopyTo(column);
+        XLCellCopyHelper.CopyFromRange(newColumn.FirstCell(), this, spillSources);
 
         return newColumn;
     }
