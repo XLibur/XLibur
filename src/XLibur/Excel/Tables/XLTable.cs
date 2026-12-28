@@ -103,7 +103,8 @@ internal sealed class XLTable : XLRange, IXLTable
         // Field names are the source of the truth that is projected
         // to the cells, and field names can be only text. Fix the cell,
         // so the cell fulfills its job of being dependent on the field name.
-        if (!cellValue.Equals(name))
+        // A cell of a larger array formula can't change on its own, and keeps its value.
+        if (!cellValue.Equals(name) && cell.Formula is not { IsMultiCellArray: true })
             cell.SetValue(name, false, false);
     }
 

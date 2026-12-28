@@ -67,13 +67,20 @@ internal sealed class XLRichText : XLFormattedText<IXLRichText>, IXLRichText
         _cell = cell;
     }
 
+    /// <summary>
+    /// Is this the content of the cell? If not, it is a copy of a part of the result of an array formula,
+    /// and becomes the content with the first edit.
+    /// </summary>
+    internal bool IsStored { get; set; } = true;
+
     protected override void OnContentChanged()
     {
         // The rich text is still being created
         if (_cell is null)
             return;
 
-        if (_cell.DataType != XLDataType.Text || !_cell.HasRichText)
+        var isContent = IsStored ? _cell.DataType == XLDataType.Text && _cell.HasRichText : _cell.IsPartOfArrayResult();
+        if (!isContent)
             throw new InvalidOperationException("The rich text isn't a content of a cell.");
 
         // The file can hold a rich text as the result of a formula, and a load is not an edit.
@@ -87,5 +94,6 @@ internal sealed class XLRichText : XLFormattedText<IXLRichText>, IXLRichText
         var point = _cell.SheetPoint;
         var richText = XLImmutableRichText.Create(this);
         _cell.Worksheet.Internals.CellsCollection.ValueSlice.SetRichText(point, richText);
+        IsStored = true;
     }
 }

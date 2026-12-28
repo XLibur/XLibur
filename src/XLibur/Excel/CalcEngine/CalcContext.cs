@@ -1068,7 +1068,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
             var range = Area.FromRangeAddress(area);
             var hiddenRowTracker = new HiddenRowTracker(sheet);
 
-            var walk = new UsedPointsWalk(sheet, range);
+            var walk = WalkUsedPoints(sheet, range);
             while (walk.MoveNext(_recursiveEvaluations))
             {
                 var point = walk.Current;

@@ -230,12 +230,13 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         if (sliceRichText is not null)
             return new XLRichText(this, sliceRichText);
 
+        // The value is a part of a larger result, which a read must not change.
+        if (IsPartOfArrayResult())
+            return CreateRichTextOfValue(isStored: false);
+
         // This is a read, and the loader uses it for a formula whose result is a rich text. So a
-        // formula stays, until an edit of the text removes it (see XLRichText.OnContentChanged). A
-        // spilled cell shows a part of a formula's result too, and an edit of it blocks the spill.
-        return Formula is null && !Worksheet.Workbook.CalcEngine.IsSpilledCell(Worksheet, _point)
-            ? CreateRichText()
-            : StoreValueAsRichText();
+        // formula stays, until an edit of the text removes it (see XLRichText.OnContentChanged).
+        return Formula is null ? CreateRichText() : StoreValueAsRichText();
     }
 
     public XLRichText CreateRichText()
@@ -261,14 +262,28 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
             Formula = null;
     }
 
-    private XLRichText StoreValueAsRichText()
+    /// <summary>
+    /// Is the value a part of the result of a formula that gives more than one cell its value?
+    /// </summary>
+    internal bool IsPartOfArrayResult()
+    {
+        var engine = Worksheet.Workbook.CalcEngine;
+        return !engine.IsLoading && (Formula is { IsMultiCellArray: true } || engine.IsSpilledCell(Worksheet, _point));
+    }
+
+    private XLRichText CreateRichTextOfValue(bool isStored)
     {
         var font = new XLFont(GetStyleForRead().Font.Key);
 
         // Don't include rich text string with 0 length to a new rich text
-        var richText = DataType == XLDataType.Blank
-            ? new XLRichText(this, font)
-            : new XLRichText(this, GetFormattedString(), font);
+        return DataType == XLDataType.Blank
+            ? new XLRichText(this, font) { IsStored = isStored }
+            : new XLRichText(this, GetFormattedString(), font) { IsStored = isStored };
+    }
+
+    private XLRichText StoreValueAsRichText()
+    {
+        var richText = CreateRichTextOfValue(isStored: true);
         SliceRichText = XLImmutableRichText.Create(richText);
         return richText;
     }

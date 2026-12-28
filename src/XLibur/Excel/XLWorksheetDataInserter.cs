@@ -36,11 +36,13 @@ internal sealed class XLWorksheetDataInserter(XLWorksheet worksheet)
         var styleSlice = worksheet.Internals.CellsCollection.StyleSlice;
         var formulaSlice = worksheet.Internals.CellsCollection.FormulaSlice;
 
-        if (formulaSlice.MayHoldMultiCellArray)
+        List<Area>? writtenAreas = null;
+        if (formulaSlice.MayHoldMultiCellArray || formulaSlice.MayHoldDynamicArray)
         {
-            // The data has to be read to know its size, and the reader gives it only once.
+            // The data has to be read to know which cells it takes, and the reader gives it only once.
             var rowList = rows.Select(row => row.ToList()).ToList();
-            XLArrayFormulaPartGuard.RemoveWholeArrays(worksheet, AreasOf(rowList, origin, minimumWidth));
+            writtenAreas = AreasOf(rowList, origin, minimumWidth);
+            XLArrayFormulaPartGuard.RemoveWholeArrays(worksheet, writtenAreas);
             rows = rowList;
         }
 
@@ -70,7 +72,11 @@ internal sealed class XLWorksheetDataInserter(XLWorksheet worksheet)
         foreach (var table in worksheet.Tables)
             table.RefreshFieldsFromCells(insertedArea);
 
-        worksheet.Workbook.CalcEngine.MarkDirty(worksheet, insertedArea);
+        var engine = worksheet.Workbook.CalcEngine;
+        if (writtenAreas is null)
+            engine.MarkDirty(worksheet, insertedArea);
+        else
+            writtenAreas.ForEach(area => engine.OnCellsWritten(worksheet, area));
 
         return worksheet.Range(
             insertedArea.FirstPoint.Row,

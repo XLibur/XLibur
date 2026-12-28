@@ -134,7 +134,7 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
 
             // The formula is set in the slice, not through the setters of its cells, so the formulas that
             // read the cells are marked dirty here (#1563).
-            Worksheet.Workbook.CalcEngine.MarkDirty(Worksheet, range);
+            Worksheet.Workbook.CalcEngine.OnCellsWritten(Worksheet, range);
         }
     }
 

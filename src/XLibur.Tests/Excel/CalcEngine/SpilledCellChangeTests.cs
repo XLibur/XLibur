@@ -81,6 +81,8 @@ public class SpilledCellChangeTests
     [Arguments("COUNTBLANK(E2:E3)", 0)]
     [Arguments("SUMPRODUCT(E2:E3*1)", 5)]
     [Arguments("MATCH(3,E2:E3,0)", 2)]
+    [Arguments("SUBTOTAL(9,E2:E3)", 5)]
+    [Arguments("AGGREGATE(9,4,E2:E3)", 5)]
     public async Task FormulaSpillsAgainWhenItsCellsAreCleared(string reader, double expected)
     {
         foreach (var recalculateAll in new[] { false, true })
@@ -221,6 +223,84 @@ public class SpilledCellChangeTests
     }
 
     [Test]
+    public async Task RichTextOfASpilledCellThatChangedCannotBeEdited()
+    {
+        using var wb = new XLWorkbook();
+        var ws = CreateSheet(wb);
+        var richText = ws.Cell("E2").GetRichText();
+        ws.Cell("E2").Value = 50;
+
+        await Assert.That(() => richText.AddText(Text)).Throws<InvalidOperationException>();
+        await Assert.That(ws.Cell("E2").Value).IsEqualTo((XLCellValue)50);
+    }
+
+    [Test]
+    public async Task RenameOfASheetTheFormulaReadsLeavesTheSpill()
+    {
+        using var wb = new XLWorkbook();
+        var data = wb.AddWorksheet("Data");
+        data.Cell("A1").InsertData(new[] { 1, 2, 3 });
+        var ws = wb.AddWorksheet("Sheet");
+        ws.Cell("E1").SetDynamicFormulaA1("Data!A1:A3");
+        wb.RecalculateAllFormulas();
+
+        data.Name = "New";
+        await Assert.That(Values(ws, "E1:E3")).IsEqualTo("1,2,3");
+
+        wb.RecalculateAllFormulas();
+        await Assert.That(Values(ws, "E1:E3")).IsEqualTo("1,2,3");
+    }
+
+    [Test]
+    public async Task SortThatMovesNothingLeavesTheSpill()
+    {
+        using var wb = new XLWorkbook();
+        var ws = CreateSheet(wb);
+        ws.Cell("D1").InsertData(new[] { 1, 2, 3 });
+
+        ws.Range("D1:E3").Sort(1);
+        wb.RecalculateAllFormulas();
+
+        await Assert.That(Values(ws, "E1:E3")).IsEqualTo("1,2,3");
+    }
+
+    [Test]
+    public async Task DataNextToTheSpillLeavesIt()
+    {
+        using var wb = new XLWorkbook();
+        var ws = CreateSheet(wb);
+
+        // The second row has one value, so nothing is written to E3.
+        ws.Cell("D3").InsertData(new[] { new[] { 7 }, new[] { 8, 9 } });
+        wb.RecalculateAllFormulas();
+
+        await Assert.That(Values(ws, "D1:E4")).IsEqualTo(",1,,2,7,3,8,9");
+    }
+
+    [Test]
+    public async Task TwoFormulasBlockedByOneCellDoNotShareIt()
+    {
+        foreach (var first in new[] { "E1", "D2" })
+        {
+            using var wb = new XLWorkbook();
+            var ws = wb.AddWorksheet("Sheet");
+            ws.Cell("E2").Value = 50;
+            ws.Cell("E1").SetDynamicFormulaA1("{1;2;3}");
+            ws.Cell("D2").SetDynamicFormulaA1("{7,8,9}");
+            wb.RecalculateAllFormulas();
+            await Assert.That(Values(ws, "D1:F3")).IsEqualTo(",#SPILL!,,#SPILL!,50,,,,");
+
+            ws.Cell("E2").Clear();
+            _ = ws.Cell(first).Value;
+            wb.RecalculateAllFormulas();
+
+            // The formula that is calculated first takes the cells.
+            var expected = first == "E1" ? ",1,,#SPILL!,2,,,3," : ",#SPILL!,,7,8,9,,,";
+            await Assert.That(Values(ws, "D1:F3")).IsEqualTo(expected).Because(first);
+        }
+    }
+
+    [Test]
     public async Task EditAfterRowsMovedFindsTheSpill()
     {
         using var wb = new XLWorkbook();
@@ -239,6 +319,7 @@ public class SpilledCellChangeTests
         var ws = CreateSheet(wb);
 
         await Assert.That(ws.Cell("E2").GetRichText().Text).IsEqualTo("2");
+        await Assert.That(ws.Cell("E2").Value).IsEqualTo((XLCellValue)2);
         ws.Cell("E1").InvalidateFormula();
 
         await Assert.That(Values(ws, "E1:E3")).IsEqualTo("1,2,3");

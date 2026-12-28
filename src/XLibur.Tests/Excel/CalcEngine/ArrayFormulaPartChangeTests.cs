@@ -61,6 +61,7 @@ public class ArrayFormulaPartChangeTests
         await Assert.That(Values(ws, "D1:F5")).IsEqualTo(",1,,,2,,,3,,,,,,,").Because(name);
         await Assert.That(Values(ws, "H8:H9")).IsEqualTo("80,90").Because(name);
         await Assert.That(ws.Range("E1:E3").Cells().All(c => c.HasArrayFormula)).IsTrue().Because(name);
+        await Assert.That(ws.Range("E1:E3").Cells().All(c => c.DataType == XLDataType.Number)).IsTrue().Because(name);
         await Assert.That(ws.MergedRanges.Count).IsEqualTo(0).Because(name);
     }
 
@@ -155,6 +156,41 @@ public class ArrayFormulaPartChangeTests
         await Assert.That(Values(ws, "E1:E3")).IsEqualTo("1,2,3");
         await Assert.That(ws.Cell("E2").HasArrayFormula).IsTrue();
         await Assert.That(ws.Cell("E2").HasComment).IsFalse();
+    }
+
+    [Test]
+    public async Task ReadOfRichTextDoesNotChangeTheCell()
+    {
+        using var wb = new XLWorkbook();
+        var ws = CreateSheet(wb);
+
+        await Assert.That(ws.Cell("E2").GetRichText().Text).IsEqualTo("2");
+
+        await Assert.That(ws.Cell("E2").Value).IsEqualTo((XLCellValue)2);
+        await Assert.That(ws.Cell("E2").HasRichText).IsFalse();
+    }
+
+    [Test]
+    public async Task SortDoesNotMoveTheCellsOfAnArrayFormula()
+    {
+        using var wb = new XLWorkbook();
+        var ws = CreateSheet(wb);
+
+        await Assert.That(() => ws.Range("E1:E3").Sort(1, XLSortOrder.Descending)).Throws<InvalidOperationException>();
+
+        await Assert.That(ws.Range("E1:E3").Cells().All(c => c.HasArrayFormula)).IsTrue();
+    }
+
+    [Test]
+    public async Task TableOverAnArrayFormulaKeepsTheFormula()
+    {
+        using var wb = new XLWorkbook();
+        var ws = CreateSheet(wb);
+
+        var table = ws.Range("E1:E3").CreateTable();
+
+        await Assert.That(table.Fields.Single().Name).IsEqualTo("1");
+        await Assert.That(ws.Range("E1:E3").Cells().All(c => c.HasArrayFormula)).IsTrue();
     }
 
     [Test]

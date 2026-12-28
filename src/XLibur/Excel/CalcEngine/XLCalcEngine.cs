@@ -461,11 +461,26 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         }
     }
 
-    internal void MarkDirty(XLWorksheet sheet, Point point)
+    /// <summary>
+    /// The caller wrote the cell at <paramref name="point"/>. See <see cref="OnCellsWritten"/>.
+    /// </summary>
+    internal void MarkDirty(XLWorksheet sheet, Point point) => OnCellsWritten(sheet, new Area(point, point));
+
+    /// <summary>
+    /// The caller wrote every cell of <paramref name="area"/>, so what they hold now is not a part of
+    /// the result of a dynamic array. What depends on the cells is marked dirty.
+    /// </summary>
+    internal void OnCellsWritten(XLWorksheet sheet, Area area)
     {
-        MarkDirty(sheet, new Area(point, point));
+        MarkDirty(sheet, area);
+        if (!_loading && sheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
+            OnSpilledCellsEdited(sheet, area);
     }
 
+    /// <summary>
+    /// Marks dirty what depends on the cells of <paramref name="area"/>. The caller did not write each of
+    /// them, so a spilled cell in the area can still hold its part of the result.
+    /// </summary>
     internal void MarkDirty(XLWorksheet sheet, Area area)
     {
         // A cell a load writes is not an edit (see _loading): it marks nothing dirty and builds no tree.
@@ -474,9 +489,6 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
 
         if (_dependencyTree is null && _needsDependencyTree)
             BuildDependencyTree(sheet.Workbook);
-
-        if (sheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
-            OnSpilledCellsEdited(sheet, area);
 
         if (_dependencyTree is not null)
         {
@@ -517,7 +529,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
 
                 if (!isBlocked)
                 {
-                    ClearSpillFootprint(range, area, cells.ValueSlice);
+                    ClearSpillFootprint(FilledFootprint(spill.Owner, anchor), area, cells.ValueSlice);
                     cells.ValueSlice.SetCellValue(anchor, XLError.SpillRange);
                     range = new Area(anchor);
                 }
@@ -525,8 +537,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             else if (isBlocked && !spill.IsWatchedGuessed && !HasBlocker(cells, spill.Watched, anchor))
             {
                 // The cells are all empty. As the footprint of a dirty formula, they make a formula that
-                // reads one of them calculate the owner first.
+                // reads one of them calculate the owner first. Another formula can fill them before that.
                 range = spill.Watched;
+                spill.Owner.IsFootprintUnfilled = true;
             }
 
             if (_dependencyTree is not null)
@@ -538,6 +551,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
                     _dependencyTree.UpdateSpillFootprint(new SheetArea(sheet.Name, range), spill.Owner, sheet.Workbook);
             }
 
+            if (range == new Area(anchor))
+                spill.Owner.IsFootprintUnfilled = false;
+
             spill.Owner.Range = range;
             spill.Owner.MarkExplicitlyDirty();
             _spillOwners[i] = new SpillFootprint(spill.SheetId, range, spill.Owner)
@@ -548,6 +564,13 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             };
         }
     }
+
+    /// <summary>
+    /// The cells that hold the last result of a dynamic-array formula. A value in another cell of its
+    /// footprint is not its own.
+    /// </summary>
+    private static Area FilledFootprint(XLCellFormula formula, Point anchor)
+        => formula.IsFootprintUnfilled ? new Area(anchor) : formula.Range;
 
     /// <summary>
     /// Whether a cell of <paramref name="area"/> other than <paramref name="anchor"/> holds a formula or
@@ -1423,6 +1446,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         var lastColumn = anchor.Column + array.Width - 1;
 
         var previousRange = formula.Range;
+        var filledRange = FilledFootprint(formula, anchor);
         var anchorRange = new Area(anchor);
 
         // The cells the result needs, which an edit has to clear when one of them blocks the spill.
@@ -1431,9 +1455,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
 
         Area newFootprint;
         var outOfBounds = lastRow > XLHelper.MaxRowNumber || lastColumn > XLHelper.MaxColumnNumber;
-        if (outOfBounds || HasSpillCollision(anchor, lastRow, lastColumn, previousRange, valueSlice, formulaSlice))
+        if (outOfBounds || HasSpillCollision(anchor, lastRow, lastColumn, filledRange, valueSlice, formulaSlice))
         {
-            ClearSpillFootprint(previousRange, anchorRange, valueSlice);
+            ClearSpillFootprint(filledRange, anchorRange, valueSlice);
             valueSlice.SetCellValue(anchor, XLError.SpillRange);
             newFootprint = anchorRange;
         }
@@ -1443,11 +1467,12 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
 
             // Erase any cell of the previous footprint that the new one no longer covers
             // (the array shrank or moved) before writing the fresh result.
-            ClearSpillFootprint(previousRange, newFootprint, valueSlice);
+            ClearSpillFootprint(filledRange, newFootprint, valueSlice);
             WriteSpilledValues(array, anchor, valueSlice);
         }
 
         formula.Range = newFootprint;
+        formula.IsFootprintUnfilled = false;
 
         // Keep the spill-owner lookup in sync so a read of any spilled cell can force this
         // anchor to evaluate first during recalc.

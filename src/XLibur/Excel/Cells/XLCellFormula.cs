@@ -368,6 +368,16 @@ internal sealed class XLCellFormula
     internal bool IsDynamicArray { get; private init; }
 
     /// <summary>
+    /// For a dynamic-array formula that showed <c>#SPILL!</c> until the cells in its way were cleared.
+    /// <see cref="Range"/> is then the area the formula is expected to fill, and it did not fill it yet.
+    /// </summary>
+    internal bool IsFootprintUnfilled
+    {
+        get => _flags.HasFlag(FormulaFlags.UnfilledFootprint);
+        set => _flags = value ? _flags | FormulaFlags.UnfilledFootprint : _flags & ~FormulaFlags.UnfilledFootprint;
+    }
+
+    /// <summary>
     /// Is this an array formula whose range has more than one cell? Its cells can't change one at a time.
     /// </summary>
     internal bool IsMultiCellArray => Type == FormulaType.Array && Range.FirstPoint != Range.LastPoint;
@@ -521,6 +531,9 @@ internal sealed class XLCellFormula
         /// this flag is set.
         /// </summary>
         Input2Deleted = 16,
+
+        /// <summary>For a dynamic-array formula. See <see cref="IsFootprintUnfilled"/>.</summary>
+        UnfilledFootprint = 32,
     }
 
     /// <summary>
