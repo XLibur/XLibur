@@ -915,6 +915,8 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// <param name="formulaSheetName">The sheet the parser reads each formula as being on.</param>
     private void RewriteSheetInFormulas(SheetRewrite rewrite, string formulaSheetName)
     {
+        _ws.Tables.RewriteSheetInHiddenTotals(rewrite, formulaSheetName);
+
         // No formula to rewrite, and a rename or a delete of another sheet is no reason to read the cells.
         if (IsPending)
             return;

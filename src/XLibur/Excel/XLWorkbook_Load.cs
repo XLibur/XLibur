@@ -1123,6 +1123,7 @@ public partial class XLWorkbook
     {
         if (!xlTable.ShowTotalsRow)
         {
+            LoadHiddenTotals(dTable, xlTable);
             if (xlTable.AutoFilter is not null)
                 xlTable.AutoFilter.Range = xlTable.Worksheet.Range(xlTable.RangeAddress);
 
@@ -1137,6 +1138,28 @@ public partial class XLWorkbook
                 xlTable.RangeAddress.FirstAddress.RowNumber, xlTable.RangeAddress.FirstAddress.ColumnNumber,
                 xlTable.RangeAddress.LastAddress.RowNumber - 1,
                 xlTable.RangeAddress.LastAddress.ColumnNumber);
+    }
+
+    /// <summary>The totals of a row that is off, which Excel keeps in the columns of the table part.</summary>
+    private static void LoadHiddenTotals(Table dTable, XLTable xlTable)
+    {
+        // By position, as for the ids: the part of a table with its totals row off was never matched to
+        // the fields by name, so a name that is not a field's must not fail the load.
+        var columnCount = xlTable.ColumnCount();
+        var position = 0;
+        foreach (var column in dTable.TableColumns?.Elements<TableColumn>().Take(columnCount) ?? [])
+        {
+            var field = (XLTableField)xlTable.Field(position++);
+            if (column.TotalsRowFunction is null && column.TotalsRowFormula is null && column.TotalsRowLabel is null)
+                continue;
+
+            field.LoadHiddenTotals(
+                column.TotalsRowFunction?.Value.ToXLibur() ?? XLTotalsRowFunction.None,
+                column.TotalsRowFormula is { } formula
+                    ? new XLTableField.CustomTotal(XmlEncoder.DecodeString(formula.Text), formula.Array?.Value == true)
+                    : null,
+                column.TotalsRowLabel?.Value is { } label ? XmlEncoder.DecodeString(label) : null);
+        }
     }
 
     private static void LoadTotalsRowField(TableColumn tableColumn, XLTable xlTable)

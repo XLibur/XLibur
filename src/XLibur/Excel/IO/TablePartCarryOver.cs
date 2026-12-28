@@ -22,9 +22,10 @@ namespace XLibur.Excel.IO;
 /// <para>
 /// What depends on where the columns are is dropped once the model changed them, rather than written
 /// over a table it no longer describes. The sort state and the insert row need the same range and the
-/// same columns in the same order, since a sort condition names its column by cell reference. The
-/// totals of a hidden totals row need the same column names, since a totals formula names columns by
-/// name.
+/// same columns in the same order, since a sort condition names its column by cell reference.
+/// </para>
+/// <para>
+/// The totals of a totals row that is off are in the model, which writes them itself (#1580).
 /// </para>
 /// <para>
 /// The sort state is also dropped once a sort through the model moved cells of the table, since the
@@ -37,9 +38,8 @@ internal static class TablePartCarryOver
     private static readonly HashSet<string> ModelTableAttributes =
         ["id", "name", "displayName", "ref", "headerRowCount", "totalsRowCount", "totalsRowShown"];
 
-    private static readonly HashSet<string> ModelColumnAttributes = ["id", "name", "dataDxfId"];
-
-    private static readonly HashSet<string> ShownTotalsRowAttributes = ["totalsRowFunction", "totalsRowLabel"];
+    private static readonly HashSet<string> ModelColumnAttributes =
+        ["id", "name", "dataDxfId", "totalsRowFunction", "totalsRowLabel"];
 
     private static readonly HashSet<string> LoadedRangeAttributes = ["insertRow", "insertRowShift"];
 
@@ -48,8 +48,6 @@ internal static class TablePartCarryOver
         var showTotalsRow = xlTable.ShowTotalsRow;
         var sameRange = loaded.Reference?.Value == written.Reference?.Value &&
                         Columns(loaded).Select(c => c.Id?.Value).SequenceEqual(Columns(written).Select(c => c.Id?.Value));
-        var keepTotals = !showTotalsRow &&
-                         Columns(loaded).Select(c => c.Name?.Value).SequenceEqual(Columns(written).Select(c => c.Name?.Value));
 
         CopyAttributes(loaded, written,
             name => !ModelTableAttributes.Contains(name) && (sameRange || !LoadedRangeAttributes.Contains(name)), dxfs);
@@ -63,7 +61,7 @@ internal static class TablePartCarryOver
         if (loaded.MCAttributes is { } mcAttributes)
             written.MCAttributes = new MarkupCompatibilityAttributes { Ignorable = mcAttributes.Ignorable };
 
-        if (!showTotalsRow)
+        if (!showTotalsRow && !HasTotals(written.TableColumns))
             written.TotalsRowShown = loaded.TotalsRowShown?.Value is { } shown ? shown : null;
 
         if (sameRange && !xlTable.SortedByModel && loaded.SortState?.CloneNode(true) is SortState sortState && TryRemapDxfIds(sortState, dxfs))
@@ -72,10 +70,14 @@ internal static class TablePartCarryOver
         if (loaded.TableExtensionList is { } extensions)
             written.TableExtensionList = (TableExtensionList)extensions.CloneNode(true);
 
-        ApplyColumns(loaded, written, keepTotals, dxfs);
+        ApplyColumns(loaded, written, dxfs);
     }
 
-    private static void ApplyColumns(Table loaded, Table written, bool keepTotals, LoadedDifferentialFormats? dxfs)
+    /// <summary>Whether a column has a totals function, formula or label.</summary>
+    internal static bool HasTotals(TableColumns? columns) =>
+        columns?.Elements<TableColumn>().Any(c => c.TotalsRowFunction is not null || c.TotalsRowLabel is not null) == true;
+
+    private static void ApplyColumns(Table loaded, Table written, LoadedDifferentialFormats? dxfs)
     {
         var loadedColumns = new Dictionary<uint, TableColumn>();
         foreach (var column in Columns(loaded))
@@ -87,19 +89,17 @@ internal static class TablePartCarryOver
         foreach (var column in Columns(written))
         {
             if (column.Id?.Value is { } id && loadedColumns.TryGetValue(id, out var loadedColumn))
-                ApplyColumn(loadedColumn, column, keepTotals, dxfs);
+                ApplyColumn(loadedColumn, column, dxfs);
         }
     }
 
-    private static void ApplyColumn(TableColumn loaded, TableColumn written, bool keepTotals,
-        LoadedDifferentialFormats? dxfs)
+    private static void ApplyColumn(TableColumn loaded, TableColumn written, LoadedDifferentialFormats? dxfs)
     {
-        CopyAttributes(loaded, written,
-            name => !ModelColumnAttributes.Contains(name) && (keepTotals || !ShownTotalsRowAttributes.Contains(name)), dxfs);
+        CopyAttributes(loaded, written, name => !ModelColumnAttributes.Contains(name), dxfs);
 
         foreach (var child in loaded.ChildElements)
         {
-            if (child is CalculatedColumnFormula || (child is TotalsRowFormula && !keepTotals))
+            if (child is CalculatedColumnFormula or TotalsRowFormula)
                 continue;
 
             written.AppendChild(child.CloneNode(true));

@@ -361,7 +361,7 @@ public class TablePartRoundTripTests
     }
 
     [Test]
-    public async Task A_renamed_column_drops_the_totals_a_hidden_totals_row_remembers()
+    public async Task A_renamed_column_keeps_the_totals_a_hidden_totals_row_remembers()
     {
         using var saved = new MemoryStream();
         using (var wb = TestHelper.LoadWorkbook(TableSourcePivots))
@@ -371,8 +371,8 @@ public class TablePartRoundTripTests
         }
 
         var table = TableXml(saved, "PerSchemeRequiredBonds");
-        await Assert.That(Column(table, "Money").Attribute("totalsRowFunction")).IsNull();
-        await Assert.That(Column(table, "Calculation_id").Attribute("totalsRowLabel")).IsNull();
+        await Assert.That(Column(table, "Money").Attribute("totalsRowFunction")?.Value).IsEqualTo("sum");
+        await Assert.That(Column(table, "Calculation_id").Attribute("totalsRowLabel")?.Value).IsEqualTo("Total");
     }
 
     [Test]

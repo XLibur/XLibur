@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using XLibur.Excel.Caching;
 using XLibur.Excel.CalcEngine;
+using XLibur.Excel.CalcEngine.Visitors;
 using XLibur.Excel.ConditionalFormats;
 using XLibur.Excel.Coordinates;
 using XLibur.Excel.Drawings;
@@ -902,6 +903,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         Pictures.ForEach(picture => picture.CopyTo(targetSheet));
         ((XLShapes)targetSheet.Shapes).CopyFrom((XLShapes)Shapes);
         Tables.ForEach<XLTable>(t => t.CopyTo(targetSheet, false));
+        targetSheet.Tables.RewriteSheetInHiddenTotals(SheetRewrite.Rename(Name, newSheetName), newSheetName);
         DefinedNames.ForEach<XLDefinedName>(nr =>
             nr.CopyTo(targetSheet)); // Names must modify table references, so keep the order.
         // A sheet copy carries each pivot table's conditional formats, and the rules the sheet keeps only

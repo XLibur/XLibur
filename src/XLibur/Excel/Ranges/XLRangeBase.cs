@@ -109,33 +109,42 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
                 throw new InvalidOperationException(
                     "Can't create array function that partially covers another array function.");
 
-            var formula = value.TrimFormulaEqual();
-            var fixedFunctionsFormula =
-                FormulaText.AddFuturePrefixes(formula, Worksheet.Name, SheetRange.FirstPoint, Worksheet.DefinedNameTest);
-            var arrayFormula = XLCellFormula.Array(fixedFunctionsFormula, range, false);
-
-            var formulaSlice = Worksheet.Internals.CellsCollection.FormulaSlice;
-            formulaSlice.SetArray(range, arrayFormula);
-
-            // If formula evaluates to a text, it is stored directly in a worksheet, not in SST. Thus
-            // when the switch to formula happens, disable shared string and enable when formula is removed.
-            var valueSlice = Worksheet.Internals.CellsCollection.ValueSlice;
-            for (var row = range.TopRow; row <= range.BottomRow; ++row)
-            {
-                for (var col = range.LeftColumn; col <= range.RightColumn; ++col)
-                {
-                    valueSlice.SetShareString(new Point(row, col), false);
-                }
-            }
-
-            // Formula is shared across all cells, so it's enough to invalidate master cell
-            var masterCell = FirstCell();
-            masterCell.InvalidateFormula();
-
-            // The formula is set in the slice, not through the setters of its cells, so the formulas that
-            // read the cells are marked dirty here (#1563).
-            Worksheet.Workbook.CalcEngine.OnCellsWritten(Worksheet, range);
+            SetArrayFormula(value, range);
         }
+    }
+
+    /// <summary>
+    /// Sets the array formula without the checks of <see cref="FormulaArrayA1"/>. A file can have one where
+    /// they refuse it, such as in the totals row of a table.
+    /// </summary>
+    internal void SetArrayFormula(string value, Area range)
+    {
+        var formula = value.TrimFormulaEqual();
+        var fixedFunctionsFormula =
+            FormulaText.AddFuturePrefixes(formula, Worksheet.Name, SheetRange.FirstPoint, Worksheet.DefinedNameTest);
+        var arrayFormula = XLCellFormula.Array(fixedFunctionsFormula, range, false);
+
+        var formulaSlice = Worksheet.Internals.CellsCollection.FormulaSlice;
+        formulaSlice.SetArray(range, arrayFormula);
+
+        // If formula evaluates to a text, it is stored directly in a worksheet, not in SST. Thus
+        // when the switch to formula happens, disable shared string and enable when formula is removed.
+        var valueSlice = Worksheet.Internals.CellsCollection.ValueSlice;
+        for (var row = range.TopRow; row <= range.BottomRow; ++row)
+        {
+            for (var col = range.LeftColumn; col <= range.RightColumn; ++col)
+            {
+                valueSlice.SetShareString(new Point(row, col), false);
+            }
+        }
+
+        // Formula is shared across all cells, so it's enough to invalidate master cell
+        var masterCell = FirstCell();
+        masterCell.InvalidateFormula();
+
+        // The formula is set in the slice, not through the setters of its cells, so the formulas that
+        // read the cells are marked dirty here (#1563).
+        Worksheet.Workbook.CalcEngine.OnCellsWritten(Worksheet, range);
     }
 
     public string FormulaR1C1

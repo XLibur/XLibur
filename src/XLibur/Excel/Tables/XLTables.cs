@@ -3,6 +3,8 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Linq;
+using XLibur.Excel.CalcEngine.Visitors;
+using XLibur.Excel.Coordinates;
 using XLibur.Excel.Tables;
 using XLibur.Extensions;
 
@@ -43,6 +45,32 @@ internal sealed class XLTables : IXLTables, IEnumerable<XLTable>
         xlTable.OnAddedToTables();
         xlTable.Worksheet.Workbook.CalcEngine.OnTableChanged(xlTable, xlTable.Name);
     }
+
+    /// <summary>
+    /// Rewrites the formulas of totals that are off. See <see cref="XLTableField.RewriteHiddenTotalsFormula"/>.
+    /// </summary>
+    internal void RewriteHiddenTotalsFormulas(Func<string, string> rewrite)
+    {
+        foreach (var table in _tables.Values)
+            table.RewriteHiddenTotalsFormulas(rewrite);
+    }
+
+    /// <summary>
+    /// As <see cref="XLCellsCollection.CollectReferencesToNames"/>, for the formulas of totals that are off.
+    /// </summary>
+    internal void CollectReferencesToNames(string sheetName, IReadOnlySet<string> names, ISet<string> found)
+    {
+        foreach (var formula in _tables.Values.SelectMany(t => t.HiddenTotalsFormulas))
+            SheetRewrite.CollectNamesReferredTo(formula, sheetName, names, found);
+    }
+
+    /// <summary>
+    /// Points the formulas of totals that are off at a renamed or deleted sheet as <paramref name="rewrite"/>
+    /// says. One the parser refuses keeps its text (ADR 0002).
+    /// </summary>
+    internal void RewriteSheetInHiddenTotals(SheetRewrite rewrite, string formulaSheetName)
+        => RewriteHiddenTotalsFormulas(formula =>
+            rewrite.TryRewrite(formula, formulaSheetName, new Point(1, 1), out var rewritten) ? rewritten : formula);
 
     public IXLTables Clear(XLClearOptions clearOptions = XLClearOptions.All)
     {
