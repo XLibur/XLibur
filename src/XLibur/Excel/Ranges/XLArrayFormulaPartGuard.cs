@@ -102,7 +102,10 @@ internal static class XLArrayFormulaPartGuard
                     continue;
 
                 if (!_arrays.TryGetValue(formula, out var array))
-                    _arrays.Add(formula, array = (worksheet, []));
+                {
+                    array = (worksheet, []);
+                    _arrays.Add(formula, array);
+                }
 
                 array.Points.Add(enumerator.Point);
             }

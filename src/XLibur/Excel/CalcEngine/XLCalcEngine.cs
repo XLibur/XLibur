@@ -95,6 +95,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         /// </summary>
         internal Area Watched { get; init; } = range;
 
+        /// <summary>The formula shows <c>#SPILL!</c>, or will when it is calculated.</summary>
+        internal bool IsBlocked => Range != Watched;
+
         /// <summary>
         /// The formula shows <c>#SPILL!</c>, and the size of its result is not known, as after a load.
         /// <see cref="Watched"/> is then every cell its result could need.
@@ -467,17 +470,6 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     internal void MarkDirty(XLWorksheet sheet, Point point) => OnCellsWritten(sheet, new Area(point, point));
 
     /// <summary>
-    /// The caller wrote every cell of <paramref name="area"/>, so what they hold now is not a part of
-    /// the result of a dynamic array. What depends on the cells is marked dirty.
-    /// </summary>
-    internal void OnCellsWritten(XLWorksheet sheet, Area area)
-    {
-        MarkDirty(sheet, area);
-        if (!_loading && sheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
-            OnSpilledCellsEdited(sheet, area);
-    }
-
-    /// <summary>
     /// Marks dirty what depends on the cells of <paramref name="area"/>. The caller did not write each of
     /// them, so a spilled cell in the area can still hold its part of the result.
     /// </summary>
@@ -495,6 +487,17 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             var bookArea = new SheetArea(sheet.Name, area);
             _dependencyTree.MarkDirty(bookArea);
         }
+    }
+
+    /// <summary>
+    /// The caller wrote every cell of <paramref name="area"/>, so what they hold now is not a part of
+    /// the result of a dynamic array. What depends on the cells is marked dirty.
+    /// </summary>
+    internal void OnCellsWritten(XLWorksheet sheet, Area area)
+    {
+        MarkDirty(sheet, area);
+        if (!_loading && sheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
+            OnSpilledCellsEdited(sheet, area);
     }
 
     /// <summary>
@@ -519,50 +522,73 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             if (edited == new Area(anchor) || !ReferenceEquals(cells.FormulaSlice.Get(anchor), spill.Owner))
                 continue;
 
-            var range = spill.Range;
-            var isBlocked = range != spill.Watched;
-            if (HasBlocker(cells, edited, anchor))
-            {
-                // One more cell in the way changes nothing. An area can have empty cells too.
-                if (isBlocked && edited.FirstPoint == edited.LastPoint)
-                    continue;
+            // One more cell in the way changes nothing. An area can have empty cells too.
+            var hasBlocker = HasBlocker(cells, edited, anchor);
+            if (hasBlocker && spill.IsBlocked && edited.FirstPoint == edited.LastPoint)
+                continue;
 
-                if (!isBlocked)
-                {
-                    ClearSpillFootprint(FilledFootprint(spill.Owner, anchor), area, cells.ValueSlice);
-                    cells.ValueSlice.SetCellValue(anchor, XLError.SpillRange);
-                    range = new Area(anchor);
-                }
-            }
-            else if (isBlocked && !spill.IsWatchedGuessed && !HasBlocker(cells, spill.Watched, anchor))
-            {
-                // The cells are all empty. As the footprint of a dirty formula, they make a formula that
-                // reads one of them calculate the owner first. Another formula can fill them before that.
-                range = spill.Watched;
-                spill.Owner.IsFootprintUnfilled = true;
-            }
-
-            if (_dependencyTree is not null)
-            {
-                if (!spill.HasMarkedDependents || !spill.Owner.IsDirty())
-                    _dependencyTree.MarkDirty(new SheetArea(sheet.Name, spill.Watched));
-
-                if (range != spill.Range)
-                    _dependencyTree.UpdateSpillFootprint(new SheetArea(sheet.Name, range), spill.Owner, sheet.Workbook);
-            }
-
-            if (range == new Area(anchor))
-                spill.Owner.IsFootprintUnfilled = false;
-
-            spill.Owner.Range = range;
-            spill.Owner.MarkExplicitlyDirty();
-            _spillOwners[i] = new SpillFootprint(spill.SheetId, range, spill.Owner)
-            {
-                Watched = spill.Watched,
-                IsWatchedGuessed = spill.IsWatchedGuessed,
-                HasMarkedDependents = true,
-            };
+            var range = hasBlocker
+                ? TakeAwaySpilledCells(cells, spill, area)
+                : GiveBackSpilledCells(cells, spill);
+            _spillOwners[i] = MarkSpillDirty(sheet, spill, range);
         }
+    }
+
+    /// <summary>
+    /// Empties the cells a formula spilled into, because a cell of <paramref name="edited"/> is in the way
+    /// now. What the edit wrote stays.
+    /// </summary>
+    /// <returns>The footprint left, which is the anchor.</returns>
+    private static Area TakeAwaySpilledCells(XLCellsCollection cells, in SpillFootprint spill, Area edited)
+    {
+        if (spill.IsBlocked)
+            return spill.Range;
+
+        var anchor = spill.Range.FirstPoint;
+        ClearSpillFootprint(FilledFootprint(spill.Owner, anchor), edited, cells.ValueSlice);
+        cells.ValueSlice.SetCellValue(anchor, XLError.SpillRange);
+        spill.Owner.IsFootprintUnfilled = false;
+        return new Area(anchor);
+    }
+
+    /// <summary>
+    /// The footprint of a formula after a cell it watches was emptied. A blocked formula gets the area it
+    /// needs when nothing is in the way. Its cells are then all empty, and as the footprint of a dirty
+    /// formula, they make a formula that reads one of them calculate the owner first. Another formula can
+    /// fill them before that.
+    /// </summary>
+    private static Area GiveBackSpilledCells(XLCellsCollection cells, in SpillFootprint spill)
+    {
+        if (!spill.IsBlocked || spill.IsWatchedGuessed || HasBlocker(cells, spill.Watched, spill.Range.FirstPoint))
+            return spill.Range;
+
+        spill.Owner.IsFootprintUnfilled = true;
+        return spill.Watched;
+    }
+
+    /// <summary>
+    /// Marks a dynamic-array formula dirty with what reads the cells it watches, and gives it the
+    /// footprint <paramref name="range"/>.
+    /// </summary>
+    private SpillFootprint MarkSpillDirty(XLWorksheet sheet, in SpillFootprint spill, Area range)
+    {
+        if (_dependencyTree is not null)
+        {
+            if (!spill.HasMarkedDependents || !spill.Owner.IsDirty())
+                _dependencyTree.MarkDirty(new SheetArea(sheet.Name, spill.Watched));
+
+            if (range != spill.Range)
+                _dependencyTree.UpdateSpillFootprint(new SheetArea(sheet.Name, range), spill.Owner, sheet.Workbook);
+        }
+
+        spill.Owner.Range = range;
+        spill.Owner.MarkExplicitlyDirty();
+        return new SpillFootprint(spill.SheetId, range, spill.Owner)
+        {
+            Watched = spill.Watched,
+            IsWatchedGuessed = spill.IsWatchedGuessed,
+            HasMarkedDependents = true,
+        };
     }
 
     /// <summary>
