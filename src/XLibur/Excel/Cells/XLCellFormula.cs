@@ -575,8 +575,9 @@ internal sealed class XLCellFormula
     /// A cell of a shared formula that has not changed or moved since the load evaluates the one R1C1
     /// tree of its group (<see cref="SharedFormulaGroup"/>, #686). That tree is never kept in this
     /// formula: it is right only at the cell the loader put the formula in, and a row inserted above
-    /// moves the formula without changing its A1 text. Any other formula evaluates the tree of its
-    /// <see cref="A1"/> text.
+    /// moves the formula without changing its A1 text. A formula that at least two other cells hold,
+    /// filled down, gets such a group here (<see cref="TryShare"/>, #1558). Any other formula evaluates
+    /// the tree of its <see cref="A1"/> text.
     /// </para>
     /// <para>
     /// The tree used to be kept in the engine's <see cref="ExpressionCache"/>, a weak table keyed by
@@ -596,10 +597,35 @@ internal sealed class XLCellFormula
     /// <exception cref="ExpressionParseException">The parser refused the formula.</exception>
     internal Formula GetAst(XLCalcEngine engine, Point point)
     {
-        if (TryGetShared(point, out var group) && group.TryGetAst(engine, out var sharedAst))
-            return sharedAst;
+        if (TryGetShared(point, out var group))
+        {
+            if (group.TryGetAst(engine, out var sharedAst))
+                return sharedAst;
+        }
+        else if (_ast is null && TryShare(engine, point, out group) && group.TryGetAst(engine, out var foundAst))
+        {
+            return foundAst;
+        }
 
         return _ast ??= engine.Parse(A1);
+    }
+
+    /// <summary>
+    /// Look for other cells that hold this formula, filled down or right, and keep the group they share
+    /// (<see cref="FilledDownFormulas"/>, #1558). The first two of the cells find none.
+    /// </summary>
+    /// <param name="engine">The engine of the workbook this formula is in.</param>
+    /// <param name="point">The cell this formula is in.</param>
+    /// <param name="group">The group, which holds for <paramref name="point"/> as one from a file does.</param>
+    internal bool TryShare(XLCalcEngine engine, Point point, [NotNullWhen(true)] out SharedFormulaGroup? group)
+    {
+        // An array formula is evaluated for its range, not for one cell.
+        group = null;
+        if (Type != FormulaType.Normal || IsDynamicArray || !engine.FilledDown.TryFind(A1, point, out group))
+            return false;
+
+        SetShared(group, point);
+        return true;
     }
 
     /// <summary>
@@ -609,10 +635,10 @@ internal sealed class XLCellFormula
     internal bool HasAst => _ast is not null;
 
     /// <summary>
-    /// Keep the shared formula that the loader read this formula from.
+    /// Keep the shared formula that the loader read this formula from, or that <see cref="TryShare"/> found.
     /// </summary>
     /// <param name="group">The shared formula. All cells of it get the same object.</param>
-    /// <param name="anchor">The cell that the loader put this formula in.</param>
+    /// <param name="anchor">The cell that this formula is in.</param>
     internal void SetShared(SharedFormulaGroup group, Point anchor)
     {
         _shared = group;
@@ -620,7 +646,7 @@ internal sealed class XLCellFormula
     }
 
     /// <summary>
-    /// Get the shared formula that the loader read this formula from, if it still holds for the cell at
+    /// Get the shared formula that <see cref="SetShared"/> kept, if it still holds for the cell at
     /// <paramref name="point"/>.
     /// </summary>
     /// <remarks>

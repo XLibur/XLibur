@@ -465,6 +465,14 @@ internal sealed class DependencyTree
             return;
         }
 
+        // A formula that another cell holds too, filled down, reads the one AST of all its cells (#1558).
+        if (_creating && formula.TryShare(workbook.CalcEngine, formulaArea.Area.FirstPoint, out var group) &&
+            group.TryGetAst(workbook.CalcEngine, out var found))
+        {
+            VisitAst(context, found);
+            return;
+        }
+
         // Any other formula: the precedents are collected while the parser reads the text, and no
         // AST is built (#513).
         if (_factory.TryCollect(formula.A1, context))

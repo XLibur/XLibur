@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using XLibur.Parser;
+using XLibur.Excel.Coordinates;
 using XLibur.Extensions;
 
 namespace XLibur.Excel.CalcEngine;
@@ -43,10 +44,26 @@ internal sealed class FormulaParser
     /// <returns><c>false</c> when the parser refused the formula.</returns>
     public bool TryGetAst(string formula, bool isA1, [NotNullWhen(true)] out Formula? ast, out FormulaRefusal refusal)
     {
-        formula = FormulaText.WithoutLeadingEquals(formula);
-        var factory = isA1 ? _nodeFactoryA1 : _nodeFactoryR1C1;
-        var notation = isA1 ? FormulaNotation.A1 : FormulaNotation.R1C1;
+        return isA1
+            ? TryGetAst(formula, _nodeFactoryA1, FormulaNotation.A1, out ast, out refusal)
+            : TryGetAst(formula, _nodeFactoryR1C1, FormulaNotation.R1C1, out ast, out refusal);
+    }
 
+    /// <summary>
+    /// Parse a formula in A1 notation into the tree that its R1C1 text has: each relative reference is an
+    /// offset from the cell the tree is evaluated for.
+    /// </summary>
+    /// <param name="formula">The A1 text of the formula in the cell <paramref name="origin"/>.</param>
+    /// <param name="origin">The cell the formula is in.</param>
+    /// <param name="ast">The tree, when the parser accepted the formula.</param>
+    /// <returns><c>false</c> when the parser refused the formula, or it calls a cell as a function.</returns>
+    public bool TryGetRelativeAst(string formula, Point origin, [NotNullWhen(true)] out Formula? ast)
+        => TryGetAst(formula, _nodeFactoryR1C1.RelativeTo(origin), FormulaNotation.A1, out ast, out _);
+
+    private static bool TryGetAst(string formula, AstFactory factory, FormulaNotation notation,
+        [NotNullWhen(true)] out Formula? ast, out FormulaRefusal refusal)
+    {
+        formula = FormulaText.WithoutLeadingEquals(formula);
         if (!FormulaText.TryWalk(formula, formula, factory, notation, out var root, out refusal))
         {
             ast = null;
@@ -217,19 +234,46 @@ internal sealed class FormulaParser
     private const int MaxSignificantDigits = 15;
 
     /// <summary>
-    /// Factory to create an abstract syntax tree for a formula in A1 notation.
+    /// Factory to create an abstract syntax tree for a formula.
     /// </summary>
     private sealed class AstFactory : IAstFactory<ScalarValue, ValueNode, string>
     {
         private readonly FunctionRegistry _functionRegistry;
+
+        /// <summary>Whether the references of the tree are in A1 notation rather than R1C1.</summary>
         private readonly bool _isA1;
-        private readonly RecentNodes _recent = new();
+        private readonly RecentNodes _recent;
+
+        /// <summary>
+        /// The cell that A1 references are turned into R1C1 for, or <c>null</c> to keep each reference as
+        /// the text has it.
+        /// </summary>
+        private readonly Point? _origin;
 
         internal AstFactory(FunctionRegistry functionRegistry, bool isA1)
+            : this(functionRegistry, isA1, new RecentNodes(), null)
+        {
+        }
+
+        private AstFactory(FunctionRegistry functionRegistry, bool isA1, RecentNodes recent, Point? origin)
         {
             _functionRegistry = functionRegistry;
             _isA1 = isA1;
+            _recent = recent;
+            _origin = origin;
         }
+
+        /// <summary>
+        /// This factory of R1C1 trees, for the A1 text of the cell at <paramref name="origin"/>.
+        /// </summary>
+        internal AstFactory RelativeTo(Point origin) => new(_functionRegistry, _isA1, _recent, origin);
+
+        private ReferenceArea InTree(ReferenceArea reference)
+            => _origin is { } origin
+                ? new ReferenceArea(
+                    reference.First.ToR1C1(origin.Row, origin.Column),
+                    reference.Second.ToR1C1(origin.Row, origin.Column))
+                : reference;
 
         public ScalarValue LogicalValue(string context, SymbolRange range, bool value) => value;
 
@@ -284,12 +328,12 @@ internal sealed class FormulaParser
 
         public ValueNode Reference(string context, SymbolRange range, ReferenceArea reference)
         {
-            return _recent.Reference(null, reference, _isA1, IsArea(context, range));
+            return _recent.Reference(null, InTree(reference), _isA1, IsArea(context, range));
         }
 
         public ValueNode SheetReference(string context, SymbolRange range, string sheet, ReferenceArea reference)
         {
-            return _recent.Reference(sheet, reference, _isA1, IsArea(context, range));
+            return _recent.Reference(sheet, InTree(reference), _isA1, IsArea(context, range));
         }
 
         /// <summary>
@@ -306,14 +350,14 @@ internal sealed class FormulaParser
             // `!A1` means "on the sheet the formula is evaluated for", which is what a reference
             // without a sheet already gets: evaluation falls back to the context's sheet, and a
             // defined name is evaluated in the context of the cell that uses it.
-            return new ReferenceNode(null, reference, _isA1, IsArea(context, range));
+            return new ReferenceNode(null, InTree(reference), _isA1, IsArea(context, range));
         }
 
         public ValueNode Reference3D(string context, SymbolRange range, string firstSheet, string lastSheet,
             ReferenceArea reference)
         {
             var prefixNode = new PrefixNode(null, null, firstSheet, lastSheet);
-            return new ReferenceNode(prefixNode, reference, _isA1, IsArea(context, range));
+            return new ReferenceNode(prefixNode, InTree(reference), _isA1, IsArea(context, range));
         }
 
         public ValueNode ExternalSheetReference(string context, SymbolRange range, int workbookIndex, string sheet,
@@ -321,7 +365,7 @@ internal sealed class FormulaParser
         {
             var fileNode = new FileNode(workbookIndex);
             var prefixNode = new PrefixNode(fileNode, sheet, null, null);
-            return new ReferenceNode(prefixNode, reference, _isA1, IsArea(context, range));
+            return new ReferenceNode(prefixNode, InTree(reference), _isA1, IsArea(context, range));
         }
 
         public ValueNode ExternalReference3D(string context, SymbolRange range, int workbookIndex, string firstSheet,
@@ -329,7 +373,7 @@ internal sealed class FormulaParser
         {
             var fileNode = new FileNode(workbookIndex);
             var prefixNode = new PrefixNode(fileNode, null, firstSheet, lastSheet);
-            return new ReferenceNode(prefixNode, reference, _isA1, IsArea(context, range));
+            return new ReferenceNode(prefixNode, InTree(reference), _isA1, IsArea(context, range));
         }
 
         public ValueNode Function(string context, SymbolRange range, ReadOnlySpan<char> functionName,

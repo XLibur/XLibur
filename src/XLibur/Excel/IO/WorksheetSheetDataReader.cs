@@ -915,7 +915,7 @@ internal static partial class WorksheetSheetDataReader
         internal SharedFormulaGroup Group { get; } = new(r1c1);
 
         /// <summary>The R1C1 text of the formula.</summary>
-        internal string R1C1 => Group.R1C1;
+        internal string R1C1 { get; } = r1c1;
 
         /// <summary>
         /// The A1 text of the formula in the cell at <paramref name="origin"/>: the text that

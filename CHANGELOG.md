@@ -55,9 +55,11 @@
 - **`XLStreamingWorkbook` writes styled cells much faster.** A cell takes the finished value its style already holds, where it used to build the style's key and look it up again. The date format of each style is kept too, so rows that take turns between a few styles no longer derive it for each date. In XLBench's "write + bold and filled rows + save" scenario, with a style on most of 50,000 rows, the total is about 45% faster. The saved file is the same.
 - **`XLStreamingWorkbook` allocates far less when it writes to a `MemoryStream`.** The stream gets the whole workbook at once, at its final size, from `Finish`. It used to double its buffer as the workbook grew, so its `Length` no longer rises while rows are appended. The table of shared texts grows in blocks too, where it used to copy itself. In XLBench's "create + save" scenario, the total allocates about 75% less. The saved file is the same.
 - **Deleting many separate rows from a sheet with row heights is much faster.** `Rows(...).Delete()` renumbers the rows below once for the whole set, where it used to sort and renumber them for each deleted row. On a sheet of 20,000 rows that each have a height, deleting every third row takes about 95% less time.
+- **Recalculating formulas that are filled down is faster and takes far less memory.** Three or more cells that hold the same formula, such as `A2*B2`, `A3*B3` and `A4*B4`, share one parsed copy of it. Until now only the shared formulas of a file from Excel did, and a row or column inserted above ended it. On a sheet of 50,000 such formulas stored in full, the first recalculation takes about a third less time and allocates 60% less, and the workbook keeps about 15 MB less. The saved file is the same. (#1558)
 
 ### 🔧 Dependencies
 
+- XLibur.ClosedXML.Parser 5.4.0 to 5.5.0. It tells that cells hold one formula filled down without parsing it, reads formulas with non-ASCII text such as Japanese sheet names about twice as fast, and allocates less for the first formula.
 - System.IO.Hashing 10.0.16 is a new dependency, from Microsoft. The save uses it for checksums.
 - XLibur.ExcelNumberFormat 1.2.5 to 1.3.0. It shows more dates, elapsed times, fractions and locale codes as Excel does, and rejects more of the formats Excel rejects.
 

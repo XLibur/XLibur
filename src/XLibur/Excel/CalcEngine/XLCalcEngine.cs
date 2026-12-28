@@ -181,6 +181,21 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         return _parser.TryGetAst(expression, isA1: false, out formula, out _);
     }
 
+    /// <summary>
+    /// Parses A1 text into a tree with the references that R1C1 text has, so the result serves every cell
+    /// that holds the formula, as the result of <see cref="TryParseR1C1"/> does.
+    /// </summary>
+    /// <param name="expression">The A1 text of the formula in the cell <paramref name="origin"/>.</param>
+    /// <param name="origin">The cell that relative references are relative to.</param>
+    /// <param name="formula">The tree, when the parser accepted the text.</param>
+    internal bool TryParseRelative(string expression, Point origin, [NotNullWhen(true)] out Formula? formula)
+    {
+        return _parser.TryGetRelativeAst(expression, origin, out formula);
+    }
+
+    /// <summary>The formulas this engine read last. See <see cref="XLCellFormula.TryShare"/>.</summary>
+    internal FilledDownFormulas FilledDown { get; } = new();
+
     /// <summary>A workbook starts to load. See <see cref="_loading"/>.</summary>
     internal void BeginLoad() => _loading = true;
 
