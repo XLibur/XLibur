@@ -127,11 +127,14 @@ internal sealed class XLTableField : IXLTableField
 
     public string TotalsRowFormulaR1C1
     {
-        get => ShownTotalsCell is { } cell
-            ? cell.FormulaR1C1
-            : HiddenTotalsFormula is { Length: > 0 } formula
-                ? XLCellFormula.NormalA1(formula).GetFormulaR1C1(NextTotalsPoint)
-                : string.Empty;
+        get
+        {
+            if (ShownTotalsCell is { } cell)
+                return cell.FormulaR1C1;
+
+            var formula = HiddenTotalsFormula;
+            return formula.Length > 0 ? XLCellFormula.NormalA1(formula).GetFormulaR1C1(NextTotalsPoint) : string.Empty;
+        }
         set
         {
             if (ShownTotalsCell is { } cell)
@@ -209,7 +212,7 @@ internal sealed class XLTableField : IXLTableField
                 break;
             case XLTotalsRowFunction.Custom when total is { IsArray: true }:
                 var cell = (XLCell)ShownTotalsCell!;
-                ((XLRange)cell.AsRange()).SetArrayFormula(total.FormulaA1, new Area(cell.SheetPoint));
+                cell.AsRange().SetArrayFormula(total.FormulaA1, new Area(cell.SheetPoint));
                 break;
             case XLTotalsRowFunction.Custom when total is not null:
                 ShownTotalsCell!.FormulaA1 = total.FormulaA1;
