@@ -295,7 +295,10 @@ internal sealed class DependencyTree
         foreach (var name in texts)
         {
             if (!_nameUsers.TryGetValue(name, out var users))
-                _nameUsers.Add(name, users = []);
+            {
+                users = [];
+                _nameUsers.Add(name, users);
+            }
 
             users.Add(formula);
         }
