@@ -34,6 +34,10 @@
 
 ## Unreleased
 
+### ⚠️ Breaking Changes
+
+- **A change of only some cells of an array formula throws `InvalidOperationException`, as Excel refuses it.** This holds for a value, a formula, a rich text, an image, a copy, inserted data, a merge and a clear of the contents. The next calculation used to write the formula's result over the change, or the save lost it. Change or clear all the cells of the formula in one call, such as `range.Value`, `range.Clear` or `InsertData`. (#1567)
+
 ### ✨ Features
 
 - **XLibur reads Excel Binary Workbooks (`.xlsb`).** `new XLWorkbook("book.xlsb")`, `XLWorkbook.OpenFromTemplate` and `XLStreamingReader.Open` take one from a file or a stream, also one encrypted with a password. They used to throw `NotSupportedException`. The workbook has its values, formulas, styles, tables, conditional formats, data validations, comments, sparklines, pictures and charts. Save it with `SaveAs` as an `.xlsx` or `.xlsm`. XLibur does not write `.xlsb`, so `Save` throws `NotSupportedException` until the workbook has been saved as another file. Pivot tables, slicers, timelines, queries, connections, OLE objects, scenarios and custom views are not read. The cells of a pivot table keep their values. [What an `.xlsb` loses](docs/round-trip-fidelity.md#binary-workbooks-xlsb) says more.
@@ -77,6 +81,7 @@
 - **Inserted data and rich text replace the formulas under them.** `InsertData`, `InsertTable` and `CreateRichText` left the formula in the cell, and the next calculation wrote its value over the new one. They now remove it, as `cell.Value` does. This also holds for `ReplaceData` on a table: a calculated column keeps its formulas only when the data has no such column. An edit of the rich text from `GetRichText` removes the formula as well. (#1566)
 - **Formulas follow a value that `CreateRichText` or `GetRichText` turns into text.** A formula that read a number in the cell kept its old value until the text was edited. (#1566)
 - **`InsertData` with `transpose` writes only the data.** The range was as wide as a record has values, not as wide as there are records. One record of three values put blanks in the two columns to the right of the data, over what was there. (#1566)
+- **A value in a cell that a dynamic-array formula spilled into stays there.** The next calculation used to write over it. The formula now shows `#SPILL!`, as in Excel, and spills again when the cells in its way are cleared. (#1567)
 - **Excel opens a workbook to which XLibur added both a table slicer and a pivot table slicer.** Excel refused the file, because the save could register the table slicers before the pivot table slicers. The pivot table slicers now come first, as in a file from Excel.
 - **A note from a LibreOffice file is saved without the `x:` prefix on its `commentPr`.** The rest of the comments part already had none. Excel opened the file either way.
 - **A loaded workbook no longer keeps a formula without its value after the formula is calculated.** A save writes a formula that waits for a calculation without its cached value. When the calculation then gave the value the formula had before, the next save took the sheet as unchanged and left the value out again, even with `EvaluateFormulasBeforeSaving`. A program that reads cached values, and does not calculate, saw an empty cell. The next save now writes the value.

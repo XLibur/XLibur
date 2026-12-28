@@ -17,6 +17,9 @@ internal sealed class XLRangeRows : XLStyleHolderBase, IXLRangeRows, IXLStylized
 
     public IXLRangeRows Clear(XLClearOptions clearOptions = XLClearOptions.All)
     {
+        if (clearOptions.HasFlag(XLClearOptions.Contents))
+            XLArrayFormulaPartGuard.RemoveWholeArrays(_ranges);
+
         _ranges.ForEach(c => c.Clear(clearOptions));
         return this;
     }

@@ -40,6 +40,9 @@ internal sealed class XLRanges : XLStyleHolderBase, IXLRanges, IXLStylized, IEqu
 
     public IXLRanges Clear(XLClearOptions clearOptions = XLClearOptions.All)
     {
+        if (clearOptions.HasFlag(XLClearOptions.Contents))
+            XLArrayFormulaPartGuard.RemoveWholeArrays(Ranges);
+
         Ranges.ForEach(c => c.Clear(clearOptions));
         return this;
     }
@@ -197,12 +200,13 @@ internal sealed class XLRanges : XLStyleHolderBase, IXLRanges, IXLStylized, IEqu
 #pragma warning disable S2376
     public XLCellValue Value
     {
-        set { Ranges.ForEach(r => r.Value = value); }
+        set => SetValue(value);
     }
 #pragma warning restore S2376
 
     public IXLRanges SetValue(XLCellValue value)
     {
+        XLArrayFormulaPartGuard.RemoveWholeArrays(Ranges);
         Ranges.ForEach(r => r.SetValue(value));
         return this;
     }

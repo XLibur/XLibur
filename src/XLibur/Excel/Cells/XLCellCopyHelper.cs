@@ -10,6 +10,8 @@ internal static class XLCellCopyHelper
 {
     internal static void CopyValues(XLCell target, XLCell source)
     {
+        XLArrayFormulaPartGuard.EnsureNotPart(target.Worksheet, target.SheetPoint);
+
         // Rich text is basically a superset of a value. Setting a value would override rich text and vice versa.
         var sourceRichText = source.SliceRichText;
         if (sourceRichText is null)

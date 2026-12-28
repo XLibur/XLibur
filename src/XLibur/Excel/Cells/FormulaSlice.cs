@@ -49,6 +49,12 @@ internal sealed class FormulaSlice : ISlice
     /// </summary>
     internal bool MayHoldDataTable { get; private set; }
 
+    /// <summary>
+    /// Has an array formula of more than one cell been set in this slice since it was made or reset?
+    /// Like <see cref="MayHoldDynamicArray"/>, it may be true without one.
+    /// </summary>
+    internal bool MayHoldMultiCellArray { get; private set; }
+
     public int MaxColumn => _formulas.MaxColumn;
 
     public int MaxRow => _formulas.MaxRow;
@@ -73,6 +79,7 @@ internal sealed class FormulaSlice : ISlice
         _formulas.Reset();
         MayHoldDynamicArray = false;
         MayHoldDataTable = false;
+        MayHoldMultiCellArray = false;
     }
 
     public void DeleteAreaAndShiftLeft(Area rangeToDelete)
@@ -165,6 +172,9 @@ internal sealed class FormulaSlice : ISlice
 
         if (formula is { Type: FormulaType.DataTable })
             MayHoldDataTable = true;
+
+        if (formula is { IsMultiCellArray: true })
+            MayHoldMultiCellArray = true;
     }
 
     /// <summary>

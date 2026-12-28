@@ -239,6 +239,9 @@ internal sealed class XLRows : XLStyleHolderBase, IXLRows, IXLStylized
 
     public IXLRows Clear(XLClearOptions clearOptions = XLClearOptions.All)
     {
+        if (clearOptions.HasFlag(XLClearOptions.Contents))
+            XLArrayFormulaPartGuard.RemoveWholeArrays(Rows);
+
         Rows.ForEach(c => c.Clear(clearOptions));
         return this;
     }

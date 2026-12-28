@@ -600,17 +600,40 @@ internal sealed class CalcContext : IStructuredReferenceScope
             !CalcEngine.TryGetDirtySpillOwner(sheet.SheetId, point, out var spillAnchor))
             return valueSlice.GetFormulaValue(point, _dateSystem);
 
-        if (IsOutsideRecalculatedSheet(sheet))
-            return valueSlice.GetFormulaValue(point, _dateSystem);
+        CalculateSpill(sheet, spillAnchor);
+        return valueSlice.GetFormulaValue(point, _dateSystem);
+    }
 
-        if (_recursive || DemandDriven)
+    /// <summary>
+    /// Calculates a dirty dynamic array, so that it spills its current values into the cells this
+    /// formula reads.
+    /// </summary>
+    private void CalculateSpill(XLWorksheet sheet, Point anchor)
+    {
+        if (IsOutsideRecalculatedSheet(sheet))
+            return;
+
+        if (!_recursive && !DemandDriven)
+            throw new GettingDataException(new SheetPoint(sheet.SheetId, anchor));
+
+        _ = GetCellValue(sheet, anchor.Row, anchor.Column);
+    }
+
+    /// <summary>
+    /// Walks the used cells of an area, after each dirty dynamic array that spills into the area from
+    /// outside it. The walk does not meet an empty cell, and such an array can have one to fill.
+    /// </summary>
+    private UsedPointsWalk WalkUsedPoints(XLWorksheet sheet, Area area)
+    {
+        CalcEngine.EnsureSpillOwners();
+        if (CalcEngine.HasSpillOwners)
         {
-            // Evaluate the anchor on the spot so it spills current values into this cell.
-            _ = GetCellValue(sheet, spillAnchor.Row, spillAnchor.Column);
-            return valueSlice.GetFormulaValue(point, _dateSystem);
+            var index = 0;
+            while (CalcEngine.TryGetNextDirtySpillInto(sheet.SheetId, area, ref index, out var anchor))
+                CalculateSpill(sheet, anchor);
         }
 
-        throw new GettingDataException(new SheetPoint(sheet.SheetId, spillAnchor));
+        return new UsedPointsWalk(sheet, area);
     }
 
     /// <summary>
@@ -726,7 +749,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
                 var area = _reference[_nextArea++];
                 _sheet = area.Sheet ?? _ctx.Worksheet;
-                _walk = new UsedPointsWalk(_sheet, Area.FromRangeAddress(area));
+                _walk = _ctx.WalkUsedPoints(_sheet, Area.FromRangeAddress(area));
             }
         }
 
@@ -956,7 +979,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
             _area = Area.FromRangeAddress(areaReference);
             _everyCell = criteria.CanBlankValueMatch;
             if (!_everyCell)
-                _walk = new UsedPointsWalk(_sheet, _area);
+                _walk = ctx.WalkUsedPoints(_sheet, _area);
         }
 
         /// <summary>The first point of the area, the origin of the offsets of its points.</summary>
@@ -1045,7 +1068,7 @@ internal sealed class CalcContext : IStructuredReferenceScope
             var range = Area.FromRangeAddress(area);
             var hiddenRowTracker = new HiddenRowTracker(sheet);
 
-            var walk = new UsedPointsWalk(sheet, range);
+            var walk = WalkUsedPoints(sheet, range);
             while (walk.MoveNext(_recursiveEvaluations))
             {
                 var point = walk.Current;
