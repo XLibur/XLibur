@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.IO.Packaging;
 using System.Linq;
 
@@ -7,6 +6,8 @@ namespace XLibur.Excel.IO;
 
 internal static class BinaryWorkbook
 {
+    internal const string Extension = ".xlsb";
+
     private const string WorkbookContentType = "application/vnd.ms-excel.sheet.binary.macroEnabled.main";
 
     internal static bool IsBinaryWorkbook(Package package)
@@ -15,25 +16,10 @@ internal static class BinaryWorkbook
             string.Equals(part.ContentType, WorkbookContentType, StringComparison.OrdinalIgnoreCase));
     }
 
-    internal static bool IsBinaryWorkbook(string path)
-    {
-        using var file = File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-        try
-        {
-            using var package = ReadOnlyPackageOpener.TryOpen(file);
-            return package is not null && IsBinaryWorkbook(package);
-        }
-        catch (PartStructureException)
-        {
-            // TryOpen returns a binary workbook before it checks any part.
-            return false;
-        }
-    }
-
-    internal static NotSupportedException NotSupported()
+    internal static NotSupportedException SaveNotSupported()
     {
         return new NotSupportedException(
-            "The Excel Binary Workbook format (.xlsb) is not supported. Use an Excel Workbook (.xlsx) instead; " +
-            "Excel can save an .xlsb file as .xlsx.");
+            "A workbook cannot be saved in the Excel Binary Workbook format (.xlsb), which XLibur only reads. " +
+            "Use SaveAs to save it as an Excel Workbook (.xlsx) instead.");
     }
 }

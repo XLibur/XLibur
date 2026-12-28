@@ -4,6 +4,7 @@ using System.IO.Compression;
 using System.Text;
 using System.Threading.Tasks;
 using XLibur.Excel;
+using XLibur.Excel.IO;
 using XLibur.Tests.Utils;
 
 namespace XLibur.Tests.Excel.Loading;
@@ -14,29 +15,29 @@ public class BinaryWorkbookLoadingTests
     private const string XmlWorkbookContentType = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml";
 
     [Test]
-    public async Task Stream_holding_an_xlsb_is_refused_as_not_supported()
+    public async Task Stream_holding_a_malformed_xlsb_is_refused_as_malformed()
     {
         using var stream = BuildPackage("workbook.bin", BinaryWorkbookContentType);
 
-        await AssertRefusedAsXlsb(() => { using var workbook = new XLWorkbook(stream); });
+        await AssertRefusedAsMalformed(() => { using var workbook = new XLWorkbook(stream); });
     }
 
     [Test]
     [Arguments("xlsb")]
     [Arguments("xlsx")]
-    public async Task File_holding_an_xlsb_is_refused_as_not_supported(string extension)
+    public async Task File_holding_a_malformed_xlsb_is_refused_as_malformed(string extension)
     {
         using var file = WriteToFile(BuildPackage("workbook.bin", BinaryWorkbookContentType), extension);
 
-        await AssertRefusedAsXlsb(() => { using var workbook = new XLWorkbook(file.Path); });
+        await AssertRefusedAsMalformed(() => { using var workbook = new XLWorkbook(file.Path); });
     }
 
     [Test]
-    public async Task Template_holding_an_xlsb_is_refused_as_not_supported()
+    public async Task Template_holding_a_malformed_xlsb_is_refused_as_malformed()
     {
         using var file = WriteToFile(BuildPackage("workbook.bin", BinaryWorkbookContentType), "xlsx");
 
-        await AssertRefusedAsXlsb(() => XLWorkbook.OpenFromTemplate(file.Path));
+        await AssertRefusedAsMalformed(() => XLWorkbook.OpenFromTemplate(file.Path));
     }
 
     [Test]
@@ -46,7 +47,10 @@ public class BinaryWorkbookLoadingTests
         workbook.AddWorksheet();
         using var file = new TemporaryFile(Path.ChangeExtension(Path.Combine(Path.GetTempPath(), Path.GetRandomFileName()), "xlsb"));
 
-        await AssertRefusedAsXlsb(() => workbook.SaveAs(file.Path));
+        var exception = await Assert.That(() => workbook.SaveAs(file.Path)).ThrowsExactly<NotSupportedException>();
+
+        await Assert.That(exception!.Message).Contains(".xlsb");
+        await Assert.That(exception.Message).Contains(".xlsx");
     }
 
     [Test]
@@ -59,12 +63,11 @@ public class BinaryWorkbookLoadingTests
         await Assert.That(exception).IsNotTypeOf<NotSupportedException>();
     }
 
-    private static async Task AssertRefusedAsXlsb(Action action)
+    private static async Task AssertRefusedAsMalformed(Action action)
     {
-        var exception = await Assert.That(action).ThrowsExactly<NotSupportedException>();
+        var exception = await Assert.That(action).ThrowsExactly<PartStructureException>();
 
-        await Assert.That(exception!.Message).Contains(".xlsb");
-        await Assert.That(exception.Message).Contains(".xlsx");
+        await Assert.That(exception!.Message).Contains("/xl/workbook.bin");
     }
 
     private static TemporaryFile WriteToFile(MemoryStream package, string extension)

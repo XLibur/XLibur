@@ -120,13 +120,16 @@ public sealed class XLStreamingReader : IDisposable
     /// first, as <see cref="XLWorkbook"/> copies it, because a zip's directory is at its end. The stream is
     /// left open.
     /// </summary>
+    /// <remarks>
+    /// A binary workbook (.xlsb) is first converted to an .xlsx in memory as a whole, so it takes more memory
+    /// than an .xlsx, and <see cref="XLStreamingReaderOptions.MaxUncompressedSize"/> bounds the .xlsx too.
+    /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="input"/> is null.</exception>
     /// <exception cref="ArgumentException"><paramref name="input"/> cannot be read.</exception>
     /// <exception cref="PartStructureException">
     /// The package is over <see cref="XLStreamingReaderOptions.MaxUncompressedSize"/>, is not a zip archive, or
     /// has no workbook part, or a relationships part or the workbook part is not well-formed.
     /// </exception>
-    /// <exception cref="NotSupportedException">The file is a binary workbook (.xlsb).</exception>
     /// <exception cref="Exceptions.XLInvalidPasswordException">The workbook is encrypted and the password is missing or wrong.</exception>
     public static XLStreamingReader Open(Stream input) => Open(input, null);
 
@@ -148,12 +151,15 @@ public sealed class XLStreamingReader : IDisposable
     /// Opens a workbook file to read. The file is shared for reading, as <see cref="XLWorkbook"/> shares it, and
     /// is closed when the reader is disposed.
     /// </summary>
+    /// <remarks>
+    /// A binary workbook (.xlsb) is first converted to an .xlsx in memory as a whole, so it takes more memory
+    /// than an .xlsx, and <see cref="XLStreamingReaderOptions.MaxUncompressedSize"/> bounds the .xlsx too.
+    /// </remarks>
     /// <exception cref="ArgumentNullException"><paramref name="path"/> is null.</exception>
     /// <exception cref="PartStructureException">
     /// The package is over <see cref="XLStreamingReaderOptions.MaxUncompressedSize"/>, is not a zip archive, or
     /// has no workbook part, or a relationships part or the workbook part is not well-formed.
     /// </exception>
-    /// <exception cref="NotSupportedException">The file is a binary workbook (.xlsb).</exception>
     /// <exception cref="Exceptions.XLInvalidPasswordException">The workbook is encrypted and the password is missing or wrong.</exception>
     public static XLStreamingReader Open(string path) => Open(path, null);
 

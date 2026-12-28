@@ -2,7 +2,7 @@
 
 ## Project Overview
 
-XLibur is a .NET library for reading, manipulating, and writing Excel 2007+ (.xlsx, .xlsm) files. It provides an intuitive interface over the OpenXML API, enabling Excel file creation without the Excel application. Licensed under MIT.
+XLibur is a .NET library for reading, manipulating, and writing Excel 2007+ (.xlsx, .xlsm) files. It also reads .xlsb files, by converting them to .xlsx in memory (`Excel/IO/Binary`), and never writes them. It provides an intuitive interface over the OpenXML API, enabling Excel file creation without the Excel application. Licensed under MIT.
 
 - **Repository:** https://github.com/XLibur/XLibur
 

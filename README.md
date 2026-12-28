@@ -9,6 +9,7 @@
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
 XLibur is a [high-performance, memory-efficient](https://jafin.github.io/XLBench/charts.html) .NET library for reading, manipulating, and writing Microsoft Excel files (.xlsx, .xlsm). 
+It also reads Excel Binary Workbooks (.xlsb), which it saves as .xlsx. 
 Designed for speed and reduced memory consumption, it offers significant performance advantages over comparable libraries.
 
 📖 **[Documentation](https://xlibur.github.io/XLibur/)** ·

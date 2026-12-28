@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.IO.Compression;
+using XLibur.Excel.IO.Binary;
 using XLibur.Excel.IO.Encryption;
 using XLibur.Excel.IO.Packaging;
 
@@ -73,13 +74,14 @@ internal sealed class ZipPackageIndex : IDisposable
             }
 
             var index = new ZipPackageIndex(owned, shared, archive);
-            if (index.IsBinaryWorkbook())
-            {
-                index.Dispose();
-                throw BinaryWorkbook.NotSupported();
-            }
+            if (!index.IsBinaryWorkbook())
+                return index;
 
-            return index;
+            MemoryStream converted;
+            using (index)
+                converted = BinaryWorkbookConverter.ToXlsx(source, maxUncompressedSize);
+
+            return Open(converted, ownsInput: true, password: null, maxUncompressedSize);
         }
         catch when (owned is not null && owned != input)
         {

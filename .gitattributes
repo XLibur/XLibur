@@ -28,3 +28,5 @@
 *.dll binary
 *.xlsx binary
 *.xlsm binary
+*.xlsb binary
+*.twin binary
