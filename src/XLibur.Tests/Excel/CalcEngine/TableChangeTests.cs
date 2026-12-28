@@ -229,9 +229,8 @@ public class TableChangeTests
         await Assert.That(reader.Cell("B1").Value).IsEqualTo(XLError.CellReference);
     }
 
-    /// <summary>A table keeps its place on the sheet when its cells are deleted, with no valid area.</summary>
     [Test]
-    public async Task A_table_without_cells_can_be_removed()
+    public async Task A_formula_of_a_table_that_went_with_its_cells_is_an_error()
     {
         using var wb = CreateWorkbook();
         var sheet = wb.Worksheet("Data");
@@ -240,8 +239,6 @@ public class TableChangeTests
         table.Delete(XLShiftDeletedCells.ShiftCellsUp);
         reader.Cell("B1").FormulaA1 = "1+1";
         await Assert.That(reader.Cell("B1").Value).IsEqualTo(2);
-
-        sheet.Tables.Remove("T");
 
         reader.Cell("C1").FormulaA1 = "SUM(T[v])";
         await Assert.That(reader.Cell("C1").Value).IsEqualTo(XLError.CellReference);

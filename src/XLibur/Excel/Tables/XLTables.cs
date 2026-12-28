@@ -85,6 +85,36 @@ internal sealed class XLTables : IXLTables, IEnumerable<XLTable>
         table.Worksheet.Workbook.CalcEngine.OnTableChanged(table, name);
     }
 
+    /// <summary>
+    /// Removes the tables whose cells were all deleted. The calc engine is not told: a delete of cells
+    /// makes it start again.
+    /// </summary>
+    internal void RemoveTablesWithoutCells()
+    {
+        foreach (var table in _tables.Values)
+        {
+            if (!table.RangeAddress.IsValid)
+                RemoveWithCells(table);
+        }
+    }
+
+    /// <summary>
+    /// Removes every table, because every cell of the sheet was deleted. See
+    /// <see cref="RemoveTablesWithoutCells"/>.
+    /// </summary>
+    internal void RemoveAllWithCells()
+    {
+        foreach (var table in _tables.Values)
+            RemoveWithCells(table);
+    }
+
+    private void RemoveWithCells(XLTable table)
+    {
+        _tables.Remove(table.Name);
+        if (table.RelId is { } relId)
+            Deleted.Add(relId);
+    }
+
     public IXLTable Table(int index)
     {
         return _tables.ElementAt(index).Value;

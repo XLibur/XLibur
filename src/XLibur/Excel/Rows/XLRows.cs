@@ -76,6 +76,7 @@ internal sealed class XLRows : XLStyleHolderBase, IXLRows, IXLStylized
         {
             _worksheet.Internals.RowsCollection.Clear();
             _worksheet.Internals.CellsCollection.Clear();
+            _worksheet.Tables.RemoveAllWithCells();
             _worksheet.Workbook.CalcEngine.OnAllCellsCleared(_worksheet);
         }
         else

@@ -324,11 +324,13 @@ internal sealed class XLTable : XLRange, IXLTable
 
             field = value;
 
-            // Some totals' row formula depends on the table name. Update them.
-            if (_fieldNames?.Count > 0)
+            // Some totals' row formula depends on the table name. Update them. A field keeps its totals
+            // function when the totals row is turned off, and there is no formula then.
+            if (ShowTotalsRow && _fieldNames?.Count > 0)
                 Fields.ForEach(f => ((XLTableField)f).UpdateTableFieldTotalsRowFormula());
 
-            if (!string.IsNullOrWhiteSpace(oldname) &&
+            // A table whose cells were deleted is gone from the sheet, and stays gone.
+            if (RangeAddress.IsValid && !string.IsNullOrWhiteSpace(oldname) &&
                 !string.Equals(oldname, field, StringComparison.OrdinalIgnoreCase))
             {
                 Worksheet.Tables.Add(this);
