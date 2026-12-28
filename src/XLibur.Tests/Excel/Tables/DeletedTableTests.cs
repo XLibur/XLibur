@@ -81,6 +81,39 @@ public class DeletedTableTests
     }
 
     [Test]
+    [Arguments(true)]
+    [Arguments(false)]
+    public async Task EveryTableGoesWithAllCellsOfTheSheet(bool deletesRows)
+    {
+        using var wb = CreateWorkbook(isLoaded: true);
+        var ws = wb.Worksheet("Sheet");
+
+        if (deletesRows)
+            ws.Rows().Delete();
+        else
+            ws.Columns().Delete();
+
+        await Assert.That(ws.Tables.Count()).IsEqualTo(0);
+        using var ms = new MemoryStream();
+        wb.SaveAs(ms, validate: true);
+        using var saved = new XLWorkbook(ms);
+        await Assert.That(saved.Worksheet("Sheet").Tables.Count()).IsEqualTo(0);
+    }
+
+    [Test]
+    public async Task RenameOfADeletedTableDoesNotBringItBack()
+    {
+        using var wb = CreateWorkbook(isLoaded: false);
+        var ws = wb.Worksheet("Sheet");
+        var table = ws.Table("T");
+        ws.Column("F").Delete();
+
+        table.Name = "U";
+
+        await Assert.That(ws.Tables.Select(t => t.Name)).IsEquivalentTo(["Other"]);
+    }
+
+    [Test]
     public async Task TableThatKeepsACellStays()
     {
         using var wb = CreateWorkbook(isLoaded: false);

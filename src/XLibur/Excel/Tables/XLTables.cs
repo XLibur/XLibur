@@ -91,15 +91,28 @@ internal sealed class XLTables : IXLTables, IEnumerable<XLTable>
     /// </summary>
     internal void RemoveTablesWithoutCells()
     {
-        foreach (var (name, table) in _tables)
+        foreach (var table in _tables.Values)
         {
-            if (table.RangeAddress.IsValid)
-                continue;
-
-            _tables.Remove(name);
-            if (table.RelId is { } relId)
-                Deleted.Add(relId);
+            if (!table.RangeAddress.IsValid)
+                RemoveWithCells(table);
         }
+    }
+
+    /// <summary>
+    /// Removes every table, because every cell of the sheet was deleted. See
+    /// <see cref="RemoveTablesWithoutCells"/>.
+    /// </summary>
+    internal void RemoveAllWithCells()
+    {
+        foreach (var table in _tables.Values)
+            RemoveWithCells(table);
+    }
+
+    private void RemoveWithCells(XLTable table)
+    {
+        _tables.Remove(table.Name);
+        if (table.RelId is { } relId)
+            Deleted.Add(relId);
     }
 
     public IXLTable Table(int index)

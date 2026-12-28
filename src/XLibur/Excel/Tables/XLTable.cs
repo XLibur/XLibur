@@ -329,7 +329,8 @@ internal sealed class XLTable : XLRange, IXLTable
             if (ShowTotalsRow && _fieldNames?.Count > 0)
                 Fields.ForEach(f => ((XLTableField)f).UpdateTableFieldTotalsRowFormula());
 
-            if (!string.IsNullOrWhiteSpace(oldname) &&
+            // A table whose cells were deleted is gone from the sheet, and stays gone.
+            if (RangeAddress.IsValid && !string.IsNullOrWhiteSpace(oldname) &&
                 !string.Equals(oldname, field, StringComparison.OrdinalIgnoreCase))
             {
                 Worksheet.Tables.Add(this);

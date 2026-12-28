@@ -65,6 +65,7 @@ internal sealed class XLColumns : XLStyleHolderBase, IXLColumns, IXLStylized
         {
             _worksheet.Internals.ColumnsCollection.Clear();
             _worksheet.Internals.CellsCollection.Clear();
+            _worksheet.Tables.RemoveAllWithCells();
             _worksheet.Workbook.CalcEngine.OnAllCellsCleared(_worksheet);
             return;
         }
