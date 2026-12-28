@@ -262,7 +262,8 @@ public interface IXLCell
     XLHyperlink CreateHyperlink();
 
     /// <summary>
-    /// Replaces a value of the cell with a newly created rich text object.
+    /// Replaces a value of the cell with a newly created rich text object, which starts with the
+    /// text of the value. A formula of the cell is removed.
     /// </summary>
     IXLRichText CreateRichText();
 
@@ -399,6 +400,10 @@ public interface IXLCell
     /// <summary>
     /// Returns the value of the cell if it formatted as a rich text.
     /// </summary>
+    /// <remarks>
+    /// A cell without a rich text gets one, as from <see cref="CreateRichText"/>, but keeps its formula
+    /// until the rich text is changed.
+    /// </remarks>
     IXLRichText GetRichText();
 
     IXLCells InsertCellsAbove(int numberOfRows);
@@ -411,6 +416,7 @@ public interface IXLCell
 
     /// <summary>
     /// Inserts the IEnumerable data elements and returns the range it occupies.
+    /// The data takes the place of the formulas in the range.
     /// </summary>
     /// <param name="data">The IEnumerable data.</param>
     [RequiresUnreferencedCode("Reads the public fields and properties of the item type by reflection, which trimming can remove.")]
@@ -419,6 +425,7 @@ public interface IXLCell
 
     /// <summary>
     /// Inserts the IEnumerable data elements and returns the range it occupies.
+    /// The data takes the place of the formulas in the range.
     /// </summary>
     /// <param name="data">The IEnumerable data.</param>
     /// <param name="transpose">if set to <c>true</c> the data will be transposed before inserting.</param>
@@ -427,7 +434,7 @@ public interface IXLCell
     IXLRange? InsertData(IEnumerable data, bool transpose);
 
     /// <summary>
-    /// Inserts the data of a data table.
+    /// Inserts the data of a data table. The data takes the place of the formulas in the range.
     /// </summary>
     /// <param name="dataTable">The data table.</param>
     /// <returns>The range occupied by the inserted data</returns>
