@@ -476,10 +476,45 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// itself.
     /// </remarks>
     /// <param name="names">The texts of the names. The workbook has the change already.</param>
-    internal void OnDefinedNamesChanged(params IReadOnlyCollection<string> names)
+    internal void OnDefinedNamesChanged(params IReadOnlyCollection<string> names) => OnNamesChanged(names);
+
+    /// <summary>
+    /// The caller added, deleted, renamed or resized a table, or changed its columns or its header row.
+    /// The formulas with a structured reference to it are marked dirty, with whatever depends on them,
+    /// and the dependency tree follows the cells the references cover now (#1564).
+    /// </summary>
+    /// <remarks>
+    /// A row or column inserted or deleted in the table does not have to come here. The engine hears of
+    /// that itself.
+    /// </remarks>
+    /// <param name="table">The table. The workbook has the change already.</param>
+    /// <param name="name">The name the change is of: for a rename, the old one and the new one in turn.</param>
+    internal void OnTableChanged(XLTable table, string name)
     {
-        // As in MarkDirty: a load is not an edit, and without a clean formula there is nothing to mark.
-        if (_loading || Workbook is null || (_dependencyTree is null && !_needsDependencyTree))
+        if (!HasFormulaToMark)
+            return;
+
+        // The first formula that reads such a table writes its header cells, or fails. That must not
+        // happen while the tree is being updated, so the engine starts again.
+        if (HasHeaderToRewrite(table))
+        {
+            Purge(table.Worksheet.Workbook.WorksheetsInternal);
+            return;
+        }
+
+        OnNamesChanged([name, DependencyTree.TableAroundFormulaKey(table.Worksheet.Name)]);
+    }
+
+    /// <summary>
+    /// Whether a change can reach a clean formula. As in <see cref="MarkDirty(XLWorksheet, Area)"/>, a
+    /// load is not an edit, and without a clean formula there is nothing to mark.
+    /// </summary>
+    private bool HasFormulaToMark =>
+        !_loading && Workbook is not null && (_dependencyTree is not null || _needsDependencyTree);
+
+    private void OnNamesChanged(IReadOnlyCollection<string> names)
+    {
+        if (!HasFormulaToMark)
             return;
 
         // The first change builds a tree that tracks names, which has the new precedents. The changes
@@ -487,11 +522,11 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         var isCurrent = false;
         if (_dependencyTree is not { TracksNames: true })
         {
-            BuildDependencyTree(Workbook, tracksNames: true);
+            BuildDependencyTree(Workbook!, tracksNames: true);
             isCurrent = true;
         }
 
-        _dependencyTree.OnNamesChanged(names, Workbook, isCurrent);
+        _dependencyTree.OnNamesChanged(names, Workbook!, isCurrent);
     }
 
     /// <summary>
@@ -631,19 +666,29 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         {
             foreach (var table in sheet.Tables.Cast<XLTable>())
             {
-                if (!table.ShowHeaderRow)
-                    continue;
-
-                var values = sheet.Internals.CellsCollection.ValueSlice;
-                var area = table.Area;
-                var names = new HashSet<string>(XLHelper.NameComparer);
-                for (var column = area.LeftColumn; column <= area.RightColumn; column++)
-                {
-                    var header = values.GetCellValue(new Point(area.TopRow, column));
-                    if (!header.IsText || header.GetText() is not { Length: > 0 } name || !names.Add(name))
-                        return true;
-                }
+                if (HasHeaderToRewrite(table))
+                    return true;
             }
+        }
+
+        return false;
+    }
+
+    /// <inheritdoc cref="AnyTableHeaderToRewrite"/>
+    private static bool HasHeaderToRewrite(XLTable table)
+    {
+        // A table whose cells were all deleted stays on its sheet, without an area.
+        if (!table.ShowHeaderRow || !table.RangeAddress.IsValid)
+            return false;
+
+        var values = table.Worksheet.Internals.CellsCollection.ValueSlice;
+        var area = table.Area;
+        var names = new HashSet<string>(XLHelper.NameComparer);
+        for (var column = area.LeftColumn; column <= area.RightColumn; column++)
+        {
+            var header = values.GetCellValue(new Point(area.TopRow, column));
+            if (!header.IsText || header.GetText() is not { Length: > 0 } name || !names.Add(name))
+                return true;
         }
 
         return false;

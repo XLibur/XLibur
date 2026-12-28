@@ -429,14 +429,18 @@ internal sealed class DependenciesVisitor : IFormulaVisitor<DependenciesContext,
 
     internal static ReferenceAreas ApplyStructuredReference(DependenciesContext context, StructuredReferenceNode node)
     {
+        // External references are not supported.
+        if (node.Prefix is null)
+            context.Dependencies.AddTable(node.Table);
+
         // Resolve to the area the table currently covers, the same way evaluation does. Like a
         // defined name, the answer changes when the table is resized, renamed, added or
-        // deleted — DependencyTree already requires rebuilding on all four.
+        // deleted. The tree then collects the precedents again (XLCalcEngine.OnTableChanged).
         if (!StructuredReferenceResolver.TryResolve(context, node, out var worksheet, out var range, out _))
         {
             // Unresolvable today (missing table or column) means there is no precedent to
-            // register. The formula evaluates to #REF!, and whatever later makes the table
-            // resolve rebuilds the tree.
+            // register. The formula evaluates to #REF!, and it is found by the name of the table
+            // when a change makes the reference resolve.
             return ReferenceAreas.None;
         }
 

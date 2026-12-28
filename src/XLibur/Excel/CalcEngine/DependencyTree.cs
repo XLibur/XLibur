@@ -86,14 +86,14 @@ internal sealed class DependencyTree
     private readonly Dictionary<XLCellFormula, SheetArea> _unknownPrecedents = new();
 
     /// <summary>
-    /// Whether the tree keeps the names each formula uses, so that <see cref="OnNamesChanged"/> can find
-    /// the formulas that a changed name affects.
+    /// Whether the tree keeps the names each formula uses, of defined names and of tables, so that
+    /// <see cref="OnNamesChanged"/> can find the formulas that a changed name or table affects.
     /// </summary>
     /// <remarks>
-    /// A tree that an edit builds does not. Many workbooks never change a name after they calculate, and
+    /// A tree that an edit builds does not. Many workbooks never change one after they calculate, and
     /// keeping the names took as long as the rest of the build, and 100 to 150 B for each formula that uses
-    /// one. The first change of a name builds a tree that does (see
-    /// <see cref="XLCalcEngine.OnDefinedNamesChanged"/>).
+    /// one. The first change of a name or a table builds a tree that does (see
+    /// <see cref="XLCalcEngine.OnDefinedNamesChanged"/> and <see cref="XLCalcEngine.OnTableChanged"/>).
     /// </remarks>
     internal bool TracksNames { get; }
 
@@ -101,6 +101,11 @@ internal sealed class DependencyTree
     /// The names each formula uses, and the area of the formula. Only a formula that uses a name is here,
     /// and only when the tree <see cref="TracksNames"/>.
     /// </summary>
+    /// <remarks>
+    /// The name of a table is kept as a defined name is. Excel does not let the two be the same, and if
+    /// they are, a change of one costs a calculation of the other's formulas that was not needed. A
+    /// structured reference without a table name is kept as <see cref="TableAroundFormulaKey"/>.
+    /// </remarks>
     private readonly Dictionary<XLCellFormula, NameUse> _nameUses = new();
 
     /// <summary>
@@ -255,8 +260,11 @@ internal sealed class DependencyTree
         if (precedents.HasUnknownPrecedents)
             _unknownPrecedents[formula] = formulaArea;
 
-        if (TracksNames && precedents.Names.Count > 0)
-            AddNameUse(formulaArea, formula, precedents.Names);
+        if (TracksNames &&
+            (precedents.Names.Count > 0 || precedents.Tables.Count > 0 || precedents.UsesTableAroundFormula))
+        {
+            AddNameUse(formulaArea, formula, precedents);
+        }
 
         foreach (var precedentArea in precedentAreas)
         {
@@ -283,9 +291,20 @@ internal sealed class DependencyTree
         return precedents;
     }
 
-    private void AddNameUse(SheetArea formulaArea, XLCellFormula formula, IReadOnlyCollection<XLName> names)
+    /// <summary>
+    /// Stands for the name of the table in a structured reference that has none, in a formula on the
+    /// sheet. Which table that is depends on where the tables of the sheet are, so a change of any of
+    /// them counts. No name can have a bracket.
+    /// </summary>
+    internal static string TableAroundFormulaKey(string sheetName) => "[" + sheetName;
+
+    private void AddNameUse(SheetArea formulaArea, XLCellFormula formula, FormulaDependencies precedents)
     {
-        var texts = names.Select(name => name.Name).Distinct(XLHelper.NameComparer).ToArray();
+        var names = precedents.Names.Select(name => name.Name).Concat(precedents.Tables);
+        if (precedents.UsesTableAroundFormula)
+            names = names.Append(TableAroundFormulaKey(formulaArea.Name));
+
+        var texts = names.Distinct(XLHelper.NameComparer).ToArray();
         if (texts.AsSpan().SequenceEqual(_lastNames))
             texts = _lastNames;
         else
@@ -319,11 +338,11 @@ internal sealed class DependencyTree
     }
 
     /// <summary>
-    /// Defined names were added or deleted, or got a new formula. Collects the precedents of every
+    /// Defined names or tables were added, deleted or changed. Collects the precedents of every
     /// formula that uses one of them again, and marks those formulas dirty with whatever depends on them.
     /// Only for a tree that <see cref="TracksNames"/>.
     /// </summary>
-    /// <param name="names">The texts of the names.</param>
+    /// <param name="names">The texts of the names, or <see cref="TableAroundFormulaKey"/>.</param>
     /// <param name="workbook">The workbook, which has the change already.</param>
     /// <param name="isCurrent">
     /// Whether the tree was built after the change, so that it has the new precedents already.

@@ -17,6 +17,7 @@ internal sealed class FormulaDependencies
 {
     private readonly HashSet<SheetArea> _areas = [];
     private readonly HashSet<XLName> _names = [];
+    private readonly HashSet<string> _tables = new(XLHelper.NameComparer);
 
     /// <summary>
     /// List of areas the formula depends on. It is likely a superset of an accurate
@@ -39,6 +40,18 @@ internal sealed class FormulaDependencies
     public IReadOnlyCollection<XLName> Names => _names;
 
     /// <summary>
+    /// The names of the tables in the structured references that the formula reaches, also of a table
+    /// that does not exist. The cells such a reference covers change when the table does.
+    /// </summary>
+    public IReadOnlyCollection<string> Tables => _tables;
+
+    /// <summary>
+    /// Whether the formula has a structured reference without the name of a table, such as
+    /// <c>[Amount]</c>. It means the table that the formula is in.
+    /// </summary>
+    public bool UsesTableAroundFormula { get; private set; }
+
+    /// <summary>
     /// Whether some of the formula's precedents cannot be known, because the parser refuses its text
     /// or the text of a defined name it uses. <see cref="Areas"/> then holds only the precedents that
     /// are known, and the formula is taken to depend on every cell.
@@ -56,6 +69,15 @@ internal sealed class FormulaDependencies
     internal void AddName(XLName name)
     {
         _names.Add(name);
+    }
+
+    /// <param name="table">The name of the table, or <c>null</c> for the table the formula is in.</param>
+    internal void AddTable(string? table)
+    {
+        if (table is null)
+            UsesTableAroundFormula = true;
+        else
+            _tables.Add(table);
     }
 
     /// <summary>
@@ -78,6 +100,8 @@ internal sealed class FormulaDependencies
     {
         _areas.Clear();
         _names.Clear();
+        _tables.Clear();
+        UsesTableAroundFormula = false;
         HasUnknownPrecedents = false;
     }
 }
