@@ -61,6 +61,34 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// </summary>
     private bool _needsDependencyTree;
 
+    /// <summary>Whether the workbook may have a dynamic-array formula. It is never cleared.</summary>
+    private bool _mayHoldDynamicArray;
+
+    /// <summary>
+    /// Set when a dynamic-array formula may have become dirty since <see cref="SettleSpills"/>. Its size
+    /// is not known until it is calculated, and so neither is which cells it fills, and which clean
+    /// formulas read them (#1574).
+    /// </summary>
+    private bool _hasUnsettledSpills;
+
+    /// <summary>Set when <see cref="SettleSpills"/> or a pass left a dynamic-array formula dirty.</summary>
+    private bool _hasFailedSpills;
+
+    /// <summary>
+    /// Set during <see cref="Recalculate"/> and <see cref="SettleSpills"/>, which calculate every
+    /// dynamic-array formula themselves.
+    /// </summary>
+    private bool _isCalculatingSpills;
+
+    /// <summary>
+    /// The cells that the dynamic-array formula calculated last fills, if some of them are new. Taken by
+    /// <see cref="TakeGrownSpill"/> once the formula is clean.
+    /// </summary>
+    private SheetArea? _grownSpill;
+
+    /// <summary>How many times a dynamic-array formula has filled a cell it did not fill before.</summary>
+    private int _spillGrowths;
+
     /// <summary>
     /// Set while a workbook loads. The loader writes some cells through the setters an edit uses, as
     /// it does for rich text, but a load is not an edit: every formula it loads is as Excel left it.
@@ -264,6 +292,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         _spillOwners.Clear();
         _spillOwnersStale = true;
         _needsDependencyTree = AnyFormulaClean(workbook);
+        _hasUnsettledSpills = _mayHoldDynamicArray;
     }
 
     /// <summary>
@@ -315,6 +344,13 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         }
 
         _chain?.AddLast(point);
+
+        // Known from the start, so that it is calculated before a read of a cell it could fill.
+        if (formula.IsDynamicArray)
+        {
+            _spillOwners.Add(new SpillFootprint(point.SheetId, new Area(point.Point), formula));
+            _hasUnsettledSpills = true;
+        }
     }
 
     /// <summary>
@@ -448,6 +484,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         _needsDependencyTree = false;
         _spillOwners.Clear();
         _spillOwnersStale = true;
+        _hasUnsettledSpills = true;
 
         if (_purgeSuspensions > 0)
         {
@@ -478,6 +515,8 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         // A cell a load writes is not an edit (see _loading): it marks nothing dirty and builds no tree.
         if (_loading)
             return;
+
+        _hasUnsettledSpills = true;
 
         if (_dependencyTree is null && _needsDependencyTree)
             BuildDependencyTree(sheet.Workbook);
@@ -707,6 +746,8 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     {
         if (!HasFormulaToMark)
             return;
+
+        _hasUnsettledSpills = true;
 
         // The first change builds a tree that tracks names, which has the new precedents. The changes
         // after it update that tree, so a loop that changes many names builds one tree.
@@ -969,9 +1010,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             try
             {
                 DemandEvaluationCount++;
-                ApplyFormula(formula, point, sheet, sheet.Internals.CellsCollection.ValueSlice,
-                    recalculateSheetId: null, demandDriven: true);
+                var grownSpill = ApplyOnDemand(formula, point, sheet);
                 formula.MarkClean();
+                OnSpillGrown(grownSpill, sheet.Workbook);
 
                 // A clean formula keeps its value until an edit reaches it, and only the tree knows
                 // which formulas an edit reaches (see _needsDependencyTree).
@@ -990,6 +1031,137 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         {
             _demandActive.Remove(formula);
         }
+    }
+
+    /// <summary>
+    /// Calculates a formula, again if a dynamic array filled new cells meanwhile: the formula can have
+    /// read one of them before that, when it was still empty.
+    /// </summary>
+    /// <returns>The cells the formula fills, if it is a dynamic array that fills new ones.</returns>
+    private SheetArea? ApplyOnDemand(XLCellFormula formula, Point point, XLWorksheet sheet)
+    {
+        SheetArea? grownSpill = null;
+        var retries = MaxSpillRounds;
+        int growths;
+        do
+        {
+            growths = _spillGrowths;
+            ApplyFormula(formula, point, sheet, sheet.Internals.CellsCollection.ValueSlice,
+                recalculateSheetId: null, demandDriven: true);
+            grownSpill = TakeGrownSpill() ?? grownSpill;
+        } while (growths != _spillGrowths && retries-- > 0);
+
+        return grownSpill;
+    }
+
+    /// <summary>
+    /// How often to calculate again because dynamic arrays filled new cells. Each array can wait for the
+    /// size of another, so one round for each of them is enough, unless they never settle.
+    /// </summary>
+    private int MaxSpillRounds => _spillOwners.Count;
+
+    private SheetArea? TakeGrownSpill()
+    {
+        var grown = _grownSpill;
+        _grownSpill = null;
+        return grown;
+    }
+
+    /// <summary>
+    /// A dynamic array filled cells it did not fill before. A formula that read one of them while it was
+    /// empty is clean, so what reads the cells is marked dirty (#1574). Called when the array is clean, so
+    /// that one that depends on its own cells is dirty again, and its cycle is found.
+    /// </summary>
+    private void OnSpillGrown(SheetArea? grownSpill, XLWorkbook workbook)
+    {
+        if (grownSpill is not { } area)
+            return;
+
+        _spillGrowths++;
+
+        // An index can have been made from the cells while they were empty.
+        if (ColumnIndexes is not null)
+            ColumnIndexes = new ColumnIndexCache();
+
+        // No tree and no need of one: no formula is clean, so none has read the cells.
+        if (_dependencyTree is null && !_needsDependencyTree)
+            return;
+
+        _dependencyTree ??= DependencyTree.CreateFrom(workbook);
+        _dependencyTree.MarkDirty(area);
+        _hasUnsettledSpills = true;
+    }
+
+    /// <summary>A dynamic-array formula was put into the workbook, also by a load.</summary>
+    internal void OnDynamicArrayAdded() => _mayHoldDynamicArray = true;
+
+    /// <summary>A dynamic-array formula was marked dirty on its own.</summary>
+    internal void OnDynamicArrayInvalidated() => _hasUnsettledSpills = true;
+
+    /// <summary>
+    /// Calculates every dirty dynamic array before a cell is read. Only then is it known which cells the
+    /// arrays fill, and which clean formulas have to be calculated again because of that (#1574). Cheap
+    /// when nothing was edited since the last read, or the workbook has no dynamic array.
+    /// </summary>
+    /// <remarks>
+    /// An array that cannot be calculated stays dirty and does not fail the read, which may not depend on
+    /// it. It fails a read of its own cells (<see cref="EvaluateFailedSpillOwner"/>).
+    /// </remarks>
+    internal void SettleSpills()
+    {
+        if (!_hasUnsettledSpills || !_mayHoldDynamicArray || _loading || _isCalculatingSpills
+            || Workbook is null || _demandStack is { Count: > 0 })
+            return;
+
+        EnsureSpillOwners();
+        var failed = new HashSet<XLCellFormula>(ReferenceEqualityComparer.Instance);
+        var rounds = MaxSpillRounds;
+        _isCalculatingSpills = true;
+        try
+        {
+            do
+            {
+                _hasUnsettledSpills = false;
+                for (var i = 0; i < _spillOwners.Count; i++)
+                    SettleSpill(_spillOwners[i], Workbook, failed);
+            } while (_hasUnsettledSpills && rounds-- > 0);
+        }
+        finally
+        {
+            _isCalculatingSpills = false;
+        }
+
+        _hasUnsettledSpills = false;
+        _hasFailedSpills = failed.Count > 0;
+    }
+
+    private void SettleSpill(in SpillFootprint spill, XLWorkbook workbook, HashSet<XLCellFormula> failed)
+    {
+        var owner = spill.Owner;
+        if (owner.IsClean() || failed.Contains(owner))
+            return;
+
+        var sheetId = spill.SheetId;
+        var sheet = workbook.WorksheetsInternal.First<XLWorksheet>(s => s.SheetId == sheetId);
+        try
+        {
+            TryEvaluateSingleCell(owner, spill.Range.FirstPoint, sheet);
+        }
+        catch (Exception)
+        {
+            // Whatever it is, a read of the array raises it again.
+            failed.Add(owner);
+        }
+    }
+
+    /// <summary>
+    /// Calculates the dynamic array that <paramref name="point"/> is a spilled cell of, if
+    /// <see cref="SettleSpills"/> could not. A read of the cell then fails as a read of the formula does.
+    /// </summary>
+    internal void EvaluateFailedSpillOwner(XLWorksheet sheet, Point point)
+    {
+        if (_hasFailedSpills && TryGetDirtySpillOwner(sheet.SheetId, point, out var anchor))
+            sheet.EvaluateIfDirty(anchor);
     }
 
     /// <summary>
@@ -1052,19 +1224,34 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         // The cells this pass has given up on, and the formulas that depend on them, each mapped to
         // what stopped it: the cell where a cycle was found, or a cell whose failure the policy
         // leaves dirty, with that failure. Allocated only when there is one.
-        Dictionary<SheetPoint, StoppedBy>? leftDirty = null;
+        Dictionary<SheetPoint, StoppedBy>? leftDirty;
 
         ColumnIndexes = new ColumnIndexCache();
+        var wasCalculatingSpills = _isCalculatingSpills;
+        _isCalculatingSpills = true;
         try
         {
-            // Each outer loop moves chain one cell ahead.
-            while (_chain.MoveAhead())
+            // A dynamic array that fills new cells marks the formulas dirty that read them before that.
+            // Another round calculates those, and only those.
+            var rounds = MaxSpillRounds;
+            int growths;
+            do
             {
-                RecalculateCurrentCell(_chain, sheetIdMap, recalculateSheetId, entry, ref leftDirty);
-            }
+                growths = _spillGrowths;
+                leftDirty = null;
+                _chain.Reset();
+
+                // Each outer loop moves chain one cell ahead.
+                while (_chain.MoveAhead())
+                {
+                    RecalculateCurrentCell(_chain, sheetIdMap, recalculateSheetId, entry, ref leftDirty);
+                }
+            } while (growths != _spillGrowths && rounds-- > 0);
         }
         finally
         {
+            _isCalculatingSpills = wasCalculatingSpills;
+
             // Super important to clean up the chain for next recalculation.
             // Chain contains shared data and not cleaning it would cause hard
             // to diagnose issues. That holds when a cell throws, too: a caller can catch the
@@ -1073,6 +1260,12 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             // chain.
             _chain.Reset();
             ColumnIndexes = null;
+        }
+
+        if (recalculateSheetId is null)
+        {
+            _hasUnsettledSpills = false;
+            _hasFailedSpills = leftDirty is not null;
         }
 
         return leftDirty;
@@ -1194,6 +1387,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         {
             ApplyFormula(cellFormula, current.Point, sheet, valueSlice, recalculateSheetId);
             cellFormula.MarkClean();
+            OnSpillGrown(TakeGrownSpill(), sheet.Workbook);
             return true;
         }
         catch (GettingDataException ex)
@@ -1323,7 +1517,10 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <paramref name="address"/> (or no <paramref name="ws"/>) to answer from.
     /// </exception>
     internal ScalarValue EvaluateFormula(string expression, XLWorkbook? wb = null, XLWorksheet? ws = null, Point? address = null, bool recursive = false, uint? recalculateSheetId = null)
-        => EvaluateFormula(_cache[expression], wb, ws, address, recursive, recalculateSheetId);
+    {
+        SettleSpills();
+        return EvaluateFormula(_cache[expression], wb, ws, address, recursive, recalculateSheetId);
+    }
 
     /// <summary>
     /// Evaluates a normal formula that is already parsed. The recalculation paths pass the tree a
@@ -1566,6 +1763,9 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         // anchor to evaluate first during recalc.
         SetSpillFootprint(new SpillFootprint(sheet.SheetId, newFootprint, formula) { Watched = neededRange });
 
+        if (newFootprint != anchorRange && filledRange.Intersect(newFootprint) != newFootprint)
+            _grownSpill = new SheetArea(sheet.Name, newFootprint);
+
         // Keep the dependency tree's area for this formula in sync with the footprint, so a
         // later change to the array's precedents invalidates dependents of every spilled cell
         // (not just the anchor). Only needed once the tree exists and the footprint changed.
@@ -1605,12 +1805,16 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         _spillOwners.Clear();
         foreach (var sheet in wb.WorksheetsInternal)
         {
+            // Cells left for later hold no formula, and asking would read them now.
+            if (sheet.Internals.CellsCollection.IsPending)
+                continue;
+
             using var enumerator = sheet.Internals.CellsCollection.FormulaSlice.GetForwardEnumerator(Area.Full);
             while (enumerator.MoveNext())
             {
                 var formula = enumerator.Current;
-                if (formula.IsDynamicArray && formula.Range != default)
-                    _spillOwners.Add(FootprintOf(sheet, formula));
+                if (formula.IsDynamicArray)
+                    _spillOwners.Add(FootprintOf(sheet, enumerator.Point, formula));
             }
         }
     }
@@ -1618,10 +1822,11 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <summary>
     /// The footprint of a formula that this engine has no record of the last spill of.
     /// </summary>
-    private static SpillFootprint FootprintOf(XLWorksheet sheet, XLCellFormula formula)
+    private static SpillFootprint FootprintOf(XLWorksheet sheet, Point anchor, XLCellFormula formula)
     {
-        var footprint = new SpillFootprint(sheet.SheetId, formula.Range, formula);
-        var anchor = formula.Range.FirstPoint;
+        // One that was never calculated has no range.
+        var range = formula.Range != default ? formula.Range : new Area(anchor);
+        var footprint = new SpillFootprint(sheet.SheetId, range, formula);
         if (sheet.Internals.CellsCollection.ValueSlice.GetCellValue(anchor) != XLError.SpillRange)
             return footprint;
 
@@ -1895,6 +2100,7 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
         }
 
         _needsDependencyTree = true;
+        _hasUnsettledSpills = true;
         _dependencyTree = null;
         if (renamedFormulaAreas.Count > 0)
             _renamedFormulaAreas = renamedFormulaAreas;

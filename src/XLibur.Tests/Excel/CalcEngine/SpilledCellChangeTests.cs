@@ -294,9 +294,8 @@ public class SpilledCellChangeTests
             _ = ws.Cell(first).Value;
             wb.RecalculateAllFormulas();
 
-            // The formula that is calculated first takes the cells.
-            var expected = first == "E1" ? ",1,,#SPILL!,2,,,3," : ",#SPILL!,,7,8,9,,,";
-            await Assert.That(Values(ws, "D1:F3")).IsEqualTo(expected).Because(first);
+            // The upper formula takes the cells, whichever is read first.
+            await Assert.That(Values(ws, "D1:F3")).IsEqualTo(",1,,#SPILL!,2,,,3,").Because(first);
         }
     }
 

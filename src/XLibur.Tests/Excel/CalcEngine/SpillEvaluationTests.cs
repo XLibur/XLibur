@@ -170,11 +170,6 @@ public class SpillEvaluationTests
     }
 
     [Test]
-    [Skip("Remaining limitation: on the VERY FIRST evaluation the spill footprint is unknown " +
-            "until the anchor runs, so a dependent positioned before a not-yet-spilled anchor still " +
-            "reads a blank cell. Full ordering here needs a calc-chain pre-pass that sizes arrays " +
-            "before evaluation. Post-first-spill ordering is covered by " +
-            nameof(Spill_DependentBeforeAnchor_RecalculatesAfterInitialSpill) + ".")]
     public async Task Spill_DependentBeforeAnchor_FirstEvaluationOrdering()
     {
         var ws = NewSheet(out var wb);
