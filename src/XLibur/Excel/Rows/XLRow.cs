@@ -629,11 +629,12 @@ internal sealed class XLRow : XLRangeBase, IXLRow
 
     public IXLRow CopyTo(IXLRow row)
     {
-        row.Clear();
         var newRow = (XLRow)row;
+        var spillSources = XLCellCopyHelper.GetSpillSources(this, newRow);
+        row.Clear();
         CopyPropertiesTo(newRow);
 
-        AsRange().CopyTo(row);
+        XLCellCopyHelper.CopyFromRange(newRow.FirstCell(), AsRange(), spillSources);
 
         return newRow;
     }

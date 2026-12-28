@@ -125,8 +125,9 @@ internal sealed class FormulaSlice : ISlice
         value1 = value1?.GetMovedTo(sp1, sp2);
         value2 = value2?.GetMovedTo(sp2, sp1);
 
-        Set(sp1, value2);
-        Set(sp2, value1);
+        // A sort swaps the values too, so what is in the footprint now can be a value it moved there.
+        Replace(sp1, value2);
+        Replace(sp2, value1);
     }
 
     internal XLCellFormula? Get(Point point)
@@ -134,7 +135,19 @@ internal sealed class FormulaSlice : ISlice
         return _formulas[point];
     }
 
+    /// <summary>
+    /// Sets the formula of a cell. A dynamic-array formula it takes the place of loses the cells it
+    /// spilled into, as in Excel.
+    /// </summary>
     internal void Set(Point point, XLCellFormula? formula)
+    {
+        var original = _formulas[point];
+        Replace(point, formula);
+        if (original is { IsDynamicArray: true } && !ReferenceEquals(original, formula))
+            _engine.EmptySpilledCells(_sheet, point, original);
+    }
+
+    private void Replace(Point point, XLCellFormula? formula)
     {
         var original = _formulas[point];
         if (ReferenceEquals(original, formula))
@@ -186,6 +199,7 @@ internal sealed class FormulaSlice : ISlice
     internal void SetArray(Area range, XLCellFormula? arrayFormula)
     {
         NoteKind(arrayFormula);
+        List<(Point Anchor, XLCellFormula Formula)>? replacedSpills = null;
         for (var row = range.TopRow; row <= range.BottomRow; ++row)
         {
             for (var col = range.LeftColumn; col <= range.RightColumn; ++col)
@@ -202,11 +216,17 @@ internal sealed class FormulaSlice : ISlice
                 var bookPoint = new SheetPoint(_sheet.SheetId, point);
                 if (original is not null)
                     _engine.RemoveFormula(bookPoint, original);
+
+                if (original is { IsDynamicArray: true })
+                    (replacedSpills ??= []).Add((point, original));
             }
         }
 
         if (arrayFormula is not null)
             _engine.AddArrayFormula(range, arrayFormula, _sheet);
+
+        foreach (var (anchor, formula) in replacedSpills ?? [])
+            _engine.EmptySpilledCells(_sheet, anchor, formula);
     }
 
     internal Slice<XLCellFormula>.Enumerator GetForwardEnumerator(Area range)

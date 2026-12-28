@@ -592,6 +592,23 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     }
 
     /// <summary>
+    /// A dynamic-array formula was taken out of the cell <paramref name="anchor"/>. The cells it spilled
+    /// into are emptied. Their values were in the way of a new formula in the cell (#1575).
+    /// </summary>
+    internal void EmptySpilledCells(XLWorksheet sheet, Point anchor, XLCellFormula formula)
+    {
+        // The footprint of a formula that an insert or a delete moved can still be the one it had before.
+        var footprint = FilledFootprint(formula, anchor);
+        if (_loading || footprint.FirstPoint != anchor || footprint == new Area(anchor))
+            return;
+
+        ClearSpillFootprint(footprint, new Area(anchor), sheet.Internals.CellsCollection.ValueSlice);
+
+        // The formulas that read the cells, and one that the cells were in the way of.
+        OnCellsWritten(sheet, footprint);
+    }
+
+    /// <summary>
     /// The cells that hold the last result of a dynamic-array formula. A value in another cell of its
     /// footprint is not its own.
     /// </summary>
