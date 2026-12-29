@@ -84,8 +84,6 @@ XMATCH	XMATCH#550	error:#VALUE!	number:2	.NET regex has no backtracking control 
 XMATCH	XMATCH#551	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
 XMATCH	XMATCH#552	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
 XMATCH	XMATCH#555	error:#VALUE!	number:2	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
-XMATCH	XMATCH#567	error:#VALUE!	number:2	.NET regex has no way to refuse an empty match at the start option level, so XLibur answers #VALUE! for (*NOTEMPTY) and (*NOTEMPTY_ATSTART).	#1345
-XMATCH	XMATCH#568	error:#VALUE!	number:1	.NET regex has no way to refuse an empty match at the start option level, so XLibur answers #VALUE! for (*NOTEMPTY) and (*NOTEMPTY_ATSTART).	#1345
 XMATCH	XMATCH#590	error:#VALUE!	number:1	.NET regex has no script runs, so XLibur answers #VALUE! for (*script_run:...) and its short forms.	#1345
 XMATCH	XMATCH#688	error:#VALUE!	error:#N/A	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
 XMATCH	XMATCH#689	error:#VALUE!	error:#N/A	.NET regex has no backtracking control verbs, so XLibur answers #VALUE! for (*ACCEPT), (*COMMIT), (*PRUNE), (*SKIP) and (*THEN).	#1345
