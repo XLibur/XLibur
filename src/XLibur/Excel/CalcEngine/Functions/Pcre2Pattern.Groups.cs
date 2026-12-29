@@ -567,12 +567,10 @@ internal static partial class Pcre2Pattern
         private void CloseGroup()
         {
             _i++;
+
+            // .NET would reject it too, but not inside the groups Run wraps the pattern in, where a)(b balances.
             if (!_groups.TryPop(out var group))
-            {
-                _out.Append(')');
-                _atom = -1;
-                return;
-            }
+                throw Invalid("a ) without (");
 
             _out.Append(')');
             _flags = group.Outer;

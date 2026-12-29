@@ -882,6 +882,10 @@ public class Pcre2PatternTests
     [Arguments(@"a(*UCP)")]
     [Arguments(@"(*cr)a")]
     [Arguments(@"a(*CR)")]
+    // A ) without (, which must not balance a group the translation wraps the pattern in
+    [Arguments(@"a)(b")]
+    [Arguments(@"a)(?:b")]
+    [Arguments(@"(*NOTEMPTY)a)(b")]
     [Arguments(@"(*LIMIT_MATCH=)a")]
     [Arguments(@"(*MARK)a")]
     [Arguments(@"(*:)a")]
