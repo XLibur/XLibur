@@ -8,6 +8,7 @@ using System.Dynamic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using XLibur.Excel.CalcEngine.Visitors;
 using XLibur.Excel.Coordinates;
 using XLibur.Extensions;
 
@@ -72,6 +73,8 @@ internal sealed class XLTable : XLRange, IXLTable
         var cellPos = 0;
         foreach (var xlCell in HeadersRow(false)!.Cells())
             ProcessHeaderCell((XLCell)xlCell, cellPos++, oldFieldNames, _fieldNames);
+
+        DropHiddenTotalsThatName(oldFieldNames.Keys);
     }
 
     /// <summary>
@@ -176,6 +179,7 @@ internal sealed class XLTable : XLRange, IXLTable
             foreach (var field in fields.Where(f => f.Index >= editStart && f.Index < editEnd))
                 _fieldNames!.Remove(field.Name);
 
+            DropHiddenTotalsThatName(fields.Select(f => f.Name));
             var index = 0;
             foreach (var field in _fieldNames!.Values.Cast<XLTableField>().OrderBy(f => f.Index))
                 field.Index = index++;
@@ -205,6 +209,41 @@ internal sealed class XLTable : XLRange, IXLTable
             throw new ArgumentException("The field does not exist in this table", nameof(oldName));
 
         LastReadFieldNames.Add(newName, field);
+        DropHiddenTotalsThatName([oldName]);
+    }
+
+    /// <summary>
+    /// A custom total that is off is dropped when its formula names a column that is gone. The table part
+    /// would otherwise be saved with a reference that has no column.
+    /// </summary>
+    /// <param name="names">The names the columns had. One that a column still has is not gone.</param>
+    private void DropHiddenTotalsThatName(IEnumerable<string> names)
+    {
+        foreach (var field in LastReadFieldNames.Values.Cast<XLTableField>())
+        {
+            if (field.HiddenCustomFormula is not { } formula)
+                continue;
+
+            var columns = TableColumnsVisitor.Collect(formula, Name);
+            if (names.Any(n => columns.Contains(n) && !LastReadFieldNames.ContainsKey(n)))
+                field.DropHiddenTotal();
+        }
+    }
+
+    /// <summary>The formulas of custom totals that are off. No cell has them.</summary>
+    internal IEnumerable<string> HiddenTotalsFormulas
+        => _fieldNames?.Values.Select(f => ((XLTableField)f).HiddenCustomFormula).OfType<string>() ?? [];
+
+    /// <summary>
+    /// Rewrites the formulas of totals that are off. See <see cref="XLTableField.RewriteHiddenTotalsFormula"/>.
+    /// </summary>
+    internal void RewriteHiddenTotalsFormulas(Func<string, string> rewrite)
+    {
+        if (_fieldNames is null)
+            return;
+
+        foreach (var field in _fieldNames.Values)
+            ((XLTableField)field).RewriteHiddenTotalsFormula(rewrite);
     }
 
     /// <summary>
@@ -324,9 +363,8 @@ internal sealed class XLTable : XLRange, IXLTable
 
             field = value;
 
-            // Some totals' row formula depends on the table name. Update them. A field keeps its totals
-            // function when the totals row is turned off, and there is no formula then.
-            if (ShowTotalsRow && _fieldNames?.Count > 0)
+            // Some totals' row formula depends on the table name. Update them.
+            if (_fieldNames?.Count > 0)
                 Fields.ForEach(f => ((XLTableField)f).UpdateTableFieldTotalsRowFormula());
 
             // A table whose cells were deleted is gone from the sheet, and stays gone.
@@ -345,6 +383,13 @@ internal sealed class XLTable : XLRange, IXLTable
         get => _showTotalsRow;
         set
         {
+            // Read before the cells move. That the row comes or goes does not change the custom formulas of
+            // its own cells: one can refer to another cell of the row.
+            var isChanged = value != _showTotalsRow;
+            var totals = isChanged
+                ? Fields.Cast<XLTableField>().Select(f => (Column: f, Custom: f.GetCustomTotal())).ToList()
+                : [];
+
             if (value && !_showTotalsRow)
                 InsertRowsBelow(1);
             else if (!value && _showTotalsRow)
@@ -354,6 +399,14 @@ internal sealed class XLTable : XLRange, IXLTable
 
             // Invalidate fields' columns
             Fields.Cast<XLTableField>().ForEach(f => f.Column = null!);
+
+            foreach (var (column, custom) in totals)
+            {
+                if (value)
+                    column.ShowTotals(custom);
+                else
+                    column.HideTotals(custom);
+            }
 
             if (_showTotalsRow)
             {
@@ -1080,8 +1133,7 @@ internal sealed class XLTable : XLRange, IXLTable
             var tField = (XLTableField)Field(f);
             tableField.Index = tField.Index;
             tableField.Name = tField.Name;
-            tableField.totalsRowLabel = tField.totalsRowLabel;
-            tableField.totalsRowFunction = tField.totalsRowFunction;
+            tableField.CopyTotalsFrom(tField);
         }
 
         // The table joined its sheet before it had its totals row and its fields.

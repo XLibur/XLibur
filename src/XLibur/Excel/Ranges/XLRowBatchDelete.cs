@@ -104,6 +104,9 @@ internal static class XLRowBatchDelete
     private static void ShiftSheetFormulas(XLWorksheet sheet, string shiftedSheetName, XLRowDeletionMap map,
         int firstDeletedRow)
     {
+        sheet.Tables.RewriteHiddenTotalsFormulas(
+            formula => XLCellFormulaShifter.ShiftFormulaRows(formula, sheet, shiftedSheetName, map));
+
         var cellsCollection = sheet.Internals.CellsCollection;
 
         // Materialise the points first: rewriting a formula replaces the entry at its own point,

@@ -1,6 +1,9 @@
+using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
+using XLibur.Excel.CalcEngine;
+using XLibur.Excel.Coordinates;
 using XLibur.Excel.Tables;
 using XLibur.Extensions;
 
@@ -12,6 +15,19 @@ internal sealed class XLTableField : IXLTableField
     internal XLTotalsRowFunction totalsRowFunction;
     internal string? totalsRowLabel;
     private readonly XLTable _table;
+
+    /// <summary>
+    /// The formula of a <see cref="XLTotalsRowFunction.Custom"/> total while the totals row is off. It is
+    /// <c>null</c> while the row is on, when the totals cell has the formula.
+    /// </summary>
+    /// <remarks>
+    /// The text is the one the cell has when the row is on. A reference to a cell of the totals row, or
+    /// below it, counts that row, although it is not on the sheet.
+    /// </remarks>
+    private CustomTotal? _hiddenTotal;
+
+    /// <summary>The formula of a custom total, in A1 notation, and whether it is an array formula.</summary>
+    internal sealed record CustomTotal(string FormulaA1, bool IsArray);
 
     private IXLRangeColumn? _column;
     private string _name;
@@ -97,24 +113,143 @@ internal sealed class XLTableField : IXLTableField
 
     public string TotalsRowFormulaA1
     {
-        get => _table.TotalsRow()!.Cell(Index + 1).FormulaA1;
+        get => ShownTotalsCell is { } cell ? cell.FormulaA1 : HiddenTotalsFormula;
         set
         {
             totalsRowFunction = XLTotalsRowFunction.Custom;
             totalsRowLabel = null;
-            _table.TotalsRow()!.Cell(Index + 1).FormulaA1 = value;
+            if (ShownTotalsCell is { } cell)
+                cell.FormulaA1 = value;
+            else
+                SetHiddenTotal(value.TrimFormulaEqual());
         }
     }
 
     public string TotalsRowFormulaR1C1
     {
-        get => _table.TotalsRow()!.Cell(Index + 1).FormulaR1C1;
+        get
+        {
+            if (ShownTotalsCell is { } cell)
+                return cell.FormulaR1C1;
+
+            var formula = HiddenTotalsFormula;
+            return formula.Length > 0 ? XLCellFormula.NormalA1(formula).GetFormulaR1C1(NextTotalsPoint) : string.Empty;
+        }
         set
         {
-            totalsRowFunction = XLTotalsRowFunction.Custom;
-            totalsRowLabel = null;
-            _table.TotalsRow()!.Cell(Index + 1).FormulaR1C1 = value;
+            if (ShownTotalsCell is { } cell)
+            {
+                totalsRowFunction = XLTotalsRowFunction.Custom;
+                totalsRowLabel = null;
+                cell.FormulaR1C1 = value;
+                return;
+            }
+
+            var formula = value.TrimFormulaEqual();
+            if (string.IsNullOrWhiteSpace(formula))
+                TotalsRowFormulaA1 = formula;
+            else if (FormulaText.TryConvert(formula, NextTotalsPoint, FormulaNotation.A1, out var formulaA1, out var refusal))
+                TotalsRowFormulaA1 = formulaA1;
+            else
+                throw refusal.ToException();
         }
+    }
+
+    private IXLCell? ShownTotalsCell => _table.TotalsRow()?.Cell(Index + 1);
+
+    /// <summary>The cell the total gets when the totals row, now off, is turned on.</summary>
+    private Point NextTotalsPoint => new(
+        Math.Min(_table.RangeAddress.LastAddress.RowNumber + 1, XLHelper.MaxRowNumber),
+        _table.RangeAddress.FirstAddress.ColumnNumber + Index);
+
+    /// <summary>The formula the totals cell gets when the totals row, now off, is turned on.</summary>
+    private string HiddenTotalsFormula => totalsRowFunction switch
+    {
+        XLTotalsRowFunction.None => string.Empty,
+        XLTotalsRowFunction.Custom => _hiddenTotal?.FormulaA1 ?? string.Empty,
+        _ => GetTotalsFunctionFormula(),
+    };
+
+    /// <summary>Keeps a formula for the totals cell as the cell would, with its future functions prefixed.</summary>
+    private void SetHiddenTotal(string formulaA1)
+        => _hiddenTotal = string.IsNullOrWhiteSpace(formulaA1)
+            ? null
+            : new CustomTotal(
+                FormulaText.AddFuturePrefixes(formulaA1, _table.Worksheet.Name, NextTotalsPoint, _table.Worksheet.DefinedNameTest),
+                IsArray: false);
+
+    /// <summary>
+    /// The custom total of the field, from its cell or, while the totals row is off, from the field.
+    /// </summary>
+    internal CustomTotal? GetCustomTotal()
+    {
+        if (totalsRowFunction != XLTotalsRowFunction.Custom)
+            return null;
+
+        if (!_table.ShowTotalsRow)
+            return _hiddenTotal;
+
+        return ShownTotalsCell is { HasFormula: true } cell ? new CustomTotal(cell.FormulaA1, cell.HasArrayFormula) : null;
+    }
+
+    /// <summary>
+    /// The totals row was turned off, which deleted its cells. A custom formula was only in the cell, so
+    /// the field takes it.
+    /// </summary>
+    internal void HideTotals(CustomTotal? total) => _hiddenTotal = total;
+
+    /// <summary>
+    /// The totals row was turned on, and its cells are empty. Writes the formula or the label of the field
+    /// into its cell (#1580).
+    /// </summary>
+    internal void ShowTotals(CustomTotal? total)
+    {
+        _hiddenTotal = null;
+        switch (totalsRowFunction)
+        {
+            case XLTotalsRowFunction.None when !string.IsNullOrEmpty(totalsRowLabel):
+                WriteTotalsLabel(totalsRowLabel);
+                break;
+            case XLTotalsRowFunction.Custom when total is { IsArray: true }:
+                var cell = (XLCell)ShownTotalsCell!;
+                cell.AsRange().SetArrayFormula(total.FormulaA1, new Area(cell.SheetPoint));
+                break;
+            case XLTotalsRowFunction.Custom when total is not null:
+                ShownTotalsCell!.FormulaA1 = total.FormulaA1;
+                break;
+            default:
+                UpdateTableFieldTotalsRowFormula();
+                break;
+        }
+    }
+
+    private void WriteTotalsLabel(string? label)
+        => ((XLCell?)ShownTotalsCell)?.SetValue(label, setTableHeader: false, checkMergedRanges: true);
+
+    /// <summary>
+    /// The formula of a total that is off is not in a cell, so a change that rewrites the formulas of the
+    /// cells comes here as well.
+    /// </summary>
+    internal void RewriteHiddenTotalsFormula(Func<string, string> rewrite)
+    {
+        if (_hiddenTotal is not null)
+            _hiddenTotal = _hiddenTotal with { FormulaA1 = rewrite(_hiddenTotal.FormulaA1) };
+    }
+
+    /// <summary>The formula of a custom total that is off, or <c>null</c> without one.</summary>
+    internal string? HiddenCustomFormula => _hiddenTotal?.FormulaA1;
+
+    internal void DropHiddenTotal()
+    {
+        _hiddenTotal = null;
+        totalsRowFunction = XLTotalsRowFunction.None;
+    }
+
+    internal void CopyTotalsFrom(XLTableField source)
+    {
+        totalsRowLabel = source.totalsRowLabel;
+        totalsRowFunction = source.totalsRowFunction;
+        _hiddenTotal = source._hiddenTotal;
     }
 
     /// <remarks>
@@ -132,6 +267,9 @@ internal sealed class XLTableField : IXLTableField
             if (value is not (XLTotalsRowFunction.None or XLTotalsRowFunction.Custom))
                 totalsRowLabel = null;
 
+            if (value != XLTotalsRowFunction.Custom)
+                _hiddenTotal = null;
+
             UpdateTableFieldTotalsRowFormula();
         }
     }
@@ -142,7 +280,8 @@ internal sealed class XLTableField : IXLTableField
         set
         {
             totalsRowFunction = XLTotalsRowFunction.None;
-            ((XLCell)_table.TotalsRow()!.Cell(Index + 1)).SetValue(value, setTableHeader: false, checkMergedRanges: true);
+            _hiddenTotal = null;
+            WriteTotalsLabel(value);
             totalsRowLabel = value;
         }
     }
@@ -206,6 +345,17 @@ internal sealed class XLTableField : IXLTableField
         {
             TotalsRowFormulaA1 = formulaA1;
         }
+    }
+
+    /// <summary>
+    /// Sets what the load read from the table part for a total that is off. Excel keeps it there, and
+    /// brings it back when the totals row is turned on (#1580).
+    /// </summary>
+    internal void LoadHiddenTotals(XLTotalsRowFunction function, CustomTotal? total, string? label)
+    {
+        totalsRowFunction = total is null ? function : XLTotalsRowFunction.Custom;
+        _hiddenTotal = total;
+        totalsRowLabel = label;
     }
 
     private bool TotalsCellHasFormula() => _table.TotalsRow()!.Cell(Index + 1).HasFormula;
@@ -286,44 +436,49 @@ internal sealed class XLTableField : IXLTableField
 
     internal void UpdateTableFieldTotalsRowFormula()
     {
-        if (TotalsRowFunction != XLTotalsRowFunction.None && TotalsRowFunction != XLTotalsRowFunction.Custom)
+        if (TotalsRowFunction != XLTotalsRowFunction.None && TotalsRowFunction != XLTotalsRowFunction.Custom
+            && ShownTotalsCell is { } cell)
         {
-            var cell = _table.TotalsRow()!.Cell(Index + 1);
-            var formulaCode = TotalsRowFunction switch
-            {
-                XLTotalsRowFunction.Sum => "109",
-                XLTotalsRowFunction.Minimum => "105",
-                XLTotalsRowFunction.Maximum => "104",
-                XLTotalsRowFunction.Average => "101",
-                XLTotalsRowFunction.Count => "103",
-                XLTotalsRowFunction.CountNumbers => "102",
-                XLTotalsRowFunction.StandardDeviation => "107",
-                XLTotalsRowFunction.Variance => "110",
-                _ => string.Empty,
-            };
-
-            var modifiedName = Name;
-            QuotedTableFieldCharacters.ForEach(c => modifiedName = modifiedName.Replace(c, "'" + c));
-
-            // Excel requires a column name that contains a space (leading, trailing or
-            // interior) to be wrapped in an extra pair of brackets in a structured
-            // reference, e.g. Table1[[Feb 2023]]. Emitting the single-bracket form
-            // Table1[Feb 2023] yields a totals-row formula that Excel flags with a
-            // #NAME error and "repairs" on open (see issue #2864).
-            var hasSpace = modifiedName.Contains(' ');
-            if (hasSpace)
-            {
-                modifiedName = "[" + modifiedName + "]";
-            }
-
-            var prependTableName = hasSpace;
-
-            cell.FormulaA1 = $"SUBTOTAL({formulaCode},{(prependTableName ? _table.Name : string.Empty)}[{modifiedName}])";
+            cell.FormulaA1 = GetTotalsFunctionFormula();
             var lastCell = _table.LastRow()!.Cell(Index + 1);
             if (lastCell.DataType != XLDataType.Text)
             {
                 cell.Style.NumberFormat = lastCell.Style.NumberFormat;
             }
         }
+    }
+
+    private string GetTotalsFunctionFormula()
+    {
+        var formulaCode = TotalsRowFunction switch
+        {
+            XLTotalsRowFunction.Sum => "109",
+            XLTotalsRowFunction.Minimum => "105",
+            XLTotalsRowFunction.Maximum => "104",
+            XLTotalsRowFunction.Average => "101",
+            XLTotalsRowFunction.Count => "103",
+            XLTotalsRowFunction.CountNumbers => "102",
+            XLTotalsRowFunction.StandardDeviation => "107",
+            XLTotalsRowFunction.Variance => "110",
+            _ => string.Empty,
+        };
+
+        var modifiedName = Name;
+        QuotedTableFieldCharacters.ForEach(c => modifiedName = modifiedName.Replace(c, "'" + c));
+
+        // Excel requires a column name that contains a space (leading, trailing or
+        // interior) to be wrapped in an extra pair of brackets in a structured
+        // reference, e.g. Table1[[Feb 2023]]. Emitting the single-bracket form
+        // Table1[Feb 2023] yields a totals-row formula that Excel flags with a
+        // #NAME error and "repairs" on open (see issue #2864).
+        var hasSpace = modifiedName.Contains(' ');
+        if (hasSpace)
+        {
+            modifiedName = "[" + modifiedName + "]";
+        }
+
+        var prependTableName = hasSpace;
+
+        return $"SUBTOTAL({formulaCode},{(prependTableName ? _table.Name : string.Empty)}[{modifiedName}])";
     }
 }

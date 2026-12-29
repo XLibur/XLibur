@@ -75,7 +75,8 @@ public interface IXLTableField
     IXLTable Table { get; }
 
     /// <summary>
-    /// Gets or sets the totals row formula in A1 format.
+    /// Gets or sets the totals row formula in A1 format. While <see cref="IXLTable.ShowTotalsRow"/> is
+    /// <c>false</c>, the field keeps the formula, and the totals cell gets it when the row is turned on.
     /// </summary>
     /// <value>
     /// The totals row formula a1.
@@ -83,7 +84,8 @@ public interface IXLTableField
     string TotalsRowFormulaA1 { get; set; }
 
     /// <summary>
-    /// Gets or sets the totals row formula in R1C1 format.
+    /// Gets or sets the totals row formula in R1C1 format. While <see cref="IXLTable.ShowTotalsRow"/> is
+    /// <c>false</c>, the formula is relative to the cell below the last row of the table.
     /// </summary>
     /// <value>
     /// The totals row formula r1 c1.
@@ -91,7 +93,8 @@ public interface IXLTableField
     string TotalsRowFormulaR1C1 { get; set; }
 
     /// <summary>
-    /// Gets or sets the total row function.
+    /// Gets or sets the total row function. While <see cref="IXLTable.ShowTotalsRow"/> is <c>false</c>,
+    /// the field keeps the function, and the totals cell gets its formula when the row is turned on.
     /// </summary>
     /// <value>
     /// The total row function.
@@ -99,12 +102,13 @@ public interface IXLTableField
     XLTotalsRowFunction TotalsRowFunction { get; set; }
 
     /// <summary>
-    /// Gets or sets the total row label (the leftmost cell in the totals row).
+    /// Gets or sets the total row label (the leftmost cell in the totals row). While
+    /// <see cref="IXLTable.ShowTotalsRow"/> is <c>false</c>, the field keeps the label, and the totals cell
+    /// gets it when the row is turned on.
     /// </summary>
     /// <value>
     /// The total row label.
     /// </value>
-    /// <exception>If the total row is not displayed for the table.</exception>
     string? TotalsRowLabel { get; set; }
 
     /// <summary>

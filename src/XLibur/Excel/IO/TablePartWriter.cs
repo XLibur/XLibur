@@ -110,12 +110,13 @@ internal static class TablePartWriter
         if (!xlTable.ShowHeaderRow)
             table.HeaderRowCount = 0;
 
+        var tableColumns = BuildTableColumns(xlTable, loaded, context);
+
+        // Excel leaves the attribute out for a row that is off and has totals to bring back.
         if (xlTable.ShowTotalsRow)
             table.TotalsRowCount = 1;
-        else
+        else if (!TablePartCarryOver.HasTotals(tableColumns))
             table.TotalsRowShown = false;
-
-        var tableColumns = BuildTableColumns(xlTable, loaded, context);
 
         var tableStyleInfo1 = BuildTableStyleInfo(xlTable);
 
@@ -193,8 +194,7 @@ internal static class TablePartWriter
         ApplyColumnDataFormat(tableColumn, xlField, xlTable, loadedColumn, context);
         ApplyColumnFormula(tableColumn, xlField, xlTable);
 
-        if (xlTable.ShowTotalsRow)
-            ApplyColumnTotalsRow(tableColumn, xlField);
+        ApplyColumnTotalsRow(tableColumn, xlField);
 
         return tableColumn;
     }
@@ -246,8 +246,12 @@ internal static class TablePartWriter
         {
             tableColumn.TotalsRowFunction = xlField.TotalsRowFunction.ToOpenXml();
 
-            if (xlField.TotalsRowFunction == XLTotalsRowFunction.Custom)
-                tableColumn.TotalsRowFormula = new TotalsRowFormula(XmlEncoder.EncodeString(xlField.TotalsRowFormulaA1));
+            if (xlField.GetCustomTotal() is { } total)
+            {
+                tableColumn.TotalsRowFormula = new TotalsRowFormula(XmlEncoder.EncodeString(total.FormulaA1));
+                if (total.IsArray)
+                    tableColumn.TotalsRowFormula.Array = true;
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(xlField.TotalsRowLabel))

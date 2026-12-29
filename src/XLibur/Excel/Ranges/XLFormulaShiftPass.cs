@@ -26,6 +26,10 @@ internal static class XLFormulaShiftPass
 
         foreach (var sheet in workbook.WorksheetsInternal)
         {
+            sheet.Tables.RewriteHiddenTotalsFormulas(formula => shiftRows
+                ? XLCellFormulaShifter.ShiftFormulaRows(formula, sheet, shiftedRange, shift)
+                : XLCellFormulaShifter.ShiftFormulaColumns(formula, sheet, shiftedRange, shift));
+
             var cellsCollection = sheet.Internals.CellsCollection;
             var enumerator = cellsCollection.FormulaSlice.GetForwardEnumerator(Coordinates.Area.Full);
 

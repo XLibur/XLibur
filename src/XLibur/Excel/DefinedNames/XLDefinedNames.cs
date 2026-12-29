@@ -296,6 +296,7 @@ internal sealed class XLDefinedNames : IXLDefinedNames, IEnumerable<XLDefinedNam
     private static void CollectReferencesFromSheet(XLWorksheet other, string sheetName, HashSet<string> candidates, HashSet<string> found)
     {
         other.Internals.CellsCollection.CollectReferencesToNames(sheetName, candidates, found);
+        other.Tables.CollectReferencesToNames(sheetName, candidates, found);
         foreach (var definedName in other.DefinedNames)
             definedName.CollectReferencesToNames(sheetName, candidates, found);
     }
