@@ -636,9 +636,8 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// </summary>
     internal void EmptySpilledCells(XLWorksheet sheet, Point anchor, XLCellFormula formula)
     {
-        // The footprint of a formula that an insert or a delete moved can still be the one it had before.
         var footprint = FilledFootprint(formula, anchor);
-        if (_loading || footprint.FirstPoint != anchor || footprint == new Area(anchor))
+        if (_loading || footprint == new Area(anchor))
             return;
 
         ClearSpillFootprint(footprint, new Area(anchor), sheet.Internals.CellsCollection.ValueSlice);
@@ -648,11 +647,53 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     }
 
     /// <summary>
+    /// An insert or a delete is about to move cells. The spilled cells of each dynamic-array formula that
+    /// it goes through are emptied first. A spilled value that moved out of the range used to stay as if
+    /// it had been typed in, and the formula wrote over a value of the user that moved into it (#1576).
+    /// </summary>
+    /// <remarks>
+    /// The caller has every formula calculated again, as each insert or delete does (see
+    /// <see cref="Purge"/>). The formula then spills from its new place, or shows <c>#SPILL!</c>.
+    /// </remarks>
+    /// <param name="sheet">The sheet whose cells move.</param>
+    /// <param name="range">The inserted or deleted cells.</param>
+    /// <param name="shiftsRows">The cells after <paramref name="range"/> move down or up, not right or left.</param>
+    /// <param name="deletes">The cells of <paramref name="range"/> are deleted, not pushed along.</param>
+    internal void EmptySplitSpills(XLWorksheet sheet, Area range, bool shiftsRows, bool deletes)
+    {
+        var cells = sheet.Internals.CellsCollection;
+        if (_loading || !cells.FormulaSlice.MayHoldDynamicArray)
+            return;
+
+        EnsureSpillOwners();
+        for (var i = 0; i < _spillOwners.Count; i++)
+        {
+            var spill = _spillOwners[i];
+            if (spill.SheetId != sheet.SheetId || !XLArrayFormulaSplitGuard.IsSplit(spill.Range, range, shiftsRows, deletes))
+                continue;
+
+            var anchor = spill.Range.FirstPoint;
+            var anchorRange = new Area(anchor);
+            ClearSpillFootprint(FilledFootprint(spill.Owner, anchor), anchorRange, cells.ValueSlice);
+            spill.Owner.Range = anchorRange;
+            spill.Owner.IsFootprintUnfilled = false;
+            _spillOwners[i] = new SpillFootprint(spill.SheetId, anchorRange, spill.Owner);
+        }
+    }
+
+    /// <summary>
     /// The cells that hold the last result of a dynamic-array formula. A value in another cell of its
     /// footprint is not its own.
     /// </summary>
     private static Area FilledFootprint(XLCellFormula formula, Point anchor)
-        => formula.IsFootprintUnfilled ? new Area(anchor) : formula.Range;
+        => formula.IsFootprintUnfilled ? new Area(anchor) : StoredFootprint(formula, anchor);
+
+    /// <summary>
+    /// The range of a dynamic-array formula. It is the anchor for one that was never calculated and has
+    /// no range, and for one with a range that starts at another cell, as a file or a caller can give it.
+    /// </summary>
+    private static Area StoredFootprint(XLCellFormula formula, Point anchor)
+        => formula.Range.FirstPoint == anchor ? formula.Range : new Area(anchor);
 
     /// <summary>
     /// Whether a cell of <paramref name="area"/> other than <paramref name="anchor"/> holds a formula or
@@ -1844,10 +1885,12 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// </summary>
     private static SpillFootprint FootprintOf(XLWorksheet sheet, Point anchor, XLCellFormula formula)
     {
-        // One that was never calculated has no range.
-        var range = formula.Range != default ? formula.Range : new Area(anchor);
+        var range = StoredFootprint(formula, anchor);
         var footprint = new SpillFootprint(sheet.SheetId, range, formula);
-        if (sheet.Internals.CellsCollection.ValueSlice.GetCellValue(anchor) != XLError.SpillRange)
+
+        // A blocked formula has only its anchor. One with more cells spilled an array of errors.
+        if (range != new Area(anchor) ||
+            sheet.Internals.CellsCollection.ValueSlice.GetCellValue(anchor) != XLError.SpillRange)
             return footprint;
 
         return footprint with
@@ -1961,14 +2004,10 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// <summary>
     /// Blanks every cell of <paramref name="previousRange"/> that falls outside
     /// <paramref name="keepRange"/>. Used to erase a stale footprint when a dynamic array
-    /// shrinks, moves, or collapses to a <c>#SPILL!</c> anchor. A <c>default</c> previous
-    /// range (never spilled) clears nothing.
+    /// shrinks, moves, or collapses to a <c>#SPILL!</c> anchor.
     /// </summary>
     private static void ClearSpillFootprint(Area previousRange, Area keepRange, ValueSlice valueSlice)
     {
-        if (previousRange == default)
-            return;
-
         // Area is a readonly struct whose enumerator is a struct too; Where would box both.
 #pragma warning disable S3267
         foreach (var point in previousRange)

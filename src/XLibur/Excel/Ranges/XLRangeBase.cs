@@ -1165,10 +1165,15 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
 
         if (!RangeAddress.IsValid) return;
 
-        // A batched delete runs without the formula pass only when the workbook holds no array formula.
+        // A batched delete runs without the formula pass only when the workbook holds no array formula
+        // and no dynamic-array formula.
         if (shiftFormulas)
-            XLArrayFormulaSplitGuard.EnsureNotSplit(Worksheet, Area.FromRangeAddress(RangeAddress),
-                shiftDeleteCells == XLShiftDeletedCells.ShiftCellsUp, deletes: true);
+        {
+            var deleted = Area.FromRangeAddress(RangeAddress);
+            var shiftsRows = shiftDeleteCells == XLShiftDeletedCells.ShiftCellsUp;
+            XLArrayFormulaSplitGuard.EnsureNotSplit(Worksheet, deleted, shiftsRows, deletes: true);
+            Worksheet.Workbook.CalcEngine.EmptySplitSpills(Worksheet, deleted, shiftsRows, deletes: true);
+        }
 
         Worksheet.SparklineGroups.Remove(this);
 

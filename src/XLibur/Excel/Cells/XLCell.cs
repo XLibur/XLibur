@@ -1390,8 +1390,9 @@ internal sealed class XLCell : XLStylizedBase, IXLCell, IXLStylized
         var edited = formula.UpdateShiftedA1(shiftedA1);
 
         // Only a same-sheet insert/delete physically relocates the anchor and its spilled cells,
-        // so the stored footprint must move with them.
-        if (sameSheet)
+        // so the stored footprint must move with them. One that was never calculated has none: its
+        // range is the default area, A1:A1, which a move would turn into the range of another cell.
+        if (sameSheet && formula.Range.FirstPoint == _point)
             edited |= MoveFormulaRange(formula, shiftRange());
 
         if (edited)
