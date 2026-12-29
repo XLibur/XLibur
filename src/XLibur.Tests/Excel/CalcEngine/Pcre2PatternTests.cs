@@ -150,6 +150,18 @@ public class Pcre2PatternTests
         await Assert.That(bits).IsEqualTo(excelBits);
     }
 
+    /// <summary>
+    /// Not recorded in Excel. A cell holds up to 32767 characters, and a match has one second. The
+    /// pattern matches empty at every one of them.
+    /// </summary>
+    [Test]
+    public async Task NotEmptyOption_OnAFullCell_IsWithinTheTimeLimit()
+    {
+        var regex = new Regex(Pcre2Pattern.ToDotNet("(*NOTEMPTY)a?"), RegexOptions.CultureInvariant, TimeSpan.FromSeconds(1));
+
+        await Assert.That(regex.IsMatch(new string('x', 32767))).IsFalse();
+    }
+
     /// <summary>Not recorded in Excel. Scripts.txt gives Braille one range, U+2800 to U+28FF, which the table must keep whole.</summary>
     [Test]
     public async Task ScriptOfOneRange_MatchesInsideTheRange()

@@ -87,10 +87,18 @@ internal static partial class Pcre2Pattern
     private const string Always = "(?(?=)";
 
     /// <summary>
-    /// A lookahead that captures the text left at a point, by which <c>(*NOTEMPTY)</c> knows where a
-    /// match starts. Every group of the pattern is written with a number, so none can be named so.
+    /// Marks where a match starts, for <see cref="RefuseEmpty"/>. Every group of the pattern is
+    /// written with a number, so none can be named so.
     /// </summary>
-    private const string MatchStart = @"(?=(?<start>[\s\S]*))";
+    private const string MatchStart = "(?<start>)";
+
+    /// <summary>
+    /// Fails where the match is empty. The balancing group captures the text since
+    /// <see cref="MatchStart"/>, and only an empty text matches again at the end of the whole text.
+    /// It gets to the end by lines, as .NET searches <c>.*</c> many characters at a time. Any
+    /// slower way is run at each start of a match and times out on a long cell.
+    /// </summary>
+    private const string RefuseEmpty = @"(?<gap-start>)(?!(?>(?:.*\n)*.*)\k<gap>)";
 
     /// <summary>The highest group number and repeat count PCRE2 reads.</summary>
     private const int MaxNumber = 65535;
@@ -410,7 +418,7 @@ internal static partial class Pcre2Pattern
 
             var body = _emptyMatch switch
             {
-                EmptyMatch.Refused => $@"{MatchStart}(?:{_out})(?!\k<start>\z)",
+                EmptyMatch.Refused => $"{MatchStart}(?:{_out}){RefuseEmpty}",
                 EmptyMatch.RefusedAtStart => $@"(?:{_out})(?!\A)",
                 _ => _out.ToString(),
             };
