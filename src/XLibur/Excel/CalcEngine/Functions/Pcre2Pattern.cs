@@ -27,8 +27,9 @@ namespace XLibur.Excel.CalcEngine.Functions;
 /// right, where .NET numbers the named ones last, so every capture group is written with its
 /// PCRE2 number, <c>(?&lt;n&gt;</c>, and every reference by name or number becomes that number.
 /// Digits after a backslash are read as with PCRE2_EXTRA_PYTHON_OCTAL and PCRE2_EXTRA_NO_BS0, which
-/// Excel sets. Recursion, subroutine calls, the backtracking verbs other than <c>(*FAIL)</c>,
-/// script runs and scripts have no .NET form and are rejected.
+/// Excel sets. Recursion, subroutine calls, the backtracking verbs other than <c>(*FAIL)</c> and
+/// script runs have no .NET form and are rejected. A script in <c>\p</c> is read from
+/// <see cref="UnicodeScripts"/>.
 /// </para>
 /// </remarks>
 internal static partial class Pcre2Pattern
@@ -740,7 +741,10 @@ internal static partial class Pcre2Pattern
         /// <summary>
         /// Reads <c>\p</c> or <c>\P</c> with a one-letter name or a name in braces, which PCRE2 reads
         /// without regard to case, spaces, <c>-</c> and <c>_</c>, and where <c>^</c> negates. Under
-        /// caseless matching, Lu, Ll and Lt are read as cased letters.
+        /// caseless matching, Lu, Ll and Lt are read as cased letters. A name is a property of
+        /// <see cref="Properties"/> or else a script with its extensions. After <c>sc</c> or
+        /// <c>script</c> it is the script alone, and after <c>scx</c> or <c>scriptextensions</c> the
+        /// script with its extensions, each followed by <c>=</c> or <c>:</c>.
         /// </summary>
         private CodePointSet ReadProperty()
         {
@@ -772,13 +776,25 @@ internal static partial class Pcre2Pattern
                 loose = loose[1..];
             }
 
+            var separator = loose.AsSpan().IndexOfAny('=', ':');
+            if (separator >= 0)
+            {
+                var extensions = loose[..separator] switch
+                {
+                    "sc" or "script" => false,
+                    "scx" or "scriptextensions" => true,
+                    _ => throw Invalid($"unknown property {name}"),
+                };
+                return UnicodeScripts.Find(loose[(separator + 1)..], extensions, negated) ?? throw Invalid($"unknown script {name}");
+            }
+
             if (_flags.IgnoreCase && loose is "lu" or "ll" or "lt")
                 loose = "lc";
 
-            if (!Properties.ContainsKey(loose))
-                throw Invalid($"unknown property {name}");
+            if (Properties.ContainsKey(loose))
+                return Named(loose, negated);
 
-            return Named(loose, negated);
+            return UnicodeScripts.Find(loose, extensions: true, negated) ?? throw Invalid($"unknown property {name}");
         }
 
         /// <summary>Reads <c>\x</c>, <c>\o{..}</c>, <c>\c</c> or <c>\N{U+..}</c> at the cursor into the code point it names.</summary>

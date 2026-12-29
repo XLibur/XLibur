@@ -70,6 +70,65 @@ public class Pcre2PatternTests
         await Assert.That(bits).IsEqualTo(excelBits);
     }
 
+    /// <summary>The characters each script property was tested against in Excel, one per position of the expected bits.</summary>
+    private static readonly int[] ScriptProbe = [0x3B1, 0x342, 0x61, 0x31, 0x434, 0x3042, 0x30FC, 0x4E00, 0x378];
+
+    [Test]
+    [Arguments(@"\p{Greek}", "110000000")]
+    [Arguments(@"\p{scx=Greek}", "110000000")]
+    [Arguments(@"\p{sc=Greek}", "100000000")]
+    [Arguments(@"\p{^Greek}", "001111111")]
+    [Arguments(@"\p{^sc=Greek}", "011111111")]
+    [Arguments(@"[\p{Greek}\p{Latin}]", "111000000")]
+    [Arguments(@"\p{Latin}", "001000000")]
+    [Arguments(@"\p{Cyrillic}", "000010000")]
+    [Arguments(@"\p{Hiragana}", "000001100")]
+    [Arguments(@"\p{sc=Hiragana}", "000001000")]
+    [Arguments(@"\p{Katakana}", "000000100")]
+    [Arguments(@"\p{Han}", "000000010")]
+    [Arguments(@"\p{Common}", "000100100")]
+    [Arguments(@"\p{Inherited}", "010000000")]
+    [Arguments(@"\p{Unknown}", "000000001")]
+    // Other names and forms
+    [Arguments(@"\p{scx:Greek}", "110000000")]
+    [Arguments(@"\p{script extensions=Greek}", "110000000")]
+    [Arguments(@"\p{scriptextensions:Greek}", "110000000")]
+    [Arguments(@"\p{Grek}", "110000000")]
+    [Arguments(@"\p{greek}", "110000000")]
+    [Arguments(@"\p{ G_r-eek }", "110000000")]
+    [Arguments(@"\P{^Greek}", "110000000")]
+    [Arguments(@"[\p{Greek}]", "110000000")]
+    [Arguments(@"(?i)\p{Greek}", "110000000")]
+    [Arguments(@"\p{sc:Greek}", "100000000")]
+    [Arguments(@"\p{script=Greek}", "100000000")]
+    [Arguments(@"\p{script:Greek}", "100000000")]
+    [Arguments(@"\p{sc=Grek}", "100000000")]
+    [Arguments(@"\p{SC=Greek}", "100000000")]
+    [Arguments(@"\p{sc = Greek}", "100000000")]
+    [Arguments(@"\P{Greek}", "001111111")]
+    [Arguments(@"[^\p{Greek}]", "001111111")]
+    [Arguments(@"\p{Latn}", "001000000")]
+    [Arguments(@"\p{Hani}", "000000010")]
+    [Arguments(@"\p{Zyyy}", "000100100")]
+    [Arguments(@"\p{Zinh}", "010000000")]
+    [Arguments(@"\p{Qaai}", "010000000")]
+    [Arguments(@"\p{Zzzz}", "000000001")]
+    [Arguments(@"\p{scx=Common}", "000100100")]
+    [Arguments(@"\p{scx=Inherited}", "010000000")]
+    public async Task Script_MatchesTheCharactersExcelMatches(string pattern, string excelBits)
+    {
+        var bits = string.Concat(ScriptProbe.Select(c => IsMatch(pattern, char.ConvertFromUtf32(c)) ? '1' : '0'));
+
+        await Assert.That(bits).IsEqualTo(excelBits);
+    }
+
+    /// <summary>Not recorded in Excel. Scripts.txt gives Braille one range, U+2800 to U+28FF, which the table must keep whole.</summary>
+    [Test]
+    public async Task ScriptOfOneRange_MatchesInsideTheRange()
+    {
+        await Assert.That(IsMatch(@"\p{sc=Braille}", "\u2840")).IsTrue();
+    }
+
     [Test]
     // Possessive quantifiers
     [Arguments("a++b", "aab", true)]
@@ -809,6 +868,15 @@ public class Pcre2PatternTests
     [Arguments(@"\p{Foo}")]
     [Arguments(@"\p{IsGreek}")]
     [Arguments(@"\p{IsBasicLatin}")]
+    // Script properties Excel does not accept
+    [Arguments(@"\p{sc=^Greek}")]
+    [Arguments(@"\p{sc=Foo}")]
+    [Arguments(@"\p{sc=}")]
+    [Arguments(@"\p{scx=}")]
+    [Arguments(@"\p{scx}")]
+    [Arguments(@"\p{sc=Lu}")]
+    [Arguments(@"\p{gc=Lu}")]
+    [Arguments(@"\p{General_Category=Lu}")]
     // References to a group that is not there, or written wrongly
     [Arguments(@"(a)\g{0}")]
     [Arguments(@"(a)\g0")]
