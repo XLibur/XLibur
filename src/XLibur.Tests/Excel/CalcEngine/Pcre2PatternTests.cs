@@ -122,11 +122,58 @@ public class Pcre2PatternTests
         await Assert.That(bits).IsEqualTo(excelBits);
     }
 
+    [Test]
+    [Arguments(@"(*NOTEMPTY)a?", "01010")]
+    [Arguments(@"(*NOTEMPTY)a*|b", "01110")]
+    [Arguments(@"(*NOTEMPTY)b*$", "00110")]
+    [Arguments(@"(*NOTEMPTY)(?=a)", "00000")]
+    [Arguments(@"(*NOTEMPTY)$", "00000")]
+    [Arguments(@"(*NOTEMPTY)", "00000")]
+    [Arguments(@"(*NOTEMPTY)(a?)\1", "00000")]
+    [Arguments(@"(*NOTEMPTY)a\K", "00000")]
+    [Arguments(@"(*NOTEMPTY)a\Kb?", "00010")]
+    [Arguments(@"(*NOTEMPTY)\Ka", "01010")]
+    [Arguments(@"(*NOTEMPTY_ATSTART)a?", "11110")]
+    [Arguments(@"(*NOTEMPTY_ATSTART)^", "00000")]
+    [Arguments(@"(*NOTEMPTY_ATSTART)$", "11110")]
+    [Arguments(@"(*NOTEMPTY_ATSTART)", "11110")]
+    [Arguments(@"(*NOTEMPTY_ATSTART)a\K", "01010")]
+    [Arguments(@"(*NOTEMPTY)(*UCP)a?", "01010")]
+    [Arguments(@"(*UCP)(*NOTEMPTY)a?", "01010")]
+    [Arguments(@"(*NOTEMPTY)(*CR)a?", "01010")]
+    [Arguments(@"(*NOTEMPTY)(*NOTEMPTY_ATSTART)a?", "01010")]
+    public async Task NotEmptyOption_MatchesTheTextsExcelMatches(string pattern, string excelBits)
+    {
+        string[] texts = ["x", "a", "b", "ab", ""];
+        var bits = string.Concat(texts.Select(t => IsMatch(pattern, t) ? '1' : '0'));
+
+        await Assert.That(bits).IsEqualTo(excelBits);
+    }
+
     /// <summary>Not recorded in Excel. Scripts.txt gives Braille one range, U+2800 to U+28FF, which the table must keep whole.</summary>
     [Test]
     public async Task ScriptOfOneRange_MatchesInsideTheRange()
     {
         await Assert.That(IsMatch(@"\p{sc=Braille}", "\u2840")).IsTrue();
+    }
+
+    /// <summary>
+    /// Not recorded in Excel. The group <c>(*NOTEMPTY)</c> wraps a pattern in must hold all of it, and
+    /// what follows the group must not read the pattern's flags or comments.
+    /// </summary>
+    [Test]
+    [Arguments(@"(*NOTEMPTY)x|a?", "", false)]
+    [Arguments(@"(*NOTEMPTY_ATSTART)x|a?", "", false)]
+    [Arguments("(*NOTEMPTY)(?x)a # )", "a", true)]
+    [Arguments("(*NOTEMPTY)(?x)a? # )", "", false)]
+    [Arguments(@"(*NOTEMPTY)a?(?#x)", "", false)]
+    [Arguments(@"(*NOTEMPTY)(?i)A?", "a", true)]
+    [Arguments(@"(*NOTEMPTY)(?i)A?", "", false)]
+    [Arguments(@"(*NOTEMPTY)(a\K)+b", "aab", true)]
+    [Arguments(@"(*NOTEMPTY)(?<=\v)\v?", "\r\n", false)]
+    public async Task NotEmptyOption_CoversTheWholePattern(string pattern, string text, bool expected)
+    {
+        await Assert.That(IsMatch(pattern, text)).IsEqualTo(expected);
     }
 
     [Test]
@@ -950,6 +997,8 @@ public class Pcre2PatternTests
     [Arguments(@"a(*UCP)")]
     [Arguments(@"(*cr)a")]
     [Arguments(@"a(*CR)")]
+    [Arguments(@"(*notempty)a?")]
+    [Arguments(@"a(*NOTEMPTY)")]
     // A ) without (, which must not balance a group the translation wraps the pattern in
     [Arguments(@"a)(b")]
     [Arguments(@"a)(?:b")]
