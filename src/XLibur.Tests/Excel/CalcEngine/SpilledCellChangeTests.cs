@@ -252,13 +252,13 @@ public class SpilledCellChangeTests
     }
 
     [Test]
-    public async Task SortThatMovesNothingLeavesTheSpill()
+    public async Task RefusedSortLeavesTheSpill()
     {
         using var wb = new XLWorkbook();
         var ws = CreateSheet(wb);
         ws.Cell("D1").InsertData(new[] { 1, 2, 3 });
 
-        ws.Range("D1:E3").Sort(1);
+        await Assert.That(() => ws.Range("D1:E3").Sort(1)).Throws<InvalidOperationException>();
         wb.RecalculateAllFormulas();
 
         await Assert.That(Values(ws, "E1:E3")).IsEqualTo("1,2,3");

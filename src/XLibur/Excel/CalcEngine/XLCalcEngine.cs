@@ -337,18 +337,15 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
     /// </summary>
     internal void AddNormalFormula(SheetPoint point, string sheetName, XLCellFormula formula, XLWorkbook workbook)
     {
-        if (_dependencyTree is not null)
-        {
-            var pointArea = new SheetArea(sheetName, new Area(point.Point, point.Point));
-            _dependencyTree.AddFormula(pointArea, formula, workbook);
-        }
-
+        // A dynamic array that a sort moved has its spilled cells already.
+        var area = formula.IsDynamicArray ? StoredFootprint(formula, point.Point) : new Area(point.Point);
+        _dependencyTree?.AddFormula(new SheetArea(sheetName, area), formula, workbook);
         _chain?.AddLast(point);
 
         // Known from the start, so that it is calculated before a read of a cell it could fill.
         if (formula.IsDynamicArray)
         {
-            _spillOwners.Add(new SpillFootprint(point.SheetId, new Area(point.Point), formula));
+            _spillOwners.Add(new SpillFootprint(point.SheetId, area, formula));
             _hasUnsettledSpills = true;
         }
     }
@@ -678,6 +675,46 @@ internal sealed class XLCalcEngine : ISheetListener, IWorkbookListener
             spill.Owner.Range = anchorRange;
             spill.Owner.IsFootprintUnfilled = false;
             _spillOwners[i] = new SpillFootprint(spill.SheetId, anchorRange, spill.Owner);
+        }
+    }
+
+    /// <summary>
+    /// The cells that each dynamic array fills with a part in <paramref name="area"/>, its anchor included.
+    /// Every dirty one is calculated first, as its size is not known before.
+    /// </summary>
+    internal List<Area> GetSpillsInto(XLWorksheet sheet, Area area)
+    {
+        var spills = new List<Area>();
+        if (!sheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
+            return spills;
+
+        SettleSpills();
+        EnsureSpillOwners();
+        foreach (var spill in _spillOwners)
+        {
+            if (spill.SheetId == sheet.SheetId && spill.Range.Intersects(area))
+                spills.Add(spill.Range);
+        }
+
+        return spills;
+    }
+
+    /// <summary>
+    /// A sort moved the cells of <paramref name="area"/>, each spill in it whole. What depends on the cells
+    /// is marked dirty, and so is a formula that shows <c>#SPILL!</c>, as the cell in its way can be gone.
+    /// </summary>
+    internal void OnCellsSorted(XLWorksheet sheet, Area area)
+    {
+        MarkDirty(sheet, area);
+        if (_loading || !sheet.Internals.CellsCollection.FormulaSlice.MayHoldDynamicArray)
+            return;
+
+        EnsureSpillOwners();
+        for (var i = 0; i < _spillOwners.Count; i++)
+        {
+            var spill = _spillOwners[i];
+            if (spill.SheetId == sheet.SheetId && spill.IsBlocked && spill.Watched.Intersects(area))
+                _spillOwners[i] = MarkSpillDirty(sheet, spill, spill.Range);
         }
     }
 

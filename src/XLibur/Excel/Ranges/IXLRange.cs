@@ -347,6 +347,10 @@ public interface IXLRange : IXLRangeBase
     /// in <see cref="SortColumns"/>.
     /// </remarks>
     /// <returns>This range.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// An array formula or the result of a dynamic-array formula covers more than one of the sorted rows, or
+    /// is only partly in the range, or the range has a data table. Nothing is changed. Excel refuses it too.
+    /// </exception>
     IXLRange Sort();
 
     /// <summary>
@@ -379,6 +383,10 @@ public interface IXLRange : IXLRangeBase
     /// <see cref="XLDataType.Text"/>.
     /// </param>
     /// <returns>This range.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// An array formula or the result of a dynamic-array formula covers more than one of the sorted rows, or
+    /// is only partly in the range, or the range has a data table. Nothing is changed. Excel refuses it too.
+    /// </exception>
     IXLRange Sort(string columnsToSortBy, XLSortOrder sortOrder = XLSortOrder.Ascending, bool matchCase = false, bool ignoreBlanks = true);
 
     /// <summary>
@@ -389,6 +397,7 @@ public interface IXLRange : IXLRangeBase
     /// <param name="matchCase"><inheritdoc cref="Sort(String, XLSortOrder, bool, bool)"/></param>
     /// <param name="ignoreBlanks"><inheritdoc cref="Sort(String, XLSortOrder, bool, bool)"/></param>
     /// <returns>This range.</returns>
+    /// <exception cref="InvalidOperationException"><inheritdoc cref="Sort(String, XLSortOrder, bool, bool)"/></exception>
     IXLRange Sort(int columnToSortBy, XLSortOrder sortOrder = XLSortOrder.Ascending, bool matchCase = false, bool ignoreBlanks = true);
 
     /// <summary>
@@ -398,6 +407,10 @@ public interface IXLRange : IXLRangeBase
     /// <param name="matchCase"><inheritdoc cref="Sort(String, XLSortOrder, bool, bool)"/></param>
     /// <param name="ignoreBlanks"><inheritdoc cref="Sort(String, XLSortOrder, bool, bool)"/></param>
     /// <returns>This range.</returns>
+    /// <exception cref="InvalidOperationException">
+    /// An array formula or the result of a dynamic-array formula covers more than one of the sorted columns, or
+    /// is only partly in the range, or the range has a data table. Nothing is changed. Excel refuses it too.
+    /// </exception>
     IXLRange SortLeftToRight(XLSortOrder sortOrder = XLSortOrder.Ascending, bool matchCase = false, bool ignoreBlanks = true);
 
     /// <summary>

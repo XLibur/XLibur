@@ -24,6 +24,8 @@ internal static class XLRangeSortHelper
             sortRange = new Area(sortRange.FirstPoint, new Point(lastRowUsed, sortRange.RightColumn));
         }
 
+        // Before the keys are read, as it calculates the dynamic arrays that a key can be a part of.
+        var arrays = XLArrayFormulaSortGuard.GetMovableArrays(range.Worksheet, sortRange, sortsRows: true);
         var comparer = new XLRangeRowsSortComparer(range.Worksheet, sortRange, sortColumns);
         var rows = new int[sortRange.Height];
         for (var i = 0; i < sortRange.Height; ++i)
@@ -31,8 +33,14 @@ internal static class XLRangeSortHelper
 
         Array.Sort(rows, comparer);
 
-        RepositionHyperlinks(range.Worksheet, sortRange, rows, sortRange.TopRow, sortsRows: true);
+        var newPositions = GetNewPositions(rows, sortRange.TopRow);
+        range.Worksheet.Hyperlinks.RepositionSorted(sortRange, sortsRows: true, old => newPositions[old - sortRange.TopRow]);
+        var movedArrays = TakeOutMovedArrays(cellsCollection.FormulaSlice, arrays,
+            old => new Point(newPositions[old.Row - sortRange.TopRow], old.Column));
         cellsCollection.RemapRows(rows, sortRange);
+        foreach (var array in movedArrays)
+            cellsCollection.FormulaSlice.SetArray(array.Range, array);
+
         MarkSortedDirty(range, sortRange);
     }
 
@@ -47,6 +55,8 @@ internal static class XLRangeSortHelper
             sortRange = new Area(sortRange.FirstPoint, new Point(sortRange.BottomRow, lastColumnCell));
         }
 
+        // Before the keys are read, as it calculates the dynamic arrays that a key can be a part of.
+        var arrays = XLArrayFormulaSortGuard.GetMovableArrays(range.Worksheet, sortRange, sortsRows: false);
         var comparer = new XLRangeColumnsSortComparer(range.Worksheet, sortRange, sortRows);
         var columns = new int[sortRange.Width];
         for (var i = 0; i < sortRange.Width; ++i)
@@ -54,23 +64,53 @@ internal static class XLRangeSortHelper
 
         Array.Sort(columns, comparer);
 
-        RepositionHyperlinks(range.Worksheet, sortRange, columns, sortRange.LeftColumn, sortsRows: false);
+        var newPositions = GetNewPositions(columns, sortRange.LeftColumn);
+        range.Worksheet.Hyperlinks.RepositionSorted(sortRange, sortsRows: false, old => newPositions[old - sortRange.LeftColumn]);
+        var movedArrays = TakeOutMovedArrays(cellsCollection.FormulaSlice, arrays,
+            old => new Point(old.Row, newPositions[old.Column - sortRange.LeftColumn]));
         cellsCollection.RemapColumns(columns, sortRange);
+        foreach (var array in movedArrays)
+            cellsCollection.FormulaSlice.SetArray(array.Range, array);
+
         MarkSortedDirty(range, sortRange);
     }
 
     /// <summary>
-    /// Hyperlinks live beside the cells, not in their slices, so the remap does not move them.
+    /// The row or column that each one of the sorted range moves to. Hyperlinks live beside the cells, not
+    /// in their slices, and array formulas cover more than one cell, so the remap does not move either.
     /// <paramref name="sortedOrder"/> lists, for each position, the row or column whose contents
     /// land there. It is read before the remap, which overwrites it.
     /// </summary>
-    private static void RepositionHyperlinks(XLWorksheet worksheet, Area sortRange, int[] sortedOrder, int offset, bool sortsRows)
+    private static int[] GetNewPositions(int[] sortedOrder, int offset)
     {
-        var newPosition = new int[sortedOrder.Length];
+        var newPositions = new int[sortedOrder.Length];
         for (var i = 0; i < sortedOrder.Length; i++)
-            newPosition[sortedOrder[i] - offset] = i + offset;
+            newPositions[sortedOrder[i] - offset] = i + offset;
 
-        worksheet.Hyperlinks.RepositionSorted(sortRange, sortsRows, old => newPosition[old - offset]);
+        return newPositions;
+    }
+
+    /// <summary>
+    /// Takes each array formula that the sort moves out of its cells. The remap swaps cells one at a time,
+    /// and an array formula has to move with all of its cells at once (#1584). Their values stay, for the
+    /// remap to move.
+    /// </summary>
+    /// <returns>The formulas to set after the remap, each with its new range.</returns>
+    private static List<XLCellFormula> TakeOutMovedArrays(FormulaSlice formulas, List<XLCellFormula> arrays, Func<Point, Point> getNewPoint)
+    {
+        var moved = new List<XLCellFormula>();
+        foreach (var array in arrays)
+        {
+            var origin = array.Range.FirstPoint;
+            var destination = getNewPoint(origin);
+            if (destination == origin)
+                continue;
+
+            moved.Add(array.GetMovedTo(origin, destination));
+            formulas.SetArray(array.Range, null);
+        }
+
+        return moved;
     }
 
     /// <summary>
@@ -82,7 +122,7 @@ internal static class XLRangeSortHelper
     /// </summary>
     private static void MarkSortedDirty(XLRangeBase range, Area sortRange)
     {
-        range.Worksheet.Workbook.CalcEngine.MarkDirty(range.Worksheet, sortRange);
+        range.Worksheet.Workbook.CalcEngine.OnCellsSorted(range.Worksheet, sortRange);
         foreach (var table in range.Worksheet.Tables.Cast<XLTable>())
         {
             if (table.SheetRange.Intersects(sortRange))
