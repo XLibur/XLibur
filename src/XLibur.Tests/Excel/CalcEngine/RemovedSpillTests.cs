@@ -214,16 +214,15 @@ public class RemovedSpillTests
     }
 
     [Test]
-    public async Task SortKeepsEachValue()
+    public async Task RefusedSortKeepsEachValue()
     {
         using var wb = new XLWorkbook();
         var ws = CreateSheet(wb);
         ws.Cell("D1").InsertData(new[] { 1, 2, 3, 4 });
 
-        ws.Range("D1:E4").Sort("1 DESC");
+        await Assert.That(() => ws.Range("D1:E4").Sort("1 DESC")).Throws<InvalidOperationException>();
 
-        await Assert.That(ws.Cell("E1").Value).IsEqualTo((XLCellValue)40);
-        await Assert.That(ws.Range("E1:E4").Cells().Any(c => c.Value.IsBlank)).IsFalse();
+        await Assert.That(Values(ws, "D1:E4")).IsEqualTo("1,1,2,2,3,3,4,40");
     }
 
     private static IXLWorksheet CreateSheet(XLWorkbook wb)

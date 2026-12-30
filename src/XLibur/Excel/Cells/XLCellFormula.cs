@@ -815,12 +815,33 @@ internal sealed class XLCellFormula
 
     internal XLCellFormula GetMovedTo(Point origin, Point destination)
     {
-        // I could in theory swap 1x1 array or dataTable, but not worth it in this path.
-        if (Type != FormulaType.Normal)
-            throw new InvalidOperationException("Can only swap normal formulas.");
-
         // A refused formula moves with its text exactly as it is, as a copy keeps it (#508).
-        var targetFormula = NormalA1(GetCopiedA1(A1, origin, destination));
+        var movedA1 = GetCopiedA1(A1, origin, destination);
+        XLCellFormula targetFormula;
+        if (Type == FormulaType.Array)
+        {
+            targetFormula = Array(movedA1, Range.At(destination), _flags.HasFlag(FormulaFlags.AlwaysCalculateArray));
+        }
+        else if (Type != FormulaType.Normal)
+        {
+            throw new InvalidOperationException("Can't move a data table formula.");
+        }
+        else if (IsDynamicArray)
+        {
+            targetFormula = DynamicArrayA1(movedA1);
+
+            // The spilled values move along, and they are in the way of a formula that does not own them.
+            if (Range.FirstPoint == origin)
+            {
+                targetFormula.Range = Range.At(destination);
+                targetFormula.IsFootprintUnfilled = IsFootprintUnfilled;
+            }
+        }
+        else
+        {
+            targetFormula = NormalA1(movedA1);
+        }
+
         targetFormula.MarkExplicitlyDirty();
         return targetFormula;
     }
