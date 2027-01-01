@@ -266,9 +266,9 @@ public class HiddenTotalsRowTests
         await Assert.That(formulas[0]).EndsWith(" 1");
     }
 
-    /// <summary>The file would otherwise have a formula with a column that the table does not have.</summary>
+    /// <summary>As in Excel, which keeps the total. The formula must not name a column the table does not have.</summary>
     [Test]
-    public async Task CustomFormulaThatIsOffGoesWithTheColumnItNames()
+    public async Task CustomFormulaThatIsOffFollowsTheColumnItNames()
     {
         foreach (var isRenamed in new[] { false, true })
         {
@@ -283,8 +283,8 @@ public class HiddenTotalsRowTests
             else
                 table.Field("b").Delete();
 
-            await Assert.That(table.Field("a").TotalsRowFunction).IsEqualTo(XLTotalsRowFunction.None);
-            await Assert.That(table.Field("a").TotalsRowFormulaA1).IsEmpty();
+            await Assert.That(table.Field("a").TotalsRowFunction).IsEqualTo(XLTotalsRowFunction.Custom);
+            await Assert.That(table.Field("a").TotalsRowFormulaA1).IsEqualTo(isRenamed ? "SUM(T[new])" : "SUM(#REF!)");
             await Assert.That(table.Field("c").TotalsRowFormulaA1).IsEqualTo("SUM(T[c])");
             await Assert.That(table.Field("d d").TotalsRowFormulaA1).IsEqualTo("SUM(Else[b])&\"[b]\"");
         }

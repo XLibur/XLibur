@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Diagnostics;
 using System.Linq;
 using XLibur.Excel.CalcEngine;
+using XLibur.Excel.CalcEngine.Visitors;
 using XLibur.Excel.Coordinates;
 using XLibur.Excel.Tables;
 using XLibur.Extensions;
@@ -92,9 +93,13 @@ internal sealed class XLTableField : IXLTableField
             if (_table.ShowHeaderRow)
                 ((XLCell)_table.HeadersRow(false)!.Cell(Index + 1)).SetValue(value, setTableHeader: false, checkMergedRanges: true);
 
-            _table.RenameField(_name, value);
+            var oldName = _name;
+            _table.RenameField(oldName, value);
             _name = value;
-            _table.OnReferencesChanged();
+            _table.OnFieldRenamed(oldName, value);
+
+            // Excel does not open a file with a totals function over a column of another name (#1586).
+            UpdateTableFieldTotalsRowFormula();
         }
     }
 
@@ -238,12 +243,6 @@ internal sealed class XLTableField : IXLTableField
 
     /// <summary>The formula of a custom total that is off, or <c>null</c> without one.</summary>
     internal string? HiddenCustomFormula => _hiddenTotal?.FormulaA1;
-
-    internal void DropHiddenTotal()
-    {
-        _hiddenTotal = null;
-        totalsRowFunction = XLTotalsRowFunction.None;
-    }
 
     internal void CopyTotalsFrom(XLTableField source)
     {
@@ -432,8 +431,6 @@ internal sealed class XLTableField : IXLTableField
         return distinctStyles.Count() == 1;
     }
 
-    private static readonly IEnumerable<string> QuotedTableFieldCharacters = ["'", "#"];
-
     internal void UpdateTableFieldTotalsRowFormula()
     {
         if (TotalsRowFunction != XLTotalsRowFunction.None && TotalsRowFunction != XLTotalsRowFunction.Custom
@@ -463,8 +460,7 @@ internal sealed class XLTableField : IXLTableField
             _ => string.Empty,
         };
 
-        var modifiedName = Name;
-        QuotedTableFieldCharacters.ForEach(c => modifiedName = modifiedName.Replace(c, "'" + c));
+        var modifiedName = TableRewrite.EscapeColumn(Name);
 
         // Excel requires a column name that contains a space (leading, trailing or
         // interior) to be wrapped in an extra pair of brackets in a structured

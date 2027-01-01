@@ -874,7 +874,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// <remarks>A formula the parser refuses keeps its text (ADR 0002).</remarks>
     void IWorkbookListener.OnSheetDeleting(string sheetName)
     {
-        RewriteSheetInFormulas(SheetRewrite.Delete(_ws.Workbook, sheetName), _ws.Name);
+        RewriteFormulas(SheetRewrite.Delete(_ws.Workbook, sheetName), _ws.Name);
     }
 
     /// <summary>
@@ -887,7 +887,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
         if (XLHelper.SheetComparer.Equals(oldSheetName, newSheetName))
             return;
 
-        RewriteSheetInFormulas(SheetRewrite.Rename(oldSheetName, newSheetName), newSheetName);
+        RewriteFormulas(SheetRewrite.Rename(oldSheetName, newSheetName), newSheetName);
     }
 
     /// <summary>
@@ -913,9 +913,9 @@ internal sealed class XLCellsCollection : IWorkbookListener
     /// </summary>
     /// <param name="rewrite">What the rename or the delete does to formula text.</param>
     /// <param name="formulaSheetName">The sheet the parser reads each formula as being on.</param>
-    private void RewriteSheetInFormulas(SheetRewrite rewrite, string formulaSheetName)
+    internal void RewriteFormulas(FormulaRewrite rewrite, string formulaSheetName)
     {
-        _ws.Tables.RewriteSheetInHiddenTotals(rewrite, formulaSheetName);
+        _ws.Tables.RewriteHiddenTotals(rewrite, formulaSheetName);
 
         // No formula to rewrite, and a rename or a delete of another sheet is no reason to read the cells.
         if (IsPending)
@@ -927,7 +927,7 @@ internal sealed class XLCellsCollection : IWorkbookListener
             ref readonly var cellFormula = ref enumerator.Current;
             var currentPoint = enumerator.Point;
             if (IsMasterCell(cellFormula, currentPoint)
-                && cellFormula.RewriteSheet(currentPoint, formulaSheetName, rewrite))
+                && cellFormula.Rewrite(currentPoint, formulaSheetName, rewrite))
             {
                 FormulaSlice.RecordInPlaceEdit();
             }
