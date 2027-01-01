@@ -114,16 +114,34 @@ internal sealed class XLTables : IXLTables, IEnumerable<XLTable>
 
     public void Remove(string name)
     {
-        if (!_tables.Remove(name, out var table))
+        if (!_tables.TryGetValue(name, out var table))
             throw new ArgumentOutOfRangeException(nameof(name), $"Unable to delete table because the table name {name} could not be found.");
 
-        var relId = table.RelId;
+        // The engine finds the formulas by the table they name. So it marks them before the rewrite takes
+        // the name out of them, and reads their new text after it.
+        var engine = table.Worksheet.Workbook.CalcEngine;
+        engine.OnTableChanged(table, name);
+        var isMeantByName = table.IsMeantBy(name);
+        RemoveEntry(name, table);
+        table.WriteCellsInFormulas(isMeantByName);
+        engine.OnTableChanged(table, name);
+    }
 
-        if (relId is not null)
+    /// <summary>Removes the entry that a renamed table had under its old name.</summary>
+    internal void RemoveOldName(string oldName)
+    {
+        if (!_tables.TryGetValue(oldName, out var table))
+            return;
+
+        RemoveEntry(oldName, table);
+        table.Worksheet.Workbook.CalcEngine.OnTableChanged(table, oldName);
+    }
+
+    private void RemoveEntry(string name, XLTable table)
+    {
+        _tables.Remove(name);
+        if (table.RelId is { } relId)
             Deleted.Add(relId);
-
-        // The name the table had here, which is the old one when it is being renamed.
-        table.Worksheet.Workbook.CalcEngine.OnTableChanged(table, name);
     }
 
     /// <summary>
@@ -151,9 +169,20 @@ internal sealed class XLTables : IXLTables, IEnumerable<XLTable>
 
     private void RemoveWithCells(XLTable table)
     {
-        _tables.Remove(table.Name);
-        if (table.RelId is { } relId)
-            Deleted.Add(relId);
+        var isMeantByName = table.IsMeantBy(table.Name);
+        RemoveEntry(table.Name, table);
+        if (isMeantByName)
+            table.BreakReferences();
+    }
+
+    /// <summary>The sheet is about to be deleted with its tables. Every reference to one of them breaks.</summary>
+    internal void OnSheetDeleting()
+    {
+        foreach (var table in _tables.Values)
+        {
+            if (table.IsMeantBy(table.Name))
+                table.BreakReferences();
+        }
     }
 
     public IXLTable Table(int index)

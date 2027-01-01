@@ -7,12 +7,14 @@ using XLibur.Parser;
 namespace XLibur.Excel.CalcEngine.Visitors;
 
 /// <summary>
-/// What a rename of a table, or a rename or delete of its columns, does to formula text that names them
-/// (#1587). It does what Excel does:
+/// What a rename or delete of a table or of its columns does to formula text that names them (#1587,
+/// #1594). It does what Excel does:
 /// <list type="bullet">
 /// <item>A renamed table or column gets its new name wherever a formula names it.</item>
 /// <item>A reference that names a deleted column becomes <c>#REF!</c>, also when the column is only one
 /// end of a range of columns. The range does not narrow, as a 3D reference does.</item>
+/// <item>Every reference to a deleted table becomes <c>#REF!</c>. When only the table goes and its cells
+/// stay, a reference becomes the cells it covered.</item>
 /// </list>
 /// </summary>
 internal sealed class TableRewrite : FormulaRewrite
@@ -24,16 +26,25 @@ internal sealed class TableRewrite : FormulaRewrite
     private readonly string _sheetName;
     private readonly Area? _area;
     private readonly IReadOnlyDictionary<string, string?> _columns;
+    private readonly WriteReference? _write;
 
     private TableRewrite(string? name, string? newName, string sheetName, Area? area,
-        IReadOnlyDictionary<string, string?> columns)
+        IReadOnlyDictionary<string, string?> columns, WriteReference? write = null)
     {
         _name = name;
         _newName = newName;
         _sheetName = sheetName;
         _area = area;
         _columns = columns;
+        _write = write;
     }
+
+    /// <summary>The text that replaces a reference to a table that is gone.</summary>
+    /// <param name="origin">The cell the formula is in, or <c>null</c> for the formula of a defined name.</param>
+    /// <param name="area">The part of the table.</param>
+    /// <param name="first">The first column, or <c>null</c> for every column.</param>
+    /// <param name="last">The last column, or <c>null</c> for every column.</param>
+    internal delegate string WriteReference(Point? origin, StructuredReferenceArea area, string? first, string? last);
 
     private bool IsTableRenamed => _newName != _name;
 
@@ -53,6 +64,18 @@ internal sealed class TableRewrite : FormulaRewrite
         IReadOnlyDictionary<string, string?> columns)
         => new(table, table, sheetName, area, new Dictionary<string, string?>(columns, XLHelper.NameComparer));
 
+    /// <summary>The rewrite for the delete of a table with its cells.</summary>
+    internal static TableRewrite DeleteTable(string name)
+        => new(name, null, string.Empty, null, NoColumns, static (_, _, _, _) => "#REF!");
+
+    /// <summary>The rewrite for the delete of a table whose cells stay.</summary>
+    /// <param name="table">As in <see cref="ChangeColumns"/>.</param>
+    /// <param name="sheetName">The sheet the table was on.</param>
+    /// <param name="area">The cells in which a reference without a table name meant the table.</param>
+    /// <param name="write">Writes the cells of a reference.</param>
+    internal static TableRewrite ConvertToCells(string? table, string sheetName, Area area, WriteReference write)
+        => new(table, null, sheetName, area, NoColumns, write);
+
     /// <summary>Puts a tick before each character of a column name that needs one in a formula.</summary>
     internal static string EscapeColumn(string name)
     {
@@ -67,7 +90,7 @@ internal sealed class TableRewrite : FormulaRewrite
         rewritten = text;
 
         // Most formulas name no table, and need no parse.
-        if (!IsTableRenamed && !text.Contains('['))
+        if (_write is null && !IsTableRenamed && !text.Contains('['))
             return true;
 
         var isInTable = _area is { } area && area.Contains(origin) &&
@@ -75,7 +98,7 @@ internal sealed class TableRewrite : FormulaRewrite
         if (!isInTable && (_name is null || !text.Contains(_name, StringComparison.OrdinalIgnoreCase)))
             return true;
 
-        var context = new References(this, text, isInTable);
+        var context = new References(this, text, isInTable, formulaSheetName.Length > 0 ? origin : null);
         if (!FormulaText.TryWalk(text, context, ReferenceFinder.Instance, FormulaNotation.A1, out _, out _))
             return false;
 
@@ -141,7 +164,7 @@ internal sealed class TableRewrite : FormulaRewrite
     }
 
     /// <summary>A formula, and the new text of each reference in it that changes.</summary>
-    private sealed class References(TableRewrite rewrite, string text, bool isInTable)
+    private sealed class References(TableRewrite rewrite, string text, bool isInTable, Point? origin)
     {
         internal List<(SymbolRange Range, string Text)> Replacements { get; } = [];
 
@@ -150,14 +173,28 @@ internal sealed class TableRewrite : FormulaRewrite
             if (table is null ? !isInTable : !rewrite.IsNamed(table))
                 return;
 
-            var reference = text[range.Start..Math.Min(range.End, text.Length)];
+            // The range of a reference has the space after it, which can be the intersection operator.
+            var end = range.Start + text.AsSpan()[range.Start..Math.Min(range.End, text.Length)].TrimEnd().Length;
+            range = new SymbolRange(range.Start, end);
+            if (rewrite._write is { } write)
+            {
+                Replacements.Add((range, write(origin, area, first, last)));
+                return;
+            }
+
+            var reference = text[range.Start..end];
             if (rewrite.Rewrite(reference, table is not null, area, first, last) is { } replacement)
                 Replacements.Add((range, replacement));
         }
 
         internal void AddName(SymbolRange range, string name)
         {
-            if (rewrite.IsTableRenamed && rewrite.IsNamed(name))
+            if (!rewrite.IsNamed(name))
+                return;
+
+            if (rewrite._write is { } write)
+                Replacements.Add((range, write(origin, StructuredReferenceArea.Data, null, null)));
+            else if (rewrite.IsTableRenamed)
                 Replacements.Add((range, rewrite._newName!));
         }
     }

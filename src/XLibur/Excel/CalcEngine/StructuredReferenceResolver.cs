@@ -172,6 +172,21 @@ internal static class StructuredReferenceResolver
         out XLError error)
         where TScope : IStructuredReferenceScope
     {
+        // Only a reference to the row of the formula needs its cell.
+        var formulaRow = tableArea == StructuredReferenceArea.ThisRow ? scope.FormulaPoint.Row : 0;
+        return TryGetRows(table, tableArea, formulaRow, out rowStartNo, out rowEndNo, out error);
+    }
+
+    /// <summary>The rows of <paramref name="table"/> that a reference to <paramref name="tableArea"/> covers.</summary>
+    /// <param name="table">The table.</param>
+    /// <param name="tableArea">The part of the table.</param>
+    /// <param name="formulaRow">The row of the formula, read only for <see cref="StructuredReferenceArea.ThisRow"/>.</param>
+    /// <param name="rowStartNo">The first row.</param>
+    /// <param name="rowEndNo">The last row.</param>
+    /// <param name="error">What the reference is when it covers no rows.</param>
+    internal static bool TryGetRows(XLTable table, StructuredReferenceArea tableArea, int formulaRow,
+        out int rowStartNo, out int rowEndNo, out XLError error)
+    {
         var area = table.Area;
         var dataStartRowNo = table.ShowHeaderRow ? area.TopRow + 1 : area.TopRow;
         var dataEndRowNo = table.ShowTotalsRow ? area.BottomRow - 1 : area.BottomRow;
@@ -186,16 +201,15 @@ internal static class StructuredReferenceResolver
 
         if (tableArea == StructuredReferenceArea.ThisRow)
         {
-            var thisRow = scope.FormulaPoint.Row;
-            if (thisRow < dataStartRowNo || dataEndRowNo < thisRow)
+            if (formulaRow < dataStartRowNo || dataEndRowNo < formulaRow)
             {
                 rowStartNo = rowEndNo = 0;
                 error = XLError.IncompatibleValue;
                 return false;
             }
 
-            rowStartNo = thisRow;
-            rowEndNo = thisRow;
+            rowStartNo = formulaRow;
+            rowEndNo = formulaRow;
             error = default;
             return true;
         }
