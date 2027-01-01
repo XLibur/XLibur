@@ -180,7 +180,7 @@ internal sealed class XLTableField : IXLTableField
         => _hiddenTotal = string.IsNullOrWhiteSpace(formulaA1)
             ? null
             : new CustomTotal(
-                FormulaText.AddFuturePrefixes(formulaA1, _table.Worksheet.Name, NextTotalsPoint, _table.Worksheet.DefinedNameTest),
+                FormulaText.AddFuturePrefixes(formulaA1, _table.Worksheet.Name, NextTotalsPoint, _table.Worksheet.MeaningOfName),
                 IsArray: false);
 
     /// <summary>

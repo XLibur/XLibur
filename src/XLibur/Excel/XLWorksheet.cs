@@ -139,13 +139,14 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
 
     internal XLDefinedNames DefinedNames { get; }
 
-    /// <summary>Whether a formula on this sheet reads <paramref name="name"/> as a defined name: the sheet's, or the workbook's.</summary>
-    private bool IsDefinedName(string name) => DefinedNames.Contains(name) || Workbook.DefinedNamesInternal.Contains(name);
+    /// <summary>What <paramref name="name"/> means in a formula on this sheet: a defined name of the sheet or the workbook, or a table.</summary>
+    private NameMeaning GetNameMeaning(string name)
+        => DefinedNames.Contains(name) ? NameMeaning.DefinedName : Workbook.GetNameMeaning(name);
 
-    private Func<string, bool>? _definedNameTest;
+    private Func<string, NameMeaning>? _meaningOfName;
 
-    /// <summary><see cref="IsDefinedName"/> as one delegate for the sheet, so setting a formula does not allocate one.</summary>
-    internal Func<string, bool> DefinedNameTest => _definedNameTest ??= IsDefinedName;
+    /// <summary><see cref="GetNameMeaning"/> as one delegate for the sheet, so setting a formula does not allocate one.</summary>
+    internal Func<string, NameMeaning> MeaningOfName => _meaningOfName ??= GetNameMeaning;
 
     public override XLRangeType RangeType => XLRangeType.Worksheet;
 
@@ -1952,6 +1953,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
             point = new Point(address.RowNumber, address.ColumnNumber);
         }
 
+        expression = LambdaParameterPrefixes.AddToExpression(expression, MeaningOfName);
         return CalcEngine.EvaluateFormula(expression, Workbook, this, point, true).ToCellValue();
     }
 

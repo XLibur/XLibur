@@ -68,7 +68,7 @@ public class TableRenameFormulaTests
             $"SUM({name}[a],{name}[b]) 33", $"\"Tbl[b]\"&SUM({name}[b]) Tbl[b]30", $"SUM({name}[[b]:[b]]) 30",
             $"SUM({name}[#Data]) 3333", $"SUM({name}[[a]:[c]]) 333",
         });
-        await Assert.That(other.Cell("B1").FormulaA1).IsEqualTo($"ROWS({name})");
+        await Assert.That(other.Cell("B1").FormulaA1).IsEqualTo($"ROWS({name}[])");
         await Assert.That(other.Cell("B2").FormulaA1).IsEqualTo("Tbl2[b]");
         await Assert.That(wb.DefinedName("Total")!.RefersTo).IsEqualTo($"SUM({name}[[b]:[c]])");
     }
