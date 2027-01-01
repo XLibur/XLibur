@@ -45,7 +45,14 @@ internal sealed class XLTable : XLRange, IXLTable
 
             _lastRangeAddress = RangeAddress;
 
+            var oldNames = _fieldNames?.Keys.ToList() ?? [];
             RescanFieldNames();
+
+            // Only the totals that are off, because reading the names must not change a cell. The changes
+            // that take a column away have rewritten all the formulas already.
+            var gone = ToColumns(oldNames.Where(n => !_fieldNames.ContainsKey(n)));
+            if (gone.Count > 0)
+                RewriteHiddenTotals(TableRewrite.ChangeColumns(Name, Worksheet.Name, Area, gone), Worksheet.Name);
 
             return _fieldNames;
         }
@@ -73,8 +80,6 @@ internal sealed class XLTable : XLRange, IXLTable
         var cellPos = 0;
         foreach (var xlCell in HeadersRow(false)!.Cells())
             ProcessHeaderCell((XLCell)xlCell, cellPos++, oldFieldNames, _fieldNames);
-
-        DropHiddenTotalsThatName(oldFieldNames.Keys);
     }
 
     /// <summary>
@@ -179,7 +184,6 @@ internal sealed class XLTable : XLRange, IXLTable
             foreach (var field in fields.Where(f => f.Index >= editStart && f.Index < editEnd))
                 _fieldNames!.Remove(field.Name);
 
-            DropHiddenTotalsThatName(fields.Select(f => f.Name));
             var index = 0;
             foreach (var field in _fieldNames!.Values.Cast<XLTableField>().OrderBy(f => f.Index))
                 field.Index = index++;
@@ -209,30 +213,123 @@ internal sealed class XLTable : XLRange, IXLTable
             throw new ArgumentException("The field does not exist in this table", nameof(oldName));
 
         LastReadFieldNames.Add(newName, field);
-        DropHiddenTotalsThatName([oldName]);
     }
 
     /// <summary>
-    /// A custom total that is off is dropped when its formula names a column that is gone. The table part
-    /// would otherwise be saved with a reference that has no column.
+    /// A column got a new name. The formulas that name it follow, as in Excel (#1586, #1587).
     /// </summary>
-    /// <param name="names">The names the columns had. One that a column still has is not gone.</param>
-    private void DropHiddenTotalsThatName(IEnumerable<string> names)
+    internal void OnFieldRenamed(string oldName, string newName)
+        => ChangeColumnsInFormulas(new Dictionary<string, string?> { { oldName, newName } }, Area);
+
+    /// <inheritdoc cref="XLTables.OnColumnsDeleting"/>
+    internal void OnColumnsDeleting(Area deleted)
     {
-        foreach (var field in LastReadFieldNames.Values.Cast<XLTableField>())
+        // A table whose cells were deleted has no area. A delete that does not span its rows, or that
+        // takes all its columns, leaves no table with fewer columns.
+        if (!RangeAddress.IsValid)
+            return;
+
+        var area = Area;
+        if (deleted.TopRow > area.TopRow || deleted.BottomRow < area.BottomRow)
+            return;
+
+        var first = Math.Max(deleted.LeftColumn, area.LeftColumn);
+        var last = Math.Min(deleted.RightColumn, area.RightColumn);
+        if (first > last || last - first + 1 == area.Width)
+            return;
+
+        // Not through FieldNames, which refuses a header that two columns have.
+        var kept = new HashSet<string>(XLHelper.NameComparer);
+        var gone = new List<string>();
+        for (var column = area.LeftColumn; column <= area.RightColumn; column++)
         {
-            if (field.HiddenCustomFormula is not { } formula)
+            if (GetColumnName(area, column) is not { Length: > 0 } name)
                 continue;
 
-            var columns = TableColumnsVisitor.Collect(formula, Name);
-            if (names.Any(n => columns.Contains(n) && !LastReadFieldNames.ContainsKey(n)))
-                field.DropHiddenTotal();
+            if (column >= first && column <= last)
+                gone.Add(name);
+            else
+                kept.Add(name);
+        }
+
+        ChangeColumnsInFormulas(ToColumns(gone.Where(n => !kept.Contains(n))), area);
+    }
+
+    private string? GetColumnName(Area area, int column)
+        => ShowHeaderRow
+            ? Worksheet.Internals.CellsCollection.ValueSlice.GetCellValue(new Point(area.TopRow, column))
+                .ToString(CultureInfo.CurrentCulture)
+            : FieldNames.Values.FirstOrDefault(f => f.Index == column - area.LeftColumn)?.Name;
+
+    /// <summary>
+    /// Rewrites every formula of the workbook that names one of <paramref name="columns"/>, and marks it and
+    /// what depends on it dirty.
+    /// </summary>
+    /// <param name="columns">The new name of each column by its old one, <c>null</c> for a deleted column.</param>
+    /// <param name="area">The cells in which a reference without a table name means this table.</param>
+    private void ChangeColumnsInFormulas(Dictionary<string, string?> columns, Area area)
+    {
+        if (columns.Count == 0 || Worksheet.Workbook.CalcEngine.IsLoading)
+            return;
+
+        // No formula can refer to a table made with AsTable, apart from its own totals.
+        if (!IsOnSheet)
+        {
+            RewriteHiddenTotals(TableRewrite.ChangeColumns(Name, Worksheet.Name, area, columns), Worksheet.Name);
+            return;
+        }
+
+        // The engine finds the formulas by the table they name. So it marks them before the rewrite, which
+        // can take the name out of them, and reads their new text after it.
+        OnReferencesChanged();
+        RewriteFormulas(TableRewrite.ChangeColumns(IsMeantBy(Name) ? Name : null, Worksheet.Name, area, columns));
+        OnReferencesChanged();
+    }
+
+    /// <summary>Whether the table is one of its sheet, and not one made with <c>AsTable</c>.</summary>
+    private bool IsOnSheet => Worksheet.Tables.TryGetTable(Name, out var table) && ReferenceEquals(table, this);
+
+    /// <summary>
+    /// Whether a formula that gives <paramref name="name"/> means this table. Tables of two sheets can have
+    /// one name here, and a formula then means the first of them.
+    /// </summary>
+    private bool IsMeantBy(string name)
+        => Worksheet.Workbook.TryGetTable(name, out var table) && ReferenceEquals(table, this);
+
+    private void RewriteFormulas(TableRewrite rewrite)
+    {
+        var workbook = Worksheet.Workbook;
+        foreach (var name in workbook.DefinedNamesInternal)
+            name.RewriteFormula(rewrite, string.Empty);
+
+        foreach (var sheet in workbook.WorksheetsInternal)
+        {
+            sheet.Internals.CellsCollection.RewriteFormulas(rewrite, sheet.Name);
+            foreach (var name in sheet.DefinedNames)
+                name.RewriteFormula(rewrite, string.Empty);
         }
     }
+
+    private static Dictionary<string, string?> ToColumns(IEnumerable<string> deleted)
+        => deleted.Distinct(XLHelper.NameComparer).ToDictionary(n => n, _ => (string?)null, XLHelper.NameComparer);
 
     /// <summary>The formulas of custom totals that are off. No cell has them.</summary>
     internal IEnumerable<string> HiddenTotalsFormulas
         => _fieldNames?.Values.Select(f => ((XLTableField)f).HiddenCustomFormula).OfType<string>() ?? [];
+
+    /// <summary>
+    /// Rewrites the formulas of totals that are off. See <see cref="XLTableField.RewriteHiddenTotalsFormula"/>.
+    /// </summary>
+    internal void RewriteHiddenTotals(FormulaRewrite rewrite, string formulaSheetName)
+    {
+        if (_fieldNames is null)
+            return;
+
+        // The rewrite moves no reference, so any cell of the table reads the formula the same way.
+        var origin = RangeAddress.IsValid ? Area.FirstPoint : new Point(1, 1);
+        RewriteHiddenTotalsFormulas(formula =>
+            rewrite.TryRewrite(formula, formulaSheetName, origin, out var rewritten) ? rewritten : formula);
+    }
 
     /// <summary>
     /// Rewrites the formulas of totals that are off. See <see cref="XLTableField.RewriteHiddenTotalsFormula"/>.
@@ -361,6 +458,7 @@ internal sealed class XLTable : XLRange, IXLTable
             if (!casingOnlyChange && !TableNameValidator.IsValidTableName(value, Worksheet, out var message))
                 throw new ArgumentException(message);
 
+            var isMeantByName = !string.IsNullOrWhiteSpace(oldname) && IsMeantBy(oldname);
             field = value;
 
             // Some totals' row formula depends on the table name. Update them.
@@ -372,11 +470,20 @@ internal sealed class XLTable : XLRange, IXLTable
                 !string.Equals(oldname, field, StringComparison.OrdinalIgnoreCase))
             {
                 Worksheet.Tables.Add(this);
+                if (isMeantByName)
+                    RenameInFormulas(oldname, value);
+
                 if (Worksheet.Tables.Contains(oldname))
                     Worksheet.Tables.Remove(oldname);
             }
         }
     } = string.Empty;
+
+    private void RenameInFormulas(string oldName, string newName)
+    {
+        RewriteFormulas(TableRewrite.RenameTable(oldName, newName));
+        Worksheet.Workbook.PivotCachesInternal.RenameTable(oldName, newName);
+    }
 
     public bool ShowTotalsRow
     {
@@ -508,8 +615,11 @@ internal sealed class XLTable : XLRange, IXLTable
         var newHeaders = CollectNewHeaders(range);
         range = AdjustTotalsRowPosition(range, totalsRowChanged, ref oldTotalsRowNumber);
 
+        var oldArea = Area;
+        var oldColumns = Fields.ToDictionary(f => f.Name, f => oldArea.LeftColumn + f.Index, XLHelper.NameComparer);
         RangeAddress = range.RangeAddress;
         RescanFieldNames();
+        ChangeColumnsInFormulas(GetChangedColumns(oldColumns), oldArea);
 
         if (ShowTotalsRow)
             UpdateTotalsRowLabels(newHeaders, totalsRowChanged, oldTotalsRowNumber);
@@ -519,13 +629,27 @@ internal sealed class XLTable : XLRange, IXLTable
     }
 
     /// <summary>
+    /// The columns a resize takes out of the table. One whose place now has a header that is new to the
+    /// table is renamed, and any other is deleted.
+    /// </summary>
+    private Dictionary<string, string?> GetChangedColumns(Dictionary<string, int> oldColumns)
+    {
+        var names = LastReadFieldNames;
+        var left = Area.LeftColumn;
+        var newColumns = names.Values.Where(f => !oldColumns.ContainsKey(f.Name))
+            .ToDictionary(f => left + f.Index, f => f.Name);
+        return oldColumns.Where(c => !names.ContainsKey(c.Key))
+            .ToDictionary(c => c.Key, c => newColumns.GetValueOrDefault(c.Value), XLHelper.NameComparer);
+    }
+
+    /// <summary>
     /// The cells that a structured reference to the table covers have changed, other than by an insert
     /// or a delete of cells. Tells the calc engine, if the table is one of its sheet: no formula can
     /// refer to one that was made with <c>AsTable</c>.
     /// </summary>
     internal void OnReferencesChanged()
     {
-        if (Worksheet.Tables.TryGetTable(Name, out var table) && ReferenceEquals(table, this))
+        if (IsOnSheet)
             Worksheet.Workbook.CalcEngine.OnTableChanged(this, Name);
     }
 
@@ -807,6 +931,16 @@ internal sealed class XLTable : XLRange, IXLTable
         }
 
         return name;
+    }
+
+    /// <summary>The name of a column whose header was emptied. A column always has one, as in Excel.</summary>
+    private string GetUnusedFieldName(int index)
+    {
+        var number = index + 1;
+        while (LastReadFieldNames.ContainsKey(DefaultColumnPrefix + number.ToInvariantString()))
+            number++;
+
+        return DefaultColumnPrefix + number.ToInvariantString();
     }
 
     public int GetFieldIndex(string name)
@@ -1333,7 +1467,7 @@ internal sealed class XLTable : XLRange, IXLTable
 
         if (ShowHeaderRow)
             RefreshFieldsInRow(tableArea.SliceFromTop(1), refreshArea,
-                (field, text) => field.Name = text);
+                (field, text) => field.Name = text.Length > 0 ? text : GetUnusedFieldName(field.Index));
     }
 
     /// <summary>

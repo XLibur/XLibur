@@ -1194,6 +1194,9 @@ internal abstract class XLRangeBase : XLStyleHolderBase, IXLRangeBase, IXLStyliz
                 RangeAddress.LastAddress.RowNumber,
                 RangeAddress.LastAddress.ColumnNumber);
 
+            if (shiftDeleteCells == XLShiftDeletedCells.ShiftCellsLeft)
+                Worksheet.Tables.OnColumnsDeleting(Area.FromRangeAddress(RangeAddress));
+
             XLFormulaShiftPass.Run(
                 Worksheet.Workbook,
                 (XLRange)shiftedRangeFormula,

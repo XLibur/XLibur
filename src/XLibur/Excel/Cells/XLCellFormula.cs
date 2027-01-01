@@ -703,18 +703,18 @@ internal sealed class XLCellFormula
     }
 
     public void RenameSheet(Point origin, string oldSheetName, string newSheetName)
-        => RewriteSheet(origin, newSheetName, SheetRewrite.Rename(oldSheetName, newSheetName));
+        => Rewrite(origin, newSheetName, SheetRewrite.Rename(oldSheetName, newSheetName));
 
     /// <summary>
-    /// Rewrites every reference to a renamed or deleted sheet the way <paramref name="rewrite"/> says.
-    /// On a delete that is what Excel does, so that a sheet added later under the same name is not
-    /// bound to this formula (see <see cref="SheetRewrite"/>).
+    /// Rewrites every reference to a renamed or deleted sheet, table or column the way
+    /// <paramref name="rewrite"/> says. On a delete that is what Excel does, so that one added later
+    /// under the same name is not bound to this formula.
     /// </summary>
     /// <param name="origin">The cell the formula is in.</param>
     /// <param name="formulaSheetName">The sheet the parser reads the formula as being on.</param>
     /// <param name="rewrite">What the rename or the delete does to formula text.</param>
     /// <returns>Whether the text changed.</returns>
-    internal bool RewriteSheet(Point origin, string formulaSheetName, SheetRewrite rewrite)
+    internal bool Rewrite(Point origin, string formulaSheetName, FormulaRewrite rewrite)
     {
         var a1 = A1;
 

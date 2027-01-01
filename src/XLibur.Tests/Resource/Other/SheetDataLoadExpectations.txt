@@ -1058,7 +1058,7 @@ B2 Text "bold" unshared rich="bold" [0+4 Calibri 11pt Automatic BoldSwiss Defaul
 = 94 cells, sha256 e134c2743bd693f8
 
 == corpus/Examples.Tables.ResizingTables.xlsx
-= 186 cells, sha256 84a2655e04b63a2c
+= 186 cells, sha256 fde54603ce317847
 
 == corpus/Examples.Tables.UsingTables.xlsx
 = 40 cells, sha256 38b43befe2746128

@@ -380,7 +380,7 @@ internal sealed class XLDefinedName : IXLDefinedName, IWorkbookListener
     /// </summary>
     /// <param name="rewrite">What the rename or the delete does to formula text.</param>
     /// <param name="formulaSheetName">The sheet the parser reads the formula as being on.</param>
-    private void RewriteFormula(SheetRewrite rewrite, string formulaSheetName)
+    internal void RewriteFormula(FormulaRewrite rewrite, string formulaSheetName)
     {
         if (!_isFormulaUnderstood)
             return;

@@ -14,14 +14,15 @@ namespace XLibur.Tests.Excel.CalcEngine;
 public class TableChangeTests
 {
     /// <summary>
-    /// Each way to change what <c>SUM(T[v])</c> is. The table starts as <c>F1:G3</c> with the columns
+    /// Each way to change what <c>SUM(T[v])</c> is. A rename does not: the formula gets the new name, as in
+    /// Excel (#1587). The table starts as <c>F1:G3</c> with the columns
     /// <c>v</c> (2, 3) and <c>w</c> (20, 30). Below it are 4 and 40, and 5 and 50.
     /// </summary>
     private static readonly Dictionary<string, (Action<IXLWorksheet> Change, XLCellValue Expected, string Edited)> Changes = new()
     {
         ["Resize"] = (sheet => sheet.Table("T").Resize(sheet.Range("F1:G5")!), 14, "F5"),
         ["Resize to fewer rows"] = (sheet => sheet.Table("T").Resize("F1:G2"), 2, "F2"),
-        ["Rename"] = (sheet => sheet.Table("T").Name = "Other", XLError.CellReference, "F2"),
+        ["Rename"] = (sheet => sheet.Table("T").Name = "Other", 5, "F2"),
         ["Remove"] = (sheet => sheet.Tables.Remove("T"), XLError.CellReference, "F2"),
         ["Remove by index"] = (sheet => sheet.Tables.Remove(0), XLError.CellReference, "F2"),
         ["Remove and create"] = (sheet =>
@@ -33,15 +34,15 @@ public class TableChangeTests
         {
             sheet.Table("T").Name = "Other";
             sheet.Cell("I1").InsertTable(new[] { new { v = 7 }, new { v = 8 } }, "New").Name = "T";
-        }, 15, "I2"),
-        ["Rename the column"] = (sheet => sheet.Table("T").Field("v").Name = "x", XLError.CellReference, "F2"),
-        ["Set the header cell"] = (sheet => sheet.Cell("F1").Value = "x", XLError.CellReference, "F2"),
+        }, 5, "F2"),
+        ["Rename the column"] = (sheet => sheet.Table("T").Field("v").Name = "x", 5, "F2"),
+        ["Set the header cell"] = (sheet => sheet.Cell("F1").Value = "x", 5, "F2"),
         ["Swap the headers"] = (sheet =>
         {
             sheet.Cell("G1").Value = "x";
             sheet.Cell("F1").Value = "w";
             sheet.Cell("G1").Value = "v";
-        }, 50, "G2"),
+        }, 5, "F2"),
         ["Set a header to a number"] = (sheet =>
         {
             sheet.Tables.Remove("T");

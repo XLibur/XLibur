@@ -65,12 +65,25 @@ internal sealed class XLTables : IXLTables, IEnumerable<XLTable>
     }
 
     /// <summary>
-    /// Points the formulas of totals that are off at a renamed or deleted sheet as <paramref name="rewrite"/>
-    /// says. One the parser refuses keeps its text (ADR 0002).
+    /// Rewrites the formulas of totals that are off as <paramref name="rewrite"/> says. One the parser
+    /// refuses keeps its text (ADR 0002).
     /// </summary>
-    internal void RewriteSheetInHiddenTotals(SheetRewrite rewrite, string formulaSheetName)
-        => RewriteHiddenTotalsFormulas(formula =>
-            rewrite.TryRewrite(formula, formulaSheetName, new Point(1, 1), out var rewritten) ? rewritten : formula);
+    internal void RewriteHiddenTotals(FormulaRewrite rewrite, string formulaSheetName)
+    {
+        foreach (var table in _tables.Values)
+            table.RewriteHiddenTotals(rewrite, formulaSheetName);
+    }
+
+    /// <summary>
+    /// The cells <paramref name="deleted"/> are about to be deleted, and the ones to their right move left.
+    /// The formulas that name a column the delete takes out of a table change first, while the headers
+    /// can still be read (#1587).
+    /// </summary>
+    internal void OnColumnsDeleting(Area deleted)
+    {
+        foreach (var table in _tables.Values)
+            table.OnColumnsDeleting(deleted);
+    }
 
     public IXLTables Clear(XLClearOptions clearOptions = XLClearOptions.All)
     {
