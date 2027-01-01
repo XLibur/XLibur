@@ -494,14 +494,12 @@ internal sealed class XLTable : XLRange, IXLTable
     }
 
     /// <summary>
-    /// For tables, the range address is not allowed to change as a result of structural changes to the range (e.g., inserting rows or columns),
-    /// because the table definition must always refer to the entire table area. Therefore, ignore any attempts to change the range address
+    /// Nothing looks a table up by its address, so nothing has to hear of a new one. See
+    /// <see cref="XLWorksheet.Table(XLRange, string, bool, bool, bool)"/>.
     /// </summary>
-    /// <param name="oldAddress"></param>
-    /// <param name="newAddress"></param>
     protected override void OnRangeAddressChanged(XLRangeAddress oldAddress, XLRangeAddress newAddress)
     {
-        // Do nothing for table
+        // No cache or index has the address as its key.
     }
 
     #region IXLTable Members
