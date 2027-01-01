@@ -73,7 +73,7 @@ public class XLPivotCacheSourceTests
         var table = sheet.Range("A1:B4").CreateTable("SourceTable");
         var cache = wb.PivotCaches.Add(table.AsRange());
 
-        sheet.Tables.Remove("SourceTable");
+        table.Delete(XLShiftDeletedCells.ShiftCellsUp);
 
         // This is the case a nullable-only surface could not tell from an unreadable source kind:
         // the name is still what the file recorded, there is just nothing behind it any more.

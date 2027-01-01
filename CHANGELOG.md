@@ -35,6 +35,15 @@
 
 ## Unreleased
 
+### ⚠️ Breaking Changes
+
+- **`IXLTables.Remove` writes the cells of the table into the formulas that name it, as "Convert to Range" does in Excel.** `SUM(Tab[b])` becomes `SUM(Sheet!$C$4:$C$6)` and keeps its value. The formula used to keep the name of the table and show `#REF!`, until another table got that name. A formula therefore no longer finds a table that is created later under the same name. To give a table other cells and keep its formulas, use `IXLTable.Resize`. A pivot table whose source is the table gets the cells as its source. (#1594)
+
+### 🐛 Bug Fixes
+
+- **A reference to a deleted table becomes `#REF!`, as in Excel.** This holds when its cells, its rows, its columns or its sheet are deleted. The formula used to keep the name of the table, and read a table added later under that name. (#1594)
+- **A rename or a delete of a table column keeps the space after a reference to it.** In `SUM(Tab[a] Tab[[a]:[b]])` the space is the intersection operator, and the formula lost it. (#1594)
+
 ## v0.970.0 - 2027-01-01
 
 ### ⚠️ Breaking Changes

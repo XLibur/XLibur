@@ -117,6 +117,17 @@ internal sealed class XLPivotCaches : IXLPivotCaches, IEnumerable<XLPivotCache>,
         }
     }
 
+    /// <summary>A cache whose source is a removed table gets the cells of the table as its source, as in Excel.</summary>
+    internal void ConvertTableToCells(string name, SheetArea cells)
+    {
+        foreach (var cache in _caches)
+        {
+            if (cache.Source is XLPivotSourceReference { UsesName: true } source
+                && XLHelper.NameComparer.Equals(source.Name, name))
+                cache.Source = new XLPivotSourceReference(cells);
+        }
+    }
+
     /// <summary>
     /// A cache whose source is a range on the renamed sheet names the sheet by its new name, so the
     /// source resolves again and is saved as Excel saves it: the <c>rename-*</c> fixture writes
