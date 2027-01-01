@@ -1486,7 +1486,25 @@ public partial class XLWorkbook : IXLWorkbook
         // Recursive, as IXLWorksheet.Evaluate and a cell read are: a dirty cell the expression reads
         // is calculated first. Without it the engine's internal pending signal escaped (D57).
         ReadWorkbook();
+        expression = LambdaParameterPrefixes.AddToExpression(expression, GetNameMeaning);
         return CalcEngine.EvaluateFormula(expression, this, recursive: true).ToCellValue();
+    }
+
+    /// <summary>What <paramref name="name"/> means in a formula that is on no sheet.</summary>
+    internal NameMeaning GetNameMeaning(string name)
+    {
+        if (DefinedNamesInternal.Contains(name))
+            return NameMeaning.DefinedName;
+
+        // Each sheet finds a table by its name without a scan. This runs for each formula that is set and
+        // has a name or a whole column in it.
+        foreach (var sheet in WorksheetsInternal)
+        {
+            if (sheet.Tables.TryGetTable(name, out XLTable? _))
+                return NameMeaning.Table;
+        }
+
+        return NameMeaning.Nothing;
     }
 
     public XLEvaluationResult TryEvaluate(string expression)

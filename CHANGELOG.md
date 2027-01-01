@@ -46,6 +46,7 @@
 - **`CreateTable` and `InsertTable` no longer rename a table that was at the same address before.** When rows or columns were inserted or deleted, or the table was resized, a new table at its old address used to be that table with a new name. A table created where one was removed also no longer gets the theme and the totals row of the removed one. (#1597)
 - **`AsTable` makes a new table on each call, and adds none to the sheet.** A second call for the same range with another name used to return the first table, renamed, and add it to the sheet. (#1597)
 - **An intersection whose right operand was deleted can be read.** When Excel deletes the cells of both operands, it writes `COUNT(#REF! #REF!)`, and XLibur writes the same. Reading the value of such a formula threw `ExpressionParseException`, and now gives the value Excel gives. A formula that starts with a space and an error, such as `= #N/A`, threw too. (XLibur/ClosedXML.Parser#111)
+- **A table named without brackets, as in `SUM(Table1)`, means its data rows.** The formula used to be `#NAME?`, in Excel too, and Excel refused a workbook with a defined name that refers to `Table1`. A formula or a defined name set while the table exists is now stored as `SUM(Table1[])`, which is what Excel writes in a file and shows as `SUM(Table1)`. `FormulaA1` and `RefersTo` return the stored text. Set a formula after its table is created: as in Excel, a name that was no table when it was set stays `#NAME?`. `Evaluate` and `INDIRECT("Table1")` read the table too. (#1595)
 
 ### 🔧 Dependencies
 
