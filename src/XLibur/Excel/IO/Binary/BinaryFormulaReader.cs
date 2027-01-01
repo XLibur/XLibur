@@ -249,7 +249,7 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
         }
     }
 
-    private static Exception UnknownToken(int token, ref BinaryRecord tokens) =>
+    private static PartStructureException UnknownToken(int token, ref BinaryRecord tokens) =>
         tokens.Malformed($"a formula holds the unknown token 0x{token:X2}");
 
     private void ReadAttribute(ref BinaryRecord tokens)

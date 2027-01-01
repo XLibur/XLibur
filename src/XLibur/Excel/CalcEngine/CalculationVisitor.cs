@@ -195,29 +195,6 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         }
     }
 
-    /// <summary>
-    /// The value of a call of a function that reads its arguments before they are evaluated, or null
-    /// for a call of any other function.
-    /// </summary>
-    /// <remarks>
-    /// The arguments of LET and LAMBDA are names, and values evaluated in a scope of those names.
-    /// ISOMITTED asks whether its argument is missing. No registered function can do either, as the
-    /// arguments of one are all evaluated before it runs.
-    /// </remarks>
-    private AnyValue? EvaluateSpecialForm(CalcContext context, FunctionNode node)
-    {
-        if (string.Equals(node.Name, "LET", StringComparison.OrdinalIgnoreCase))
-            return EvaluateLet(context, node.Parameters);
-
-        if (string.Equals(node.Name, "LAMBDA", StringComparison.OrdinalIgnoreCase))
-            return DefineLambda(context, node.Parameters);
-
-        if (string.Equals(node.Name, "ISOMITTED", StringComparison.OrdinalIgnoreCase))
-            return EvaluateIsOmitted(context, node.Parameters);
-
-        return null;
-    }
-
     public AnyValue Visit(CalcContext context, ReferenceNode node)
     {
         return node.GetReference(context);
@@ -265,6 +242,29 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     public AnyValue Visit(CalcContext context, FileNode node)
         => throw new InvalidOperationException("Node should never be visited.");
+
+    /// <summary>
+    /// The value of a call of a function that reads its arguments before they are evaluated, or null
+    /// for a call of any other function.
+    /// </summary>
+    /// <remarks>
+    /// The arguments of LET and LAMBDA are names, and values evaluated in a scope of those names.
+    /// ISOMITTED asks whether its argument is missing. No registered function can do either, as the
+    /// arguments of one are all evaluated before it runs.
+    /// </remarks>
+    private AnyValue? EvaluateSpecialForm(CalcContext context, FunctionNode node)
+    {
+        if (string.Equals(node.Name, "LET", StringComparison.OrdinalIgnoreCase))
+            return EvaluateLet(context, node.Parameters);
+
+        if (string.Equals(node.Name, "LAMBDA", StringComparison.OrdinalIgnoreCase))
+            return DefineLambda(context, node.Parameters);
+
+        if (string.Equals(node.Name, "ISOMITTED", StringComparison.OrdinalIgnoreCase))
+            return EvaluateIsOmitted(context, node.Parameters);
+
+        return null;
+    }
 
     /// <summary>
     /// Evaluate the root of a cell formula. A root <c>+</c> or <c>-</c> sets a result at or very
