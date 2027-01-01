@@ -118,12 +118,13 @@ dotnet_diagnostic.S1192.severity = none
 # which is why the same idiom reappeared as new findings in the newer profiles.
 dotnet_diagnostic.S1215.severity = none
 
-# The byte scanner and the worksheet row reader: the per-byte and per-cell paths of XLStreamingReader.
-[src/XLibur/Excel/{IO/Utf8XmlScanner.cs,Streaming/XLStreamingSheetReader.cs}]
+# The byte scanner, the worksheet row reader and the cell attributes: the per-byte and per-cell paths of
+# XLStreamingReader, which the load shares.
+[src/XLibur/Excel/{IO/Utf8XmlScanner.cs,IO/CellAttributes.cs,Streaming/XLStreamingSheetReader.cs}]
 
 # S3776: cognitive complexity. The flagged methods are the tokenizer (ReadElementText, NextTag,
 # ReadStartTag, LocateTagEnd, TryDecodeReference, NextAttribute) and the row and cell readers
-# (ReadNextRow, ReadCell, ReadFormula, TryReadCanonicalAttributes). Each walks its input once in
+# (ReadNextRow, ReadCell, ReadFormula, CellAttributes.TryReadCanonical). Each walks its input once in
 # schema or byte order and keeps the position, buffer and pending state in locals for the whole
 # walk. The cut the rule asks for hands that state to helpers through ref parameters or fields,
 # once per byte or per cell, and the order of the checks is what a reader has to follow anyway.

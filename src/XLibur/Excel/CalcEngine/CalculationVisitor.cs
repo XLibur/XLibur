@@ -104,7 +104,7 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     public AnyValue Visit(CalcContext context, FunctionNode node)
     {
-        if (node.Prefix is null && EvaluateSpecialForm(context, node) is { } special)
+        if (EvaluateSpecialForm(context, node) is { } special)
             return special;
 
         if (!_functions.TryGetFunc(node.Name, out var fn))
@@ -131,17 +131,13 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         var outerReducedArray = context.ReducedArray;
         context.ReducedArray = false;
 
-        // A call that can return a reference reduces a range, and the array of a call, where it reduces
-        // a constant too. So =ROWS(OFFSET(A1,0,0,ROW(A2:A3))) gives 2, the same as with @ROW(A2:A3) in it,
-        // where =ROWS(ROW(A2:A3)) keeps the array (#1432).
-        var argumentRanges = outerRanges || (fn!.ResultContext == CallResult.Reference && outerReferenceConstants);
+        var argumentRanges = ReducesArgumentRanges(fn!, outerRanges, outerReferenceConstants);
         try
         {
             if (EvaluateArguments(context, fn!, parameters, args, argumentRanges, outerConstants, outerReferenceConstants, out var takesLetArray, out var takesRange) is { } pickedFunction)
                 return pickedFunction;
 
-            if (IsEvaluatedForEachCell(context, fn!, args, outerTakesReference))
-                context.KeepsReferencePerCell = true;
+            context.KeepsReferencePerCell |= IsEvaluatedForEachCell(context, fn!, args, outerTakesReference);
 
             if (ReducesPickedCall(fn!, outerIsArgument, outerArgumentReducesCall, outerRanges, outerConstants)
                 && PickElement(context, fn!, parameters, args) is { } picked)
@@ -244,6 +240,14 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
         => throw new InvalidOperationException("Node should never be visited.");
 
     /// <summary>
+    /// A call that can return a reference reduces a range, and the array of a call, where it reduces
+    /// a constant too. So <c>=ROWS(OFFSET(A1,0,0,ROW(A2:A3)))</c> gives 2, the same as with
+    /// <c>@ROW(A2:A3)</c> in it, where <c>=ROWS(ROW(A2:A3))</c> keeps the array (#1432).
+    /// </summary>
+    private static bool ReducesArgumentRanges(FunctionDefinition function, bool outerRanges, bool outerReferenceConstants) =>
+        outerRanges || (function.ResultContext == CallResult.Reference && outerReferenceConstants);
+
+    /// <summary>
     /// The value of a call of a function that reads its arguments before they are evaluated, or null
     /// for a call of any other function.
     /// </summary>
@@ -254,6 +258,9 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
     /// </remarks>
     private AnyValue? EvaluateSpecialForm(CalcContext context, FunctionNode node)
     {
+        if (node.Prefix is not null)
+            return null;
+
         if (string.Equals(node.Name, "LET", StringComparison.OrdinalIgnoreCase))
             return EvaluateLet(context, node.Parameters);
 
