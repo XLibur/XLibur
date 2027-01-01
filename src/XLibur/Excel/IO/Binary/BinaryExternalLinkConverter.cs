@@ -34,21 +34,7 @@ internal static class BinaryExternalLinkConverter
             switch (reader.Type)
             {
                 case BinaryRecordType.BeginSupBook when record.UInt16() is var kind and not Workbook:
-                    // The items of a DDE or OLE source are not read, so the link is written without them.
-                    xml.Start(kind == Dde ? "ddeLink" : "oleLink");
-                    var source = record.Text();
-                    var topic = record.NullableText();
-                    if (kind == Dde)
-                    {
-                        xml.Attribute("ddeService", source);
-                        xml.Attribute("ddeTopic", topic ?? "");
-                    }
-                    else
-                    {
-                        WriteRelationship(xml, relationships, source);
-                        xml.Attribute("progId", topic ?? "");
-                    }
-
+                    StartSourceLink(kind, ref record, xml, relationships);
                     xml.EndDocument();
                     return;
                 case BinaryRecordType.BeginSupBook:
@@ -81,6 +67,24 @@ internal static class BinaryExternalLinkConverter
         }
 
         xml.EndDocument();
+    }
+
+    /// <summary>Writes a link to a DDE or OLE source, without its items, which are not read.</summary>
+    private static void StartSourceLink(int kind, ref BinaryRecord record, BinaryXmlWriter xml, BinaryPartRelationships relationships)
+    {
+        xml.Start(kind == Dde ? "ddeLink" : "oleLink");
+        var source = record.Text();
+        var topic = record.NullableText() ?? "";
+        if (kind == Dde)
+        {
+            xml.Attribute("ddeService", source);
+            xml.Attribute("ddeTopic", topic);
+        }
+        else
+        {
+            WriteRelationship(xml, relationships, source);
+            xml.Attribute("progId", topic);
+        }
     }
 
     private static void WriteRelationship(BinaryXmlWriter xml, BinaryPartRelationships relationships, string? id)

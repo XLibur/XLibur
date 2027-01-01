@@ -104,18 +104,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
 
     public AnyValue Visit(CalcContext context, FunctionNode node)
     {
-        // LET and LAMBDA are special forms: their arguments are names, and values evaluated in a
-        // scope of those names, which no registered function can be, as a function's arguments are
-        // all evaluated before it runs.
-        if (node.Prefix is null && string.Equals(node.Name, "LET", StringComparison.OrdinalIgnoreCase))
-            return EvaluateLet(context, node.Parameters);
-
-        if (node.Prefix is null && string.Equals(node.Name, "LAMBDA", StringComparison.OrdinalIgnoreCase))
-            return DefineLambda(context, node.Parameters);
-
-        // ISOMITTED asks whether its argument is missing, before anything reads it as a value.
-        if (node.Prefix is null && string.Equals(node.Name, "ISOMITTED", StringComparison.OrdinalIgnoreCase))
-            return EvaluateIsOmitted(context, node.Parameters);
+        if (node.Prefix is null && EvaluateSpecialForm(context, node) is { } special)
+            return special;
 
         if (!_functions.TryGetFunc(node.Name, out var fn))
             return CallName(context, node);
@@ -186,7 +176,8 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             if (!takesRange)
                 result = ReduceResult(context, fn, result, outerRanges, outerConstants);
 
-            return result.IsArray && (takesLetArray || takesRange || GivesLetArray(context, fn, parameters, args)) ? KeptLetArray.Of(result) : result;
+            var keepsLetArray = result.IsArray && (takesLetArray || takesRange || GivesLetArray(context, fn, parameters, args));
+            return keepsLetArray ? KeptLetArray.Of(result) : result;
         }
         finally
         {
@@ -202,6 +193,29 @@ internal sealed class CalculationVisitor : IFormulaVisitor<CalcContext, AnyValue
             context.ReducedArray |= outerReducedArray;
             _argsPool.Return(pool);
         }
+    }
+
+    /// <summary>
+    /// The value of a call of a function that reads its arguments before they are evaluated, or null
+    /// for a call of any other function.
+    /// </summary>
+    /// <remarks>
+    /// The arguments of LET and LAMBDA are names, and values evaluated in a scope of those names.
+    /// ISOMITTED asks whether its argument is missing. No registered function can do either, as the
+    /// arguments of one are all evaluated before it runs.
+    /// </remarks>
+    private AnyValue? EvaluateSpecialForm(CalcContext context, FunctionNode node)
+    {
+        if (string.Equals(node.Name, "LET", StringComparison.OrdinalIgnoreCase))
+            return EvaluateLet(context, node.Parameters);
+
+        if (string.Equals(node.Name, "LAMBDA", StringComparison.OrdinalIgnoreCase))
+            return DefineLambda(context, node.Parameters);
+
+        if (string.Equals(node.Name, "ISOMITTED", StringComparison.OrdinalIgnoreCase))
+            return EvaluateIsOmitted(context, node.Parameters);
+
+        return null;
     }
 
     public AnyValue Visit(CalcContext context, ReferenceNode node)

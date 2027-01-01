@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using XLibur.Excel.Coordinates;
 
 namespace XLibur.Excel.IO;
@@ -30,56 +31,79 @@ internal static class CellAttributes
         kind = CellKind.Number;
         hasTwoLetterName = false;
         var i = 0;
-        while (true)
+        while (SkipSpaces(raw, ref i))
         {
-            while (i < raw.Length && raw[i] == (byte)' ')
-                i++;
-
-            if (i == raw.Length)
-                return true;
-
-            var nameStart = i;
-            while (i < raw.Length && char.IsAsciiLetterOrDigit((char)raw[i]))
-                i++;
-
-            var nameLength = i - nameStart;
-            if (nameLength == 0 || i + 1 >= raw.Length || raw[i] != (byte)'=' || raw[i + 1] != (byte)'"')
+            if (!TryReadAttribute(raw, ref i, out var name, out var value))
                 return false;
 
-            i += 2;
-            var valueStart = i;
-            while (i < raw.Length && raw[i] != (byte)'"')
-                i++;
-
-            if (i == raw.Length)
+            if (name.Length != 1)
+                hasTwoLetterName |= name.Length == 2;
+            else if (!TryReadValue(name[0], value, ref reference, ref styleIndex, ref kind))
                 return false;
-
-            var value = raw[valueStart..i];
-            i++;
-            if (nameLength != 1)
-            {
-                hasTwoLetterName |= nameLength == 2;
-                continue;
-            }
-
-            switch (raw[nameStart])
-            {
-                case (byte)'r':
-                    if (!TryParseCanonicalReference(value, out var point))
-                        return false;
-                    reference = point;
-                    break;
-                case (byte)'s':
-                    if (!TryParseCanonicalIndex(value, out styleIndex))
-                        return false;
-                    break;
-                case (byte)'t':
-                    if (CanonicalKind(value) is not { } canonical)
-                        return false;
-                    kind = canonical;
-                    break;
-            }
         }
+
+        return true;
+    }
+
+    /// <summary>Moves past spaces. False at the end of the attributes.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool SkipSpaces(ReadOnlySpan<byte> raw, ref int i)
+    {
+        while (i < raw.Length && raw[i] == (byte)' ')
+            i++;
+
+        return i < raw.Length;
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TryReadAttribute(ReadOnlySpan<byte> raw, ref int i, out ReadOnlySpan<byte> name,
+        out ReadOnlySpan<byte> value)
+    {
+        name = default;
+        value = default;
+        var nameStart = i;
+        while (i < raw.Length && char.IsAsciiLetterOrDigit((char)raw[i]))
+            i++;
+
+        if (i == nameStart || i + 1 >= raw.Length || raw[i] != (byte)'=' || raw[i + 1] != (byte)'"')
+            return false;
+
+        name = raw[nameStart..i];
+        i += 2;
+        var valueStart = i;
+        while (i < raw.Length && raw[i] != (byte)'"')
+            i++;
+
+        if (i == raw.Length)
+            return false;
+
+        value = raw[valueStart..i];
+        i++;
+        return true;
+    }
+
+    /// <summary>Reads the value of an attribute with a name of one character. One that is not known is skipped.</summary>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    private static bool TryReadValue(byte name, ReadOnlySpan<byte> value, ref Point? reference, ref int styleIndex,
+        ref CellKind kind)
+    {
+        switch (name)
+        {
+            case (byte)'r':
+                if (!TryParseCanonicalReference(value, out var point))
+                    return false;
+                reference = point;
+                break;
+            case (byte)'s':
+                return TryParseCanonicalIndex(value, out styleIndex);
+            case (byte)'t':
+                if (CanonicalKind(value) is not { } canonical)
+                    return false;
+                kind = canonical;
+                break;
+        }
+
+        return true;
     }
 
     /// <summary>

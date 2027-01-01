@@ -838,28 +838,16 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
         public bool MoveNext(int recursiveEvaluations)
         {
+            if (_pointByPoint && MoveNextPoint())
+                return true;
+
+            // MoveNextPoint clears it where the rest of the area is to be walked sparse.
             if (_pointByPoint)
-            {
-                if (MoveNextPoint())
-                    return true;
-
-                if (_pointByPoint)
-                    return false;
-
-                GoSparseAfter(Current);
-            }
+                return false;
 
             var restart = _hasPoint && recursiveEvaluations != _evaluationsBefore;
             if (restart)
-            {
-                var point = Current;
-                _pending ??= new Stack<Area>();
-                if (point.Row < _current.BottomRow)
-                    _pending.Push(new Area(new Point(point.Row + 1, _current.LeftColumn), _current.LastPoint));
-
-                if (point.Column < _current.RightColumn)
-                    _pending.Push(new Area(new Point(point.Row, point.Column + 1), new Point(point.Row, _current.RightColumn)));
-            }
+                PushRestAfter(Current);
 
             while (true)
             {
@@ -886,13 +874,24 @@ internal sealed class CalcContext : IStructuredReferenceScope
             }
         }
 
+        /// <summary>Leaves what the walk has not reached after <paramref name="point"/> to new enumerators.</summary>
+        private void PushRestAfter(Point point)
+        {
+            _pending ??= new Stack<Area>();
+            if (point.Row < _current.BottomRow)
+                _pending.Push(new Area(new Point(point.Row + 1, _current.LeftColumn), _current.LastPoint));
+
+            if (point.Column < _current.RightColumn)
+                _pending.Push(new Area(new Point(point.Row, point.Column + 1), new Point(point.Row, _current.RightColumn)));
+        }
+
         /// <summary>
         /// The next point, in row-major order, whose cell holds a value or a formula, the same
         /// cells <see cref="XLCellsCollection.ForValuesAndFormulas"/> enumerates.
         /// <see cref="Current"/> is the cursor: the point last returned, or before the first
         /// call, the area's first point, not checked yet. It returns false with
-        /// <see cref="_pointByPoint"/> cleared when a run of empty cells ends at
-        /// <see cref="Current"/>, which is checked and empty, and the rest of the area is left.
+        /// <see cref="_pointByPoint"/> cleared when a run of empty cells ends, and the rest of the
+        /// area after it is left to the sparse walk.
         /// </summary>
         private bool MoveNextPoint()
         {
@@ -912,8 +911,8 @@ internal sealed class CalcContext : IStructuredReferenceScope
 
                     if (++_emptyRun >= MaxEmptyRun && !_wholeAreaByPoint && point != _current.LastPoint)
                     {
-                        Current = point;
                         _pointByPoint = false;
+                        GoSparseAfter(point);
                         return false;
                     }
                 }

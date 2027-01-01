@@ -1094,9 +1094,12 @@ public partial class XLWorkbook : IXLWorkbook
     {
         get
         {
-            var file = _isFromBinaryWorkbook ? _binaryWorkbookFile
-                : _loadSource == XLLoadSource.File ? _originalFile
-                : null;
+            string? file = null;
+            if (_isFromBinaryWorkbook)
+                file = _binaryWorkbookFile;
+            else if (_loadSource == XLLoadSource.File)
+                file = _originalFile;
+
             return file is null ? null : Path.GetFullPath(file);
         }
     }

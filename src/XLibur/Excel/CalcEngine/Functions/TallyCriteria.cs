@@ -227,18 +227,7 @@ internal sealed class TallyCriteria : ITally
         var state = initialState;
         while (true)
         {
-            var minOfs = OffsetOf(ref cursors[0]);
-            var allSame = true;
-            for (var i = 1; i < cursors.Length; ++i)
-            {
-                var ofs = OffsetOf(ref cursors[i]);
-                if (ofs != minOfs)
-                    allSame = false;
-
-                if (ofs < minOfs)
-                    minOfs = ofs;
-            }
-
+            var minOfs = MinOffset(cursors, out var allSame);
             if (allSame)
                 state = TallyOffset(ctx, talliedAreas, minOfs, state);
 
@@ -248,6 +237,23 @@ internal sealed class TallyCriteria : ITally
                     return state;
             }
         }
+    }
+
+    private static XLSheetOffset MinOffset(CalcContext.CriteriaPointEnumerator[] cursors, out bool allSame)
+    {
+        var minOfs = OffsetOf(ref cursors[0]);
+        allSame = true;
+        for (var i = 1; i < cursors.Length; ++i)
+        {
+            var ofs = OffsetOf(ref cursors[i]);
+            if (ofs != minOfs)
+                allSame = false;
+
+            if (ofs < minOfs)
+                minOfs = ofs;
+        }
+
+        return minOfs;
     }
 
     private static XLSheetOffset OffsetOf(ref CalcContext.CriteriaPointEnumerator cursor)

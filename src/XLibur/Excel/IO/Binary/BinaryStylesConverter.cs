@@ -577,12 +577,12 @@ internal static class BinaryStylesConverter
     {
         internal void Write(BinaryXmlWriter xml)
         {
-            WriteFont(xml);
-            WriteNumberFormat(xml);
-            WriteFill(xml);
-            WriteAlignment(xml);
-            WriteBorder(xml);
-            WriteProtection(xml);
+            WriteFontChange(xml);
+            WriteNumberFormatChange(xml);
+            WriteFillChange(xml);
+            WriteAlignmentChange(xml);
+            WriteBorderChange(xml);
+            WriteProtectionChange(xml);
         }
 
         private bool Has(int first, int last)
@@ -603,7 +603,7 @@ internal static class BinaryStylesConverter
             return isFound;
         }
 
-        private void WriteFont(BinaryXmlWriter xml)
+        private void WriteFontChange(BinaryXmlWriter xml)
         {
             if (!properties.ContainsKey(DifferentialProperty.TextColor)
                 && !Has(DifferentialProperty.FontName, DifferentialProperty.Scheme))
@@ -669,7 +669,7 @@ internal static class BinaryStylesConverter
             }
         }
 
-        private void WriteNumberFormat(BinaryXmlWriter xml)
+        private void WriteNumberFormatChange(BinaryXmlWriter xml)
         {
             if (!TryGet(DifferentialProperty.NumberFormatId, out var id))
                 return;
@@ -680,7 +680,7 @@ internal static class BinaryStylesConverter
             xml.End();
         }
 
-        private void WriteFill(BinaryXmlWriter xml)
+        private void WriteFillChange(BinaryXmlWriter xml)
         {
             if (TryGet(DifferentialProperty.Gradient, out var gradient))
             {
@@ -719,7 +719,7 @@ internal static class BinaryStylesConverter
                 BinaryColor.Read(ref color).Write(xml, element);
         }
 
-        private void WriteAlignment(BinaryXmlWriter xml)
+        private void WriteAlignmentChange(BinaryXmlWriter xml)
         {
             if (!Has(DifferentialProperty.HorizontalAlignment, DifferentialProperty.Shrink)
                 && !properties.ContainsKey(DifferentialProperty.RelativeIndent))
@@ -757,7 +757,7 @@ internal static class BinaryStylesConverter
             }
         }
 
-        private void WriteBorder(BinaryXmlWriter xml)
+        private void WriteBorderChange(BinaryXmlWriter xml)
         {
             if (!Has(DifferentialProperty.TopBorder, DifferentialProperty.DiagonalDown))
                 return;
@@ -787,7 +787,7 @@ internal static class BinaryStylesConverter
             }
         }
 
-        private void WriteProtection(BinaryXmlWriter xml)
+        private void WriteProtectionChange(BinaryXmlWriter xml)
         {
             if (!Has(DifferentialProperty.Locked, DifferentialProperty.Hidden))
                 return;

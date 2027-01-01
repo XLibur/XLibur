@@ -703,14 +703,7 @@ internal static partial class Pcre2Pattern
                     _i += 2;
                     break;
                 case 'K':
-                    if (_groups.Any(static g => g.Lookaround))
-                        throw Invalid("\\K in a lookaround");
-
-                    if (_emptyMatch == EmptyMatch.Refused)
-                        _out.Append(MatchStart);
-
-                    _i += 2;
-                    _atom = -1;
+                    ResetMatchStart();
                     break;
                 case 'h' or 'H' or 'v' or 'V' or 'd' or 'D' or 'w' or 'W' or 's' or 'S':
                     _i += 2;
@@ -769,6 +762,18 @@ internal static partial class Pcre2Pattern
             }
         }
 
+        private void ResetMatchStart()
+        {
+            if (_groups.Any(static g => g.Lookaround))
+                throw Invalid("\\K in a lookaround");
+
+            if (_emptyMatch == EmptyMatch.Refused)
+                _out.Append(MatchStart);
+
+            _i += 2;
+            _atom = -1;
+        }
+
         private CodePointSet EscapeSet(char e)
         {
             var (name, ascii) = char.ToLowerInvariant(e) switch
@@ -793,25 +798,7 @@ internal static partial class Pcre2Pattern
         {
             var negated = pattern[_i + 1] == 'P';
             _i += 2;
-            string name;
-            if (Peek() == '{')
-            {
-                var close = pattern.IndexOf('}', _i);
-                if (close < 0)
-                    throw Invalid("\\p{ without }");
-
-                name = pattern[(_i + 1)..close];
-                _i = close + 1;
-            }
-            else
-            {
-                if (Peek() is not { } letter)
-                    throw Invalid("\\p without a property");
-
-                name = letter.ToString();
-                _i++;
-            }
-
+            var name = ReadPropertyName();
             var loose = string.Concat(name.Where(static c => !char.IsWhiteSpace(c) && c is not ('-' or '_'))).ToLowerInvariant();
             if (loose.StartsWith('^'))
             {
@@ -838,6 +825,26 @@ internal static partial class Pcre2Pattern
                 return Named(loose, negated);
 
             return UnicodeScripts.Find(loose, extensions: true, negated) ?? throw Invalid($"unknown property {name}");
+        }
+
+        private string ReadPropertyName()
+        {
+            if (Peek() is not { } first)
+                throw Invalid("\\p without a property");
+
+            if (first != '{')
+            {
+                _i++;
+                return first.ToString();
+            }
+
+            var close = pattern.IndexOf('}', _i);
+            if (close < 0)
+                throw Invalid("\\p{ without }");
+
+            var name = pattern[(_i + 1)..close];
+            _i = close + 1;
+            return name;
         }
 
         /// <summary>Reads <c>\x</c>, <c>\o{..}</c>, <c>\c</c> or <c>\N{U+..}</c> at the cursor into the code point it names.</summary>

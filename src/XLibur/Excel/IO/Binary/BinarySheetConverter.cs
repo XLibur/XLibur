@@ -85,9 +85,9 @@ internal sealed class BinarySheetConverter(
     /// <summary>Skips the custom views, whose settings are records of the same types as those of the sheet.</summary>
     private void SkipCustomViews()
     {
-        while (reader.Read() && reader.Type is not (BinaryRecordType.EndUserShViews or BinaryRecordType.EndUserCsViews))
-        {
-        }
+        var isInViews = true;
+        while (isInViews && reader.Read())
+            isInViews = reader.Type is not (BinaryRecordType.EndUserShViews or BinaryRecordType.EndUserCsViews);
     }
 
     private bool BelongsTo(string list) => reader.Type switch
@@ -571,18 +571,15 @@ internal sealed class BinarySheetConverter(
         var fitToHeight = record.UInt32();
         var flags = record.UInt16();
         xml.Start("pageSetup");
-        if (paper != letter)
-            xml.Attribute("paperSize", paper);
+        WriteUnless(letter, "paperSize", paper);
 
         const int fullScale = 100;
         if (scale is not (0 or fullScale))
             xml.Attribute("scale", scale);
-        if (firstPage != 1)
-            xml.Attribute("firstPageNumber", firstPage);
-        if (fitToWidth != 1)
-            xml.Attribute("fitToWidth", fitToWidth);
-        if (fitToHeight != 1)
-            xml.Attribute("fitToHeight", fitToHeight);
+
+        WriteUnless(1, "firstPageNumber", firstPage);
+        WriteUnless(1, "fitToWidth", fitToWidth);
+        WriteUnless(1, "fitToHeight", fitToHeight);
         if ((flags & 1) != 0)
             xml.Attribute("pageOrder", "overThenDown");
 
@@ -608,6 +605,12 @@ internal sealed class BinarySheetConverter(
             xml.RelationshipId(id);
 
         xml.End();
+
+        void WriteUnless(long defaultValue, string name, long value)
+        {
+            if (value != defaultValue)
+                xml.Attribute(name, value);
+        }
     }
 
     private void ConvertHeaderFooter(ref BinaryRecord record)

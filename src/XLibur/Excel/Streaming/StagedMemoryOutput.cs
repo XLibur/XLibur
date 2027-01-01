@@ -58,8 +58,6 @@ internal sealed class StagedMemoryOutput(MemoryStream target) : Stream
 
     public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
 
-    public override void WriteByte(byte value) => Write([value]);
-
     public override void Write(ReadOnlySpan<byte> buffer)
     {
         while (!buffer.IsEmpty)
@@ -76,6 +74,8 @@ internal sealed class StagedMemoryOutput(MemoryStream target) : Stream
             _length = Math.Max(_length, _offset);
         }
     }
+
+    public override void WriteByte(byte value) => Write([value]);
 
     public override void Flush()
     {

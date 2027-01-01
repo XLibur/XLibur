@@ -182,7 +182,7 @@ internal sealed class BinaryCellConverter(
             BinaryRecordType.CellError or BinaryRecordType.FmlaError => ("e", BinaryFormulaReader.ErrorText(record.Byte())),
             BinaryRecordType.CellIsst => ("s", record.UInt32().ToString(CultureInfo.InvariantCulture)),
             BinaryRecordType.CellSt => ("inlineStr", record.Text()),
-            _ => ("str", (string?)record.Text()),
+            _ => ("str", record.Text()),
         };
 
         var cell = new Cell(place, typeName, value);

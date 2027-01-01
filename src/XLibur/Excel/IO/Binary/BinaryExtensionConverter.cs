@@ -319,6 +319,8 @@ internal sealed class BinaryExtensionConverter(
     private void WriteSparklineGroup(ref BinaryRecord record)
     {
         const double defaultWeight = 0.75;
+        const string individualAxis = "individual";
+        const string customAxis = "custom";
         string[] colorElements =
         [
             "colorSeries", "colorNegative", "colorAxis", "colorMarkers", "colorFirst", "colorLast", "colorHigh",
@@ -337,9 +339,9 @@ internal sealed class BinaryExtensionConverter(
         var maxAxis = AxisType(Has(11), Has(13));
         var minAxis = AxisType(Has(12), Has(14));
 
-        if (maxAxis == "custom")
+        if (maxAxis == customAxis)
             xml.Attribute("manualMax", max);
-        if (minAxis == "custom")
+        if (minAxis == customAxis)
             xml.Attribute("manualMin", min);
         if (Math.Abs(weight - defaultWeight) > double.Epsilon)
             xml.Attribute("lineWeight", weight);
@@ -356,9 +358,9 @@ internal sealed class BinaryExtensionConverter(
         xml.Flag("negative", Has(8));
         xml.Flag("displayXAxis", Has(9));
         xml.Flag("displayHidden", Has(10));
-        if (minAxis != "individual")
+        if (minAxis != individualAxis)
             xml.Attribute("minAxisType", minAxis);
-        if (maxAxis != "individual")
+        if (maxAxis != individualAxis)
             xml.Attribute("maxAxisType", maxAxis);
 
         xml.Flag("rightToLeft", Has(15));
@@ -370,7 +372,12 @@ internal sealed class BinaryExtensionConverter(
 
         bool Has(int bit) => (flags >> bit & 1) != 0;
 
-        static string AxisType(bool isIndividual, bool isGroup) => isIndividual ? "individual" : isGroup ? "group" : "custom";
+        static string AxisType(bool isIndividual, bool isGroup) => (isIndividual, isGroup) switch
+        {
+            (true, _) => individualAxis,
+            (_, true) => "group",
+            _ => customAxis,
+        };
     }
 
     /// <summary>

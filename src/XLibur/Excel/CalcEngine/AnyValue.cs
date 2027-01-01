@@ -854,16 +854,7 @@ internal readonly struct AnyValue
         }
 
         if (left.TryPickText(out var leftText, out _))
-        {
-            if (right.IsNumber)
-                return 1;
-
-            if (right.IsLogical)
-                return -1;
-
-            var rightText = right.IsText ? right.GetText() : string.Empty;
-            return string.Compare(leftText, rightText, culture, CompareOptions.IgnoreCase);
-        }
+            return CompareText(leftText!, right, culture);
 
         if (left.TryPickLogical(out var leftLogical))
         {
@@ -873,7 +864,24 @@ internal readonly struct AnyValue
             return right.IsBlank ? leftLogical.CompareTo(false) : 1;
         }
 
-        // The left operand is blank, which compares as the empty value of the right operand's type.
+        return CompareBlank(right, culture);
+    }
+
+    private static int CompareText(string left, ScalarValue right, CultureInfo culture)
+    {
+        if (right.IsNumber)
+            return 1;
+
+        if (right.IsLogical)
+            return -1;
+
+        var rightText = right.IsText ? right.GetText() : string.Empty;
+        return string.Compare(left, rightText, culture, CompareOptions.IgnoreCase);
+    }
+
+    /// <summary>Compares a blank left operand, which is the empty value of the right operand's type.</summary>
+    private static int CompareBlank(ScalarValue right, CultureInfo culture)
+    {
         if (right.TryPickNumber(out var number))
             return 0.0.CompareTo(number);
 
