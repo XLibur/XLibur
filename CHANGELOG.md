@@ -43,6 +43,8 @@
 
 - **A reference to a deleted table becomes `#REF!`, as in Excel.** This holds when its cells, its rows, its columns or its sheet are deleted. The formula used to keep the name of the table, and read a table added later under that name. (#1594)
 - **A rename or a delete of a table column keeps the space after a reference to it.** In `SUM(Tab[a] Tab[[a]:[b]])` the space is the intersection operator, and the formula lost it. (#1594)
+- **`CreateTable` and `InsertTable` no longer rename a table that was at the same address before.** When rows or columns were inserted or deleted, or the table was resized, a new table at its old address used to be that table with a new name. A table created where one was removed also no longer gets the theme and the totals row of the removed one. (#1597)
+- **`AsTable` makes a new table on each call, and adds none to the sheet.** A second call for the same range with another name used to return the first table, renamed, and add it to the sheet. (#1597)
 
 ## v0.970.0 - 2027-01-01
 

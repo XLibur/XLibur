@@ -30,7 +30,6 @@ internal sealed class XLRangeFactory
         XLRangeType.Row => CreateColumn(key.RangeAddress.FirstAddress.RowNumber),
         XLRangeType.RangeColumn => CreateRangeColumn(key.RangeAddress),
         XLRangeType.RangeRow => CreateRangeRow(key.RangeAddress),
-        XLRangeType.Table => CreateTable(key.RangeAddress),
         _ => throw new NotImplementedException(key.RangeType.ToString()),
     };
 

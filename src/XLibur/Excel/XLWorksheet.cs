@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Linq;
+using System.Runtime.CompilerServices;
 using XLibur.Excel.Caching;
 using XLibur.Excel.CalcEngine;
 using XLibur.Excel.CalcEngine.Visitors;
@@ -27,6 +28,13 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
 
     private readonly XLRangeFactory _rangeFactory;
     private readonly XLRangeRepository _rangeRepository;
+
+    /// <summary>
+    /// Every table of the sheet that is still in use, also one made with <c>AsTable</c> and one that was
+    /// removed, so that each moves with its cells. Unlike a range, a table is not looked up by its address:
+    /// it has a name and settings, and another table can be created where it was (#1597).
+    /// </summary>
+    private readonly ConditionalWeakTable<XLTable, object?> _liveTables = [];
     private readonly List<IXLRangeIndex> _rangeIndices;
     private readonly XLOutlineTracker _outlineTracker = new();
     private readonly XLWorksheetRangeShifter _rangeShifter;
@@ -796,20 +804,21 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         else
             rangeAddress = range.RangeAddress;
 
-        var rangeKey = new XLRangeKey(XLRangeType.Table, rangeAddress);
-        var table = (XLTable)_rangeRepository.GetOrCreate(ref rangeKey);
-
-        if (table.Name != name)
-            table.Name = name;
-
-        if (addToTables && !Tables.Contains(table))
-        {
+        var table = NewTable(rangeAddress);
+        table.Name = name;
+        if (addToTables)
             Tables.Add(table);
-        }
 
-        if (setAutofilter && !table.ShowAutoFilter)
+        if (setAutofilter)
             table.InitializeAutoFilter();
 
+        return table;
+    }
+
+    private XLTable NewTable(XLRangeAddress address)
+    {
+        var table = _rangeFactory.CreateTable(address);
+        _liveTables.Add(table, null);
         return table;
     }
 
@@ -821,18 +830,14 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
     /// </summary>
     internal XLTable LoadTableWithoutHeaderRow(XLRange range, string name)
     {
-        var rangeKey = new XLRangeKey(XLRangeType.Table, range.RangeAddress);
-        var table = (XLTable)_rangeRepository.GetOrCreate(ref rangeKey);
+        var table = NewTable(range.RangeAddress);
 
         // Before the table joins Tables, which names empty header cells after the fields.
         table.HydrateShowHeaderRow(false);
 
-        if (table.Name != name)
-            table.Name = name;
-
-        // By name, a dictionary lookup: the Name setter has refused a name another table holds.
-        if (!Tables.Contains(name))
-            Tables.Add(table);
+        // The setter refuses a name another table holds.
+        table.Name = name;
+        Tables.Add(table);
 
         return table;
     }
@@ -1353,6 +1358,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
 
         Pictures.ForEach(p => p.Dispose());
         _rangeRepository.Clear();
+        _liveTables.Clear();
         _rangeIndices.Clear();
     }
 
@@ -1725,7 +1731,7 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
         var shiftLastCross = axis.CrossOf(shifted.LastAddress);
 
         var affected = new List<XLRangeBase>();
-        foreach (var stored in _rangeRepository)
+        foreach (var stored in _rangeRepository.Concat(_liveTables.Select(t => t.Key)))
         {
             var address = stored.RangeAddress;
             if (!address.IsValid || axis.IsEntireCrossLine(stored))
