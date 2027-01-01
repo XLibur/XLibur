@@ -267,7 +267,7 @@ internal sealed class XLTable : XLRange, IXLTable
     /// </summary>
     /// <param name="columns">The new name of each column by its old one, <c>null</c> for a deleted column.</param>
     /// <param name="area">The cells in which a reference without a table name means this table.</param>
-    private void ChangeColumnsInFormulas(IReadOnlyDictionary<string, string?> columns, Area area)
+    private void ChangeColumnsInFormulas(Dictionary<string, string?> columns, Area area)
     {
         if (columns.Count == 0 || Worksheet.Workbook.CalcEngine.IsLoading)
             return;
