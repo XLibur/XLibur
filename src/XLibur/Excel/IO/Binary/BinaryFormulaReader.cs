@@ -25,6 +25,8 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
     /// </summary>
     private const int MaxTextLength = 64 * 1024;
 
+    private const string RefError = "#REF!";
+
     private const int RowMask = XLHelper.MaxRowNumber - 1;
     private const int ColumnMask = XLHelper.MaxColumnNumber - 1;
     private const ushort RelativeColumn = 0x4000;
@@ -120,6 +122,15 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
 
         // The two bits above the lowest five are the class of an operand, which its text does not show.
         var kind = token is >= 0x40 and < 0x80 ? (token & 0x1F) | 0x20 : token;
+        if (kind < 0x20)
+            ReadOperatorOrConstant(kind, ref tokens, ref extra);
+        else
+            ReadOperand(kind, token, ref tokens, ref extra, scope);
+    }
+
+    /// <summary>Reads a token that has no class: an operator, a constant or a note about the text.</summary>
+    private void ReadOperatorOrConstant(int kind, ref BinaryRecord tokens, ref BinaryRecord extra)
+    {
         switch (kind)
         {
             case >= 0x03 and <= 0x11:
@@ -164,6 +175,15 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
             case 0x1F:
                 Push(NumberText(tokens.Double()));
                 break;
+            default:
+                throw UnknownToken(kind, ref tokens);
+        }
+    }
+
+    private void ReadOperand(int kind, int token, ref BinaryRecord tokens, ref BinaryRecord extra, Scope scope)
+    {
+        switch (kind)
+        {
             case 0x20:
                 _ = tokens.Bytes(14);
                 Push(ReadArray(ref extra));
@@ -195,11 +215,11 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
                 break;
             case 0x2A:
                 _ = tokens.Bytes(6);
-                Push("#REF!");
+                Push(RefError);
                 break;
             case 0x2B:
                 _ = tokens.Bytes(12);
-                Push("#REF!");
+                Push(RefError);
                 break;
             case 0x2C:
                 Push(ReadCell(ref tokens, scope.Origin));
@@ -225,9 +245,12 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
                 _ = tokens.Bytes(12);
                 break;
             default:
-                throw tokens.Malformed($"a formula holds the unknown token 0x{token:X2}");
+                throw UnknownToken(token, ref tokens);
         }
     }
+
+    private static Exception UnknownToken(int token, ref BinaryRecord tokens) =>
+        tokens.Malformed($"a formula holds the unknown token 0x{token:X2}");
 
     private void ReadAttribute(ref BinaryRecord tokens)
     {
@@ -402,7 +425,7 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
 
         if (isInvalid || !context.Tables.TryGetValue(table, out var definition))
         {
-            Push("#REF!");
+            Push(RefError);
             return;
         }
 
@@ -416,7 +439,7 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
         };
         if (columns is null && (flags & 0x3) != 0)
         {
-            Push("#REF!");
+            Push(RefError);
             return;
         }
 
@@ -474,8 +497,11 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
             _ => null,
         };
 
+        if (items is null && columns is null)
+            return table + "[]";
+
         if (items is null)
-            return columns is null ? table + "[]" : columns.Contains("]:[") ? $"{table}[{columns}]" : table + columns;
+            return columns!.Contains("]:[") ? $"{table}[{columns}]" : table + columns;
 
         if (columns is not null)
             return $"{table}[{items},{columns}]";
@@ -503,7 +529,7 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
         }
 
         if (number < 1 || number > link.Names.Count)
-            return "#REF!";
+            return RefError;
 
         var text = link.Names[(int)number - 1];
         return link.Kind == BinaryLinkKind.AddIn ? text : SheetPrefix(span) + text;
@@ -520,9 +546,8 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
     /// <summary>A reference to cells that are gone, on a sheet that may be gone as well.</summary>
     private string LostReference(BinarySheetSpan span)
     {
-        const string lost = "#REF!";
         var prefix = SheetPrefix(span);
-        return prefix.EndsWith(lost, StringComparison.Ordinal) ? prefix : prefix + lost;
+        return prefix.EndsWith(RefError, StringComparison.Ordinal) ? prefix : prefix + RefError;
     }
 
     private string SheetPrefix(BinarySheetSpan span)
@@ -538,7 +563,7 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
 
         var names = link.Kind == BinaryLinkKind.External ? link.SheetNames : context.SheetNames;
         if ((uint)span.FirstSheet >= (uint)names.Count || (uint)span.LastSheet >= (uint)names.Count)
-            return book + "#REF!";
+            return book + RefError;
 
         var first = names[span.FirstSheet];
         var last = names[span.LastSheet];
@@ -649,7 +674,7 @@ internal sealed class BinaryFormulaReader(BinaryFormulaContext context)
         0x00 => "#NULL!",
         0x07 => "#DIV/0!",
         0x0F => "#VALUE!",
-        0x17 => "#REF!",
+        0x17 => RefError,
         0x1D => "#NAME?",
         0x24 => "#NUM!",
         0x2A => "#N/A",

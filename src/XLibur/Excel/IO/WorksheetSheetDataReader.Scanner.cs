@@ -318,11 +318,8 @@ internal static partial class WorksheetSheetDataReader
             var name = attributes.LocalName;
             if (attributes.Namespace != XmlNs.None)
             {
-                if (attributes.Namespace == XmlNs.Other && name.SequenceEqual("dyDescent"u8)
-                    && scanner.NamespaceOf(attributes.Prefix) == OpenXmlConst.X14Ac2009SsNs)
-                {
+                if (IsFontDescent(scanner, in attributes))
                     dyDescent = double.Parse(AttributeChars(scan, attributes.RawValue), NumberStyles.Float, XLHelper.ParseCulture);
-                }
 
                 continue;
             }
@@ -351,6 +348,10 @@ internal static partial class WorksheetSheetDataReader
 
         return new RowProperties(height, customHeight, dyDescent, hidden, collapsed, outlineLevel, showPhonetic, customFormat, styleIndex);
     }
+
+    private static bool IsFontDescent(Utf8XmlScanner scanner, in Utf8XmlScanner.AttributeEnumerator attribute) =>
+        attribute.Namespace == XmlNs.Other && attribute.LocalName.SequenceEqual("dyDescent"u8)
+        && scanner.NamespaceOf(attribute.Prefix) == OpenXmlConst.X14Ac2009SsNs;
 
     private static void LoadCell(SheetDataScan scan, in SheetDataReadContext context, int rowIndex,
         ref SheetDataReadState state)
@@ -464,7 +465,7 @@ internal static partial class WorksheetSheetDataReader
                 context.SharedStrings, formulaInline, context.NumberDataTypeCache);
             hasChild = scanner.Read() == XmlToken.StartTag;
         }
-        else if (dataType == CellKind.SharedString || dataType == CellKind.String)
+        else if (dataType is CellKind.SharedString or CellKind.String)
         {
             slices.ValueSlice.SetCellValueDuringLoad(cell.Address, string.Empty, formulaInline);
         }
@@ -474,8 +475,8 @@ internal static partial class WorksheetSheetDataReader
         }
 
         // The calc engine learns that the load left formulas clean when the load ends (#504).
-        if (formula is not null && cellValueWasSet)
-            formula.MarkClean();
+        if (cellValueWasSet)
+            formula?.MarkClean();
 
         if (hasChild && IsMainElement(scanner, "is"u8))
         {

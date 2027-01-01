@@ -353,7 +353,7 @@ public class BinaryWorkbookReadingTests
         }
 
         yield return $"filter {sheet.AutoFilter.IsEnabled} {sheet.AutoFilter.Range?.RangeAddress}";
-        yield return $"pictures {sheet.Pictures.Count} charts {sheet.Charts.Count()}";
+        yield return $"pictures {sheet.Pictures.Count} charts {sheet.Charts.Count}";
     }
 
     /// <summary>

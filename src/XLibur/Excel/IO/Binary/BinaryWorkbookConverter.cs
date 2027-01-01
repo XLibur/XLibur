@@ -143,20 +143,7 @@ internal sealed class BinaryWorkbookConverter
         var defaults = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         var overrides = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (_entries.TryGetValue("/" + ContentTypesName, out var contentTypes))
-        {
-            using var stream = contentTypes.Open();
-            using var reader = PartXmlReader.Create(stream);
-            while (reader.Read())
-            {
-                if (reader.NodeType != XmlNodeType.Element || reader.GetAttribute("ContentType") is not { } type)
-                    continue;
-
-                if (reader.LocalName == "Default" && reader.GetAttribute("Extension") is { } extension)
-                    defaults[extension] = type;
-                else if (reader.LocalName == "Override" && reader.GetAttribute("PartName") is { } name)
-                    overrides[name] = type;
-            }
-        }
+            ReadContentTypes(contentTypes, defaults, overrides);
 
         foreach (var name in _entries.Keys)
         {
@@ -175,6 +162,23 @@ internal sealed class BinaryWorkbookConverter
         var hasMacros = _parts.Values.Any(part => part.ContentType.Equals(VbaContentType, StringComparison.OrdinalIgnoreCase));
         foreach (var part in _parts.Values.Where(part => hasMacros && part.Kind == PartKind.Workbook))
             part.ContentType = MacroWorkbookContentType;
+    }
+
+    private static void ReadContentTypes(ZipArchiveEntry contentTypes, Dictionary<string, string> defaults,
+        Dictionary<string, string> overrides)
+    {
+        using var stream = contentTypes.Open();
+        using var reader = PartXmlReader.Create(stream);
+        while (reader.Read())
+        {
+            if (reader.NodeType != XmlNodeType.Element || reader.GetAttribute("ContentType") is not { } type)
+                continue;
+
+            if (reader.LocalName == "Default" && reader.GetAttribute("Extension") is { } extension)
+                defaults[extension] = type;
+            else if (reader.LocalName == "Override" && reader.GetAttribute("PartName") is { } name)
+                overrides[name] = type;
+        }
     }
 
     private void AddPart(string name, string contentType)
