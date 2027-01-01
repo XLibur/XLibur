@@ -13,7 +13,8 @@ namespace XLibur.Excel.CalcEngine.Functions;
 /// it reads differently or not at all: POSIX classes, possessive quantifiers, <c>\Q..\E</c>,
 /// <c>\h \H \v \V \N \R \K</c>, <c>\x{..} \o{..} \N{U+..}</c>, PCRE2's <c>\c</c> and <c>\x</c>, and
 /// <c>{,n}</c> and spaces inside quantifier braces. The translation serves a match test only:
-/// <c>\K</c>, which moves where a match starts, is dropped. A pattern Excel rejects throws
+/// <c>\K</c>, which moves where a match starts, is dropped, except under <c>(*NOTEMPTY)</c>, where
+/// whether a match is empty depends on it. A pattern Excel rejects throws
 /// <see cref="ArgumentException"/>, as .NET does for a pattern it cannot read.
 /// </summary>
 /// <remarks>
@@ -27,8 +28,9 @@ namespace XLibur.Excel.CalcEngine.Functions;
 /// right, where .NET numbers the named ones last, so every capture group is written with its
 /// PCRE2 number, <c>(?&lt;n&gt;</c>, and every reference by name or number becomes that number.
 /// Digits after a backslash are read as with PCRE2_EXTRA_PYTHON_OCTAL and PCRE2_EXTRA_NO_BS0, which
-/// Excel sets. Recursion, subroutine calls, the backtracking verbs other than <c>(*FAIL)</c>,
-/// script runs and scripts have no .NET form and are rejected.
+/// Excel sets. Recursion, subroutine calls, the backtracking verbs other than <c>(*FAIL)</c> and
+/// script runs have no .NET form and are rejected. A script in <c>\p</c> is read from
+/// <see cref="UnicodeScripts"/>.
 /// </para>
 /// </remarks>
 internal static partial class Pcre2Pattern
@@ -83,6 +85,20 @@ internal static partial class Pcre2Pattern
     private const string Never = "(?(?!)";
 
     private const string Always = "(?(?=)";
+
+    /// <summary>
+    /// Marks where a match starts, for <see cref="RefuseEmpty"/>. Every group of the pattern is
+    /// written with a number, so none can be named so.
+    /// </summary>
+    private const string MatchStart = "(?<start>)";
+
+    /// <summary>
+    /// Fails where the match is empty. The balancing group captures the text since
+    /// <see cref="MatchStart"/>, and only an empty text matches again at the end of the whole text.
+    /// It gets to the end by lines, as .NET searches <c>.*</c> many characters at a time. Any
+    /// slower way is run at each start of a match and times out on a long cell.
+    /// </summary>
+    private const string RefuseEmpty = @"(?<gap-start>)(?!(?>(?:.*\n)*.*)\k<gap>)";
 
     /// <summary>The highest group number and repeat count PCRE2 reads.</summary>
     private const int MaxNumber = 65535;
@@ -212,6 +228,18 @@ internal static partial class Pcre2Pattern
         All = Digit | Space | Word | Posix | PosixDigit,
     }
 
+    /// <summary>Which empty matches the start options refuse, from the weakest condition to the strongest.</summary>
+    private enum EmptyMatch
+    {
+        Allowed,
+
+        /// <summary><c>(*NOTEMPTY_ATSTART)</c>: not at the start of the text.</summary>
+        RefusedAtStart,
+
+        /// <summary><c>(*NOTEMPTY)</c>: nowhere.</summary>
+        Refused,
+    }
+
     /// <summary>
     /// A newline convention, which <c>.</c>, <c>\N</c>, <c>^</c>, <c>$</c>, <c>\Z</c> and the end of
     /// a <c>#</c> comment follow. Excel's default is ANYCRLF, and a start option such as
@@ -332,6 +360,8 @@ internal static partial class Pcre2Pattern
 
         private Newline _newline = Newline.Default;
 
+        private EmptyMatch _emptyMatch;
+
         private readonly Startline _top = new();
 
         private readonly Branches _topLengths = new();
@@ -386,7 +416,13 @@ internal static partial class Pcre2Pattern
                     Read(c);
             }
 
-            return !_newline.CrLf || (_namesNewline && !_top.Result) ? _out.ToString() : $@"(?!(?<=\r)\n)(?:{_out})";
+            var body = _emptyMatch switch
+            {
+                EmptyMatch.Refused => $"{MatchStart}(?:{_out}){RefuseEmpty}",
+                EmptyMatch.RefusedAtStart => $@"(?:{_out})(?!\A)",
+                _ => _out.ToString(),
+            };
+            return !_newline.CrLf || (_namesNewline && !_top.Result) ? body : $@"(?!(?<=\r)\n)(?:{body})";
         }
 
         private void Read(char c)
@@ -475,7 +511,8 @@ internal static partial class Pcre2Pattern
         /// The options PCRE2 reads at the start of a pattern. Excel's PCRE2 has UTF and UCP on, and
         /// the options that tune matching do not change what matches. A newline option chooses the
         /// newline, and <c>(*BSR_ANYCRLF)</c> limits <c>\R</c>; of two, the last wins.
-        /// <c>(*NOTEMPTY)</c> is left for <see cref="Verb"/> to reject.
+        /// <c>(*NOTEMPTY)</c> and <c>(*NOTEMPTY_ATSTART)</c> refuse empty matches; of the two, the
+        /// stronger wins.
         /// </summary>
         private void StartOptions()
         {
@@ -486,7 +523,11 @@ internal static partial class Pcre2Pattern
                 if (!IsStartOption(option))
                     return;
 
-                if (option.StartsWith("BSR_", StringComparison.Ordinal))
+                if (option == "NOTEMPTY")
+                    _emptyMatch = EmptyMatch.Refused;
+                else if (option == "NOTEMPTY_ATSTART" && _emptyMatch == EmptyMatch.Allowed)
+                    _emptyMatch = EmptyMatch.RefusedAtStart;
+                else if (option.StartsWith("BSR_", StringComparison.Ordinal))
                     _anyCrlfR = option == "BSR_ANYCRLF";
                 else if (Newline.ByOption.TryGetValue(option, out var newline))
                     _newline = newline;
@@ -497,7 +538,7 @@ internal static partial class Pcre2Pattern
 
         private static bool IsStartOption(string option)
         {
-            if (option is "UTF" or "UCP" or "NO_AUTO_POSSESS" or "NO_START_OPT" or "NO_DOTSTAR_ANCHOR" or "NO_JIT" or "BSR_ANYCRLF" or "BSR_UNICODE" || Newline.ByOption.ContainsKey(option))
+            if (option is "UTF" or "UCP" or "NO_AUTO_POSSESS" or "NO_START_OPT" or "NO_DOTSTAR_ANCHOR" or "NO_JIT" or "NOTEMPTY" or "NOTEMPTY_ATSTART" or "BSR_ANYCRLF" or "BSR_UNICODE" || Newline.ByOption.ContainsKey(option))
                 return true;
 
             var equals = option.IndexOf('=');
@@ -665,6 +706,9 @@ internal static partial class Pcre2Pattern
                     if (_groups.Any(static g => g.Lookaround))
                         throw Invalid("\\K in a lookaround");
 
+                    if (_emptyMatch == EmptyMatch.Refused)
+                        _out.Append(MatchStart);
+
                     _i += 2;
                     _atom = -1;
                     break;
@@ -740,7 +784,10 @@ internal static partial class Pcre2Pattern
         /// <summary>
         /// Reads <c>\p</c> or <c>\P</c> with a one-letter name or a name in braces, which PCRE2 reads
         /// without regard to case, spaces, <c>-</c> and <c>_</c>, and where <c>^</c> negates. Under
-        /// caseless matching, Lu, Ll and Lt are read as cased letters.
+        /// caseless matching, Lu, Ll and Lt are read as cased letters. A name is a property of
+        /// <see cref="Properties"/> or else a script with its extensions. After <c>sc</c> or
+        /// <c>script</c> it is the script alone, and after <c>scx</c> or <c>scriptextensions</c> the
+        /// script with its extensions, each followed by <c>=</c> or <c>:</c>.
         /// </summary>
         private CodePointSet ReadProperty()
         {
@@ -772,13 +819,25 @@ internal static partial class Pcre2Pattern
                 loose = loose[1..];
             }
 
+            var separator = loose.AsSpan().IndexOfAny('=', ':');
+            if (separator >= 0)
+            {
+                var extensions = loose[..separator] switch
+                {
+                    "sc" or "script" => false,
+                    "scx" or "scriptextensions" => true,
+                    _ => throw Invalid($"unknown property {name}"),
+                };
+                return UnicodeScripts.Find(loose[(separator + 1)..], extensions, negated) ?? throw Invalid($"unknown script {name}");
+            }
+
             if (_flags.IgnoreCase && loose is "lu" or "ll" or "lt")
                 loose = "lc";
 
-            if (!Properties.ContainsKey(loose))
-                throw Invalid($"unknown property {name}");
+            if (Properties.ContainsKey(loose))
+                return Named(loose, negated);
 
-            return Named(loose, negated);
+            return UnicodeScripts.Find(loose, extensions: true, negated) ?? throw Invalid($"unknown property {name}");
         }
 
         /// <summary>Reads <c>\x</c>, <c>\o{..}</c>, <c>\c</c> or <c>\N{U+..}</c> at the cursor into the code point it names.</summary>

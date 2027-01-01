@@ -76,6 +76,7 @@
 
 ### 🐛 Bug Fixes
 
+- **XLOOKUP and XMATCH match mode 3 read Unicode scripts and refuse empty matches, as Excel does.** A pattern with a script, such as `\p{Greek}`, `\p{sc=Greek}` or `\p{scx=Grek}`, or one that starts with `(*NOTEMPTY)` or `(*NOTEMPTY_ATSTART)`, gave `#VALUE!`. The scripts are those of Unicode 16, which Excel uses. A pattern with a `)` before its `(`, such as `a)(b`, now gives `#VALUE!`, as in Excel, where it used to match. (#1583)
 - **Formulas follow a defined name that changes.** When a name was added or deleted, or got a new formula with `RefersTo` or `SetRefersTo`, the formulas that use it kept their old value, and a save wrote it. After a full recalculation, they still missed the next edit of a cell the name now refers to. (#1561)
 - **Formulas follow an array formula set in cells they read.** After `range.FormulaArrayA1` was set, the formulas that read the range kept their old value, and a save wrote it. (#1563)
 - **Formulas follow a table that changes.** When a table was resized, renamed, added, deleted or copied, or got another column name or header row, the formulas with a structured reference to it kept their old value, and a save wrote it. After a full recalculation, they could still miss the next edit of a cell in the table. (#1564)
