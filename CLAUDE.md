@@ -130,13 +130,13 @@ Other notes:
 - **XLibur.ExcelNumberFormat** 1.3.0 - Excel number formatting; our fork of ExcelNumberFormat, same
   `ExcelNumberFormat` namespace ([source](https://github.com/XLibur/ExcelNumberFormat),
   [upstream](https://github.com/andersnm/ExcelNumberFormat))
-- **PinataLabs.Typography** 1.1.2 - Font handling in `XLibur.Fonts.PinataLabs`, the engine
+- **PinataLabs.Typography** 1.1.3 - Font handling in `XLibur.Fonts.PinataLabs`, the engine
   `XLibur.Tests`, the benchmarks and the fuzzer register; an Apache 2.0 fork of SixLabors.Fonts
   1.x with the namespace renamed to `PinataLabs.Typography` ([source](https://github.com/PinataLabs/Typography)).
   It replaced `XLibur.Fonts.SixLabors.V1` (SixLabors.Fonts 1.0.1). Keep it on a stable version:
   a prerelease dependency fails the pack with NU5104 under warnings-as-errors
 - **SixLabors.Fonts** 2.1.3 - Font handling in `XLibur.Fonts.SixLabors` only
-- **XLibur.ClosedXML.Parser** 5.5.0 - Parser utilities; our fork of ClosedXML.Parser.
+- **XLibur.ClosedXML.Parser** 5.5.1 - Parser utilities; our fork of ClosedXML.Parser.
   Since 5.0.0 the assembly is `XLibur.ClosedXML.Parser` and the namespace is `XLibur.Parser`
   (`using XLibur.Parser;`), so it loads side by side with upstream ClosedXML ([source](https://github.com/XLibur/ClosedXML.Parser),
   [upstream](https://github.com/ClosedXML/ClosedXML.Parser))

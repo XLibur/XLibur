@@ -70,10 +70,10 @@
 
 ### 🔧 Dependencies
 
-- XLibur.ClosedXML.Parser 5.4.0 to 5.5.0. It tells that cells hold one formula filled down without parsing it, reads formulas with non-ASCII text such as Japanese sheet names about twice as fast, and allocates less for the first formula.
+- XLibur.ClosedXML.Parser 5.4.0 to 5.5.1. It tells that cells hold one formula filled down without parsing it, reads formulas with non-ASCII text such as Japanese sheet names about twice as fast, and allocates less for the first formula. It also reads a formula with `#REF!` after an intersection operator, such as `SUM(A1:B2 #REF!)`, which it used to refuse. Excel writes one when the cells of the right operand are deleted.
 - System.IO.Hashing 10.0.16 is a new dependency, from Microsoft. The save uses it for checksums.
 - XLibur.ExcelNumberFormat 1.2.5 to 1.3.0. It shows more dates, elapsed times, fractions and locale codes as Excel does, and rejects more of the formats Excel rejects.
-- PinataLabs.Typography 1.1.1 to 1.1.2, in XLibur.Fonts.PinataLabs.
+- PinataLabs.Typography 1.1.1 to 1.1.3, in XLibur.Fonts.PinataLabs.
 - Polyfill 12.1.0 to 12.2.0. It is compiled into XLibur, so it is not a dependency of your project.
 
 ### 🐛 Bug Fixes

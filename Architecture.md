@@ -19,8 +19,8 @@ directly.
 | Target frameworks  | net8.0, net9.0, net10.0, net11.0                            |
 | License            | MIT                                                         |
 | Core dependency    | XLibur.DocumentFormat.OpenXml 3.5.102                       |
-| Parser             | XLibur.ClosedXML.Parser 5.5.0                               |
-| Font handling      | Optional: XLibur.Fonts.PinataLabs (PinataLabs.Typography 1.1.2) or XLibur.Fonts.SixLabors (SixLabors.Fonts 2.1.3) |
+| Parser             | XLibur.ClosedXML.Parser 5.5.1                               |
+| Font handling      | Optional: XLibur.Fonts.PinataLabs (PinataLabs.Typography 1.1.3) or XLibur.Fonts.SixLabors (SixLabors.Fonts 2.1.3) |
 | Spatial indexing   | XLibur.RBush 6.0.0                                          |
 | Number formatting  | XLibur.ExcelNumberFormat 1.3.0                              |
 
