@@ -1490,9 +1490,19 @@ public partial class XLWorkbook : IXLWorkbook
         return CalcEngine.EvaluateFormula(expression, this, recursive: true).ToCellValue();
     }
 
-    /// <summary>What <paramref name="name"/> means in a formula that is on no sheet.</summary>
-    internal NameMeaning GetNameMeaning(string name)
+    /// <summary>
+    /// What <paramref name="name"/> means in a formula that is on no sheet, with <paramref name="sheetName"/>
+    /// before it or, for <c>null</c>, none. A name with a sheet the workbook does not have means nothing.
+    /// </summary>
+    internal NameMeaning GetNameMeaning(string? sheetName, string name)
     {
+        if (sheetName is not null)
+        {
+            return WorksheetsInternal.TryGetWorksheetByRawName(sheetName, out var namedSheet)
+                ? namedSheet.MeaningOfName(null, name)
+                : NameMeaning.Nothing;
+        }
+
         if (DefinedNamesInternal.Contains(name))
             return NameMeaning.DefinedName;
 

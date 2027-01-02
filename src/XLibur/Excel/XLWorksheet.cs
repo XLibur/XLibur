@@ -139,14 +139,19 @@ internal sealed class XLWorksheet : XLStoredRangeBase, IXLWorksheet
 
     internal XLDefinedNames DefinedNames { get; }
 
-    /// <summary>What <paramref name="name"/> means in a formula on this sheet: a defined name of the sheet or the workbook, or a table.</summary>
-    private NameMeaning GetNameMeaning(string name)
-        => DefinedNames.Contains(name) ? NameMeaning.DefinedName : Workbook.GetNameMeaning(name);
+    /// <summary>
+    /// What <paramref name="name"/> means in a formula on this sheet: a defined name of the sheet or the
+    /// workbook, or a table. <paramref name="sheetName"/> is the sheet before the name, if it has one.
+    /// </summary>
+    private NameMeaning GetNameMeaning(string? sheetName, string name)
+        => sheetName is null && DefinedNames.Contains(name)
+            ? NameMeaning.DefinedName
+            : Workbook.GetNameMeaning(sheetName, name);
 
-    private Func<string, NameMeaning>? _meaningOfName;
+    private NameLookup? _meaningOfName;
 
     /// <summary><see cref="GetNameMeaning"/> as one delegate for the sheet, so setting a formula does not allocate one.</summary>
-    internal Func<string, NameMeaning> MeaningOfName => _meaningOfName ??= GetNameMeaning;
+    internal NameLookup MeaningOfName => _meaningOfName ??= GetNameMeaning;
 
     public override XLRangeType RangeType => XLRangeType.Worksheet;
 
