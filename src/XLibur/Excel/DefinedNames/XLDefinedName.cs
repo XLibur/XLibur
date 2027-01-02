@@ -142,10 +142,11 @@ internal sealed class XLDefinedName : IXLDefinedName, IWorkbookListener
     /// though a name being added is not in its container yet, so a formula that calls itself by the
     /// spelling of one of Excel's functions calls itself.
     /// </summary>
-    private NameMeaning GetNameMeaning(string name)
-        => string.Equals(name, _name, StringComparison.OrdinalIgnoreCase) || _container.Contains(name)
+    private NameMeaning GetNameMeaning(string? sheetName, string name)
+        => sheetName is null &&
+           (string.Equals(name, _name, StringComparison.OrdinalIgnoreCase) || _container.Contains(name))
             ? NameMeaning.DefinedName
-            : _container.Workbook.GetNameMeaning(name);
+            : _container.Workbook.GetNameMeaning(sheetName, name);
 
     /// <summary>
     /// Parses <paramref name="value"/> and stores it. When the formula turns out to be one this

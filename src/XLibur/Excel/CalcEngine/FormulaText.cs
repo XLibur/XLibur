@@ -373,7 +373,7 @@ internal static class FormulaText
     /// table depend on (<see cref="LambdaParameterPrefixes"/>). Null for no such names.
     /// </param>
     internal static string AddFuturePrefixes(string typed, string sheetName, Point origin,
-        Func<string, NameMeaning>? meaningOf = null)
+        NameLookup? meaningOf = null)
     {
         if (NamesOnlyCells(typed))
             return typed;

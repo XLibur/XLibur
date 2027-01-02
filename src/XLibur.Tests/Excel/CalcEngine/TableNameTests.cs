@@ -42,6 +42,11 @@ public class TableNameTests
     [Arguments("VLOOKUP(2,Tab,2,FALSE)", 20)]
     [Arguments("SUM(Nm)", 66)]
     [Arguments("ROWS(Nm)", 3)]
+    [Arguments("SUM(Sheet!Tab)", 66)]
+    [Arguments("SUM(Other!Tab)", 66)]
+    [Arguments("SUM(Sheet!Tab Tab[b])", 60)]
+    [Arguments("LET(Tab,1,SUM(Sheet!Tab)+Tab)", 67)]
+    [Arguments("LAMBDA(Tab,SUM(Other!Tab)+Tab)(2)", 68)]
     [Arguments("SUM(INDIRECT(\"Tab\"))", 66)]
     [Arguments("SUM(INDIRECT(\"Sheet!Tab\"))", 66)]
     [Arguments("SUM(INDIRECT(\"Other!Tab\"))", 66)]
@@ -93,6 +98,8 @@ public class TableNameTests
 
         await Assert.That(wb.Evaluate("SUM(Tab)")).IsEqualTo(66);
         await Assert.That(wb.Worksheet("Other").Evaluate("=ROWS(Tab)")).IsEqualTo(3);
+        await Assert.That(wb.Evaluate("SUM(Sheet!Tab)")).IsEqualTo(66);
+        await Assert.That(wb.Worksheet("Other").Evaluate("ROWS(Sheet!Tab)")).IsEqualTo(3);
     }
 
     /// <summary>A function named as a value, as in <c>BYROW(A1:B2,SUM)</c>, is the table when there is one.</summary>
@@ -184,9 +191,23 @@ public class TableNameTests
     [Arguments("\"Tab\"&Tab_x", "\"Tab\"&Tab_x")]
     [Arguments("[1]!Tab+Nope", "[1]!Tab+Nope")]
     [Arguments("SUM(Nm)", "SUM(Nm)")]
+    [Arguments("SUM(Sheet!Tab)", "SUM(Tab[])")]
+    [Arguments("SUM(other!tab)", "SUM(tab[])")]
+    [Arguments("SUM('My Data'!Tab)", "SUM(Tab[])")]
+    [Arguments("SUM('It''s'!Tab)", "SUM(Tab[])")]
+    [Arguments("SUM(Nope!Tab)", "SUM(Nope!Tab)")]
+    [Arguments("SUM(Sheet!Nope)", "SUM(Sheet!Nope)")]
+    [Arguments("SUM(Sheet!Tab Tab[b],Sheet!Tab)", "SUM(Tab[] Tab[b],Tab[])")]
+    [Arguments("ROWS( Sheet!Tab )", "ROWS( Tab[] )")]
+    [Arguments("LET(Tab,1,SUM(Sheet!Tab)+Tab)", "_xlfn.LET(_xlpm.Tab,1,SUM(Tab[])+_xlpm.Tab)")]
+    [Arguments("LAMBDA(Tab,SUM(Other!Tab)+Tab)(2)", "_xlfn.LAMBDA(_xlpm.Tab,SUM(Tab[])+_xlpm.Tab)(2)")]
+    [Arguments("\"Sheet!Tab\"&ROWS(Sheet!Tab)", "\"Sheet!Tab\"&ROWS(Tab[])")]
+    [Arguments("ROWS(Sheet!SUM)", "ROWS(Sheet!SUM)")]
     public async Task Typed_name_gets_the_brackets_of_a_file(string typed, string stored)
     {
         using var wb = CreateWorkbook();
+        wb.AddWorksheet("My Data");
+        wb.AddWorksheet("It's");
         var other = wb.Worksheet("Other");
         other.Cell("D5").FormulaA1 = typed;
         other.Cell("D6").FormulaR1C1 = typed;
@@ -244,6 +265,13 @@ public class TableNameTests
 
         await Assert.That(cell.FormulaA1).IsEqualTo("SUM(Tab)");
         await Assert.That(cell.Value).IsEqualTo(1);
+
+        // The name is one of the sheet Other only.
+        var onSheet = wb.Worksheet("Sheet").Cell("J5");
+        onSheet.FormulaA1 = "SUM(Other!Tab)";
+        await Assert.That(onSheet.Value).IsEqualTo(1);
+        cell.FormulaA1 = "SUM(Sheet!Tab)";
+        await Assert.That(cell.Value).IsEqualTo(66);
     }
 
     [Test]
