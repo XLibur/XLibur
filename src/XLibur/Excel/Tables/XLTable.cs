@@ -8,9 +8,11 @@ using System.Dynamic;
 using System.Globalization;
 using System.Linq;
 using System.Text;
+using XLibur.Excel.CalcEngine;
 using XLibur.Excel.CalcEngine.Visitors;
 using XLibur.Excel.Coordinates;
 using XLibur.Extensions;
+using XLibur.Parser;
 
 namespace XLibur.Excel.Tables;
 
@@ -293,8 +295,85 @@ internal sealed class XLTable : XLRange, IXLTable
     /// Whether a formula that gives <paramref name="name"/> means this table. Tables of two sheets can have
     /// one name here, and a formula then means the first of them.
     /// </summary>
-    private bool IsMeantBy(string name)
+    internal bool IsMeantBy(string name)
         => Worksheet.Workbook.TryGetTable(name, out var table) && ReferenceEquals(table, this);
+
+    /// <summary>
+    /// The table is deleted with its cells. Every reference to it becomes <c>#REF!</c>, as in Excel, so
+    /// that no formula means a table added later under the same name (#1594).
+    /// </summary>
+    internal void BreakReferences() => RewriteFormulas(TableRewrite.DeleteTable(Name));
+
+    /// <summary>
+    /// The table is removed and its cells stay, which Excel calls "Convert to Range". Every reference to it
+    /// becomes the cells it covered, and so does a pivot source (#1594).
+    /// </summary>
+    /// <param name="isMeantByName">Whether a formula that gives the name of the table meant this one.</param>
+    internal void WriteCellsInFormulas(bool isMeantByName)
+    {
+        // A table whose cells were deleted has no area, and no references are left.
+        if (Worksheet.Workbook.CalcEngine.IsLoading || !RangeAddress.IsValid)
+            return;
+
+        var area = Area;
+        Dictionary<string, int>? columns = null;
+        RewriteFormulas(TableRewrite.ConvertToCells(isMeantByName ? Name : null, Worksheet.Name, area,
+            (origin, part, first, last) => WriteCells(origin, part, first, last, columns ??= ReadColumns(area))));
+        if (isMeantByName)
+            Worksheet.Workbook.PivotCachesInternal.ConvertTableToCells(Name, new SheetArea(Worksheet.Name, area));
+    }
+
+    /// <summary>
+    /// The column number of each column by its name. Not through <see cref="FieldNames"/>, which refuses a
+    /// header that two columns have, and writes header cells.
+    /// </summary>
+    private Dictionary<string, int> ReadColumns(Area area)
+    {
+        var columns = new Dictionary<string, int>(XLHelper.NameComparer);
+        for (var column = area.LeftColumn; column <= area.RightColumn; column++)
+        {
+            if (GetColumnName(area, column) is { Length: > 0 } name)
+                columns.TryAdd(name, column);
+        }
+
+        return columns;
+    }
+
+    /// <summary>
+    /// The cells that a reference to the table covers, or the error that it is. The columns are fixed, and
+    /// the rows too, apart from the one of a reference to the row of the formula.
+    /// </summary>
+    private string WriteCells(Point? origin, StructuredReferenceArea part, string? first, string? last,
+        Dictionary<string, int> columns)
+    {
+        var area = Area;
+        var left = area.LeftColumn;
+        var right = area.RightColumn;
+        if ((first is not null && !columns.TryGetValue(first, out left)) ||
+            (last is not null && !columns.TryGetValue(last, out right)))
+            return "#REF!";
+
+        if (left > right)
+            (left, right) = (right, left);
+
+        int top, bottom;
+        if (part == StructuredReferenceArea.ThisRow && origin is null)
+        {
+            // A name is written as if it were in A1, and its relative row follows the cell that uses it.
+            top = bottom = 1;
+        }
+        else if (!StructuredReferenceResolver.TryGetRows(this, part, origin?.Row ?? 0, out top, out bottom, out var error))
+        {
+            return error.ToDisplayString();
+        }
+
+        var row = part == StructuredReferenceArea.ThisRow ? string.Empty : "$";
+        var firstCell = $"${XLHelper.GetColumnLetterFromNumber(left)}{row}{top}";
+        var cells = left == right && top == bottom
+            ? firstCell
+            : $"{firstCell}:${XLHelper.GetColumnLetterFromNumber(right)}{row}{bottom}";
+        return $"{Worksheet.Name.EscapeSheetName()}!{cells}";
+    }
 
     private void RewriteFormulas(TableRewrite rewrite)
     {
@@ -415,14 +494,12 @@ internal sealed class XLTable : XLRange, IXLTable
     }
 
     /// <summary>
-    /// For tables, the range address is not allowed to change as a result of structural changes to the range (e.g., inserting rows or columns),
-    /// because the table definition must always refer to the entire table area. Therefore, ignore any attempts to change the range address
+    /// Nothing looks a table up by its address, so nothing has to hear of a new one. See
+    /// <see cref="XLWorksheet.Table(XLRange, string, bool, bool, bool)"/>.
     /// </summary>
-    /// <param name="oldAddress"></param>
-    /// <param name="newAddress"></param>
     protected override void OnRangeAddressChanged(XLRangeAddress oldAddress, XLRangeAddress newAddress)
     {
-        // Do nothing for table
+        // No cache or index has the address as its key.
     }
 
     #region IXLTable Members
@@ -473,8 +550,7 @@ internal sealed class XLTable : XLRange, IXLTable
                 if (isMeantByName)
                     RenameInFormulas(oldname, value);
 
-                if (Worksheet.Tables.Contains(oldname))
-                    Worksheet.Tables.Remove(oldname);
+                Worksheet.Tables.RemoveOldName(oldname);
             }
         }
     } = string.Empty;

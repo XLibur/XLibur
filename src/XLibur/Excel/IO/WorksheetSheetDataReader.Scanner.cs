@@ -316,13 +316,11 @@ internal static partial class WorksheetSheetDataReader
         while (attributes.MoveNext())
         {
             var name = attributes.LocalName;
-            if (attributes.Namespace != XmlNs.None)
-            {
-                if (IsFontDescent(scanner, in attributes))
-                    dyDescent = double.Parse(AttributeChars(scan, attributes.RawValue), NumberStyles.Float, XLHelper.ParseCulture);
+            if (IsFontDescent(scanner, in attributes))
+                dyDescent = double.Parse(AttributeChars(scan, attributes.RawValue), NumberStyles.Float, XLHelper.ParseCulture);
 
+            if (attributes.Namespace != XmlNs.None)
                 continue;
-            }
 
             // A malformed r leaves rowIndex at zero, which the caller reads as "no r" and resolves to
             // the next sequential row. Discarding the result is the behaviour.
@@ -457,11 +455,7 @@ internal static partial class WorksheetSheetDataReader
         var cellValueWasSet = true;
         if (hasChild && IsMainElement(scanner, "v"u8))
         {
-            var length = scanner.ReadElementText(ref scan.Text, TextMode.CellValue);
-            if (length == Utf8XmlScanner.ChildElement)
-                throw PartStructureException.ElementInCellValue(CellName(ws, cell.Address));
-
-            SetCellValue(dataType, scan.Text.AsSpan(0, length), slices, cell.Address, cell.Style, ws,
+            SetCellValue(dataType, ReadCellValue(scan, ws, cell.Address), slices, cell.Address, cell.Style, ws,
                 context.SharedStrings, formulaInline, context.NumberDataTypeCache);
             hasChild = scanner.Read() == XmlToken.StartTag;
         }
@@ -489,6 +483,14 @@ internal static partial class WorksheetSheetDataReader
 
         for (; hasChild; hasChild = scanner.Read() == XmlToken.StartTag)
             scanner.SkipElement();
+    }
+
+    private static ReadOnlySpan<char> ReadCellValue(SheetDataScan scan, XLWorksheet ws, Point cellAddress)
+    {
+        var length = scan.Scanner.ReadElementText(ref scan.Text, TextMode.CellValue);
+        return length != Utf8XmlScanner.ChildElement
+            ? scan.Text.AsSpan(0, length)
+            : throw PartStructureException.ElementInCellValue(CellName(ws, cellAddress));
     }
 
     private static XLCellFormula? LoadCellFormula(SheetDataScan scan, in SheetDataReadContext context,

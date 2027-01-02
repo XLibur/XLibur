@@ -3,6 +3,8 @@
 ## Contents
 
 - [Unreleased](#unreleased)
+- [v0.980.0](#v09800---2027-01-02)
+- [v0.970.0](#v09700---2027-01-01)
 - [v0.961.0](#v09610---2026-12-23)
 - [v0.960.0](#v09600---2026-12-21)
 - [v0.952.0](#v09520---2026-12-20)
@@ -33,6 +35,32 @@
 - [v0.106.0](#v01060---2026-07-25)
 
 ## Unreleased
+
+### 🔧 Dependencies
+
+- PinataLabs.Typography 1.1.2 to 1.1.3, in XLibur.Fonts.PinataLabs.
+
+## v0.980.0 - 2027-01-02
+
+### ⚠️ Breaking Changes
+
+- **`IXLTables.Remove` writes the cells of the table into the formulas that name it, as "Convert to Range" does in Excel.** `SUM(Tab[b])` becomes `SUM(Sheet!$C$4:$C$6)` and keeps its value. The formula used to keep the name of the table and show `#REF!`, until another table got that name. A formula therefore no longer finds a table that is created later under the same name. To give a table other cells and keep its formulas, use `IXLTable.Resize`. A pivot table whose source is the table gets the cells as its source. (#1594)
+
+### 🐛 Bug Fixes
+
+- **A reference to a deleted table becomes `#REF!`, as in Excel.** This holds when its cells, its rows, its columns or its sheet are deleted. The formula used to keep the name of the table, and read a table added later under that name. (#1594)
+- **A rename or a delete of a table column keeps the space after a reference to it.** In `SUM(Tab[a] Tab[[a]:[b]])` the space is the intersection operator, and the formula lost it. (#1594)
+- **`CreateTable` and `InsertTable` no longer rename a table that was at the same address before.** When rows or columns were inserted or deleted, or the table was resized, a new table at its old address used to be that table with a new name. A table created where one was removed also no longer gets the theme and the totals row of the removed one. (#1597)
+- **`AsTable` makes a new table on each call, and adds none to the sheet.** A second call for the same range with another name used to return the first table, renamed, and add it to the sheet. (#1597)
+- **An intersection whose right operand was deleted can be read.** When Excel deletes the cells of both operands, it writes `COUNT(#REF! #REF!)`, and XLibur writes the same. Reading the value of such a formula threw `ExpressionParseException`, and now gives the value Excel gives. A formula that starts with a space and an error, such as `= #N/A`, threw too. (XLibur/ClosedXML.Parser#111)
+- **A table named without brackets, as in `SUM(Table1)`, means its data rows.** The formula used to be `#NAME?`, in Excel too, and Excel refused a workbook with a defined name that refers to `Table1`. A formula or a defined name set while the table exists is now stored as `SUM(Table1[])`, which is what Excel writes in a file and shows as `SUM(Table1)`. `FormulaA1` and `RefersTo` return the stored text. Set a formula after its table is created: as in Excel, a name that was no table when it was set stays `#NAME?`. `Evaluate` and `INDIRECT("Table1")` read the table too. (#1595)
+- **A sheet before the name of a table, as in `SUM(Sheet1!Table1)`, is dropped, as Excel does.** The formula is stored as `SUM(Table1[])`. It used to be `#NAME?`, in Excel too. A name that the sheet defines comes first. (#1601)
+
+### 🔧 Dependencies
+
+- XLibur.ClosedXML.Parser 5.5.0 to 5.5.1. It reads an error value after a space.
+
+## v0.970.0 - 2027-01-01
 
 ### ⚠️ Breaking Changes
 
@@ -70,10 +98,10 @@
 
 ### 🔧 Dependencies
 
-- XLibur.ClosedXML.Parser 5.4.0 to 5.5.1. It tells that cells hold one formula filled down without parsing it, reads formulas with non-ASCII text such as Japanese sheet names about twice as fast, and allocates less for the first formula. It also reads a formula with `#REF!` after an intersection operator, such as `SUM(A1:B2 #REF!)`, which it used to refuse. Excel writes one when the cells of the right operand are deleted.
+- XLibur.ClosedXML.Parser 5.4.0 to 5.5.0. It tells that cells hold one formula filled down without parsing it, reads formulas with non-ASCII text such as Japanese sheet names about twice as fast, and allocates less for the first formula.
 - System.IO.Hashing 10.0.16 is a new dependency, from Microsoft. The save uses it for checksums.
 - XLibur.ExcelNumberFormat 1.2.5 to 1.3.0. It shows more dates, elapsed times, fractions and locale codes as Excel does, and rejects more of the formats Excel rejects.
-- PinataLabs.Typography 1.1.1 to 1.1.3, in XLibur.Fonts.PinataLabs.
+- PinataLabs.Typography 1.1.1 to 1.1.2, in XLibur.Fonts.PinataLabs.
 - Polyfill 12.1.0 to 12.2.0. It is compiled into XLibur, so it is not a dependency of your project.
 
 ### 🐛 Bug Fixes

@@ -244,6 +244,7 @@ internal sealed class XLWorksheets : IXLWorksheets, IEnumerable<XLWorksheet>
 
         // 2. Every holder hears of it, while the sheet can still be resolved. A listener does not
         //    throw (see IWorkbookListener), so nothing here catches.
+        ws.Tables.OnSheetDeleting();
         foreach (var listener in GetWorkbookListeners())
             listener.OnSheetDeleting(ws.Name);
 

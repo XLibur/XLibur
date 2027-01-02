@@ -11,7 +11,11 @@ namespace XLibur.Excel.CalcEngine;
 /// in a file: <c>_xlpm.</c> before each parameter and before each use of it, and <c>_xlop.</c> for an
 /// optional parameter, which is typed <c>[y]</c>. Excel refuses to open a workbook whose parameters
 /// have none. One of Excel's functions written by its name as a value, <c>BYROW(D1:E2,SUM)</c>, gets
-/// <c>_xleta.</c>, without which Excel reads the name as a defined name.
+/// <c>_xleta.</c>, without which Excel reads the name as a defined name. The name of a table written
+/// without brackets, <c>SUM(Table1)</c>, gets the empty brackets Excel writes in a file and hides in the
+/// formula bar, <c>SUM(Table1[])</c>. Without them Excel reads it as a defined name too, and refuses a
+/// workbook with a defined name that refers to it (#1595). A sheet before the name, <c>Sheet1!Table1</c>,
+/// is dropped, because a table belongs to the workbook (#1601).
 /// </summary>
 /// <remarks>
 /// <para>
@@ -43,15 +47,15 @@ internal static class LambdaParameterPrefixes
     /// or the text unchanged when it has no parameter to prefix, or the parser refuses it.
     /// </summary>
     /// <param name="formula">The formula.</param>
-    /// <param name="isDefinedName">
-    /// Whether a name is a defined name. A defined name with the spelling of one of Excel's functions,
-    /// such as <c>Rate</c>, is that name, as Excel writes it. Null for no defined names.
+    /// <param name="meaningOf">
+    /// What a name means in the workbook. A defined name or a table with the spelling of one of Excel's
+    /// functions, such as <c>Rate</c>, is that name, as Excel writes it. Null for no such names.
     /// </param>
-    internal static string Add(string formula, Func<string, bool>? isDefinedName = null)
+    internal static string Add(string formula, NameLookup? meaningOf = null)
     {
         // A string check first: a formula with none of these function names has no parameter, and one
-        // with no name of Excel's functions written as a value, =SUM, has no function passed by its name.
-        if (!MayHaveParameters(formula) && !MayPassFunctionByName(formula))
+        // with no name of Excel's functions or of a table written as a value has nothing else to write.
+        if (!MayHaveParameters(formula) && !MayNameFunctionOrTable(formula, meaningOf))
             return formula;
 
         var walk = new Walk(formula);
@@ -62,11 +66,39 @@ internal static class LambdaParameterPrefixes
         // Excel writes in its own spelling: _xleta.RATE for a typed Rate that names nothing.
         foreach (var use in root.Free)
         {
-            if (!use.IsCall && !use.IsPrefixed && IsFunctionName(use.Name) && isDefinedName?.Invoke(use.Name) != true)
+            if (use.IsCall || use.IsPrefixed)
+                continue;
+
+            var meaning = meaningOf?.Invoke(null, use.Name) ?? NameMeaning.Nothing;
+            if (meaning == NameMeaning.Table)
+                walk.Insert(use.Start + use.Name.Length, "[]");
+            else if (meaning == NameMeaning.Nothing && IsFunctionName(use.Name))
                 walk.Replace(use.Start, use.Name.Length, FormulaText.EtaPrefix + use.Name.ToUpperInvariant());
         }
 
+        // No parameter binds a name with a sheet: LET(Table1,1,Sheet1!Table1) is the table.
+        foreach (var (range, sheet, name) in walk.SheetNames)
+        {
+            if (meaningOf?.Invoke(sheet, name) != NameMeaning.Table)
+                continue;
+
+            // The range has the space after the name, which can be the intersection operator.
+            var length = formula.AsSpan()[range.Start..Math.Min(range.End, formula.Length)].TrimEnd().Length;
+            walk.Replace(range.Start, length, name + "[]");
+        }
+
         return walk.Edits.Count == 0 ? formula : walk.Apply();
+    }
+
+    /// <summary>
+    /// <paramref name="expression"/>, to be evaluated and not stored, as <see cref="Add"/> gives it when it
+    /// names a table without brackets. Evaluation needs none of the prefixes, so any other expression is
+    /// returned as it is, and the engine finds its parse by the same string.
+    /// </summary>
+    internal static string AddToExpression(string expression, NameLookup meaningOf)
+    {
+        var formula = FormulaText.WithoutLeadingEquals(expression);
+        return MayNameFunctionOrTable(formula, meaningOf, orFunction: false) ? Add(formula, meaningOf) : expression;
     }
 
     private static bool MayHaveParameters(string formula)
@@ -81,21 +113,31 @@ internal static class LambdaParameterPrefixes
     }
 
     /// <summary>
-    /// Whether the text of <paramref name="formula"/> may hold one of Excel's functions written by its
-    /// name as a value, such as <c>SUM</c> in <c>=ISERROR(SUM)</c> (#869): a name of one of them that is
-    /// not called, not a sheet's, not in a string, a quoted sheet name or brackets, and not an error
+    /// Whether the text of <paramref name="formula"/> may hold the name of a table without brackets, or
+    /// one of Excel's functions written by its name as a value, such as <c>SUM</c> in
+    /// <c>=ISERROR(SUM)</c> (#869): a name of one of them that is
+    /// not called, not in a string, a quoted sheet name or brackets, and not an error
     /// such as <c>#N/A</c>. A name that reads as a cell, <c>LOG10</c>, is left out, and so are
     /// <c>TRUE</c> and <c>FALSE</c>, which read as values. It only decides whether the formula is
     /// walked, which finds what the name is.
     /// </summary>
-    private static bool MayPassFunctionByName(string formula)
+    private static bool MayNameFunctionOrTable(string formula, NameLookup? meaningOf, bool orFunction = true)
     {
         var i = 0;
         while (i < formula.Length)
         {
             var start = i;
             i = SkipToken(formula, i, out var isName);
-            if (isName && IsNameOfFunctionAsValue(formula, start, i))
+            if (!isName || !IsNameAsValue(formula, start, i))
+                continue;
+
+            var isOfSheet = start > 0 && formula[start - 1] == '!';
+            if (orFunction && !isOfSheet && IsFunctionName(formula.AsSpan(start, i - start)))
+                return true;
+
+            // Sheet1!Table1 can be a table also where the sheet of the formula defines a name Table1.
+            var meaning = meaningOf?.Invoke(null, formula[start..i]) ?? NameMeaning.Nothing;
+            if (meaning == NameMeaning.Table || (isOfSheet && meaning == NameMeaning.DefinedName))
                 return true;
         }
 
@@ -126,20 +168,17 @@ internal static class LambdaParameterPrefixes
         return i;
     }
 
-    private static bool IsNameOfFunctionAsValue(string formula, int start, int end)
+    private static bool IsNameAsValue(string formula, int start, int end)
     {
-        var isCalled = end < formula.Length && formula[end] is '(' or '!';
-        var isOfSheetOrError = start > 0 && formula[start - 1] is '#' or '!' or ']';
-        if (isCalled || isOfSheetOrError)
+        var isQualifier = end < formula.Length && formula[end] is '(' or '!' or '[' or '$';
+        var isOfErrorOrBook = start > 0 && formula[start - 1] is '#' or ']' or '$';
+        if (isQualifier || isOfErrorOrBook)
             return false;
 
         var name = formula.AsSpan(start, end - start);
-        if (ReadsAsCell(name) ||
-            name.Equals("TRUE", StringComparison.OrdinalIgnoreCase) ||
-            name.Equals("FALSE", StringComparison.OrdinalIgnoreCase))
-            return false;
-
-        return IsFunctionName(name);
+        return !ReadsAsCell(name) &&
+               !name.Equals("TRUE", StringComparison.OrdinalIgnoreCase) &&
+               !name.Equals("FALSE", StringComparison.OrdinalIgnoreCase);
     }
 
     /// <summary>Whether <paramref name="name"/> reads as a cell, as <c>LOG10</c> does: one to three letters, then digits.</summary>
@@ -214,6 +253,9 @@ internal static class LambdaParameterPrefixes
         internal string Formula { get; } = formula;
 
         internal List<(int Start, int Length, string Text)> Edits { get; } = [];
+
+        /// <summary>The names with a sheet before them.</summary>
+        internal List<(SymbolRange Range, string Sheet, string Name)> SheetNames { get; } = [];
 
         internal void Insert(int start, string text) => Edits.Add((start, 0, text));
 
@@ -368,7 +410,11 @@ internal static class LambdaParameterPrefixes
                 new Declaration(range.Start, range.Length, bare, isOptional, IsWritten: isPrefixed));
         }
 
-        public Part SheetName(Walk context, SymbolRange range, string sheet, string name) => Part.Empty;
+        public Part SheetName(Walk context, SymbolRange range, string sheet, string name)
+        {
+            context.SheetNames.Add((range, sheet, name));
+            return Part.Empty;
+        }
 
         public Part BangName(Walk context, SymbolRange range, string name) => Part.Empty;
 

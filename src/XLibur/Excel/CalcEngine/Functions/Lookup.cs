@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Linq;
 using XLibur.Excel.Coordinates;
 using XLibur.Extensions;
+using XLibur.Parser;
 using static XLibur.Excel.CalcEngine.Functions.SignatureAdapter;
 
 namespace XLibur.Excel.CalcEngine.Functions;
@@ -874,7 +875,11 @@ internal static class Lookup
         if (ctx.Workbook.DefinedNamesInternal.TryGetValue(name, out var bookDefinedName))
             return EvaluateDefinedName(ctx, bookDefinedName);
 
-        return XLError.CellReference;
+        // INDIRECT("Table1") is the data rows of the table, whatever sheet is before the name.
+        var table = new StructuredReferenceNode(null, name, StructuredReferenceArea.Data, null, null);
+        return StructuredReferenceResolver.TryResolve(ctx, table, out var tableSheet, out var range, out var error)
+            ? new Reference(XLRangeAddress.FromSheetRange(tableSheet, range))
+            : error;
     }
 
     // A defined name holds formula text, which has no leading '='.

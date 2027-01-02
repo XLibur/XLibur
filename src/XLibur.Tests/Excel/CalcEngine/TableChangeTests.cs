@@ -15,7 +15,7 @@ public class TableChangeTests
 {
     /// <summary>
     /// Each way to change what <c>SUM(T[v])</c> is. A rename does not: the formula gets the new name, as in
-    /// Excel (#1587). The table starts as <c>F1:G3</c> with the columns
+    /// Excel (#1587). Nor does a remove: the formula gets the cells the table had (#1594). The table starts as <c>F1:G3</c> with the columns
     /// <c>v</c> (2, 3) and <c>w</c> (20, 30). Below it are 4 and 40, and 5 and 50.
     /// </summary>
     private static readonly Dictionary<string, (Action<IXLWorksheet> Change, XLCellValue Expected, string Edited)> Changes = new()
@@ -23,13 +23,14 @@ public class TableChangeTests
         ["Resize"] = (sheet => sheet.Table("T").Resize(sheet.Range("F1:G5")!), 14, "F5"),
         ["Resize to fewer rows"] = (sheet => sheet.Table("T").Resize("F1:G2"), 2, "F2"),
         ["Rename"] = (sheet => sheet.Table("T").Name = "Other", 5, "F2"),
-        ["Remove"] = (sheet => sheet.Tables.Remove("T"), XLError.CellReference, "F2"),
-        ["Remove by index"] = (sheet => sheet.Tables.Remove(0), XLError.CellReference, "F2"),
+        ["Remove"] = (sheet => sheet.Tables.Remove("T"), 5, "F2"),
+        ["Remove by index"] = (sheet => sheet.Tables.Remove(0), 5, "F2"),
+        ["Delete the cells"] = (sheet => sheet.Table("T").Delete(XLShiftDeletedCells.ShiftCellsUp), XLError.CellReference, "F2"),
         ["Remove and create"] = (sheet =>
         {
             sheet.Tables.Remove("T");
             sheet.Range("F1:G4")!.CreateTable("T");
-        }, 9, "F4"),
+        }, 5, "F2"),
         ["Another table takes the name"] = (sheet =>
         {
             sheet.Table("T").Name = "Other";
@@ -48,7 +49,7 @@ public class TableChangeTests
             sheet.Tables.Remove("T");
             sheet.Cell("G1").Value = 2026;
             sheet.Range("F1:G4")!.CreateTable("T");
-        }, 9, "F4"),
+        }, 5, "F2"),
         ["Hide the header row"] = (sheet => sheet.Table("T").ShowHeaderRow = false, 5, "F2"),
         ["Show the totals row"] = (sheet => sheet.Table("T").ShowTotalsRow = true, 5, "F3"),
     };
@@ -135,7 +136,8 @@ public class TableChangeTests
         await Assert.That(sheet.Cell("H2").Value).IsEqualTo(105);
 
         sheet.Tables.Remove("T");
-        await Assert.That(sheet.Cell("H2").Value).IsEqualTo(XLError.CellReference);
+        await Assert.That(sheet.Cell("H2").FormulaA1).IsEqualTo("SUM(Data!$F$2:$F$4)");
+        await Assert.That(sheet.Cell("H2").Value).IsEqualTo(105);
     }
 
     /// <summary>A copy joins its sheet before it has its totals row.</summary>
@@ -227,7 +229,8 @@ public class TableChangeTests
         sheet.Range("F1:G3")!.CreateTable("T");
         sheet.Tables.Remove("T");
 
-        await Assert.That(reader.Cell("B1").Value).IsEqualTo(XLError.CellReference);
+        // The first of the two columns.
+        await Assert.That(reader.Cell("B1").Value).IsEqualTo(5);
     }
 
     [Test]

@@ -368,12 +368,12 @@ internal static class FormulaText
     /// <param name="typed">The formula as it is typed.</param>
     /// <param name="sheetName">The sheet the formula is on.</param>
     /// <param name="origin">The cell the formula is in, which relative references are relative to.</param>
-    /// <param name="isDefinedName">
-    /// Whether a name is a defined name, which a function's name passed as a value is not
-    /// (<see cref="LambdaParameterPrefixes"/>). Null for no defined names.
+    /// <param name="meaningOf">
+    /// What a name means in the workbook, which a function's name passed as a value and the name of a
+    /// table depend on (<see cref="LambdaParameterPrefixes"/>). Null for no such names.
     /// </param>
     internal static string AddFuturePrefixes(string typed, string sheetName, Point origin,
-        Func<string, bool>? isDefinedName = null)
+        NameLookup? meaningOf = null)
     {
         if (NamesOnlyCells(typed))
             return typed;
@@ -382,14 +382,14 @@ internal static class FormulaText
         // function. A function passed by its name, =SUM, gets its prefix whatever else the formula
         // has, and LambdaParameterPrefixes makes a check of its own first (#869).
         if (!MightContainFutureFunction(typed.AsSpan()))
-            return LambdaParameterPrefixes.Add(typed, isDefinedName);
+            return LambdaParameterPrefixes.Add(typed, meaningOf);
 
         var prefixed = TryRewrite(typed, sheetName, origin, RemapFutureFunctions, out var rewritten, out _)
             ? rewritten
             : typed;
 
         // LET and LAMBDA are future functions, and their parameters need prefixes of their own.
-        return LambdaParameterPrefixes.Add(prefixed, isDefinedName);
+        return LambdaParameterPrefixes.Add(prefixed, meaningOf);
     }
 
     /// <summary>

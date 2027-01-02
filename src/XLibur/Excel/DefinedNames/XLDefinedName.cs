@@ -138,14 +138,15 @@ internal sealed class XLDefinedName : IXLDefinedName, IWorkbookListener
         => SetFormula(formula, nameof(formula), acceptUnusable: true);
 
     /// <summary>
-    /// Whether the formula of this name reads <paramref name="name"/> as a defined name. This name is one,
+    /// What <paramref name="name"/> means in the formula of this name. This name is a defined name,
     /// though a name being added is not in its container yet, so a formula that calls itself by the
     /// spelling of one of Excel's functions calls itself.
     /// </summary>
-    private bool IsDefinedName(string name) =>
-        string.Equals(name, _name, StringComparison.OrdinalIgnoreCase) ||
-        _container.Contains(name) ||
-        _container.Workbook.DefinedNamesInternal.Contains(name);
+    private NameMeaning GetNameMeaning(string? sheetName, string name)
+        => sheetName is null &&
+           (string.Equals(name, _name, StringComparison.OrdinalIgnoreCase) || _container.Contains(name))
+            ? NameMeaning.DefinedName
+            : _container.Workbook.GetNameMeaning(sheetName, name);
 
     /// <summary>
     /// Parses <paramref name="value"/> and stores it. When the formula turns out to be one this
@@ -173,7 +174,7 @@ internal sealed class XLDefinedName : IXLDefinedName, IWorkbookListener
         // LAMBDA(x,x*2) is written _xlfn.LAMBDA(_xlpm.x,_xlpm.x*2), as Excel writes it. Every reference
         // of a name has a sheet, so the sheet and the cell the text is read for do not matter.
         if (!acceptUnusable)
-            formula = FormulaText.AddFuturePrefixes(formula, string.Empty, new Point(1, 1), IsDefinedName);
+            formula = FormulaText.AddFuturePrefixes(formula, string.Empty, new Point(1, 1), GetNameMeaning);
 
         var rejection = RejectionOf(formula, paramName, out var references);
         if (rejection is not null)

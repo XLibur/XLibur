@@ -68,7 +68,7 @@ public class TableRenameFormulaTests
             $"SUM({name}[a],{name}[b]) 33", $"\"Tbl[b]\"&SUM({name}[b]) Tbl[b]30", $"SUM({name}[[b]:[b]]) 30",
             $"SUM({name}[#Data]) 3333", $"SUM({name}[[a]:[c]]) 333",
         });
-        await Assert.That(other.Cell("B1").FormulaA1).IsEqualTo($"ROWS({name})");
+        await Assert.That(other.Cell("B1").FormulaA1).IsEqualTo($"ROWS({name}[])");
         await Assert.That(other.Cell("B2").FormulaA1).IsEqualTo("Tbl2[b]");
         await Assert.That(wb.DefinedName("Total")!.RefersTo).IsEqualTo($"SUM({name}[[b]:[c]])");
     }
@@ -145,6 +145,24 @@ public class TableRenameFormulaTests
 
         await Assert.That(wb.Worksheet("Other").Cell("A1").FormulaA1).IsEqualTo("SUM(Tbl[q])");
         await Assert.That(wb.Worksheet("Other").Cell("A1").Value).IsEqualTo(6);
+    }
+
+    /// <summary>The space between two references is the intersection operator.</summary>
+    [Test]
+    public async Task SpaceAfterAReferenceStays()
+    {
+        using var wb = CreateBook();
+        var table = wb.Worksheet("Sheet").Table("Tbl");
+        var cell = wb.Worksheet("Other").Cell("D1");
+        cell.FormulaA1 = "SUM(Tbl[b] Tbl[[a]:[c]])";
+        await Assert.That(cell.Value).IsEqualTo(30);
+
+        table.Field("b").Name = "new";
+        await Assert.That(cell.FormulaA1).IsEqualTo("SUM(Tbl[new] Tbl[[a]:[c]])");
+        await Assert.That(cell.Value).IsEqualTo(30);
+
+        table.Field("new").Delete();
+        await Assert.That(cell.FormulaA1).IsEqualTo("SUM(#REF! Tbl[[a]:[c]])");
     }
 
     /// <summary>A column always has a name. The reference would otherwise become the whole table.</summary>
