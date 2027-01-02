@@ -36,6 +36,10 @@
 
 ## Unreleased
 
+### 🔧 Dependencies
+
+- PinataLabs.Typography 1.1.2 to 1.1.3, in XLibur.Fonts.PinataLabs.
+
 ## v0.980.0 - 2027-01-02
 
 ### ⚠️ Breaking Changes
